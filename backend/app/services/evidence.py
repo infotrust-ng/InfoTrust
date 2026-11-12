@@ -1,0 +1,87 @@
+"""Retrieve evidence only from approved, public, previously fetched documents."""
+
+import re
+import uuid
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.db.models import Claim, Document, EvidenceItem, Source
+from app.services.normalisation import normalise_text
+
+
+_TERM = re.compile(r"\w{3,}", re.UNICODE)
+
+
+def _search_terms(text: str) -> list[str]:
+    return list(dict.fromkeys(_TERM.findall(text.casefold())))[:12]
+
+
+def build_search_statement(claim: Claim, *, limit: int = 10):
+    if not 1 <= limit <= 50:
+        raise ValueError("limit must be between 1 and 50")
+    terms = _search_terms(claim.normalised_claim)
+    if not terms:
+        return None
+    vector = func.to_tsvector("simple", func.coalesce(Document.text_content, ""))
+    query = func.to_tsquery("simple", " | ".join(terms))
+    rank = func.ts_rank_cd(vector, query).label("relevance")
+    return (
+        select(Document, Source, rank)
+        .join(Source, Document.source_id == Source.id)
+        .where(
+            Document.id != claim.document_id,
+            Document.is_public.is_(True),
+            Document.canonical_url.is_not(None),
+            Document.text_content.is_not(None),
+            Source.is_enabled.is_(True),
+            Source.approved_at.is_not(None),
+            vector.op("@@")(query),
+        )
+        .order_by(rank.desc(), Document.retrieved_at.desc(), Document.id)
+        .limit(limit)
+    )
+
+
+def _excerpt(text: str, terms: list[str], max_chars: int = 600) -> str:
+    cleaned = normalise_text(text)
+    lowered = cleaned.casefold()
+    positions = [lowered.find(term) for term in terms]
+    found = [position for position in positions if position >= 0]
+    start = max(0, min(found) - 120) if found else 0
+    return cleaned[start:start + max_chars]
+
+
+def search_and_record_evidence(db: Session, claim_id: uuid.UUID, *, limit: int = 10) -> list[EvidenceItem]:
+    claim = db.get(Claim, claim_id)
+    if claim is None:
+        raise LookupError("claim not found")
+    statement = build_search_statement(claim, limit=limit)
+    if statement is None:
+        return []
+    evidence: list[EvidenceItem] = []
+    terms = _search_terms(claim.normalised_claim)
+    for document, source, rank in db.execute(statement):
+        existing = db.scalar(select(EvidenceItem).where(
+            EvidenceItem.claim_id == claim.id,
+            EvidenceItem.document_id == document.id,
+            EvidenceItem.content_hash == document.content_hash,
+        ))
+        if existing is not None:
+            evidence.append(existing)
+            continue
+        item = EvidenceItem(
+            claim_id=claim.id, document_id=document.id,
+            url=document.canonical_url, publisher=document.publisher or source.publisher,
+            source_type=source.source_type, published_at=document.published_at,
+            retrieved_at=document.retrieved_at,
+            relevant_excerpt=_excerpt(document.text_content, terms),
+            # Search relevance is not a truth judgement. Direction stays context
+            # until a reviewer or grounded assessment determines a stance.
+            evidence_direction="context", relevance_score=min(1.0, max(0.0, float(rank))),
+            content_hash=document.content_hash,
+        )
+        db.add(item)
+        evidence.append(item)
+    db.commit()
+    return evidence

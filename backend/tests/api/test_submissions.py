@@ -10,7 +10,7 @@ from app.api.dependencies import current_principal, get_db
 from app.api.v1.submissions import get_submission_enqueue, get_submission_storage
 from app.core.security import Principal, Role
 from app.db.base import Base
-from app.db.models import Submission, User
+from app.db.models import Claim, ClaimCluster, Document, Submission, User
 from app.main import app
 from app.services.storage import InMemoryObjectStorage
 from app.workers import extraction_tasks
@@ -141,7 +141,9 @@ def test_media_spoofing_missing_idempotency_and_auth_are_rejected(api):
 
 def test_async_extraction_task_advances_submission_idempotently(monkeypatch):
     engine = create_engine("sqlite+pysqlite:///:memory:")
-    Base.metadata.create_all(engine, tables=[User.__table__, Submission.__table__])
+    Base.metadata.create_all(engine, tables=[
+        User.__table__, Submission.__table__, Document.__table__, Claim.__table__, ClaimCluster.__table__,
+    ])
     sessions = sessionmaker(bind=engine, expire_on_commit=False)
     with sessions() as db:
         user = User(external_subject="worker-owner", display_name=None)
@@ -162,8 +164,9 @@ def test_async_extraction_task_advances_submission_idempotently(monkeypatch):
     monkeypatch.setattr(extraction_tasks, "SessionLocal", sessions)
     first = extraction_tasks.extract_submission.run(identifier)
     second = extraction_tasks.extract_submission.run(identifier)
-    assert first == {"id": identifier, "status": "awaiting_review", "input_size": 12}
+    assert first == {"id": identifier, "status": "awaiting_review", "input_size": 12, "candidate_claims": 0, "new_candidate_claims": 0}
     assert second == {"id": identifier, "status": "awaiting_review"}
     with sessions() as db:
         assert db.get(Submission, submission.id).status == "awaiting_review"
+        assert db.query(Document).filter_by(submission_id=submission.id).count() == 1
     engine.dispose()

@@ -52,6 +52,17 @@ def assess_claim_task(claim_id: str) -> dict[str, object]:
         claim = db.get(Claim, identifier)
         if claim is None:
             return {"claim_id": claim_id, "status": "not_found"}
+        existing = db.scalar(
+            select(Assessment).where(Assessment.claim_id == identifier)
+            .order_by(Assessment.version.desc()).limit(1)
+        )
+        if existing is not None:
+            return {
+                "claim_id": claim_id,
+                "assessment_id": str(existing.id),
+                "label": existing.label,
+                "status": existing.status,
+            }
         evidence = db.scalars(
             select(EvidenceItem).where(EvidenceItem.claim_id == identifier).order_by(EvidenceItem.created_at)
         ).all()
