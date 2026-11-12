@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  repo-checks:
+    name: Repository & Ledger Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check required docs and coordination ledgers
+        run: |
+          for f in \
+            Docs/BACKEND.md \
+            multi-agent-orchestrator/agentmeeting.md \
+            multi-agent-orchestrator/coordination.md \
+            multi-agent-orchestrator/resolution.md \
+            multi-agent-orchestrator/state.json; do
+            test -s "$f" || { echo "Missing or empty required file: $f"; exit 1; }
+          done
+
+      - name: Validate JSON files
+        run: |
+          python3 -c '
+          import json, pathlib
+          for p in pathlib.Path(".").rglob("*.json"):
+              if "node_modules" in p.parts or ".git" in p.parts:
+                  continue
+              with p.open("r", encoding="utf-8") as fh:
+                  json.load(fh)
+              print(f"Valid JSON: {p}")
+          '
+
+      - name: Ensure no .env secret files are committed
+        run: |
+          if git ls-files | grep -E '(^|/)\.env($|\.)' | grep -v '\.env\.example$'; then
+            echo "Forbidden .env file tracked in git!"
+            exit 1
+          fi
+
+      - name: Run backend tests if backend exists
+        if: hashFiles('backend/pyproject.toml') != ''
+        working-directory: backend
+        run: |
+          python3 -m pip install --upgrade pip
+          pip install -e ".[dev]" || pip install -e .
+          pytest
