@@ -2,6 +2,7 @@ FROM python:3.12-slim
 WORKDIR /srv
 COPY pyproject.toml ./
 COPY app ./app
+COPY crawler ./crawler
 COPY alembic.ini ./
 COPY migrations ./migrations
 RUN pip install --no-cache-dir .
