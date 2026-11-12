@@ -4,12 +4,17 @@ from __future__ import annotations
 
 import uuid
 
+from sqlalchemy import select
+
 from app.core.config import get_settings
-from app.db.models import Submission
+from app.db.models import Assessment, Claim, Submission
 from app.db.session import SessionLocal
 from app.schemas.submissions import SubmissionStatus
 from app.services.storage import StorageSettings, build_storage
 from app.services.submission_gateway import transition_submission
+from app.services.claim_pipeline import ingest_submission
+from app.services.evidence import search_and_record_evidence
+from app.workers.assessment_tasks import assess_claim_task
 from app.workers.celery_app import celery_app
 
 
@@ -34,13 +39,7 @@ def _storage():
     retry_kwargs={"max_retries": 3},
 )
 def extract_submission(self, submission_id: str) -> dict[str, object]:
-    """Validate private input access and advance it to claim extraction.
-
-    This worker deliberately does not invent claim-extraction behaviour. It
-    establishes the durable async boundary, safely reads private media and
-    marks the submission ready for the extraction/claim feature to consume.
-    Re-delivery is idempotent for terminal and awaiting-review states.
-    """
+    """Create traceable candidates and evidence before review handoff."""
     identifier = uuid.UUID(submission_id)
     with SessionLocal() as db:
         submission = db.get(Submission, identifier)
@@ -74,12 +73,21 @@ def extract_submission(self, submission_id: str) -> dict[str, object]:
                 # this task passes only the already validated canonical URL.
                 input_size = len((submission.original_url or "").encode("utf-8"))
 
+            created = ingest_submission(db, identifier)
+            claims = db.scalars(select(Claim).where(Claim.submission_id == identifier)).all()
+            for claim in claims:
+                search_and_record_evidence(db, claim.id)
+                assessed = db.scalar(select(Assessment.id).where(Assessment.claim_id == claim.id).limit(1))
+                if assessed is None:
+                    assess_claim_task.delay(str(claim.id))
             transition_submission(submission, SubmissionStatus.AWAITING_REVIEW)
             db.commit()
             return {
                 "id": submission_id,
                 "status": SubmissionStatus.AWAITING_REVIEW.value,
                 "input_size": input_size,
+                "candidate_claims": len(claims),
+                "new_candidate_claims": len(created),
             }
         except Exception:
             db.rollback()
