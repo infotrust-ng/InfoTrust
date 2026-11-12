@@ -1,0 +1,40 @@
+from functools import lru_cache
+
+from pydantic import Field, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    app_env: str = "development"
+    database_url: str = "postgresql+psycopg://election:election@localhost:5432/election"
+    redis_url: str = "redis://localhost:6379/0"
+    s3_endpoint_url: str = "http://localhost:9000"
+    s3_bucket: str = "election-private"
+    s3_access_key: str = ""
+    s3_secret_key: str = ""
+    jwt_issuer: str | None = None
+    jwt_audience: str = "election-api"
+    jwt_jwks_url: str | None = None
+    jwt_dev_secret: str = ""
+    enable_dev_auth: bool = False
+    max_upload_bytes: int = Field(default=20 * 1024 * 1024, gt=0)
+    private_upload_retention_days: int = Field(default=30, gt=0)
+
+    @model_validator(mode="after")
+    def validate_auth(self) -> "Settings":
+        if self.app_env == "production" and self.enable_dev_auth:
+            raise ValueError("development authentication is forbidden in production")
+        if self.enable_dev_auth and not self.jwt_dev_secret:
+            raise ValueError("JWT_DEV_SECRET is required for development authentication")
+        if not self.jwt_jwks_url and not self.enable_dev_auth:
+            raise ValueError("JWT_JWKS_URL is required when development authentication is disabled")
+        if self.jwt_jwks_url and not self.jwt_issuer:
+            raise ValueError("JWT_ISSUER is required with JWT_JWKS_URL")
+        return self
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
