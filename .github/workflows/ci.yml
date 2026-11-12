@@ -110,6 +110,10 @@ jobs:
 
       - name: Run Alembic offline SQL generation check
         working-directory: backend
+        env:
+          ENABLE_DEV_AUTH: "true"
+          JWT_DEV_SECRET: "ci-test-dev-secret-12345678901234567890"
+          DATABASE_URL: postgresql+psycopg://election:election_test_password@localhost:5432/election_test
         run: |
           alembic upgrade head --sql > migration_check.sql
           grep -i "CREATE TABLE" migration_check.sql
@@ -117,6 +121,8 @@ jobs:
       - name: Run live PostgreSQL Alembic migration
         working-directory: backend
         env:
+          ENABLE_DEV_AUTH: "true"
+          JWT_DEV_SECRET: "ci-test-dev-secret-12345678901234567890"
           DATABASE_URL: postgresql+psycopg://election:election_test_password@localhost:5432/election_test
         run: |
           alembic upgrade head
@@ -124,6 +130,8 @@ jobs:
       - name: Run backend pytest suite against live services
         working-directory: backend
         env:
+          ENABLE_DEV_AUTH: "true"
+          JWT_DEV_SECRET: "ci-test-dev-secret-12345678901234567890"
           DATABASE_URL: postgresql+psycopg://election:election_test_password@localhost:5432/election_test
           REDIS_URL: redis://localhost:6379/0
           S3_ENDPOINT_URL: http://localhost:9000
