@@ -27,6 +27,7 @@ Architecture: Python + FastAPI Modular Monolith (`backend/app/`) with separate r
   7. **AI & JEV (§20.5, §20.6)**: Provider-neutral typed contracts (`ClaimAssessmentInput`/`Output`) for Gemini and JEV with config-driven model/endpoint settings and deterministic mock/fallback mode until live keys/schemas are supplied by the AI Engineer.
   8. **Search & Storage (§20.7, §20.8, §20.9)**: PostgreSQL full-text search + deterministic hashing/clustering (defer `pgvector` until retrieval benchmarks exist); Docker Compose (`postgres`, `redis`, `minio`) for dev/CI with private S3-compatible object storage, `300s` signed URLs, and configurable retention TTL (`30 days` default for private uploads).
   9. **Blockchain Integrity (§20.10)**: Canonical JSON + SHA-256 hashes + append-only `audit_events` + transactional outbox `integrity.anchor_requested` event and confirmation callback interface, never blocking publication if testnet is unavailable.
+- **2026-11-12**: Planner reviewed and merged PR #3 (`feat: scaffold election verification backend foundation`, commit `02a3157`) after GitHub Actions CI passed. Task 1 is complete. Tasks 2, 3, 4, and 5 are unblocked.
 
 ## Decisions Log
 - **Contract Freeze — API Envelope**: `/api/v1` JSON envelope `{data, request_id}`, async `202 Accepted` `{data: {id, status, status_url}, request_id}`, error `{error: {code, message, details}, request_id}`.
@@ -41,3 +42,7 @@ Architecture: Python + FastAPI Modular Monolith (`backend/app/`) with separate r
 
 ## Automated Actions
 - PR #1 merged into `main`.
+- PR #3 merged into `main` (`9a507c988a1ff5f3fb549dd535647ea3d7a4bc25`). Worktree `.agent-worktrees/backend-foundation` cleaned up.
+
+- **2026-11-12T17:47:04Z — Worker tooling observation:** The installed Go source requests Go 1.24, unavailable on this host; the existing `multi-agent-orchestrator/bin/orchestrator` completed native registration, claims, worktree creation, heartbeat and validation-backed release. Its read-only `status --json` rejects this ledger's eight-column Feature Backlog table as a malformed operational row. Planner/integrator should use the structured claims and ledger directly until that parser is fixed. This did not prevent the `backend-foundation` local handoff.
+- **2026-11-12T17:47:23Z — Session projection mismatch:** After validation-backed `--complete`, `agentmeeting.md` records the foundation session as `COMPLETE` and both ledger and structured `claims` are empty, but `state.json` still records that session as `ACTIVE`. Reconciled in `state.json` during PR #3 integration.
