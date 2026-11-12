@@ -3,7 +3,7 @@
     "repository_id": "local-git:/home/recoding/Projects/AI-election-hackathon#/home/recoding/Projects/AI-election-hackathon/.git",
     "protocol": "orchestrator/v1",
     "schema": 4,
-    "generation": 13,
+    "generation": 16,
     "enrollment": "NATIVE",
     "provenance": "Human operator initialized project coordination",
     "enrolled_utc": "2026-11-12T16:57:10Z"
@@ -18,20 +18,20 @@
     "Codex-20261112-assessment-20261112-20261112-c77a8195": {
       "id": "Codex-20261112-assessment-20261112-20261112-c77a8195",
       "role": "backend",
-      "state": "ACTIVE",
-      "generation": 13
+      "state": "COMPLETE",
+      "generation": 16
     },
     "Codex-20261112-crawler-20261112-20261112-0b12b5e2": {
       "id": "Codex-20261112-crawler-20261112-20261112-0b12b5e2",
       "role": "backend",
-      "state": "ACTIVE",
-      "generation": 8
+      "state": "COMPLETE",
+      "generation": 14
     },
     "Codex-20261112-crawler-20261112-20261112-82b08dcb": {
       "id": "Codex-20261112-crawler-20261112-20261112-82b08dcb",
       "role": "backend",
-      "state": "ACTIVE",
-      "generation": 7
+      "state": "COMPLETE",
+      "generation": 14
     },
     "Codex-20261112-extraction-20261112-20261112-84443635": {
       "id": "Codex-20261112-extraction-20261112-20261112-84443635",
@@ -42,8 +42,8 @@
     "Codex-20261112-extraction-20261112-c06af301": {
       "id": "Codex-20261112-extraction-20261112-c06af301",
       "role": "backend",
-      "state": "ACTIVE",
-      "generation": 11
+      "state": "COMPLETE",
+      "generation": 12
     },
     "Codex-20261112-foundation-20261112-0de0a4a7": {
       "id": "Codex-20261112-foundation-20261112-0de0a4a7",
@@ -54,23 +54,39 @@
     "Codex-20261112-sources-20261112-b95c1e0b": {
       "id": "Codex-20261112-sources-20261112-b95c1e0b",
       "role": "backend",
-      "state": "ACTIVE",
-      "generation": 6
+      "state": "COMPLETE",
+      "generation": 14
     },
     "Codex-20261112-submissions-20261112-20261112-4799d8df": {
       "id": "Codex-20261112-submissions-20261112-20261112-4799d8df",
       "role": "backend",
-      "state": "ACTIVE",
-      "generation": 9
+      "state": "COMPLETE",
+      "generation": 15
     },
     "Codex-20261112-submissions-20261112-408ca0c4": {
       "id": "Codex-20261112-submissions-20261112-408ca0c4",
       "role": "backend",
-      "state": "ACTIVE",
-      "generation": 10
+      "state": "COMPLETE",
+      "generation": 15
     }
   },
-  "claims": {},
+  "claims": {
+    "codex-extraction-20261112-9d00": {
+      "token": "codex-extraction-20261112-9d00",
+      "session": "Codex-20261112-extraction-20261112-84443635",
+      "feature": "extraction-dedup-evidence",
+      "scope": [
+        "backend/app/services/extraction.py",
+        "backend/app/services/normalisation.py",
+        "backend/app/services/deduplication.py",
+        "backend/app/services/claim_pipeline.py",
+        "backend/app/services/evidence.py",
+        "backend/tests/unit/test_normalisation_dedup.py",
+        "backend/tests/integration/test_claim_evidence.py"
+      ],
+      "claimed_utc": "2026-11-12T18:41:00Z"
+    }
+  },
   "objectives": {},
   "tasks": {},
   "results": {},
@@ -159,6 +175,27 @@
       "operation": "register-session",
       "generation": 13,
       "utc": "2026-11-12T18:20:06Z"
+    },
+    {
+      "id": "14-merge-pr-5",
+      "actor": "planner-antigravity-20261112",
+      "operation": "merge-pr",
+      "generation": 14,
+      "utc": "2026-11-12T18:36:00Z"
+    },
+    {
+      "id": "15-merge-pr-6",
+      "actor": "planner-antigravity-20261112",
+      "operation": "merge-pr",
+      "generation": 15,
+      "utc": "2026-11-12T18:38:00Z"
+    },
+    {
+      "id": "16-merge-pr-7",
+      "actor": "planner-antigravity-20261112",
+      "operation": "merge-pr",
+      "generation": 16,
+      "utc": "2026-11-12T18:40:00Z"
     }
   ]
 }

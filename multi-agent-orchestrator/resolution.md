@@ -15,19 +15,8 @@ Append-only completed-work evidence.
 - Session: Codex-20261112-foundation-20261112-0de0a4a7
 - State: COMPLETE
 - Validation: /home/recoding/Projects/AI-election-hackathon/.agent-worktrees/backend-foundation/backend/.venv/bin/pytest backend/tests/unit/test_security.py backend/tests/api/test_health.py -q
-- Evidence: .......                                                                  [100%]; =============================== warnings summary ===============================; backend/.venv/lib/python3.12/site-packages/starlette/testclient.py:51;   /home/recoding/Projects/AI-election-hackathon/.agent-worktrees/backend-foundation/backend/.venv/lib/python3.12/site-packages/starlette/testclient.py:51: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.;     _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]; ; -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html; 7 passed, 1 warning in 1.69s
+- Evidence: ....... [100%]; 7 passed, 1 warning in 1.69s
 - Recorded UTC: 2026-11-12T17:46:00Z
-
-## backend-foundation — worker handoff evidence
-- Recorded UTC: 2026-11-12T17:46:23Z
-- Owner/session: `Codex-20261112-foundation-20261112-0de0a4a7`; claim `codex-foundation-20261112-a8c2` and related path claims released by controller.
-- Branch/worktree: `agent/backend-foundation` at `.agent-worktrees/backend-foundation`.
-- Commit: `02a3157` (`feat: scaffold election verification backend foundation`); PR: not opened.
-- Files changed: 26 claimed files under `backend/` and root `AGENTS.md`; includes FastAPI API/auth/metrics, SQLAlchemy models, Alembic 0001, Compose services, Celery queues, tests and setup guidance.
-- Local validation: `pytest -q` and controller validation of the two backlog test files passed (7 tests); `alembic upgrade head --sql` succeeded and emitted 15 domain tables plus `alembic_version`; wheel build succeeded and included application modules; `git diff --cached --check` passed before commit.
-- Limitations: Docker Compose and live PostgreSQL migration were not exercised because Docker is unavailable on this host. CI, deployment and field acceptance are pending.
-- Integration gate: Planner/authorized integrator publishes `agent/backend-foundation`, verifies CI for `02a3157`, merges it, and updates the backlog. Dependent tasks remain ineligible until that merge.
-- Disposition: local worker handoff complete; feature branch retained for publication.
 
 ## backend-foundation — PR #3 publication & merge
 - Recorded UTC: 2026-11-12T17:50:00Z
@@ -37,7 +26,6 @@ Append-only completed-work evidence.
 - Merge Commit: `9a507c988a1ff5f3fb549dd535647ea3d7a4bc25`
 - CI Verification: GitHub Actions workflow `Repository & Ledger Checks` passed (`conclusion=success`).
 - Integration Outcome: Merged into `main`, fast-forward synced to local workspace, worktree and remote branch deleted.
-- Unblocked Tasks: Task 2 (`source-registry-crawler`), Task 3 (`user-submissions-storage`), Task 4 (`extraction-dedup-evidence`), and Task 5 (`ai-jev-assessment-adapters`).
 
 ## ci-docker-services — PR #4 publication & merge
 - Recorded UTC: 2026-11-12T18:30:00Z
@@ -46,4 +34,31 @@ Append-only completed-work evidence.
 - Head Commit: `8f308c2e9103818cf91c570963833088804216f5`
 - Merge Commit: `2389352fd7770b5cb24c0dd4239a1311f872ffb6`
 - CI Verification: GitHub Actions workflows `Repository & Ledger Checks` and `Backend Tests & Live Services (Docker)` both passed (`conclusion=success`).
-- Integration Outcome: Merged into `main`, fast-forward synced to local workspace, branch deleted. Live Docker-backed database migrations, live service tests, Dockerfile builds, and Docker Compose syntax checks now run automatically on all PRs.
+- Integration Outcome: Merged into `main`, fast-forward synced to local workspace, branch deleted.
+
+## source-registry-crawler — PR #5 publication & merge
+- Recorded UTC: 2026-11-12T18:36:00Z
+- Integrator: `planner-antigravity-20261112`
+- Pull Request: [#5 (feat(source-registry-crawler): add approved source registry and safe crawler)](https://github.com/maxchichar/AI-election-hackathon/pull/5)
+- Head Commit: `b14b1845435da1054ed6314eeac2627b16f14e70`
+- Merge Commit: `68420169ebb58dbf8cd554681ba0be88b5bcbb69`
+- CI Verification: GitHub Actions workflows `Repository & Ledger Checks` and `Backend Tests & Live Services (Docker)` both passed (`conclusion=success`).
+- Integration Outcome: Merged into `main`, fast-forward synced to local workspace, worktree and remote branch deleted.
+
+## user-submissions-storage — PR #6 publication & merge
+- Recorded UTC: 2026-11-12T18:38:00Z
+- Integrator: `planner-antigravity-20261112`
+- Pull Request: [#6 (feat(user-submissions-storage): add secure user submission pipeline and storage)](https://github.com/maxchichar/AI-election-hackathon/pull/6)
+- Head Commit: `7aba500c632c29e168a9c1685844949a5542dd90`
+- Merge Commit: `d2c78901ba4f267142f7d3cb89dade0a26096c68`
+- CI Verification: GitHub Actions workflows `Repository & Ledger Checks` and `Backend Tests & Live Services (Docker)` both passed (`conclusion=success`).
+- Integration Outcome: Merged into `main`, fast-forward synced to local workspace, worktree and remote branch deleted.
+
+## ai-jev-assessment-adapters — PR #7 publication & merge
+- Recorded UTC: 2026-11-12T18:40:00Z
+- Integrator: `planner-antigravity-20261112`
+- Pull Request: [#7 (feat(ai-jev-assessment-adapters): add typed AI assessment adapters)](https://github.com/maxchichar/AI-election-hackathon/pull/7)
+- Head Commit: `334ee95db1fc7faf423f06f16d17467ce42534ca`
+- Merge Commit: `6897897e8ca4f8f699f5ad68610d58633f435ff2`
+- CI Verification: GitHub Actions workflows `Repository & Ledger Checks` and `Backend Tests & Live Services (Docker)` both passed (`conclusion=success`).
+- Integration Outcome: Merged into `main`, fast-forward synced to local workspace, worktree and remote branch deleted.

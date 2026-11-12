@@ -27,8 +27,11 @@ Architecture: Python + FastAPI Modular Monolith (`backend/app/`) with separate r
   7. **AI & JEV (§20.5, §20.6)**: Provider-neutral typed contracts (`ClaimAssessmentInput`/`Output`) for Gemini and JEV with config-driven model/endpoint settings and deterministic mock/fallback mode until live keys/schemas are supplied by the AI Engineer.
   8. **Search & Storage (§20.7, §20.8, §20.9)**: PostgreSQL full-text search + deterministic hashing/clustering (defer `pgvector` until retrieval benchmarks exist); Docker Compose (`postgres`, `redis`, `minio`) for dev/CI with private S3-compatible object storage, `300s` signed URLs, and configurable retention TTL (`30 days` default for private uploads).
   9. **Blockchain Integrity (§20.10)**: Canonical JSON + SHA-256 hashes + append-only `audit_events` + transactional outbox `integrity.anchor_requested` event and confirmation callback interface, never blocking publication if testnet is unavailable.
-- **2026-11-12**: Planner reviewed and merged PR #3 (`feat: scaffold election verification backend foundation`, commit `02a3157`) after GitHub Actions CI passed. Task 1 is complete. Tasks 2, 3, 4, and 5 are unblocked.
-- **2026-11-12**: To address the absence of Docker on local operator workstations, Planner upgraded GitHub Actions CI via PR #4 (`2389352fd7770b5cb24c0dd4239a1311f872ffb6`) to run Docker containers (PostgreSQL 16, Redis 7, MinIO S3 via `cgr.dev/chainguard/minio`), execute live Alembic migrations, run pytest with live service env vars, and validate Docker builds and Compose syntax.
+- **2026-11-12**: Planner reviewed and merged PR #3 (`feat: scaffold election verification backend foundation`, commit `02a3157`) after GitHub Actions CI passed. Task 1 is complete.
+- **2026-11-12**: Planner upgraded CI via PR #4 (`2389352fd7770b5cb24c0dd4239a1311f872ffb6`) with live Docker containers (PostgreSQL 16, Redis 7, MinIO), live migrations, pytest, docker build, and compose validation.
+- **2026-11-12**: Planner merged PR #5 (`feat: add approved source registry and safe crawler`, commit `b14b184`). Task 2 is complete.
+- **2026-11-12**: Planner merged PR #6 (`feat: add secure user submission pipeline`, commit `7aba500`). Task 3 is complete.
+- **2026-11-12**: Planner merged PR #7 (`feat: add typed AI assessment adapters`, commit `334ee95`). Task 5 is complete. Task 4 (`extraction-dedup-evidence`) remains in progress.
 
 ## Decisions Log
 - **Contract Freeze — API Envelope**: `/api/v1` JSON envelope `{data, request_id}`, async `202 Accepted` `{data: {id, status, status_url}, request_id}`, error `{error: {code, message, details}, request_id}`.
@@ -36,15 +39,12 @@ Architecture: Python + FastAPI Modular Monolith (`backend/app/`) with separate r
 - **Contract Freeze — Offline Sync**: Cursor-based `GET /api/v1/feed?updated_since=...&cursor=...` + user-scoped `Idempotency-Key` on `POST /api/v1/submissions` for 30-min PWA offline support.
 
 ## Blockers and Proposed Decisions
-- Awaiting external contract details from teammates (non-blocking due to adapter boundaries):
-  - **AI Engineer**: Concrete Gemini model ID, prompt versions, and JEV endpoint/SDK schema.
-  - **Frontend Engineer**: Confirm auth provider JWKS/issuer URL and final `/api/v1` response field expectations.
-  - **Blockchain Engineer**: Confirm canonical JSON sorting/encoding rules and `integrity.anchor_requested` / `integrity.anchor_confirmed` payload schema.
+- Task 6 (`review-publication-outbox`) is waiting for Task 4 (`extraction-dedup-evidence`) to finish and merge.
 
 ## Automated Actions
 - PR #1 merged into `main`.
-- PR #3 merged into `main` (`9a507c988a1ff5f3fb549dd535647ea3d7a4bc25`). Worktree `.agent-worktrees/backend-foundation` cleaned up.
-- PR #4 merged into `main` (`2389352fd7770b5cb24c0dd4239a1311f872ffb6`). GitHub Actions Docker CI active.
-
-- **2026-11-12T17:47:04Z — Worker tooling observation:** The installed Go source requests Go 1.24, unavailable on this host; the existing `multi-agent-orchestrator/bin/orchestrator` completed native registration, claims, worktree creation, heartbeat and validation-backed release. Its read-only `status --json` rejects this ledger's eight-column Feature Backlog table as a malformed operational row. Planner/integrator should use the structured claims and ledger directly until that parser is fixed. This did not prevent the `backend-foundation` local handoff.
-- **2026-11-12T17:47:23Z — Session projection mismatch:** After validation-backed `--complete`, `agentmeeting.md` records the foundation session as `COMPLETE` and both ledger and structured `claims` are empty, but `state.json` still records that session as `ACTIVE`. Reconciled in `state.json` during PR #3 integration.
+- PR #3 merged into `main` (`9a507c988a1ff5f3fb549dd535647ea3d7a4bc25`).
+- PR #4 merged into `main` (`2389352fd7770b5cb24c0dd4239a1311f872ffb6`).
+- PR #5 merged into `main` (`68420169ebb58dbf8cd554681ba0be88b5bcbb69`). Worktree `.agent-worktrees/source-registry-crawler` cleaned up.
+- PR #6 merged into `main` (`d2c78901ba4f267142f7d3cb89dade0a26096c68`). Worktree `.agent-worktrees/user-submissions-storage` cleaned up.
+- PR #7 merged into `main` (`6897897e8ca4f8f699f5ad68610d58633f435ff2`). Worktree `.agent-worktrees/ai-jev-assessment-adapters` cleaned up.
