@@ -1,0 +1,79 @@
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from sqlalchemy.orm import Session
+
+from app.api.dependencies import get_db, require_roles
+from app.core.security import Principal, Role
+from app.db.models import Source
+from app.schemas.sources import SourceCreate, SourcePatch, SourceRead
+from app.services.source_registry import create_source, list_sources, patch_source, seed_starter_sources
+from app.workers.crawl_tasks import crawl_source_task
+
+
+router = APIRouter(tags=["sources"])
+
+
+@router.get("/sources")
+def public_sources(request: Request, db: Session = Depends(get_db)):
+    return {"data": [SourceRead.model_validate(source).model_dump(mode="json") for source in list_sources(db)], "request_id": request.state.request_id}
+
+
+@router.get("/admin/sources")
+def admin_sources(request: Request, db: Session = Depends(get_db), principal: Principal = Depends(require_roles(Role.ADMIN))):
+    return {"data": [SourceRead.model_validate(source).model_dump(mode="json") for source in list_sources(db, include_disabled=True)], "request_id": request.state.request_id}
+
+
+@router.post("/admin/sources", status_code=201)
+def add_source(payload: SourceCreate, request: Request, db: Session = Depends(get_db), principal: Principal = Depends(require_roles(Role.ADMIN))):
+    try:
+        source = create_source(db, payload, principal)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail="Source URL is already registered") from exc
+    return {"data": SourceRead.model_validate(source).model_dump(mode="json"), "request_id": request.state.request_id}
+
+
+@router.post("/admin/sources/seed")
+def seed_sources(request: Request, db: Session = Depends(get_db), principal: Principal = Depends(require_roles(Role.ADMIN))):
+    sources = seed_starter_sources(db, principal)
+    return {"data": [SourceRead.model_validate(source).model_dump(mode="json") for source in sources], "request_id": request.state.request_id}
+
+
+@router.get("/admin/sources/{source_id}")
+def admin_source_detail(source_id: uuid.UUID, request: Request, db: Session = Depends(get_db), principal: Principal = Depends(require_roles(Role.ADMIN))):
+    source = db.get(Source, source_id)
+    if source is None:
+        raise HTTPException(status_code=404, detail="Source not found")
+    return {"data": SourceRead.model_validate(source).model_dump(mode="json"), "request_id": request.state.request_id}
+
+
+@router.patch("/admin/sources/{source_id}")
+def update_source(source_id: uuid.UUID, payload: SourcePatch, request: Request, db: Session = Depends(get_db), principal: Principal = Depends(require_roles(Role.ADMIN))):
+    source = db.get(Source, source_id)
+    if source is None:
+        raise HTTPException(status_code=404, detail="Source not found")
+    try:
+        source = patch_source(db, source, payload, principal)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Invalid source update") from exc
+    return {"data": SourceRead.model_validate(source).model_dump(mode="json"), "request_id": request.state.request_id}
+
+
+@router.delete("/admin/sources/{source_id}")
+def disable_source(source_id: uuid.UUID, request: Request, db: Session = Depends(get_db), principal: Principal = Depends(require_roles(Role.ADMIN))):
+    source = db.get(Source, source_id)
+    if source is None:
+        raise HTTPException(status_code=404, detail="Source not found")
+    source = patch_source(db, source, SourcePatch(is_enabled=False), principal)
+    return {"data": {"id": str(source.id), "status": "disabled"}, "request_id": request.state.request_id}
+
+
+@router.post("/admin/sources/{source_id}/crawl", status_code=status.HTTP_202_ACCEPTED)
+def trigger_crawl(source_id: uuid.UUID, request: Request, db: Session = Depends(get_db), principal: Principal = Depends(require_roles(Role.ADMIN))):
+    source = db.get(Source, source_id)
+    if source is None:
+        raise HTTPException(status_code=404, detail="Source not found")
+    if not source.is_enabled or source.approved_at is None:
+        raise HTTPException(status_code=409, detail="Source is not approved and enabled")
+    crawl_source_task.delay(str(source_id))
+    return {"data": {"id": str(source_id), "status": "queued", "status_url": f"/api/v1/admin/sources/{source_id}"}, "request_id": request.state.request_id}

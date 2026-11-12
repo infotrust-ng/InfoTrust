@@ -1,0 +1,120 @@
+import uuid
+import hashlib
+from datetime import datetime, timezone
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.api.dependencies import get_db
+from app.api.v1 import sources as sources_api
+from app.core.config import get_settings
+from app.core.security import Role, create_dev_token
+from app.db.models import Document, Source, SourceFetch
+from app.main import app
+from app.services.fetcher import FetchError, FetchResult
+from app.services.source_registry import crawl_source, fetch_and_record
+from crawler.spiders.source_spider import SourceSpider
+
+
+class MemorySession:
+    def __init__(self, source):
+        self.source = source
+        self.fetches = []
+        self.documents = []
+
+    def get(self, model, key):
+        return self.source if model is Source and key == self.source.id else None
+
+    def scalar(self, statement):
+        entity = statement.column_descriptions[0]["entity"]
+        if entity is SourceFetch:
+            return self.fetches[-1] if self.fetches else None
+        if entity is Document:
+            return self.documents[-1] if self.documents else None
+        return None
+
+    def add(self, value):
+        if isinstance(value, SourceFetch):
+            self.fetches.append(value)
+        if isinstance(value, Document):
+            self.documents.append(value)
+
+    def commit(self):
+        pass
+
+
+def source():
+    return Source(
+        id=uuid.uuid4(), name="Official test", base_url="https://news.example.org/",
+        publisher="Test publisher", source_type="official", allowed_domains=["news.example.org"],
+        crawl_method="http", rate_limit_per_minute=60, crawl_interval_seconds=60,
+        priority=0, is_enabled=True, approved_at=datetime.now(timezone.utc),
+    )
+
+
+def test_conditional_fetch_and_hash_suppress_duplicate_documents():
+    db = MemorySession(source())
+    seen = []
+
+    def fetch(url, **kwargs):
+        seen.append(kwargs)
+        body = b"official result"
+        return FetchResult(url, url, 200, "text/plain", '"v1"', None, body, hashlib.sha256(body).hexdigest(), 12)
+
+    first, document, _ = fetch_and_record(db, db.source, db.source.base_url, fetch=fetch)
+    second, duplicate, _ = fetch_and_record(db, db.source, db.source.base_url, fetch=fetch)
+    assert first.result_status == "changed"
+    assert second.result_status == "not_modified"
+    assert document is not None and duplicate is None
+    assert len(db.documents) == 1 and len(db.fetches) == 2
+    assert seen[1]["etag"] == '"v1"'
+
+
+def test_scrapy_parser_discovers_only_approved_links():
+    spider = SourceSpider(["news.example.org"], ["/press"])
+    links = spider.parse_links(
+        "https://news.example.org/press", b'<a href="/press/a">A</a><a href="https://attacker.invalid/a">B</a><a href="/private">C</a>',
+        "text/html",
+    )
+    assert links == ["https://news.example.org/press/a"]
+
+
+def test_crawl_requires_approval_and_records_failure():
+    item = source()
+    db = MemorySession(item)
+    item.approved_at = None
+    with pytest.raises(ValueError):
+        crawl_source(db, item.id, fetch=lambda *args, **kwargs: None, pace=lambda _: None)
+    item.approved_at = datetime.now(timezone.utc)
+
+    def fail(*args, **kwargs):
+        raise FetchError("FETCH_FAILURE", "Source could not be fetched")
+
+    summary = crawl_source(db, item.id, fetch=fail, pace=lambda _: None)
+    assert summary["status"] == "failed"
+    assert len(db.fetches) == 1 and db.fetches[0].error_code == "FETCH_FAILURE"
+    assert not db.documents
+
+
+def test_admin_auth_and_crawl_trigger(monkeypatch):
+    item = source()
+    db = MemorySession(item)
+    app.dependency_overrides[get_db] = lambda: db
+    queued = []
+    monkeypatch.setattr(sources_api.crawl_source_task, "delay", lambda source_id: queued.append(source_id))
+    monkeypatch.setattr(sources_api, "list_sources", lambda db, include_disabled=False: [item])
+    try:
+        with TestClient(app) as client:
+            assert client.post(f"/api/v1/admin/sources/{item.id}/crawl").status_code == 401
+            user_token = create_dev_token("public", Role.PUBLIC_USER, get_settings())
+            assert client.post(f"/api/v1/admin/sources/{item.id}/crawl", headers={"Authorization": f"Bearer {user_token}"}).status_code == 403
+            admin_token = create_dev_token("admin", Role.ADMIN, get_settings())
+            headers = {"Authorization": f"Bearer {admin_token}"}
+            assert client.get("/api/v1/sources").json()["data"][0]["id"] == str(item.id)
+            response = client.post(f"/api/v1/admin/sources/{item.id}/crawl", headers=headers)
+            assert response.status_code == 202
+            assert response.json()["data"]["status"] == "queued"
+            assert queued == [str(item.id)]
+            assert client.get(f"/api/v1/admin/sources/{item.id}", headers=headers).json()["data"]["id"] == str(item.id)
+    finally:
+        app.dependency_overrides.clear()
