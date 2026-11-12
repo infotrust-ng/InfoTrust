@@ -3,7 +3,7 @@
     "repository_id": "local-git:/home/recoding/Projects/AI-election-hackathon#/home/recoding/Projects/AI-election-hackathon/.git",
     "protocol": "orchestrator/v1",
     "schema": 4,
-    "generation": 16,
+    "generation": 17,
     "enrollment": "NATIVE",
     "provenance": "Human operator initialized project coordination",
     "enrolled_utc": "2026-11-12T16:57:10Z"
@@ -36,8 +36,8 @@
     "Codex-20261112-extraction-20261112-20261112-84443635": {
       "id": "Codex-20261112-extraction-20261112-20261112-84443635",
       "role": "backend",
-      "state": "ACTIVE",
-      "generation": 12
+      "state": "COMPLETE",
+      "generation": 17
     },
     "Codex-20261112-extraction-20261112-c06af301": {
       "id": "Codex-20261112-extraction-20261112-c06af301",
@@ -70,23 +70,7 @@
       "generation": 15
     }
   },
-  "claims": {
-    "codex-extraction-20261112-9d00": {
-      "token": "codex-extraction-20261112-9d00",
-      "session": "Codex-20261112-extraction-20261112-84443635",
-      "feature": "extraction-dedup-evidence",
-      "scope": [
-        "backend/app/services/extraction.py",
-        "backend/app/services/normalisation.py",
-        "backend/app/services/deduplication.py",
-        "backend/app/services/claim_pipeline.py",
-        "backend/app/services/evidence.py",
-        "backend/tests/unit/test_normalisation_dedup.py",
-        "backend/tests/integration/test_claim_evidence.py"
-      ],
-      "claimed_utc": "2026-11-12T18:41:00Z"
-    }
-  },
+  "claims": {},
   "objectives": {},
   "tasks": {},
   "results": {},
@@ -196,6 +180,13 @@
       "operation": "merge-pr",
       "generation": 16,
       "utc": "2026-11-12T18:40:00Z"
+    },
+    {
+      "id": "17-orchestrator-handover-extraction",
+      "actor": "planner-antigravity-20261112",
+      "operation": "release-claim",
+      "generation": 17,
+      "utc": "2026-11-12T18:56:00Z"
     }
   ]
 }

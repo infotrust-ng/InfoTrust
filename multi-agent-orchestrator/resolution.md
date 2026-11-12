@@ -62,3 +62,13 @@ Append-only completed-work evidence.
 - Merge Commit: `6897897e8ca4f8f699f5ad68610d58633f435ff2`
 - CI Verification: GitHub Actions workflows `Repository & Ledger Checks` and `Backend Tests & Live Services (Docker)` both passed (`conclusion=success`).
 - Integration Outcome: Merged into `main`, fast-forward synced to local workspace, worktree and remote branch deleted.
+
+
+## extraction-dedup-evidence — ORCHESTRATOR handover & claim release
+- Recorded UTC: 2026-11-12T18:56:00Z
+- Authority: `planner-antigravity-20261112` / `ORCHESTRATOR`
+- Released Session: `Codex-20261112-extraction-20261112-84443635`
+- Released Token: `codex-extraction-20261112-9d00`
+- Feature: Task 4 (`extraction-dedup-evidence`)
+- Handover Reason: Prior session idle without edits; incoming worker requested formal ORCHESTRATOR handover.
+- Action: Stale claim released; session marked COMPLETE; worktree `.agent-worktrees/extraction-dedup-evidence` fast-forward synced to `main`; scope unlocked and returned to `Unclaimed` for immediate acquisition.
