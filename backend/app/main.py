@@ -1,0 +1,78 @@
+import re
+import time
+import uuid
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, Response
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.exceptions import HTTPException
+
+from app.api.router import build_v1_router
+from app.core.logging import configure_logging, request_id_context
+
+
+REQUESTS = Counter("api_requests_total", "API requests", ["method", "path", "status"])
+LATENCY = Histogram("api_request_duration_seconds", "API request duration", ["method", "path"])
+
+
+class RequestContextMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        candidate = request.headers.get("X-Request-ID", "")
+        request_id = candidate if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", candidate) else str(uuid.uuid4())
+        request.state.request_id = request_id
+        token = request_id_context.set(request_id)
+        start = time.monotonic()
+        try:
+            response = await call_next(request)
+        finally:
+            request_id_context.reset(token)
+        route = request.scope.get("route")
+        path = route.path if route else "unmatched"
+        response.headers["X-Request-ID"] = request_id
+        LATENCY.labels(request.method, path).observe(time.monotonic() - start)
+        REQUESTS.labels(request.method, path, str(response.status_code)).inc()
+        return response
+
+
+def create_app() -> FastAPI:
+    configure_logging()
+    app = FastAPI(title="Electoral Information API", version="0.1.0")
+    app.add_middleware(RequestContextMiddleware)
+    app.include_router(build_v1_router())
+
+    @app.get("/metrics", include_in_schema=False)
+    def metrics():
+        return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+    @app.exception_handler(HTTPException)
+    async def http_error(request: Request, exc: HTTPException):
+        code = "HTTP_ERROR" if exc.status_code < 500 else "SERVICE_UNAVAILABLE"
+        return JSONResponse(
+            {"error": {"code": code, "message": str(exc.detail), "details": None},
+             "request_id": request.state.request_id},
+            status_code=exc.status_code, headers=exc.headers,
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, exc: RequestValidationError):
+        return JSONResponse(
+            {"error": {"code": "VALIDATION_ERROR", "message": "Invalid request", "details": [{"loc": e["loc"], "msg": e["msg"], "type": e["type"]} for e in exc.errors()]},
+             "request_id": request.state.request_id}, status_code=422,
+        )
+
+    @app.exception_handler(Exception)
+    async def unexpected_error(request: Request, exc: Exception):
+        import logging
+
+        logging.getLogger(__name__).exception("Unhandled request error")
+        return JSONResponse(
+            {"error": {"code": "INTERNAL_ERROR", "message": "Internal server error", "details": None},
+             "request_id": request.state.request_id}, status_code=500,
+        )
+
+    return app
+
+
+app = create_app()
