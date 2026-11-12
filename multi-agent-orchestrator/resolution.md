@@ -101,3 +101,31 @@ Append-only completed-work evidence.
 - CI Verification: GitHub Actions workflows `Repository & Ledger Checks` and `Backend Tests & Live Services (Docker)` both passed (`conclusion=success`). The live PostgreSQL full-text search integration test passed under the CI service container.
 - Integration Outcome: Merged into `main`, fast-forward synced to local workspace, worktree and remote branch deleted.
 - Unblocked Tasks: Task 6 (`review-publication-outbox`).
+
+## review-publication-outbox — worker handoff evidence
+- Recorded UTC: 2026-11-12T19:51:18Z
+- Owner/session: `Codex-20261112-publication-20261112-7ba50183`; primary claim `codex-publication-20261112-a8c2` plus seven expanded path claims.
+- Branch/worktree: `agent/review-publication-outbox` at `.agent-worktrees/review-publication-outbox`.
+- Commit: `2c07fe4d43e83e16cd615f32d5095eca59d678b7` (`feat: add review publication and incremental feed`); PR: not opened.
+- Files changed: eight claimed files for reviewer queue/detail/decisions, correction proposal, immutable version publication, canonical SHA-256, audit/outbox transaction, public report/version endpoints, cursor feed, and tests.
+- Validation: `cd backend && .venv/bin/pytest tests/unit/test_canonical_hash.py tests/api/test_review_publication.py -q`: 6 passed. Full backend `.venv/bin/pytest -q`: 61 passed, 1 skipped. Staged diff check passed. The skipped test requires live PostgreSQL in CI.
+- Remaining gates: Planner publishes branch, verifies CI including live PostgreSQL, reviews and merges; deployment and field acceptance remain unverified.
+- Integration owner: Planner/authorized integrator. Local branch retained for publication.
+
+## review-publication-outbox — codex-publication-20261112-a8c2
+- Session: Codex-20261112-publication-20261112-7ba50183
+- State: COMPLETE
+- Validation: /home/recoding/Projects/AI-election-hackathon/.agent-worktrees/review-publication-outbox/backend/.venv/bin/pytest backend/tests/unit/test_canonical_hash.py backend/tests/api/test_review_publication.py -q
+- Evidence: ......                                                                   [100%]; =============================== warnings summary ===============================; backend/.venv/lib/python3.12/site-packages/starlette/testclient.py:51;   /home/recoding/Projects/AI-election-hackathon/.agent-worktrees/review-publication-outbox/backend/.venv/lib/python3.12/site-packages/starlette/testclient.py:51: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.;     _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]; ; -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html; 6 passed, 1 warning in 3.37s
+- Recorded UTC: 2026-11-12T19:51:34Z
+
+
+## review-publication-outbox — PR #9 publication & merge
+- Recorded UTC: 2026-11-12T19:55:00Z
+- Integrator: `planner-antigravity-20261112`
+- Pull Request: [#9 (feat(review-publication-outbox): add review queue, immutable publication, and feed sync)](https://github.com/maxchichar/AI-election-hackathon/pull/9)
+- Head Commit: `2c07fe4d43e83e16cd615f32d5095eca59d678b7`
+- Merge Commit: `b46992ab1a731b7465d920b8a4ffdeb3b4eeb9e3`
+- CI Verification: GitHub Actions workflows `Repository & Ledger Checks` and `Backend Tests & Live Services (Docker)` both passed (`conclusion=success`).
+- Integration Outcome: Merged into `main`, fast-forward synced to local workspace, worktree and remote branch deleted.
+- Unblocked Tasks: Task 7 (`notifications-blockchain-hardening`).
