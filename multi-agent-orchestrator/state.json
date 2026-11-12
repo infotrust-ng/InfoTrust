@@ -3,7 +3,7 @@
     "repository_id": "local-git:/home/recoding/Projects/AI-election-hackathon#/home/recoding/Projects/AI-election-hackathon/.git",
     "protocol": "orchestrator/v1",
     "schema": 4,
-    "generation": 5,
+    "generation": 13,
     "enrollment": "NATIVE",
     "provenance": "Human operator initialized project coordination",
     "enrolled_utc": "2026-11-12T16:57:10Z"
@@ -15,11 +15,59 @@
       "state": "COMPLETE",
       "generation": 3
     },
+    "Codex-20261112-assessment-20261112-20261112-c77a8195": {
+      "id": "Codex-20261112-assessment-20261112-20261112-c77a8195",
+      "role": "backend",
+      "state": "ACTIVE",
+      "generation": 13
+    },
+    "Codex-20261112-crawler-20261112-20261112-0b12b5e2": {
+      "id": "Codex-20261112-crawler-20261112-20261112-0b12b5e2",
+      "role": "backend",
+      "state": "ACTIVE",
+      "generation": 8
+    },
+    "Codex-20261112-crawler-20261112-20261112-82b08dcb": {
+      "id": "Codex-20261112-crawler-20261112-20261112-82b08dcb",
+      "role": "backend",
+      "state": "ACTIVE",
+      "generation": 7
+    },
+    "Codex-20261112-extraction-20261112-20261112-84443635": {
+      "id": "Codex-20261112-extraction-20261112-20261112-84443635",
+      "role": "backend",
+      "state": "ACTIVE",
+      "generation": 12
+    },
+    "Codex-20261112-extraction-20261112-c06af301": {
+      "id": "Codex-20261112-extraction-20261112-c06af301",
+      "role": "backend",
+      "state": "ACTIVE",
+      "generation": 11
+    },
     "Codex-20261112-foundation-20261112-0de0a4a7": {
       "id": "Codex-20261112-foundation-20261112-0de0a4a7",
       "role": "backend",
       "state": "COMPLETE",
       "generation": 4
+    },
+    "Codex-20261112-sources-20261112-b95c1e0b": {
+      "id": "Codex-20261112-sources-20261112-b95c1e0b",
+      "role": "backend",
+      "state": "ACTIVE",
+      "generation": 6
+    },
+    "Codex-20261112-submissions-20261112-20261112-4799d8df": {
+      "id": "Codex-20261112-submissions-20261112-20261112-4799d8df",
+      "role": "backend",
+      "state": "ACTIVE",
+      "generation": 9
+    },
+    "Codex-20261112-submissions-20261112-408ca0c4": {
+      "id": "Codex-20261112-submissions-20261112-408ca0c4",
+      "role": "backend",
+      "state": "ACTIVE",
+      "generation": 10
     }
   },
   "claims": {},
@@ -55,6 +103,62 @@
       "operation": "merge-pr",
       "generation": 5,
       "utc": "2026-11-12T17:50:00Z"
+    },
+    {
+      "id": "6-register-session",
+      "actor": "Codex-20261112-sources-20261112-b95c1e0b",
+      "operation": "register-session",
+      "generation": 6,
+      "utc": "2026-11-12T17:58:26Z"
+    },
+    {
+      "id": "7-register-session",
+      "actor": "Codex-20261112-crawler-20261112-20261112-82b08dcb",
+      "operation": "register-session",
+      "generation": 7,
+      "utc": "2026-11-12T17:59:34Z"
+    },
+    {
+      "id": "8-register-session",
+      "actor": "Codex-20261112-crawler-20261112-20261112-0b12b5e2",
+      "operation": "register-session",
+      "generation": 8,
+      "utc": "2026-11-12T18:00:00Z"
+    },
+    {
+      "id": "9-register-session",
+      "actor": "Codex-20261112-submissions-20261112-20261112-4799d8df",
+      "operation": "register-session",
+      "generation": 9,
+      "utc": "2026-11-12T18:02:10Z"
+    },
+    {
+      "id": "10-register-session",
+      "actor": "Codex-20261112-submissions-20261112-408ca0c4",
+      "operation": "register-session",
+      "generation": 10,
+      "utc": "2026-11-12T18:19:16Z"
+    },
+    {
+      "id": "11-register-session",
+      "actor": "Codex-20261112-extraction-20261112-c06af301",
+      "operation": "register-session",
+      "generation": 11,
+      "utc": "2026-11-12T18:19:34Z"
+    },
+    {
+      "id": "12-register-session",
+      "actor": "Codex-20261112-extraction-20261112-20261112-84443635",
+      "operation": "register-session",
+      "generation": 12,
+      "utc": "2026-11-12T18:19:37Z"
+    },
+    {
+      "id": "13-register-session",
+      "actor": "Codex-20261112-assessment-20261112-20261112-c77a8195",
+      "operation": "register-session",
+      "generation": 13,
+      "utc": "2026-11-12T18:20:06Z"
     }
   ]
 }

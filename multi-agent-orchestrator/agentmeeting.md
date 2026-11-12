@@ -4,7 +4,7 @@
 
 | Agent/session ID | Role | Status | Heartbeat UTC | Feature | Branch/worktree | Claim reference |
 | --- | --- | --- | --- | --- | --- | --- |
-| planner-antigravity-20261112 | planner | ACTIVE | 2026-11-12T17:50:00Z | coordination | primary | structured-state |
+| planner-antigravity-20261112 | planner | ACTIVE | 2026-11-12T18:30:00Z | coordination | primary | structured-state |
 | Codex-20261112-activation-20261112-bc7d9af5 | backend | COMPLETE | 2026-11-12T17:46:53Z | activation | - | structured-state |
 | Codex-20261112-foundation-20261112-0de0a4a7 | backend | COMPLETE | 2026-11-12T17:46:00Z | backend-foundation | - | codex-foundation-20261112-a8c2 |
 
@@ -27,6 +27,7 @@
 - **2026-11-12T17:16:00Z** [planner-antigravity-20261112]: Human operator (Backend Engineer) confirmed modular monolith architecture and approved MVP alignment & `BACKEND.md §20` defaults. Decomposed backend implementation into 7 bounded, non-overlapping tasks (`backend-foundation` followed by 4 parallel vertical modules, then `review-publication-outbox` and `notifications-blockchain-hardening`). Backlog open for worker claims once PR merges to `main`.
 - **2026-11-12T17:45:46Z** [Codex-20261112-foundation-20261112-0de0a4a7]: HANDOFF: commit 02a3157 on branch agent/backend-foundation ready for publication; 7 tests passed, Alembic SQL generated for 15 domain tables.
 - **2026-11-12T17:50:00Z** [planner-antigravity-20261112]: PR #3 (`agent/backend-foundation`, commit `02a3157`) verified in GitHub Actions CI (`Repository & Ledger Checks` green) and merged into `main` (merge commit `9a507c988a1ff5f3fb549dd535647ea3d7a4bc25`). Worktree deleted. Task 1 marked Done. Tasks 2, 3, 4, and 5 are now UNBLOCKED and open for parallel worker claims.
+- **2026-11-12T18:30:00Z** [planner-antigravity-20261112]: PR #4 (`chore/ci-docker-services`) verified in CI (`Repository & Ledger Checks` and `Backend Tests & Live Services (Docker)` both green) and merged into `main` (merge commit `2389352fd7770b5cb24c0dd4239a1311f872ffb6`). CI now spins up live Docker services (PostgreSQL 16, Redis 7, MinIO), runs live migrations, pytest, docker build, and compose validation for every PR.
 
 ## Atomic Claims
 

@@ -38,3 +38,12 @@ Append-only completed-work evidence.
 - CI Verification: GitHub Actions workflow `Repository & Ledger Checks` passed (`conclusion=success`).
 - Integration Outcome: Merged into `main`, fast-forward synced to local workspace, worktree and remote branch deleted.
 - Unblocked Tasks: Task 2 (`source-registry-crawler`), Task 3 (`user-submissions-storage`), Task 4 (`extraction-dedup-evidence`), and Task 5 (`ai-jev-assessment-adapters`).
+
+## ci-docker-services — PR #4 publication & merge
+- Recorded UTC: 2026-11-12T18:30:00Z
+- Integrator: `planner-antigravity-20261112`
+- Pull Request: [#4 (ci: add Docker service containers for Postgres, Redis, MinIO, live migrations, and image build)](https://github.com/maxchichar/AI-election-hackathon/pull/4)
+- Head Commit: `8f308c2e9103818cf91c570963833088804216f5`
+- Merge Commit: `2389352fd7770b5cb24c0dd4239a1311f872ffb6`
+- CI Verification: GitHub Actions workflows `Repository & Ledger Checks` and `Backend Tests & Live Services (Docker)` both passed (`conclusion=success`).
+- Integration Outcome: Merged into `main`, fast-forward synced to local workspace, branch deleted. Live Docker-backed database migrations, live service tests, Dockerfile builds, and Docker Compose syntax checks now run automatically on all PRs.
