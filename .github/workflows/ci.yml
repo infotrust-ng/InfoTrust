@@ -148,4 +148,6 @@ jobs:
       - name: Test Docker Compose configuration syntax
         working-directory: backend
         run: |
+          cp .env.example .env
           docker compose config
+          rm .env
