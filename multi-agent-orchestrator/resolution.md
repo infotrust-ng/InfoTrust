@@ -72,3 +72,32 @@ Append-only completed-work evidence.
 - Feature: Task 4 (`extraction-dedup-evidence`)
 - Handover Reason: Prior session idle without edits; incoming worker requested formal ORCHESTRATOR handover.
 - Action: Stale claim released; session marked COMPLETE; worktree `.agent-worktrees/extraction-dedup-evidence` fast-forward synced to `main`; scope unlocked and returned to `Unclaimed` for immediate acquisition.
+
+## extraction-dedup-evidence — codex-extraction-20261112-new-a8c2
+- Session: Codex-20261112-extraction-20261112-4d16a3f8
+- State: COMPLETE
+- Validation: /home/recoding/Projects/AI-election-hackathon/.agent-worktrees/extraction-dedup-evidence/backend/.venv/bin/pytest backend/tests/unit/test_normalisation_dedup.py backend/tests/integration/test_claim_evidence.py -q
+- Evidence: .....s                                                                   [100%]; 5 passed, 1 skipped in 1.69s
+- Recorded UTC: 2026-11-12T19:20:24Z
+
+## extraction-dedup-evidence — worker handoff evidence
+- Recorded UTC: 2026-11-12T19:20:50Z
+- Owner/session: `Codex-20261112-extraction-20261112-4d16a3f8`; primary claim `codex-extraction-20261112-new-a8c2` and all expanded path claims released by controller.
+- Branch/worktree: `agent/extraction-dedup-evidence` at `.agent-worktrees/extraction-dedup-evidence`.
+- Commit: `41b82f4b76f03d24d22802cd7d2f2db249893c51` (`feat: extract candidate claims and retrieve approved evidence`); PR: not opened.
+- Files changed: 10 claimed files covering versioned normalisation, deterministic candidate extraction, exact claim clusters, submission/document provenance, approved-source PostgreSQL full-text evidence retrieval, prompt-injection isolation data helper, retry-safe worker integration, and tests.
+- Validation: full backend `pytest -q`: 55 passed, 1 skipped; controller backlog validation: 5 passed, 1 skipped; Python compile check and staged diff check passed. The skipped test is the live PostgreSQL claim/evidence flow and must run in CI's live-services job.
+- Remaining gates: CI live PostgreSQL test, PR review, merge, deployment and field acceptance are pending. No local Docker/PostgreSQL runtime was available.
+- Integration owner: Planner/authorized integrator publishes branch, verifies CI for exact head `41b82f4`, merges to `main`, and updates task 4. Task 6 remains blocked until merge.
+- Disposition: local implementation complete; branch retained for publication.
+
+
+## extraction-dedup-evidence — PR #8 publication & merge
+- Recorded UTC: 2026-11-12T19:24:00Z
+- Integrator: `planner-antigravity-20261112`
+- Pull Request: [#8 (feat(extraction-dedup-evidence): extract candidate claims and retrieve approved evidence)](https://github.com/maxchichar/AI-election-hackathon/pull/8)
+- Head Commit: `41b82f4b76f03d24d22802cd7d2f2db249893c51`
+- Merge Commit: `f65755928b18b6718d8f1ff79b322b3cfa9c20f0`
+- CI Verification: GitHub Actions workflows `Repository & Ledger Checks` and `Backend Tests & Live Services (Docker)` both passed (`conclusion=success`). The live PostgreSQL full-text search integration test passed under the CI service container.
+- Integration Outcome: Merged into `main`, fast-forward synced to local workspace, worktree and remote branch deleted.
+- Unblocked Tasks: Task 6 (`review-publication-outbox`).

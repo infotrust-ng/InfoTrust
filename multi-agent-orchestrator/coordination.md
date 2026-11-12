@@ -32,7 +32,7 @@ Architecture: Python + FastAPI Modular Monolith (`backend/app/`) with separate r
 - **2026-11-12**: Planner merged PR #5 (`feat: add approved source registry and safe crawler`, commit `b14b184`). Task 2 is complete.
 - **2026-11-12**: Planner merged PR #6 (`feat: add secure user submission pipeline`, commit `7aba500`). Task 3 is complete.
 - **2026-11-12**: Planner merged PR #7 (`feat: add typed AI assessment adapters`, commit `334ee95`). Task 5 is complete.
-- **2026-11-12**: Planner executed ORCHESTRATOR handover for Task 4 (`extraction-dedup-evidence`), releasing stale worker session `Codex-20261112-extraction-20261112-84443635` and clearing claim token `codex-extraction-20261112-9d00`. Task 4 is now UNCLAIMED, UNLOCKED, and ready for immediate claim by active workers.
+- **2026-11-12**: Planner reviewed and merged PR #8 (`feat: extract candidate claims and retrieve approved evidence`, commit `41b82f4`). Task 4 is complete. All 4 vertical services (Tasks 2, 3, 4, 5) are now integrated on `main`. Task 6 (`review-publication-outbox`) is UNBLOCKED.
 
 ## Decisions Log
 - **Contract Freeze — API Envelope**: `/api/v1` JSON envelope `{data, request_id}`, async `202 Accepted` `{data: {id, status, status_url}, request_id}`, error `{error: {code, message, details}, request_id}`.
@@ -40,8 +40,8 @@ Architecture: Python + FastAPI Modular Monolith (`backend/app/`) with separate r
 - **Contract Freeze — Offline Sync**: Cursor-based `GET /api/v1/feed?updated_since=...&cursor=...` + user-scoped `Idempotency-Key` on `POST /api/v1/submissions` for 30-min PWA offline support.
 
 ## Blockers and Proposed Decisions
-- Task 4 (`extraction-dedup-evidence`) is UNCLAIMED and ready for claim.
-- Task 6 (`review-publication-outbox`) is waiting for Task 4 (`extraction-dedup-evidence`) to finish and merge.
+- Task 6 (`review-publication-outbox`) is UNBLOCKED and open for worker claims.
+- Task 7 (`notifications-blockchain-hardening`) remains gated on Task 6.
 
 ## Automated Actions
 - PR #1 merged into `main`.
@@ -50,4 +50,4 @@ Architecture: Python + FastAPI Modular Monolith (`backend/app/`) with separate r
 - PR #5 merged into `main` (`68420169ebb58dbf8cd554681ba0be88b5bcbb69`). Worktree `.agent-worktrees/source-registry-crawler` cleaned up.
 - PR #6 merged into `main` (`d2c78901ba4f267142f7d3cb89dade0a26096c68`). Worktree `.agent-worktrees/user-submissions-storage` cleaned up.
 - PR #7 merged into `main` (`6897897e8ca4f8f699f5ad68610d58633f435ff2`). Worktree `.agent-worktrees/ai-jev-assessment-adapters` cleaned up.
-- Stale claim `codex-extraction-20261112-9d00` released by ORCHESTRATOR.
+- PR #8 merged into `main` (`f65755928b18b6718d8f1ff79b322b3cfa9c20f0`). Worktree `.agent-worktrees/extraction-dedup-evidence` cleaned up.
