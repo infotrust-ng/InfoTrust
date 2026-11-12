@@ -80,11 +80,6 @@ jobs:
           MINIO_ROOT_PASSWORD: minio_test_password
         ports:
           - 9000:9000
-        options: >-
-          --health-cmd "curl -f http://localhost:9000/minio/health/live || exit 1"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
         command: server /data
     steps:
       - uses: actions/checkout@v4
@@ -95,6 +90,17 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: backend/pyproject.toml
+
+      - name: Wait for MinIO readiness from host
+        run: |
+          for i in $(seq 1 30); do
+            if curl -s -f http://localhost:9000/minio/health/live; then
+              echo "MinIO is ready!"
+              break
+            fi
+            echo "Waiting for MinIO ($i/30)..."
+            sleep 1
+          done
 
       - name: Install backend dependencies
         working-directory: backend
