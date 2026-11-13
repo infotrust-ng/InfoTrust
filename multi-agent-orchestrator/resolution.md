@@ -129,3 +129,36 @@ Append-only completed-work evidence.
 - CI Verification: GitHub Actions workflows `Repository & Ledger Checks` and `Backend Tests & Live Services (Docker)` both passed (`conclusion=success`).
 - Integration Outcome: Merged into `main`, fast-forward synced to local workspace, worktree and remote branch deleted.
 - Unblocked Tasks: Task 7 (`notifications-blockchain-hardening`).
+
+
+## notifications-blockchain-hardening — worker handoff evidence
+- Recorded UTC: 2026-11-12T20:24:55Z
+- Owner/session: `OpenCode-GPT-5.6-Sol-notifications-20261112-88853497`; primary claim `sol-notifications-20261112-8f31` plus eight expanded path claims.
+- Branch/worktree: `agent/notifications-blockchain-hardening` at `.agent-worktrees/notifications-blockchain-hardening`.
+- Commit: `377c4a1015719fd3ee3172bc96c5e887e670bcf8` (`feat: add notifications integrity and retention hardening`); PR: not opened.
+- Files changed: ten claimed files implementing owner-scoped notification preferences/history, deduplicated and rate-limited in-app outbox delivery, a PII-allowlisted blockchain anchoring contract and `integrity.anchor_confirmed` event, private-content retention cleanup, bounded retry workers, and red-team tests.
+- Validation: `cd backend && .venv/bin/pytest tests/integration/test_outbox_notifications.py tests/security/test_security_controls.py -q`: 9 passed; full backend `.venv/bin/pytest -q`: 70 passed, 1 skipped; Python compile check, staged scope/diff checks, and offline `alembic upgrade head --sql` passed.
+- Limitations: the skipped test is the existing live-PostgreSQL evidence flow and must run in CI. The blockchain workstream has not supplied a live chain contract, so the replaceable adapter uses an explicit deterministic mock testnet receipt and never changes immutable report payloads.
+- Remaining gates: Planner/authorized integrator publishes the branch, verifies CI with live services for exact head `377c4a1015719fd3ee3172bc96c5e887e670bcf8`, reviews and merges; deployment and field acceptance remain unverified.
+- Integration owner: Planner/authorized integrator. Local branch retained for publication.
+
+## notifications-blockchain-hardening — sol-notifications-20261112-8f31
+- Session: OpenCode-GPT-5.6-Sol-notifications-20261112-88853497
+- State: COMPLETE
+- Validation: /home/recoding/Projects/AI-election-hackathon/.agent-worktrees/notifications-blockchain-hardening/backend/.venv/bin/pytest backend/tests/integration/test_outbox_notifications.py backend/tests/security/test_security_controls.py -q
+- Evidence: .........                                                                [100%]; =============================== warnings summary ===============================; backend/.venv/lib/python3.12/site-packages/starlette/testclient.py:51;   /home/recoding/Projects/AI-election-hackathon/.agent-worktrees/notifications-blockchain-hardening/backend/.venv/lib/python3.12/site-packages/starlette/testclient.py:51: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.;     _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]; ; -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html; 9 passed, 1 warning in 2.49s
+- Recorded UTC: 2026-11-12T20:25:30Z
+
+## notifications-blockchain-hardening — coordination addendum
+- Recorded UTC: 2026-11-12T20:26:40Z
+- Operational completion released all claims and recorded `COMPLETE`; structured `state.json` still shows `OpenCode-GPT-5.6-Sol-notifications-20261112-88853497` as `ACTIVE`. Planner/ORCHESTRATOR owns reconciliation; no worker product scope remains held.
+
+## notifications-blockchain-hardening — PR #10 publication & merge
+- Recorded UTC: 2026-11-13T07:38:00Z
+- Integrator: `planner-antigravity-20261112`
+- Pull Request: [#10 (feat(notifications-blockchain-hardening): notification outbox delivery, blockchain anchoring adapter, and retention hardening)](https://github.com/maxchichar/AI-election-hackathon/pull/10)
+- Head Commit: `377c4a1015719fd3ee3172bc96c5e887e670bcf8`
+- Merge Commit: `3288576572a0956c208d409cca8bc702c601bd00`
+- CI Verification: GitHub Actions workflows `Repository & Ledger Checks` and `Backend Tests & Live Services (Docker)` both passed (`conclusion=success`).
+- Integration Outcome: Merged into `main`, fast-forward synced to local workspace, worktree and remote branch deleted.
+- Backlog Status: All 7/7 Backend MVP tasks are now COMPLETE and merged into `main`.
