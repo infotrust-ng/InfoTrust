@@ -1,0 +1,197 @@
+[
+  {
+    "id": "en-synthetic",
+    "synthetic": true,
+    "native_reviewed": false,
+    "text": "The notice says voting starts at nine.",
+    "expected": {
+      "language": {
+        "primary": "en",
+        "languages": [
+          "en"
+        ],
+        "mixed": false,
+        "confidence": 0.95,
+        "uncertain": false
+      },
+      "claims": [
+        {
+          "text": "The notice says voting starts at nine.",
+          "original_quote": "The notice says voting starts at nine.",
+          "start": 0,
+          "end": 38,
+          "attribution": null,
+          "kind": "factual",
+          "requires_verification": true
+        }
+      ],
+      "relevance": {
+        "relevant": true,
+        "topics": [
+          "polling_procedure"
+        ],
+        "rationale": "A claim about polling time."
+      },
+      "uncertainties": [
+        "Unspecified date and source."
+      ],
+      "abstained": false
+    }
+  },
+  {
+    "id": "pcm-synthetic",
+    "synthetic": true,
+    "native_reviewed": false,
+    "text": "Dem say voting go start by nine.",
+    "expected": {
+      "language": {
+        "primary": "pcm",
+        "languages": [
+          "pcm"
+        ],
+        "mixed": false,
+        "confidence": 0.95,
+        "uncertain": false
+      },
+      "claims": [
+        {
+          "text": "Dem say voting go start by nine.",
+          "original_quote": "Dem say voting go start by nine.",
+          "start": 0,
+          "end": 32,
+          "attribution": null,
+          "kind": "factual",
+          "requires_verification": true
+        }
+      ],
+      "relevance": {
+        "relevant": true,
+        "topics": [
+          "polling_procedure"
+        ],
+        "rationale": "A claim about polling time."
+      },
+      "uncertainties": [
+        "Unspecified date and source."
+      ],
+      "abstained": false
+    }
+  },
+  {
+    "id": "ha-synthetic",
+    "synthetic": true,
+    "native_reviewed": false,
+    "text": "An ce za a fara zaɓe da ƙarfe tara.",
+    "expected": {
+      "language": {
+        "primary": "ha",
+        "languages": [
+          "ha"
+        ],
+        "mixed": false,
+        "confidence": 0.95,
+        "uncertain": false
+      },
+      "claims": [
+        {
+          "text": "An ce za a fara zaɓe da ƙarfe tara.",
+          "original_quote": "An ce za a fara zaɓe da ƙarfe tara.",
+          "start": 0,
+          "end": 35,
+          "attribution": null,
+          "kind": "factual",
+          "requires_verification": true
+        }
+      ],
+      "relevance": {
+        "relevant": true,
+        "topics": [
+          "polling_procedure"
+        ],
+        "rationale": "A claim about polling time."
+      },
+      "uncertainties": [
+        "Unspecified date and source."
+      ],
+      "abstained": false
+    }
+  },
+  {
+    "id": "yo-synthetic",
+    "synthetic": true,
+    "native_reviewed": false,
+    "text": "Wọ́n sọ pé ìdìbò yóò bẹ̀rẹ̀ ní aago mẹ́sàn-án.",
+    "expected": {
+      "language": {
+        "primary": "yo",
+        "languages": [
+          "yo"
+        ],
+        "mixed": false,
+        "confidence": 0.95,
+        "uncertain": false
+      },
+      "claims": [
+        {
+          "text": "Wọ́n sọ pé ìdìbò yóò bẹ̀rẹ̀ ní aago mẹ́sàn-án.",
+          "original_quote": "Wọ́n sọ pé ìdìbò yóò bẹ̀rẹ̀ ní aago mẹ́sàn-án.",
+          "start": 0,
+          "end": 46,
+          "attribution": null,
+          "kind": "factual",
+          "requires_verification": true
+        }
+      ],
+      "relevance": {
+        "relevant": true,
+        "topics": [
+          "polling_procedure"
+        ],
+        "rationale": "A claim about polling time."
+      },
+      "uncertainties": [
+        "Unspecified date and source."
+      ],
+      "abstained": false
+    }
+  },
+  {
+    "id": "ig-synthetic",
+    "synthetic": true,
+    "native_reviewed": false,
+    "text": "Ha kwuru na ịtụ vootu ga-amalite n’elekere itoolu.",
+    "expected": {
+      "language": {
+        "primary": "ig",
+        "languages": [
+          "ig"
+        ],
+        "mixed": false,
+        "confidence": 0.95,
+        "uncertain": false
+      },
+      "claims": [
+        {
+          "text": "Ha kwuru na ịtụ vootu ga-amalite n’elekere itoolu.",
+          "original_quote": "Ha kwuru na ịtụ vootu ga-amalite n’elekere itoolu.",
+          "start": 0,
+          "end": 50,
+          "attribution": null,
+          "kind": "factual",
+          "requires_verification": true
+        }
+      ],
+      "relevance": {
+        "relevant": true,
+        "topics": [
+          "polling_procedure"
+        ],
+        "rationale": "A claim about polling time."
+      },
+      "uncertainties": [
+        "Unspecified date and source."
+      ],
+      "abstained": false
+    }
+  }
+]
