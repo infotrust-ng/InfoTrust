@@ -4,7 +4,8 @@ import re
 import time
 import uuid
 from datetime import datetime, timezone
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
+from urllib.robotparser import RobotFileParser
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -12,27 +13,91 @@ from sqlalchemy.orm import Session
 from app.core.security import Principal
 from app.db.models import Document, Source, SourceFetch, User
 from app.schemas.sources import SourceCreate, SourcePatch
-from app.services.fetcher import FetchError, FetchResult, canonicalize_url, fetch_url
+from app.services.fetcher import USER_AGENT, FetchError, FetchResult, canonicalize_url, fetch_url
 
 
 NORMALISATION_VERSION = "source-v1"
 MAX_DISCOVERED_PAGES = 10
 STARTER_SOURCES = (
     {
-        "name": "INEC press releases", "base_url": "https://www.inecnigeria.org/press",
+        "name": "INEC", "base_url": "https://www.inecnigeria.org/",
         "publisher": "Independent National Electoral Commission", "source_type": "official",
         "jurisdiction": "Nigeria", "allowed_domains": ["www.inecnigeria.org"],
-        "allowed_paths": ["/press"], "crawl_method": "http", "rate_limit_per_minute": 6,
+        "crawl_method": "http", "rate_limit_per_minute": 6,
         "crawl_interval_seconds": 3600,
     },
     {
-        "name": "INEC election calendar", "base_url": "https://inecnigeria.org/elections/calendar",
-        "publisher": "Independent National Electoral Commission", "source_type": "official",
-        "jurisdiction": "Nigeria", "allowed_domains": ["inecnigeria.org"],
-        "allowed_paths": ["/elections/"], "crawl_method": "http", "rate_limit_per_minute": 6,
-        "crawl_interval_seconds": 3600,
+        "name": "Federal Ministry of Justice", "base_url": "https://justice.gov.ng/",
+        "publisher": "Federal Ministry of Justice", "source_type": "official",
+        "jurisdiction": "Nigeria", "allowed_domains": ["justice.gov.ng"],
+        "crawl_method": "http", "rate_limit_per_minute": 4, "crawl_interval_seconds": 7200,
+    },
+    {
+        "name": "NigeriaLII", "base_url": "https://nigerialii.org/",
+        "publisher": "Nigeria Legal Information Institute", "source_type": "civil_society",
+        "jurisdiction": "Nigeria", "allowed_domains": ["nigerialii.org"],
+        "crawl_method": "http", "rate_limit_per_minute": 4, "crawl_interval_seconds": 7200,
+    },
+    {
+        "name": "Premium Times", "base_url": "https://www.premiumtimesng.com/",
+        "publisher": "Premium Times", "source_type": "media",
+        "jurisdiction": "Nigeria", "allowed_domains": ["www.premiumtimesng.com"],
+        "crawl_method": "http", "rate_limit_per_minute": 4, "crawl_interval_seconds": 3600,
+    },
+    {
+        "name": "Channels Television", "base_url": "https://www.channelstv.com/",
+        "publisher": "Channels Television", "source_type": "media",
+        "jurisdiction": "Nigeria", "allowed_domains": ["www.channelstv.com"],
+        "crawl_method": "http", "rate_limit_per_minute": 4, "crawl_interval_seconds": 3600,
+    },
+    {
+        "name": "TheCable", "base_url": "https://www.thecable.ng/",
+        "publisher": "TheCable", "source_type": "media",
+        "jurisdiction": "Nigeria", "allowed_domains": ["www.thecable.ng"],
+        "crawl_method": "http", "rate_limit_per_minute": 4, "crawl_interval_seconds": 3600,
+    },
+    {
+        "name": "Africa Check", "base_url": "https://africacheck.org/",
+        "publisher": "Africa Check", "source_type": "civil_society",
+        "jurisdiction": "Africa", "allowed_domains": ["africacheck.org"],
+        "crawl_method": "http", "rate_limit_per_minute": 4, "crawl_interval_seconds": 3600,
     },
 )
+
+
+class RobotsPolicy:
+    """Fetch and cache robots.txt rules through the SSRF-safe source fetcher."""
+
+    def __init__(self, source: Source, fetch=fetch_url, before_fetch=None):
+        self.source = source
+        self.fetch = fetch
+        self.before_fetch = before_fetch
+        self._parsers: dict[str, RobotFileParser] = {}
+
+    def __call__(self, url: str) -> None:
+        target = canonicalize_url(url)
+        parts = urlsplit(target)
+        origin = urlunsplit((parts.scheme, parts.netloc, "", "", ""))
+        parser = self._parsers.get(origin)
+        if parser is None:
+            robots_url = f"{origin}/robots.txt"
+            if self.before_fetch is not None:
+                self.before_fetch(robots_url)
+            result = self.fetch(
+                robots_url,
+                allowed_domains=self.source.allowed_domains,
+                allowed_paths=None,
+            )
+            if result.status not in (200, 404, 410):
+                raise FetchError("ROBOTS_UNAVAILABLE", "Source robots policy could not be verified")
+            parser = RobotFileParser(robots_url)
+            if result.status == 200:
+                parser.parse(result.body.decode("utf-8", errors="replace").splitlines())
+            else:
+                parser.parse([])
+            self._parsers[origin] = parser
+        if not parser.can_fetch(USER_AGENT, target):
+            raise FetchError("ROBOTS_DENIED", "Source robots policy denies this crawler path")
 
 
 def _actor(db: Session, principal: Principal) -> User:
@@ -158,11 +223,27 @@ def fetch_and_record(db: Session, source: Source, url: str, *, fetch=fetch_url, 
         return fetch_row, None, None
 
 
-def crawl_source(db: Session, source_id: uuid.UUID, *, fetch=fetch_url, pace=time.sleep, before_fetch=None) -> dict[str, int | str]:
+def crawl_source(
+    db: Session,
+    source_id: uuid.UUID,
+    *,
+    fetch=fetch_url,
+    pace=time.sleep,
+    before_fetch=None,
+    policy_check=None,
+) -> dict[str, int | str]:
     source = db.get(Source, source_id)
     if source is None or not source.is_enabled or source.approved_at is None:
         raise ValueError("source is not approved and enabled")
-    first, document, result = fetch_and_record(db, source, source.base_url, fetch=fetch, before_fetch=before_fetch)
+
+    policy = policy_check or RobotsPolicy(source, fetch=fetch, before_fetch=before_fetch)
+
+    def validate_access(url: str) -> None:
+        policy(url)
+        if before_fetch is not None:
+            before_fetch(url)
+
+    first, document, result = fetch_and_record(db, source, source.base_url, fetch=fetch, before_fetch=validate_access)
     changed = int(document is not None)
     fetched = 1
     if result and result.status == 200 and source.crawl_method in ("rss", "sitemap", "http"):
@@ -173,7 +254,7 @@ def crawl_source(db: Session, source_id: uuid.UUID, *, fetch=fetch_url, pace=tim
             if link == result.final_url:
                 continue
             pace(max(1, 60 / source.rate_limit_per_minute))
-            _, child_document, _ = fetch_and_record(db, source, link, fetch=fetch, before_fetch=before_fetch)
+            _, child_document, _ = fetch_and_record(db, source, link, fetch=fetch, before_fetch=validate_access)
             fetched += 1
             changed += int(child_document is not None)
     return {"source_id": str(source.id), "fetched": fetched, "changed": changed, "status": first.result_status}
