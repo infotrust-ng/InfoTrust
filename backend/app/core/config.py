@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     enable_dev_auth: bool = False
     max_upload_bytes: int = Field(default=20 * 1024 * 1024, gt=0)
     private_upload_retention_days: int = Field(default=30, gt=0)
+    ai_text_triage_enabled: bool = False
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-1.5-pro"
 
     @model_validator(mode="after")
     def validate_auth(self) -> "Settings":
