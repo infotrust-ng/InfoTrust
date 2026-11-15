@@ -4,36 +4,39 @@ import { ReportPayload } from '../../types/api';
 import { LabelBadge } from '../common/LabelBadge';
 import {
   Search,
-  Shield,
-  ArrowRight,
-  BookOpen,
-  LogIn,
+  Mic,
+  Camera,
   Sparkles,
-  RefreshCw,
+  ArrowRight,
+  Send,
+  Rss,
+  ShieldCheck,
   X,
   FileCheck2,
-  Lock,
-  CheckCircle,
+  BookOpen,
+  LayoutGrid,
 } from 'lucide-react';
 
 interface PublicPortalViewProps {
   onSelectReport: (reportId: string) => void;
   onOpenWorkspace: () => void;
-  onOpenAuth: () => void;
+  onOpenAuth: (intent?: 'submit' | 'general') => void;
+  onSubmitClaim: () => void;
 }
 
 export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   onSelectReport,
   onOpenWorkspace,
   onOpenAuth,
+  onSubmitClaim,
 }) => {
-  const { fetchFeed, currentUser, switchPersona, logout } = useApi();
+  const { fetchFeed, currentUser, logout } = useApi();
   const [searchQuery, setSearchQuery] = useState('');
   const [reports, setReports] = useState<ReportPayload[]>([]);
   const [loading, setLoading] = useState(false);
   const [showDocsModal, setShowDocsModal] = useState(false);
-  const [showAuthModal, setShowAuthModal] = useState(false);
-  const [showRegisterPrompt, setShowRegisterPrompt] = useState(false);
+  const [showRecentFeed, setShowRecentFeed] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
 
   const loadFeed = async () => {
     setLoading(true);
@@ -41,7 +44,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       const res = await fetchFeed();
       setReports(res.items);
     } catch {
-      // Backend uncontactable or empty
+      // Backend uncontactable
     } finally {
       setLoading(false);
     }
@@ -52,16 +55,27 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   }, []);
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value;
-    setSearchQuery(val);
-    if (val.trim().length > 1) {
-      setShowRegisterPrompt(true);
+    setSearchQuery(e.target.value);
+    if (e.target.value.trim().length > 0) {
+      setShowRecentFeed(true);
     }
   };
 
-  const handleQuickTag = (tag: string) => {
-    setSearchQuery(tag);
-    setShowRegisterPrompt(true);
+  const handleActionSubmit = () => {
+    if (currentUser.subject === 'anonymous') {
+      onOpenAuth('submit');
+    } else {
+      onSubmitClaim();
+    }
+  };
+
+  const handleFeelingLucky = () => {
+    if (reports.length > 0) {
+      const randomReport = reports[Math.floor(Math.random() * reports.length)];
+      onSelectReport(randomReport.report_id);
+    } else {
+      setShowRecentFeed(true);
+    }
   };
 
   const filteredReports = reports.filter(r => {
@@ -75,277 +89,333 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   });
 
   return (
-    <div className="w-full space-y-10 sm:space-y-12">
-      {/* Sleek Public Header */}
-      <header className="bg-white/95 backdrop-blur-md border border-neutral-200/80 rounded-2xl px-4 sm:px-6 py-3.5 flex items-center justify-between shadow-xs">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-xl bg-neutral-900 flex items-center justify-center text-white shadow-xs">
-            <Shield className="w-4 h-4 text-emerald-400" />
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="font-bold text-neutral-950 text-sm sm:text-base tracking-tight">
-              Electoral Verify
-            </span>
-            <span className="text-[10px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 hidden sm:inline-block">
-              Nigeria 2026
-            </span>
-          </div>
-        </div>
+    <div className="min-h-[85vh] flex flex-col justify-between">
+      {/* Top Bar - Ultra Minimal Google Style */}
+      <header className="w-full flex items-center justify-end gap-3 sm:gap-4 py-4 px-4 sm:px-6 text-xs text-neutral-700">
+        <button
+          onClick={() => setShowDocsModal(true)}
+          className="hover:text-neutral-950 hover:underline cursor-pointer transition-colors"
+        >
+          Docs
+        </button>
 
-        <div className="flex items-center gap-2 sm:gap-3">
+        <button
+          onClick={onOpenWorkspace}
+          className="flex items-center gap-1.5 hover:text-neutral-950 cursor-pointer transition-colors"
+          title="Open Technical Workspace"
+        >
+          <LayoutGrid className="w-4 h-4 text-neutral-500" />
+          <span className="hidden sm:inline">Workspace</span>
+        </button>
+
+        {currentUser.subject === 'anonymous' ? (
           <button
-            onClick={() => setShowDocsModal(true)}
-            className="flex items-center gap-1.5 text-xs text-neutral-600 hover:text-neutral-950 px-3 py-1.5 rounded-lg hover:bg-neutral-100 transition-colors cursor-pointer"
+            onClick={() => onOpenAuth('general')}
+            className="px-5 py-2 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white font-medium text-xs transition-colors cursor-pointer shadow-xs"
           >
-            <BookOpen className="w-3.5 h-3.5 text-neutral-400" />
-            <span className="hidden sm:inline">Docs</span>
+            Sign in
           </button>
-
-          <button
-            onClick={() => setShowAuthModal(true)}
-            className="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border border-neutral-200 hover:bg-neutral-50 text-neutral-800 transition-colors cursor-pointer"
-          >
-            <LogIn className="w-3.5 h-3.5 text-neutral-500" />
-            <span>{currentUser.subject !== 'anonymous' ? 'Account' : 'Sign In'}</span>
-          </button>
-
-          <button
-            onClick={onOpenWorkspace}
-            className="flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white transition-colors cursor-pointer shadow-xs"
-          >
-            <span className="hidden sm:inline">Expert</span>
-            <span>Workspace</span>
-            <ArrowRight className="w-3 h-3 text-neutral-400" />
-          </button>
-        </div>
-      </header>
-
-      {/* Hero Section */}
-      <section className="text-center space-y-6 max-w-3xl mx-auto pt-2">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50/80 border border-emerald-200/80 text-emerald-800 text-[11px] font-medium tracking-wide">
-          <Sparkles className="w-3 h-3 text-emerald-600" />
-          <span>Independent Nonpartisan Verification</span>
-        </div>
-
-        <div className="space-y-2">
-          <h1 className="text-3xl sm:text-5xl font-extrabold text-neutral-950 tracking-tight leading-tight">
-            Verify Election Claims.
-          </h1>
-          <p className="text-xs sm:text-sm text-neutral-500 max-w-lg mx-auto leading-relaxed">
-            Cross-check breaking rumors, forged INEC announcements, and viral videos against official electoral gazettes in real time.
-          </p>
-        </div>
-
-        {/* Central Search Bar with Animated Gradient Border */}
-        <div className="relative max-w-2xl mx-auto group">
-          {/* Ambient Glow Aura */}
-          <div className="absolute -inset-1.5 bg-gradient-to-r from-emerald-500/20 via-teal-400/20 to-cyan-500/20 rounded-3xl blur-xl opacity-75 group-hover:opacity-100 transition duration-500 pointer-events-none" />
-
-          {/* Rotating Conic Gradient Animated Border */}
-          <div className="relative rounded-2xl p-[1.5px] overflow-hidden shadow-sm group-hover:shadow-md transition-all">
-            <div
-              className="absolute inset-[-150%] animate-spin-slow bg-[conic-gradient(from_0deg,#059669_0%,#10b981_16%,#38bdf8_32%,#e2e8f0_50%,#059669_66%,#06b6d4_82%,#10b981_100%)] pointer-events-none motion-reduce:animate-none"
-              aria-hidden="true"
-            />
-
-            {/* Inner White Input Surface */}
-            <div className="relative z-10 bg-white rounded-[15px] flex items-center px-4 py-2.5 sm:py-3 shadow-xs">
-              <Search className="w-5 h-5 text-emerald-600 flex-shrink-0 mr-3" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={handleSearchChange}
-                placeholder="Search claims, polling unit incidents, BVAS notices..."
-                className="w-full bg-transparent text-sm sm:text-base text-neutral-900 placeholder-neutral-400 focus:outline-none"
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery('')}
-                  className="p-1 rounded-full text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition-colors cursor-pointer mr-1.5"
-                  aria-label="Clear search"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-              <button
-                onClick={() => setShowRegisterPrompt(true)}
-                className="hidden sm:flex items-center gap-1.5 px-3.5 py-1.5 bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold rounded-xl transition-all flex-shrink-0 cursor-pointer shadow-xs"
-              >
-                <span>Search</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Minimal Trending Tags */}
-        <div className="flex flex-wrap items-center justify-center gap-1.5 text-xs">
-          <span className="text-[11px] text-neutral-400 font-medium">Trending:</span>
-          {[
-            'Edo Postponement',
-            'BVAS Accreditation',
-            'Ondo Polls',
-            'Official Calendar',
-            'Collation',
-          ].map(tag => (
-            <button
-              key={tag}
-              onClick={() => handleQuickTag(tag)}
-              className="px-2.5 py-1 rounded-lg bg-neutral-100 hover:bg-neutral-200/80 text-neutral-700 text-[11px] font-medium transition-colors cursor-pointer"
-            >
-              {tag}
-            </button>
-          ))}
-        </div>
-
-        {/* Minimal Trust Line */}
-        <div className="flex items-center justify-center gap-4 text-[11px] text-neutral-400 font-mono pt-1">
-          <span className="flex items-center gap-1">
-            <CheckCircle className="w-3 h-3 text-emerald-600" /> Nonpartisan
-          </span>
-          <span>&bull;</span>
-          <span className="flex items-center gap-1">
-            <Lock className="w-3 h-3 text-emerald-600" /> SHA-256 Tamper-Proof
-          </span>
-          <span>&bull;</span>
-          <span>Official Gazette Anchors</span>
-        </div>
-      </section>
-
-      {/* Registration Invitation Banner with Animated Gradient Border */}
-      {showRegisterPrompt && currentUser.subject === 'anonymous' && (
-        <section className="relative group max-w-3xl mx-auto animate-in fade-in slide-in-from-top-4 duration-300">
-          <div className="relative rounded-2xl p-[1.5px] overflow-hidden shadow-lg">
-            <div
-              className="absolute inset-[-150%] animate-spin-slow bg-[conic-gradient(from_0deg,#059669_0%,#10b981_16%,#38bdf8_32%,#e2e8f0_50%,#059669_66%,#06b6d4_82%,#10b981_100%)] pointer-events-none motion-reduce:animate-none"
-              aria-hidden="true"
-            />
-            <div className="relative z-10 bg-neutral-950 text-white rounded-[15px] p-5 sm:p-6 space-y-4">
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div className="space-y-1.5 max-w-xl">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px] font-semibold uppercase tracking-wider">
-                      Verified Access
-                    </span>
-                    <span className="text-xs text-neutral-400">Unlock Field Fact-Checking Tools</span>
-                  </div>
-                  <h3 className="text-base font-bold text-white tracking-tight">
-                    Searching for an unverified statement or incident?
-                  </h3>
-                  {/* Exact 1-paragraph summary of benefits */}
-                  <p className="text-xs text-neutral-300 leading-relaxed">
-                    Register for a free verified account to submit claims for instant multi-modal analysis, upload photos, official bulletins, and documents up to 20MB, receive real-time alerts for breaking electoral incidents in your local government area, and access tamper-proof cryptographic audit logs.
-                  </p>
-                </div>
-
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-shrink-0 w-full sm:w-auto">
-                  <button
-                    onClick={() => setShowAuthModal(true)}
-                    className="px-4 py-2.5 rounded-xl bg-white hover:bg-neutral-100 text-neutral-950 font-semibold text-xs transition-colors text-center cursor-pointer shadow-sm"
-                  >
-                    Register / Sign In
-                  </button>
-                  <button
-                    onClick={() => setShowRegisterPrompt(false)}
-                    className="px-3 py-2 text-xs text-neutral-400 hover:text-white transition-colors cursor-pointer text-center"
-                  >
-                    Dismiss
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Recent Verifications Section */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between border-b border-neutral-200 pb-3">
-          <div>
-            <h2 className="text-base font-bold text-neutral-950 tracking-tight">
-              Recent Verified Claims
-            </h2>
-            <p className="text-xs text-neutral-400">
-              {searchQuery ? `Showing results matching "${searchQuery}"` : 'Cryptographically signed and anchored against official sources'}
-            </p>
-          </div>
-
-          <button
-            onClick={loadFeed}
-            disabled={loading}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-neutral-200 rounded-lg text-neutral-700 hover:bg-neutral-50 transition-colors cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            <span>Refresh</span>
-          </button>
-        </div>
-
-        {loading ? (
-          <div className="py-12 text-center text-xs text-neutral-400">Loading verified reports...</div>
-        ) : filteredReports.length === 0 ? (
-          <div className="text-center py-12 bg-white rounded-2xl border border-neutral-200 p-8 space-y-3">
-            <div className="w-10 h-10 rounded-full bg-neutral-100 mx-auto flex items-center justify-center text-neutral-400">
-              <FileCheck2 className="w-5 h-5" />
-            </div>
-            <h3 className="text-sm font-semibold text-neutral-800">No matching claims found</h3>
-            <p className="text-xs text-neutral-500 max-w-sm mx-auto">
-              Submit this claim for verification through the Expert Workspace.
-            </p>
-            <button
-              onClick={onOpenWorkspace}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-neutral-900 text-white rounded-xl text-xs font-semibold hover:bg-neutral-800 transition-colors cursor-pointer"
-            >
-              <span>Submit Claim in Workspace</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filteredReports.map(report => (
-              <div
-                key={report.report_id}
-                className="bg-white/90 backdrop-blur-xs rounded-2xl border border-neutral-200/80 hover:border-neutral-300 hover:shadow-sm p-5 transition-all space-y-3 flex flex-col justify-between group"
-              >
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <LabelBadge label={report.label} size="sm" />
-                    <span className="text-[11px] font-mono text-neutral-400">
-                      v{report.version} &bull; {new Date(report.published_at).toLocaleDateString()}
-                    </span>
-                  </div>
-                  <h3 className="font-semibold text-sm sm:text-base text-neutral-950 leading-snug group-hover:text-emerald-950 transition-colors">
-                    "{report.claim}"
-                  </h3>
-                  <p className="text-xs text-neutral-600 line-clamp-2 leading-relaxed">
-                    {report.summary}
-                  </p>
-                </div>
+          <div className="relative">
+            <button
+              onClick={() => setUserMenuOpen(!userMenuOpen)}
+              className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-800 transition-colors cursor-pointer"
+            >
+              <div className="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-bold flex items-center justify-center">
+                {currentUser.subject.charAt(0).toUpperCase()}
+              </div>
+              <span className="text-xs font-medium truncate max-w-[120px]">
+                {currentUser.subject.split('@')[0]}
+              </span>
+            </button>
 
-                <div className="pt-3 border-t border-neutral-100 flex items-center justify-between">
-                  <span className="text-[10px] font-mono text-neutral-400 bg-neutral-50 px-2 py-0.5 rounded border border-neutral-200/60 truncate max-w-[160px]">
-                    SHA: {report.integrity?.hash?.substring(0, 10)}...
-                  </span>
+            {userMenuOpen && (
+              <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-white shadow-xl border border-neutral-200 py-2 z-50 text-xs animate-in fade-in zoom-in-95 duration-100">
+                <div className="px-4 py-2 border-b border-neutral-100">
+                  <div className="text-[10px] uppercase font-semibold text-neutral-400">Signed In As</div>
+                  <div className="font-semibold text-neutral-900 truncate mt-0.5">{currentUser.subject}</div>
+                  <div className="text-[10px] font-mono text-emerald-700 mt-0.5 uppercase">Role: {currentUser.role}</div>
+                </div>
+                <div className="py-1">
                   <button
-                    onClick={() => onSelectReport(report.report_id)}
-                    className="flex items-center gap-1 text-xs font-semibold text-neutral-900 group-hover:text-emerald-700 transition-colors cursor-pointer"
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      handleActionSubmit();
+                    }}
+                    className="w-full text-left px-4 py-2 hover:bg-neutral-50 font-medium text-neutral-800 flex items-center gap-2 cursor-pointer"
                   >
-                    <span>Verify Audit</span>
-                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                    <Send className="w-3.5 h-3.5 text-neutral-400" />
+                    <span>Submit Claim</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      onOpenWorkspace();
+                    }}
+                    className="w-full text-left px-4 py-2 hover:bg-neutral-50 font-medium text-neutral-800 flex items-center gap-2 cursor-pointer"
+                  >
+                    <LayoutGrid className="w-3.5 h-3.5 text-neutral-400" />
+                    <span>Expert Workspace</span>
+                  </button>
+                </div>
+                <div className="border-t border-neutral-100 pt-1">
+                  <button
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      logout();
+                    }}
+                    className="w-full text-left px-4 py-2 text-red-600 hover:bg-neutral-50 font-medium cursor-pointer"
+                  >
+                    Sign out
                   </button>
                 </div>
               </div>
-            ))}
+            )}
           </div>
         )}
-      </section>
+      </header>
 
-      {/* Methodology & Documentation Modal */}
+      {/* Main Google-like Search Center */}
+      <main className="flex-1 flex flex-col items-center justify-center px-4 max-w-4xl mx-auto w-full pt-8 pb-12 space-y-7">
+        {/* Centered Brand Wordmark */}
+        <div className="text-center select-none space-y-1">
+          <div className="text-4xl sm:text-6xl font-black tracking-tight text-neutral-900 flex items-center justify-center gap-0.5">
+            <span>Electoral</span>
+            <span className="text-emerald-600">Verify</span>
+          </div>
+          <div className="text-[11px] font-mono text-neutral-400 uppercase tracking-widest">
+            Nigeria 2026
+          </div>
+        </div>
+
+        {/* Stadium Pill Search Bar with Continuous Animated Gradient Border */}
+        <div className="w-full max-w-2xl">
+          <div className="continuous-gradient-border rounded-full flex items-center px-4 sm:px-5 py-3 shadow-xs hover:shadow-md transition-shadow">
+            <Search className="w-5 h-5 text-neutral-400 flex-shrink-0 mr-3" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={handleSearchChange}
+              placeholder="Search candidate claims, INEC bulletins, polling units..."
+              className="w-full bg-transparent text-sm sm:text-base text-neutral-900 placeholder-neutral-400 focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery('')}
+                className="p-1 rounded-full text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition-colors cursor-pointer mr-2"
+                aria-label="Clear search query"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+
+            <div className="flex items-center gap-2 text-neutral-400 pl-1 border-l border-neutral-200">
+              <button
+                type="button"
+                onClick={() => setSearchQuery('BVAS Accreditation')}
+                className="p-1 hover:text-neutral-700 cursor-pointer transition-colors"
+                title="Voice search simulation"
+              >
+                <Mic className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={handleActionSubmit}
+                className="p-1 hover:text-neutral-700 cursor-pointer transition-colors"
+                title="Upload image / document evidence"
+              >
+                <Camera className="w-4 h-4" />
+              </button>
+              <div className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 text-[10px] font-semibold border border-emerald-200 select-none">
+                <Sparkles className="w-3 h-3 text-emerald-600" />
+                <span>Verify</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Google-Style Action Buttons */}
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-xs">
+          <button
+            onClick={handleActionSubmit}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-white hover:bg-neutral-100 border border-neutral-200/80 text-neutral-800 font-medium transition-all cursor-pointer shadow-2xs hover:shadow-xs"
+          >
+            <Send className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Submit Content</span>
+          </button>
+
+          <button
+            onClick={() => setShowRecentFeed(!showRecentFeed)}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-white hover:bg-neutral-100 border border-neutral-200/80 text-neutral-800 font-medium transition-all cursor-pointer shadow-2xs hover:shadow-xs"
+          >
+            <Rss className="w-3.5 h-3.5 text-neutral-500" />
+            <span>{showRecentFeed ? 'Hide Recent' : 'Recent Feeds'}</span>
+          </button>
+
+          <button
+            onClick={() => {
+              if (reports.length > 0) onSelectReport(reports[0].report_id);
+            }}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-white hover:bg-neutral-100 border border-neutral-200/80 text-neutral-800 font-medium transition-all cursor-pointer shadow-2xs hover:shadow-xs"
+          >
+            <ShieldCheck className="w-3.5 h-3.5 text-teal-600" />
+            <span>Audit SHA-256</span>
+          </button>
+
+          <button
+            onClick={handleFeelingLucky}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-white hover:bg-neutral-100 border border-neutral-200/80 text-neutral-800 font-medium transition-all cursor-pointer shadow-2xs hover:shadow-xs"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+            <span>I'm Feeling Lucky</span>
+          </button>
+        </div>
+
+        {/* Nigerian Languages Line (Directly from Google Nigeria homepage) */}
+        <div className="text-[11px] text-neutral-500 text-center pt-2 select-none">
+          Electoral Verify offered in:{' '}
+          <button
+            onClick={() => setSearchQuery('Hausa')}
+            className="text-emerald-700 hover:underline mx-1 cursor-pointer"
+          >
+            Hausa
+          </button>
+          <button
+            onClick={() => setSearchQuery('Igbo')}
+            className="text-emerald-700 hover:underline mx-1 cursor-pointer"
+          >
+            Igbo
+          </button>
+          <button
+            onClick={() => setSearchQuery('Yoruba')}
+            className="text-emerald-700 hover:underline mx-1 cursor-pointer"
+          >
+            Èdè Yorùbá
+          </button>
+          <button
+            onClick={() => setSearchQuery('INEC')}
+            className="text-emerald-700 hover:underline mx-1 cursor-pointer"
+          >
+            Nigerian Pidgin
+          </button>
+        </div>
+
+        {/* Google-Style Search Results / Recent Feed Container */}
+        {(showRecentFeed || searchQuery.trim().length > 0) && (
+          <section className="w-full max-w-2xl pt-6 space-y-4 animate-in fade-in duration-200">
+            <div className="flex items-center justify-between border-b border-neutral-200 pb-2 text-xs text-neutral-500">
+              <span>
+                {searchQuery
+                  ? `About ${filteredReports.length} verified results`
+                  : 'Recent Verified Electoral Feeds'}
+              </span>
+              <button
+                onClick={() => setShowRecentFeed(false)}
+                className="hover:text-neutral-900 cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+
+            {loading ? (
+              <div className="text-center py-8 text-xs text-neutral-400">
+                Loading verified claims...
+              </div>
+            ) : filteredReports.length === 0 ? (
+              <div className="text-center py-8 bg-white/90 rounded-2xl border border-neutral-200 p-6 space-y-2">
+                <FileCheck2 className="w-6 h-6 text-neutral-400 mx-auto" />
+                <div className="text-xs font-semibold text-neutral-800">No verified reports matching this query</div>
+                <div className="text-[11px] text-neutral-500">
+                  You can submit this statement for independent analysis.
+                </div>
+                <button
+                  onClick={handleActionSubmit}
+                  className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 bg-neutral-900 text-white rounded-lg text-xs font-medium hover:bg-neutral-800 cursor-pointer"
+                >
+                  <span>Submit Claim</span>
+                  <ArrowRight className="w-3 h-3" />
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {filteredReports.map(report => (
+                  <div
+                    key={report.report_id}
+                    onClick={() => onSelectReport(report.report_id)}
+                    className="bg-white/95 rounded-2xl border border-neutral-200/80 hover:border-emerald-300 p-4 transition-all cursor-pointer shadow-2xs hover:shadow-xs space-y-2 group"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <LabelBadge label={report.label} size="sm" />
+                      <span className="text-[10px] font-mono text-neutral-400">
+                        v{report.version} &bull; {new Date(report.published_at).toLocaleDateString()}
+                      </span>
+                    </div>
+
+                    <h3 className="font-semibold text-sm text-neutral-950 group-hover:text-emerald-700 transition-colors leading-snug">
+                      "{report.claim}"
+                    </h3>
+
+                    <p className="text-xs text-neutral-600 line-clamp-2 leading-relaxed">
+                      {report.summary}
+                    </p>
+
+                    <div className="pt-2 flex items-center justify-between text-[10px] text-neutral-400 font-mono">
+                      <span>SHA: {report.integrity?.hash?.substring(0, 12)}...</span>
+                      <span className="text-neutral-900 group-hover:text-emerald-700 font-medium flex items-center gap-1">
+                        Audit Report <ArrowRight className="w-3 h-3" />
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+      </main>
+
+      {/* Google-Style Footer */}
+      <footer className="w-full border-t border-neutral-200/80 bg-white/70 backdrop-blur-md text-xs text-neutral-500">
+        <div className="max-w-7xl mx-auto px-6 py-2.5 border-b border-neutral-200/50 text-[11px] font-medium text-neutral-600">
+          Nigeria &bull; Electoral Verification Infrastructure
+        </div>
+        <div className="max-w-7xl mx-auto px-6 py-3 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px]">
+          <div className="flex flex-wrap items-center gap-4 sm:gap-6">
+            <button onClick={() => setShowDocsModal(true)} className="hover:text-neutral-900 cursor-pointer">
+              About
+            </button>
+            <button onClick={() => setShowDocsModal(true)} className="hover:text-neutral-900 cursor-pointer">
+              Methodology
+            </button>
+            <button onClick={onOpenWorkspace} className="hover:text-neutral-900 cursor-pointer">
+              Approved Sources
+            </button>
+            <button onClick={() => setShowDocsModal(true)} className="hover:text-neutral-900 cursor-pointer">
+              How Verification Works
+            </button>
+          </div>
+
+          <div className="font-mono text-neutral-400 text-[10px] hidden md:block">
+            100% Nonpartisan &bull; SHA-256 Tamper-Proof Anchors
+          </div>
+
+          <div className="flex items-center gap-4 sm:gap-6">
+            <span className="text-neutral-400">Privacy</span>
+            <span className="text-neutral-400">Terms</span>
+            <button onClick={onOpenWorkspace} className="hover:text-neutral-900 cursor-pointer">
+              Expert Mode
+            </button>
+          </div>
+        </div>
+      </footer>
+
+      {/* Documentation Modal */}
       {showDocsModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/50 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-neutral-200 animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-4 shadow-2xl border border-neutral-200 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between border-b border-neutral-100 pb-3">
               <div className="flex items-center gap-2">
                 <BookOpen className="w-4 h-4 text-neutral-900" />
-                <h3 className="font-bold text-sm text-neutral-950">Methodology & Nonpartisan Standards</h3>
+                <h3 className="font-bold text-sm text-neutral-950">Methodology & Standards</h3>
               </div>
               <button
                 onClick={() => setShowDocsModal(false)}
@@ -357,20 +427,20 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
             <div className="space-y-3 text-xs text-neutral-600 leading-relaxed max-h-[60vh] overflow-y-auto pr-2">
               <p>
-                <strong>Electoral Information & Verification Platform:</strong> Independent verification infrastructure for the Nigerian 2026 electoral cycle.
+                <strong>Electoral Information & Verification Platform:</strong> A nonpartisan early-warning and truth-verification system built for the Nigerian 2026 electoral cycle.
               </p>
-              <div className="p-3 bg-neutral-50 rounded-xl space-y-1.5 border border-neutral-100 font-mono text-[11px]">
-                <div>1. <strong>Strict Truth Labels:</strong> SUPPORTED, CONTRADICTED, DISPUTED, UNVERIFIABLE</div>
-                <div>2. <strong>AI Safeguard:</strong> Automated assessments never publish without accredited human review</div>
-                <div>3. <strong>Tamper-Proof Audit:</strong> Canonical SHA-256 hash anchoring on every version</div>
-                <div>4. <strong>Source Provenance:</strong> Grounded in verified gazettes and INEC bulletins</div>
+              <div className="p-3 bg-neutral-50 rounded-2xl space-y-1.5 font-mono text-[11px] border border-neutral-100">
+                <div>1. <strong>Verification Labels:</strong> SUPPORTED, CONTRADICTED, DISPUTED, UNVERIFIABLE</div>
+                <div>2. <strong>AI Assessment Safeguard:</strong> Automated models never publish without accredited human review</div>
+                <div>3. <strong>Tamper-Proof Audit:</strong> SHA-256 canonical UTF-8 JSON hashing on all published versions</div>
+                <div>4. <strong>Submissions:</strong> Authenticated citizen & monitor submission pipeline</div>
               </div>
               <p>
-                Public citizens can search reports and verify cryptographic hashes. To submit claims, upload documents, and manage queues, authenticate as a citizen or reviewer.
+                Public users can freely search and verify cryptographic hashes. To submit claims, upload documents, and manage queues, authenticate as a citizen or reviewer.
               </p>
             </div>
 
-            <div className="pt-3 border-t border-neutral-100 flex justify-end">
+            <div className="pt-2 flex justify-end">
               <button
                 onClick={() => setShowDocsModal(false)}
                 className="px-4 py-2 bg-neutral-900 text-white font-semibold text-xs rounded-xl hover:bg-neutral-800 cursor-pointer"
@@ -378,133 +448,6 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 Close
               </button>
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* Authentication Modal */}
-      {showAuthModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/50 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-5 shadow-2xl border border-neutral-200 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between border-b border-neutral-100 pb-3">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-neutral-900 flex items-center justify-center text-white">
-                  <LogIn className="w-3.5 h-3.5" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-sm text-neutral-950">Platform Sign In</h3>
-                  <p className="text-[11px] text-neutral-400">Verified Electoral Authentication</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setShowAuthModal(false)}
-                className="p-1 rounded-lg text-neutral-400 hover:text-neutral-900 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {currentUser.subject !== 'anonymous' ? (
-              <div className="space-y-4">
-                <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200/80 space-y-1">
-                  <div className="text-[10px] uppercase font-semibold text-neutral-400 tracking-wider">Signed In As</div>
-                  <div className="font-semibold text-neutral-900 text-sm truncate">{currentUser.subject}</div>
-                  <div className="flex items-center gap-2 pt-1">
-                    <span className="text-[10px] font-mono uppercase bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-medium">
-                      Role: {currentUser.role}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => {
-                      setShowAuthModal(false);
-                      onOpenWorkspace();
-                    }}
-                    className="flex-1 py-2 px-3 bg-neutral-900 hover:bg-neutral-800 text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-                  >
-                    <span>Launch Expert Workspace</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    onClick={() => logout()}
-                    className="py-2 px-3 border border-neutral-200 hover:bg-neutral-50 text-red-600 font-semibold text-xs rounded-xl cursor-pointer transition-colors"
-                  >
-                    Sign Out
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <p className="text-xs text-neutral-600 leading-relaxed">
-                  Select your role to sign in and unlock full citizen & fact-checking tools:
-                </p>
-
-                <div className="space-y-2">
-                  <button
-                    onClick={async () => {
-                      await switchPersona('public_user');
-                      setShowAuthModal(false);
-                    }}
-                    className="w-full text-left p-3 rounded-xl border border-neutral-200 hover:border-neutral-400 hover:bg-neutral-50 transition-all flex items-center justify-between cursor-pointer group"
-                  >
-                    <div>
-                      <div className="text-xs font-semibold text-neutral-900 group-hover:text-black">
-                        Citizen / Field Observer
-                      </div>
-                      <div className="text-[11px] text-neutral-500 font-mono">citizen-kemi@lagos.ng</div>
-                    </div>
-                    <span className="text-[10px] font-mono text-neutral-400 bg-neutral-100 px-2 py-0.5 rounded">public_user</span>
-                  </button>
-
-                  <button
-                    onClick={async () => {
-                      await switchPersona('reviewer');
-                      setShowAuthModal(false);
-                    }}
-                    className="w-full text-left p-3 rounded-xl border border-neutral-200 hover:border-neutral-400 hover:bg-neutral-50 transition-all flex items-center justify-between cursor-pointer group"
-                  >
-                    <div>
-                      <div className="text-xs font-semibold text-neutral-900 group-hover:text-black">
-                        Fact-Checker / Reviewer
-                      </div>
-                      <div className="text-[11px] text-neutral-500 font-mono">reviewer-amina@elections.ng</div>
-                    </div>
-                    <span className="text-[10px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">reviewer</span>
-                  </button>
-
-                  <button
-                    onClick={async () => {
-                      await switchPersona('admin');
-                      setShowAuthModal(false);
-                    }}
-                    className="w-full text-left p-3 rounded-xl border border-neutral-200 hover:border-neutral-400 hover:bg-neutral-50 transition-all flex items-center justify-between cursor-pointer group"
-                  >
-                    <div>
-                      <div className="text-xs font-semibold text-neutral-900 group-hover:text-black">
-                        System Administrator
-                      </div>
-                      <div className="text-[11px] text-neutral-500 font-mono">admin-chidi@inecnigeria.org</div>
-                    </div>
-                    <span className="text-[10px] font-mono text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-200">admin</span>
-                  </button>
-                </div>
-
-                <div className="pt-2 border-t border-neutral-100 flex items-center justify-between text-[11px]">
-                  <span className="text-neutral-400">Need custom token?</span>
-                  <button
-                    onClick={() => {
-                      setShowAuthModal(false);
-                      onOpenAuth();
-                    }}
-                    className="text-neutral-900 font-semibold hover:underline cursor-pointer"
-                  >
-                    Open Token Console &rarr;
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
         </div>
       )}

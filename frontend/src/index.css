@@ -77,6 +77,33 @@
   }
 }
 
+/* Continuous rotating border via @property */
+@property --border-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes rotate-border {
+  to {
+    --border-angle: 360deg;
+  }
+}
+
+.continuous-gradient-border {
+  background:
+    linear-gradient(#ffffff, #ffffff) padding-box,
+    conic-gradient(from var(--border-angle), #059669 0%, #10b981 25%, #06b6d4 50%, #10b981 75%, #059669 100%) border-box;
+  border: 1.5px solid transparent;
+  animation: rotate-border 5s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .continuous-gradient-border {
+    animation: none !important;
+  }
+}
+
 /* Subtle clean scrollbars */
 ::-webkit-scrollbar {
   width: 5px;

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ApiProvider } from './context/ApiContext';
+import { ApiProvider, useApi } from './context/ApiContext';
 import { Navbar } from './components/layout/Navbar';
 import { NavTab, Sidebar } from './components/layout/Sidebar';
 import { Footer } from './components/layout/Footer';
@@ -14,10 +14,13 @@ import { HealthView } from './components/endpoints/HealthView';
 import { LiveDemoView } from './components/endpoints/LiveDemoView';
 import { ApiExplorerView } from './components/endpoints/ApiExplorerView';
 import { PublicPortalView } from './components/endpoints/PublicPortalView';
+import { AuthPageView } from './components/endpoints/AuthPageView';
 import { X, ArrowLeft } from 'lucide-react';
 
 const AppContent: React.FC = () => {
-  const [viewMode, setViewMode] = useState<'public' | 'expert'>('public');
+  const { currentUser } = useApi();
+  const [viewMode, setViewMode] = useState<'portal' | 'auth' | 'submissions' | 'report' | 'expert'>('portal');
+  const [authIntent, setAuthIntent] = useState<'submit' | 'general'>('general');
   const [publicReportId, setPublicReportId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<NavTab>('feed');
   const [selectedReportId, setSelectedReportId] = useState<string>(
@@ -26,8 +29,9 @@ const AppContent: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const handleSelectReport = (reportId: string) => {
-    if (viewMode === 'public') {
+    if (viewMode === 'portal' || viewMode === 'report') {
       setPublicReportId(reportId);
+      setViewMode('report');
     } else {
       setSelectedReportId(reportId);
       setActiveTab('report');
@@ -36,7 +40,7 @@ const AppContent: React.FC = () => {
 
   const handleSelectTab = (tab: NavTab) => {
     if (tab === 'portal') {
-      setViewMode('public');
+      setViewMode('portal');
       setPublicReportId(null);
     } else {
       setActiveTab(tab);
@@ -58,50 +62,97 @@ const AppContent: React.FC = () => {
         <div className="absolute -bottom-20 left-[10%] w-[580px] h-[520px] bg-gradient-to-tr from-emerald-500/12 via-teal-500/8 to-transparent rounded-full blur-[120px]" />
       </div>
 
-      {viewMode === 'public' ? (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full flex-1 pt-6 pb-12">
-          {publicReportId ? (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between bg-white/95 backdrop-blur-md border border-neutral-200/80 rounded-2xl p-4 sm:px-6 shadow-xs">
-                <button
-                  onClick={() => setPublicReportId(null)}
-                  className="flex items-center gap-2 text-xs font-semibold text-neutral-700 hover:text-neutral-950 px-3 py-1.5 rounded-lg hover:bg-neutral-100 transition-colors cursor-pointer"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                  <span>Back to Search</span>
-                </button>
-                <div className="flex items-center gap-2 text-xs text-neutral-500 font-mono">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                  <span>Cryptographic Audit View</span>
-                </div>
-              </div>
-              <ReportView
-                reportId={publicReportId}
-                onBack={() => setPublicReportId(null)}
-              />
+      {/* View Mode Router */}
+      {viewMode === 'portal' && (
+        <PublicPortalView
+          onSelectReport={handleSelectReport}
+          onOpenWorkspace={() => setViewMode('expert')}
+          onOpenAuth={(intent = 'general') => {
+            setAuthIntent(intent);
+            setViewMode('auth');
+          }}
+          onSubmitClaim={() => {
+            if (currentUser.subject === 'anonymous') {
+              setAuthIntent('submit');
+              setViewMode('auth');
+            } else {
+              setViewMode('submissions');
+            }
+          }}
+        />
+      )}
+
+      {viewMode === 'auth' && (
+        <AuthPageView
+          intent={authIntent}
+          onBack={() => setViewMode('portal')}
+          onSuccess={() => {
+            if (authIntent === 'submit') {
+              setViewMode('submissions');
+            } else {
+              setViewMode('portal');
+            }
+          }}
+        />
+      )}
+
+      {viewMode === 'submissions' && (
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 w-full flex-1 pt-6 pb-12 space-y-4">
+          <div className="flex items-center justify-between bg-white/95 backdrop-blur-md border border-neutral-200/80 rounded-2xl p-4 sm:px-6 shadow-xs">
+            <button
+              onClick={() => setViewMode('portal')}
+              className="flex items-center gap-2 text-xs font-semibold text-neutral-700 hover:text-neutral-950 px-3 py-1.5 rounded-lg hover:bg-neutral-100 transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Back to Search</span>
+            </button>
+            <div className="flex items-center gap-2 text-xs text-neutral-500 font-mono">
+              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              <span>Citizen & Observer Verification Submission</span>
             </div>
-          ) : (
-            <PublicPortalView
-              onSelectReport={(id) => setPublicReportId(id)}
-              onOpenWorkspace={() => {
-                setViewMode('expert');
-                setActiveTab('submissions');
-              }}
-              onOpenAuth={() => {
-                setViewMode('expert');
-                setActiveTab('auth');
-              }}
-            />
-          )}
+          </div>
+          <SubmissionsView />
+          <Footer />
         </div>
-      ) : (
+      )}
+
+      {viewMode === 'report' && (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full flex-1 pt-6 pb-12 space-y-4">
+          <div className="flex items-center justify-between bg-white/95 backdrop-blur-md border border-neutral-200/80 rounded-2xl p-4 sm:px-6 shadow-xs">
+            <button
+              onClick={() => {
+                setPublicReportId(null);
+                setViewMode('portal');
+              }}
+              className="flex items-center gap-2 text-xs font-semibold text-neutral-700 hover:text-neutral-950 px-3 py-1.5 rounded-lg hover:bg-neutral-100 transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Back to Search</span>
+            </button>
+            <div className="flex items-center gap-2 text-xs text-neutral-500 font-mono">
+              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              <span>Cryptographic Audit View</span>
+            </div>
+          </div>
+          <ReportView
+            reportId={publicReportId || selectedReportId}
+            onBack={() => {
+              setPublicReportId(null);
+              setViewMode('portal');
+            }}
+          />
+          <Footer />
+        </div>
+      )}
+
+      {viewMode === 'expert' && (
         <>
           <Navbar
             activeTab={activeTab}
             mobileMenuOpen={mobileMenuOpen}
             onToggleMobileMenu={() => setMobileMenuOpen(!mobileMenuOpen)}
             onSwitchToPublic={() => {
-              setViewMode('public');
+              setViewMode('portal');
               setPublicReportId(null);
             }}
           />
@@ -142,11 +193,9 @@ const AppContent: React.FC = () => {
               {activeTab === 'portal' && (
                 <PublicPortalView
                   onSelectReport={handleSelectReport}
-                  onOpenWorkspace={() => {
-                    setViewMode('expert');
-                    setActiveTab('submissions');
-                  }}
-                  onOpenAuth={() => setActiveTab('auth')}
+                  onOpenWorkspace={() => setViewMode('expert')}
+                  onOpenAuth={() => setViewMode('auth')}
+                  onSubmitClaim={() => setViewMode('submissions')}
                 />
               )}
               {activeTab === 'feed' && <FeedView onSelectReport={handleSelectReport} />}
@@ -165,10 +214,10 @@ const AppContent: React.FC = () => {
               {activeTab === 'api-explorer' && <ApiExplorerView />}
             </main>
           </div>
+
+          <Footer />
         </>
       )}
-
-      <Footer />
     </div>
   );
 };
