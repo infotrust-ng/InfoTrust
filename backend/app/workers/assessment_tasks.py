@@ -7,12 +7,13 @@ import uuid
 
 from sqlalchemy import func, select
 
-from app.db.models import Assessment, Claim, EvidenceItem
+from app.db.models import Assessment, Claim
 from app.db.session import SessionLocal
 from app.integrations.gemini.adapter import GeminiAdapter, GeminiConfig
 from app.integrations.jev.adapter import JEVAdapter, JEVConfig
-from app.schemas.assessment import ClaimAssessmentInput, EvidenceContext
-from app.services.assessment import assess_claim
+from app.schemas.assessment import ClaimAssessmentInput
+from app.services.assessment import assess_claim, assessment_impact
+from app.services.evidence import approved_assessment_context
 from app.workers.celery_app import celery_app
 
 
@@ -39,6 +40,21 @@ def build_adapter():
     )
 
 
+def build_optional_jev_adapter():
+    """JEV is advisory and opt-in; absence never blocks Gemini assessment."""
+    enabled = os.getenv("JEV_ENABLED", "false").lower() in {"1", "true", "yes"}
+    if not enabled or os.getenv("ASSESSMENT_PROVIDER", "gemini").lower() == "jev":
+        return None
+    endpoint = os.getenv("JEV_ENDPOINT", "")
+    if not endpoint:
+        return None
+    mock = os.getenv("AI_MOCK_MODE", "true").lower() in {"1", "true", "yes"}
+    return JEVAdapter(JEVConfig(
+        endpoint=endpoint, api_key=os.getenv("JEV_API_KEY", ""),
+        version=os.getenv("JEV_VERSION", "unconfigured"), mock_mode=mock,
+    ))
+
+
 @celery_app.task(
     name="assessments.run",
     autoretry_for=(Exception,),
@@ -63,27 +79,15 @@ def assess_claim_task(claim_id: str) -> dict[str, object]:
                 "label": existing.label,
                 "status": existing.status,
             }
-        evidence = db.scalars(
-            select(EvidenceItem).where(EvidenceItem.claim_id == identifier).order_by(EvidenceItem.created_at)
-        ).all()
+        evidence = approved_assessment_context(db, identifier)
         request = ClaimAssessmentInput(
             claim_id=claim.id,
             claim_text=claim.claim_text,
             language=claim.claim_language,
-            impact_level=claim.impact_level if claim.impact_level in {"low", "medium", "high", "critical"} else "medium",
-            context_documents=[
-                EvidenceContext(
-                    id=item.id,
-                    excerpt=item.relevant_excerpt,
-                    publisher=item.publisher,
-                    url=item.url,
-                    direction=item.evidence_direction,
-                    relevance_score=item.relevance_score,
-                )
-                for item in evidence
-            ],
+            impact_level=assessment_impact(claim.claim_text, claim.topic, claim.impact_level),
+            context_documents=evidence,
         )
-        output = assess_claim(request, build_adapter())
+        output = assess_claim(request, build_adapter(), build_optional_jev_adapter())
         version = (db.scalar(select(func.max(Assessment.version)).where(Assessment.claim_id == identifier)) or 0) + 1
         record = Assessment(
             claim_id=identifier,
