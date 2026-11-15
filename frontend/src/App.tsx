@@ -1,0 +1,124 @@
+import React, { useState } from 'react';
+import { ApiProvider } from './context/ApiContext';
+import { Navbar } from './components/layout/Navbar';
+import { NavTab, Sidebar } from './components/layout/Sidebar';
+import { Footer } from './components/layout/Footer';
+import { FeedView } from './components/endpoints/FeedView';
+import { ReportView } from './components/endpoints/ReportView';
+import { SubmissionsView } from './components/endpoints/SubmissionsView';
+import { ReviewView } from './components/endpoints/ReviewView';
+import { SourcesView } from './components/endpoints/SourcesView';
+import { NotificationsView } from './components/endpoints/NotificationsView';
+import { AuthView } from './components/endpoints/AuthView';
+import { HealthView } from './components/endpoints/HealthView';
+import { LiveDemoView } from './components/endpoints/LiveDemoView';
+import { ApiExplorerView } from './components/endpoints/ApiExplorerView';
+import { PublicPortalView } from './components/endpoints/PublicPortalView';
+import { X } from 'lucide-react';
+
+const AppContent: React.FC = () => {
+  const [activeTab, setActiveTab] = useState<NavTab>('feed');
+  const [selectedReportId, setSelectedReportId] = useState<string>(
+    'a0000001-0000-0000-0000-000000000001'
+  );
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const handleSelectReport = (reportId: string) => {
+    setSelectedReportId(reportId);
+    setActiveTab('report');
+  };
+
+  const handleSelectTab = (tab: NavTab) => {
+    setActiveTab(tab);
+    setMobileMenuOpen(false);
+  };
+
+  return (
+    <div className="min-h-screen bg-[#fafafa] flex flex-col text-neutral-900 font-sans relative overflow-x-hidden">
+      {/* Main App Ambient Glowing Gradient Background Canvas */}
+      <div className="fixed inset-0 pointer-events-none overflow-hidden -z-10" aria-hidden="true">
+        {/* Top center radiant glowing aura: Emerald & Teal */}
+        <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[1000px] h-[550px] bg-gradient-to-b from-emerald-500/18 via-teal-400/12 to-transparent rounded-full blur-[110px] animate-pulse-slow" />
+
+        {/* Floating cyan & teal ambient light on workspace right */}
+        <div className="absolute top-[320px] right-[8%] w-[600px] h-[600px] bg-gradient-to-tr from-teal-400/12 via-cyan-500/10 to-transparent rounded-full blur-[125px] animate-float-gentle" />
+
+        {/* Soft emerald light on workspace bottom left */}
+        <div className="absolute -bottom-20 left-[10%] w-[580px] h-[520px] bg-gradient-to-tr from-emerald-500/12 via-teal-500/8 to-transparent rounded-full blur-[120px]" />
+      </div>
+
+      <Navbar
+        activeTab={activeTab}
+        mobileMenuOpen={mobileMenuOpen}
+        onToggleMobileMenu={() => setMobileMenuOpen(!mobileMenuOpen)}
+      />
+
+      {/* Boxed Centered Layout matching Navbar boundary */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full flex-1 flex gap-6 lg:gap-8 pt-6 pb-12">
+        {/* Desktop Sticky Sidebar (Only animated gradient border) */}
+        <div className="hidden lg:block">
+          <Sidebar activeTab={activeTab} onSelectTab={handleSelectTab} />
+        </div>
+
+        {/* Mobile Drawer */}
+        {mobileMenuOpen && (
+          <div className="fixed inset-0 z-50 lg:hidden flex">
+            <div
+              className="fixed inset-0 bg-neutral-950/40 backdrop-blur-xs transition-opacity"
+              onClick={() => setMobileMenuOpen(false)}
+            />
+            <div className="relative w-64 bg-white text-neutral-900 h-full z-10 flex flex-col shadow-2xl border-r border-neutral-200 animate-in slide-in-from-left duration-200">
+              <div className="p-4 border-b border-neutral-100 flex items-center justify-between">
+                <span className="font-bold text-sm text-neutral-900">Navigation</span>
+                <button
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="p-1 rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto p-3">
+                <Sidebar activeTab={activeTab} onSelectTab={handleSelectTab} />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Main Workspace Area */}
+        <main className="flex-1 min-w-0">
+          {activeTab === 'portal' && (
+            <PublicPortalView
+              onSelectReport={handleSelectReport}
+              onOpenWorkspace={() => setActiveTab('submissions')}
+              onOpenAuth={() => setActiveTab('auth')}
+            />
+          )}
+          {activeTab === 'feed' && <FeedView onSelectReport={handleSelectReport} />}
+          {activeTab === 'report' && (
+            <ReportView reportId={selectedReportId} onBack={() => setActiveTab('feed')} />
+          )}
+          {activeTab === 'submissions' && <SubmissionsView />}
+          {activeTab === 'review' && <ReviewView />}
+          {activeTab === 'sources' && <SourcesView />}
+          {activeTab === 'notifications' && (
+            <NotificationsView onSelectReport={handleSelectReport} />
+          )}
+          {activeTab === 'auth' && <AuthView />}
+          {activeTab === 'health' && <HealthView />}
+          {activeTab === 'demo' && <LiveDemoView />}
+          {activeTab === 'api-explorer' && <ApiExplorerView />}
+        </main>
+      </div>
+
+      <Footer />
+    </div>
+  );
+};
+
+export default function App() {
+  return (
+    <ApiProvider>
+      <AppContent />
+    </ApiProvider>
+  );
+}

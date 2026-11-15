@@ -1,0 +1,383 @@
+import {
+  AuthMe,
+  ClaimDetailResponse,
+  DataEnvelope,
+  FeedResponse,
+  NotificationHistoryItem,
+  NotificationPreference,
+  NotificationPreferenceInput,
+  ReportPayload,
+  ReviewDecision,
+  ReviewQueueItem,
+  SourceCreate,
+  SourcePatch,
+  SourceRead,
+  SubmissionAccepted,
+  SubmissionDetail,
+  SubmissionResult,
+  UserRole,
+  VerificationLabel,
+} from '../types/api';
+
+export class ApiError extends Error {
+  code: string;
+  statusCode: number;
+  details?: any;
+  requestId?: string;
+
+  constructor(message: string, code: string, statusCode: number, details?: any, requestId?: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.code = code;
+    this.statusCode = statusCode;
+    this.details = details;
+    this.requestId = requestId;
+  }
+}
+
+export interface RequestOptions {
+  headers?: Record<string, string>;
+  token?: string | null;
+}
+
+export class ApiClient {
+  private baseUrl: string;
+
+  constructor(baseUrl: string = '') {
+    this.baseUrl = baseUrl.replace(/\/+$/, '');
+  }
+
+  private async request<T>(
+    endpoint: string,
+    options: RequestInit & RequestOptions = {}
+  ): Promise<{ data: T; requestId: string; latencyMs: number; status: number }> {
+    const url = `${this.baseUrl}${endpoint}`;
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+      ...((options.headers as Record<string, string>) || {}),
+    };
+
+    if (options.token) {
+      headers['Authorization'] = `Bearer ${options.token}`;
+    }
+
+    if (options.body && !(options.body instanceof FormData) && typeof options.body === 'string') {
+      headers['Content-Type'] = 'application/json';
+    }
+
+    const start = performance.now();
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        ...options,
+        headers,
+      });
+    } catch (err: any) {
+      throw new ApiError(
+        err.message || 'Network request failed. Ensure backend server is running.',
+        'NETWORK_ERROR',
+        0
+      );
+    }
+    const latencyMs = Math.round(performance.now() - start);
+
+    const requestId = res.headers.get('X-Request-ID') || '';
+    const contentType = res.headers.get('content-type') || '';
+
+    if (contentType.includes('text/plain') || contentType.includes('application/openmetrics-text')) {
+      const text = await res.text();
+      if (!res.ok) {
+        throw new ApiError(text, 'HTTP_ERROR', res.status, undefined, requestId);
+      }
+      return { data: text as unknown as T, requestId, latencyMs, status: res.status };
+    }
+
+    let json: any;
+    try {
+      json = await res.json();
+    } catch {
+      if (!res.ok) {
+        throw new ApiError(`HTTP ${res.status}: ${res.statusText}`, 'HTTP_ERROR', res.status, undefined, requestId);
+      }
+      return { data: null as unknown as T, requestId, latencyMs, status: res.status };
+    }
+
+    if (!res.ok) {
+      const errorObj = json?.error || {};
+      throw new ApiError(
+        errorObj.message || json?.detail || 'Request failed',
+        errorObj.code || 'API_ERROR',
+        res.status,
+        errorObj.details,
+        requestId || json?.request_id
+      );
+    }
+
+    const envelopeData = json?.data !== undefined ? json.data : json;
+    return {
+      data: envelopeData as T,
+      requestId: json?.request_id || requestId,
+      latencyMs,
+      status: res.status,
+    };
+  }
+
+  // --- Health Endpoints ---
+  async getLive(options?: RequestOptions) {
+    return this.request<{ status: string }>('/api/v1/health/live', {
+      method: 'GET',
+      ...options,
+    });
+  }
+
+  async getReady(options?: RequestOptions) {
+    return this.request<{ status: string }>('/api/v1/health/ready', {
+      method: 'GET',
+      ...options,
+    });
+  }
+
+  async getMetrics(options?: RequestOptions) {
+    return this.request<string>('/metrics', {
+      method: 'GET',
+      ...options,
+    });
+  }
+
+  // --- Auth Endpoints ---
+  async getDevToken(subject: string, role: UserRole = 'public_user', options?: RequestOptions) {
+    return this.request<{ access_token: string; token_type: string }>('/api/v1/auth/dev-token', {
+      method: 'POST',
+      body: JSON.stringify({ subject, role }),
+      ...options,
+    });
+  }
+
+  async getMe(options?: RequestOptions) {
+    return this.request<AuthMe>('/api/v1/auth/me', {
+      method: 'GET',
+      ...options,
+    });
+  }
+
+  // --- Feed Endpoints ---
+  async getFeed(
+    params: {
+      cursor?: string | null;
+      limit?: number;
+      updated_since?: string | null;
+      topic?: string | null;
+      location?: string | null;
+    } = {},
+    options?: RequestOptions
+  ) {
+    const q = new URLSearchParams();
+    if (params.cursor) q.set('cursor', params.cursor);
+    if (params.limit) q.set('limit', params.limit.toString());
+    if (params.updated_since) q.set('updated_since', params.updated_since);
+    if (params.topic) q.set('topic', params.topic);
+    if (params.location) q.set('location', params.location);
+
+    const queryString = q.toString() ? `?${q.toString()}` : '';
+    return this.request<FeedResponse>(`/api/v1/feed${queryString}`, {
+      method: 'GET',
+      ...options,
+    });
+  }
+
+  // --- Reports Endpoints ---
+  async getReport(reportId: string, options?: RequestOptions) {
+    return this.request<ReportPayload>(`/api/v1/reports/${reportId}`, {
+      method: 'GET',
+      ...options,
+    });
+  }
+
+  async getReportVersions(reportId: string, options?: RequestOptions) {
+    return this.request<ReportPayload[]>(`/api/v1/reports/${reportId}/versions`, {
+      method: 'GET',
+      ...options,
+    });
+  }
+
+  async publishReport(reportId: string, changeReason?: string, options?: RequestOptions) {
+    return this.request<ReportPayload>(`/api/v1/reports/${reportId}/publish`, {
+      method: 'POST',
+      body: JSON.stringify({ change_reason: changeReason || null }),
+      ...options,
+    });
+  }
+
+  // --- Submissions Endpoints ---
+  async createSubmission(
+    payload: {
+      type: 'text' | 'url' | 'image' | 'pdf';
+      text?: string;
+      url?: string;
+      language?: string;
+      filename?: string;
+      media_type?: string;
+      content_base64?: string;
+    },
+    idempotencyKey: string,
+    options?: RequestOptions
+  ) {
+    return this.request<SubmissionAccepted>('/api/v1/submissions', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      headers: {
+        'Idempotency-Key': idempotencyKey,
+        ...options?.headers,
+      },
+      ...options,
+    });
+  }
+
+  async getSubmission(submissionId: string, options?: RequestOptions) {
+    return this.request<SubmissionDetail>(`/api/v1/submissions/${submissionId}`, {
+      method: 'GET',
+      ...options,
+    });
+  }
+
+  async getSubmissionResult(submissionId: string, options?: RequestOptions) {
+    return this.request<SubmissionResult>(`/api/v1/submissions/${submissionId}/result`, {
+      method: 'GET',
+      ...options,
+    });
+  }
+
+  // --- Sources Endpoints ---
+  async getPublicSources(options?: RequestOptions) {
+    return this.request<SourceRead[]>('/api/v1/sources', {
+      method: 'GET',
+      ...options,
+    });
+  }
+
+  async getAdminSources(options?: RequestOptions) {
+    return this.request<SourceRead[]>('/api/v1/admin/sources', {
+      method: 'GET',
+      ...options,
+    });
+  }
+
+  async getAdminSource(sourceId: string, options?: RequestOptions) {
+    return this.request<SourceRead>(`/api/v1/admin/sources/${sourceId}`, {
+      method: 'GET',
+      ...options,
+    });
+  }
+
+  async createAdminSource(payload: SourceCreate, options?: RequestOptions) {
+    return this.request<SourceRead>('/api/v1/admin/sources', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      ...options,
+    });
+  }
+
+  async seedAdminSources(options?: RequestOptions) {
+    return this.request<SourceRead[]>('/api/v1/admin/sources/seed', {
+      method: 'POST',
+      ...options,
+    });
+  }
+
+  async patchAdminSource(sourceId: string, payload: SourcePatch, options?: RequestOptions) {
+    return this.request<SourceRead>(`/api/v1/admin/sources/${sourceId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+      ...options,
+    });
+  }
+
+  async deleteAdminSource(sourceId: string, options?: RequestOptions) {
+    return this.request<{ id: string; status: string }>(`/api/v1/admin/sources/${sourceId}`, {
+      method: 'DELETE',
+      ...options,
+    });
+  }
+
+  async crawlAdminSource(sourceId: string, options?: RequestOptions) {
+    return this.request<{ id: string; status: string; status_url: string }>(
+      `/api/v1/admin/sources/${sourceId}/crawl`,
+      {
+        method: 'POST',
+        ...options,
+      }
+    );
+  }
+
+  // --- Review Endpoints ---
+  async getReviewQueue(limit: number = 20, options?: RequestOptions) {
+    return this.request<ReviewQueueItem[]>(`/api/v1/review/queue?limit=${limit}`, {
+      method: 'GET',
+      ...options,
+    });
+  }
+
+  async getClaimDetail(claimId: string, options?: RequestOptions) {
+    return this.request<ClaimDetailResponse>(`/api/v1/review/claims/${claimId}`, {
+      method: 'GET',
+      ...options,
+    });
+  }
+
+  async decideAssessment(
+    assessmentId: string,
+    decision: ReviewDecision,
+    reason?: string,
+    options?: RequestOptions
+  ) {
+    return this.request<{ assessment_id: string; status: string; report_id?: string | null }>(
+      `/api/v1/review/assessments/${assessmentId}/decision`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ decision, reason: reason || null }),
+        ...options,
+      }
+    );
+  }
+
+  async proposeCorrection(
+    claimId: string,
+    payload: {
+      label: VerificationLabel;
+      summary: string;
+      uncertainty?: string | null;
+      reason: string;
+    },
+    options?: RequestOptions
+  ) {
+    return this.request<{ assessment_id: string; claim_id: string; status: string; version: number }>(
+      `/api/v1/review/claims/${claimId}/corrections`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+        ...options,
+      }
+    );
+  }
+
+  // --- Notifications & Preferences Endpoints ---
+  async getNotifications(limit: number = 50, options?: RequestOptions) {
+    return this.request<NotificationHistoryItem[]>(`/api/v1/notifications?limit=${limit}`, {
+      method: 'GET',
+      ...options,
+    });
+  }
+
+  async updateNotificationPreferences(
+    subscriptions: NotificationPreferenceInput[],
+    options?: RequestOptions
+  ) {
+    return this.request<NotificationPreference[]>('/api/v1/preferences/notifications', {
+      method: 'PUT',
+      body: JSON.stringify({ subscriptions }),
+      ...options,
+    });
+  }
+}
+
+export const defaultApiClient = new ApiClient();
