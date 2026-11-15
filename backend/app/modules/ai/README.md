@@ -41,7 +41,7 @@ result = pipeline.run(TextInput(content_id=uuid4(), text="Supplied content"))
 Set GEMINI_API_KEY and GEMINI_MODEL in the backend's untracked environment. There is
 no default live model and no secret file in this module. Configuration validates model
 identifiers. Credentials are sent in a header, never in query strings or prompts.
-Prompt version is text-triage-v1. The existing pipeline records the requested model.
+Prompt version is text-triage-v2. The existing pipeline records the requested model.
 The opt-in Gemini provider result also exposes the resolved model version when supplied;
 the shared pipeline metadata is unchanged. No live provider results or accuracy are claimed.
 
@@ -316,3 +316,16 @@ All results require human review; failed preservation checks withhold translated
 No existing triage or language method is changed or invoked implicitly by triage.
 See [TRANSLATION.md](TRANSLATION.md) for public contracts, examples, call counts,
 error/metadata handling, limitations and current verification evidence.
+
+
+## Claim extraction and relevance hardening
+
+The shared triage pipeline now uses `text-triage-v2` with explicit atomic assertion,
+reporting-context and viewpoint-neutral electoral relevance rules. Both existing
+public methods retain their schemas and single-call behavior. Strict grounding
+checks reject invented extracted text/attribution/URLs and inconsistent relevance;
+abstention suppresses every claim's verification flag. All results require review.
+
+See [EXTRACTION.md](EXTRACTION.md) for exact behavior changes, integration limits,
+validation evidence and the synthetic evaluation metrics. Existing backend
+quote-based deduplication and rules fallback still require backend-owner review.

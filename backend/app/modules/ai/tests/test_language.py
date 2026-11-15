@@ -250,6 +250,13 @@ def test_existing_triage_contract_and_prompt_still_work():
     )
     assert provider.triage(request()) == ModelTriage.model_validate(payload)
     output = TextPipeline(provider).run(request())
-    assert output.triage == ModelTriage.model_validate(payload)
-    assert output.metadata.prompt_version == "text-triage-v1"
+    expected = ModelTriage.model_validate(payload)
+    assert output.triage.language == expected.language
+    assert output.triage.relevance == expected.relevance
+    assert output.triage.uncertainties == expected.uncertainties
+    assert output.triage.claims == [
+        claim.model_copy(update={"requires_verification": False}) for claim in expected.claims
+    ]
+    assert output.triage.abstained and "attribution_uncertain" in output.review_reasons
+    assert output.metadata.prompt_version == "text-triage-v2"
     assert output.original_text == request().text and len(calls) == 2
