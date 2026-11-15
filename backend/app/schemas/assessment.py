@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 from enum import StrEnum
 from typing import Literal
 
@@ -32,6 +33,10 @@ class EvidenceContext(BaseModel):
     url: str = Field(min_length=1, max_length=2_048)
     direction: EvidenceDirection = EvidenceDirection.CONTEXT
     relevance_score: float | None = Field(default=None, ge=0, le=1)
+    source_type: str | None = Field(default=None, max_length=32)
+    published_at: datetime | None = None
+    retrieved_at: datetime | None = None
+    content_hash: str | None = Field(default=None, min_length=64, max_length=64)
 
 
 class ClaimAssessmentInput(BaseModel):
