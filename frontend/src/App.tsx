@@ -68,11 +68,11 @@ const AppContent: React.FC = () => {
                   className="flex items-center gap-2 text-xs font-semibold text-neutral-700 hover:text-neutral-950 px-3 py-1.5 rounded-lg hover:bg-neutral-100 transition-colors cursor-pointer"
                 >
                   <ArrowLeft className="w-4 h-4" />
-                  <span>Back to Public Search</span>
+                  <span>Back to Search</span>
                 </button>
-                <div className="flex items-center gap-2 text-xs text-neutral-500">
+                <div className="flex items-center gap-2 text-xs text-neutral-500 font-mono">
                   <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                  <span>Public Verification &amp; Cryptographic Audit</span>
+                  <span>Cryptographic Audit View</span>
                 </div>
               </div>
               <ReportView

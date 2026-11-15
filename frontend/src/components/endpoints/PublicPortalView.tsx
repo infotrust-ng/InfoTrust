@@ -6,14 +6,14 @@ import {
   Search,
   Shield,
   ArrowRight,
-  ExternalLink,
   BookOpen,
   LogIn,
-  CheckCircle2,
   Sparkles,
   RefreshCw,
   X,
   FileCheck2,
+  Lock,
+  CheckCircle,
 } from 'lucide-react';
 
 interface PublicPortalViewProps {
@@ -41,7 +41,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       const res = await fetchFeed();
       setReports(res.items);
     } catch {
-      // Backend empty or uncontactable
+      // Backend uncontactable or empty
     } finally {
       setLoading(false);
     }
@@ -75,161 +75,197 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   });
 
   return (
-    <div className="w-full space-y-10">
-      {/* Dedicated Public Header */}
-      <header className="bg-white/95 backdrop-blur-md border border-neutral-200/80 rounded-2xl p-4 sm:px-6 flex items-center justify-between shadow-xs">
+    <div className="w-full space-y-10 sm:space-y-12">
+      {/* Sleek Public Header */}
+      <header className="bg-white/95 backdrop-blur-md border border-neutral-200/80 rounded-2xl px-4 sm:px-6 py-3.5 flex items-center justify-between shadow-xs">
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 rounded-xl bg-neutral-900 flex items-center justify-center text-white shadow-xs">
-            <Shield className="w-4 h-4" />
+            <Shield className="w-4 h-4 text-emerald-400" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-neutral-950 text-sm tracking-tight">
-                Electoral Verify Nigeria
-              </span>
-              <span className="text-[10px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                Public Portal
-              </span>
-            </div>
-            <p className="text-[11px] text-neutral-400 hidden sm:block">
-              Open Independent Fact-Checking & Early-Warning Infrastructure
-            </p>
+          <div className="flex items-baseline gap-2">
+            <span className="font-bold text-neutral-950 text-sm sm:text-base tracking-tight">
+              Electoral Verify
+            </span>
+            <span className="text-[10px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 hidden sm:inline-block">
+              Nigeria 2026
+            </span>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
           <button
             onClick={() => setShowDocsModal(true)}
             className="flex items-center gap-1.5 text-xs text-neutral-600 hover:text-neutral-950 px-3 py-1.5 rounded-lg hover:bg-neutral-100 transition-colors cursor-pointer"
           >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Documentation</span>
+            <BookOpen className="w-3.5 h-3.5 text-neutral-400" />
+            <span className="hidden sm:inline">Docs</span>
           </button>
 
           <button
             onClick={() => setShowAuthModal(true)}
-            className="flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-lg border border-neutral-200 hover:bg-neutral-50 text-neutral-800 transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border border-neutral-200 hover:bg-neutral-50 text-neutral-800 transition-colors cursor-pointer"
           >
-            <LogIn className="w-3.5 h-3.5" />
+            <LogIn className="w-3.5 h-3.5 text-neutral-500" />
             <span>{currentUser.subject !== 'anonymous' ? 'Account' : 'Sign In'}</span>
           </button>
 
           <button
             onClick={onOpenWorkspace}
-            className="flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white transition-colors cursor-pointer shadow-xs"
           >
             <span className="hidden sm:inline">Expert</span>
             <span>Workspace</span>
-            <ArrowRight className="w-3 h-3" />
+            <ArrowRight className="w-3 h-3 text-neutral-400" />
           </button>
         </div>
       </header>
 
-      {/* Hero Section with Big Search Bar */}
-      <section className="text-center space-y-5 pt-4 pb-2 max-w-3xl mx-auto">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-medium">
-          <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
-          <span>Nigeria 2026 Electoral Transparency & Verification Hub</span>
+      {/* Hero Section */}
+      <section className="text-center space-y-6 max-w-3xl mx-auto pt-2">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50/80 border border-emerald-200/80 text-emerald-800 text-[11px] font-medium tracking-wide">
+          <Sparkles className="w-3 h-3 text-emerald-600" />
+          <span>Independent Nonpartisan Verification</span>
         </div>
 
-        <h1 className="text-2xl sm:text-4xl font-extrabold text-neutral-950 tracking-tight leading-tight">
-          Verify Election Claims in Seconds.
-        </h1>
-        <p className="text-xs sm:text-sm text-neutral-600 max-w-xl mx-auto leading-relaxed">
-          Cross-check breaking rumors, forged INEC announcements, and viral videos against official electoral gazettes and verified press desks.
-        </p>
+        <div className="space-y-2">
+          <h1 className="text-3xl sm:text-5xl font-extrabold text-neutral-950 tracking-tight leading-tight">
+            Verify Election Claims.
+          </h1>
+          <p className="text-xs sm:text-sm text-neutral-500 max-w-lg mx-auto leading-relaxed">
+            Cross-check breaking rumors, forged INEC announcements, and viral videos against official electoral gazettes in real time.
+          </p>
+        </div>
 
-        {/* Big Search Bar */}
-        <div className="relative max-w-2xl mx-auto text-left">
-          <div className="relative flex items-center">
-            <Search className="w-5 h-5 text-neutral-400 absolute left-4 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={handleSearchChange}
-              placeholder="Search electoral claims, polling unit incidents, BVAS notices..."
-              className="w-full pl-12 pr-10 py-3.5 rounded-2xl border-2 border-neutral-200 focus:border-neutral-900 focus:outline-none bg-white text-sm shadow-sm transition-all text-neutral-900 placeholder-neutral-400"
+        {/* Central Search Bar with Animated Gradient Border */}
+        <div className="relative max-w-2xl mx-auto group">
+          {/* Ambient Glow Aura */}
+          <div className="absolute -inset-1.5 bg-gradient-to-r from-emerald-500/20 via-teal-400/20 to-cyan-500/20 rounded-3xl blur-xl opacity-75 group-hover:opacity-100 transition duration-500 pointer-events-none" />
+
+          {/* Rotating Conic Gradient Animated Border */}
+          <div className="relative rounded-2xl p-[1.5px] overflow-hidden shadow-sm group-hover:shadow-md transition-all">
+            <div
+              className="absolute inset-[-150%] animate-spin-slow bg-[conic-gradient(from_0deg,#059669_0%,#10b981_16%,#38bdf8_32%,#e2e8f0_50%,#059669_66%,#06b6d4_82%,#10b981_100%)] pointer-events-none motion-reduce:animate-none"
+              aria-hidden="true"
             />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery('')}
-                className="absolute right-4 text-neutral-400 hover:text-neutral-700 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
-          </div>
 
-          {/* Quick search tags */}
-          <div className="flex flex-wrap items-center gap-1.5 mt-3 text-xs">
-            <span className="text-[11px] text-neutral-400 font-medium">Trending searches:</span>
-            {[
-              'Edo Election Postponement',
-              'BVAS Accreditation',
-              'Ondo Polling Units',
-              'Official Calendar',
-              'Result Collation',
-            ].map(tag => (
+            {/* Inner White Input Surface */}
+            <div className="relative z-10 bg-white rounded-[15px] flex items-center px-4 py-2.5 sm:py-3 shadow-xs">
+              <Search className="w-5 h-5 text-emerald-600 flex-shrink-0 mr-3" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={handleSearchChange}
+                placeholder="Search claims, polling unit incidents, BVAS notices..."
+                className="w-full bg-transparent text-sm sm:text-base text-neutral-900 placeholder-neutral-400 focus:outline-none"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className="p-1 rounded-full text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition-colors cursor-pointer mr-1.5"
+                  aria-label="Clear search"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
               <button
-                key={tag}
-                onClick={() => handleQuickTag(tag)}
-                className="px-2.5 py-1 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-[11px] font-medium transition-colors cursor-pointer"
+                onClick={() => setShowRegisterPrompt(true)}
+                className="hidden sm:flex items-center gap-1.5 px-3.5 py-1.5 bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold rounded-xl transition-all flex-shrink-0 cursor-pointer shadow-xs"
               >
-                {tag}
+                <span>Search</span>
               </button>
-            ))}
+            </div>
           </div>
+        </div>
+
+        {/* Minimal Trending Tags */}
+        <div className="flex flex-wrap items-center justify-center gap-1.5 text-xs">
+          <span className="text-[11px] text-neutral-400 font-medium">Trending:</span>
+          {[
+            'Edo Postponement',
+            'BVAS Accreditation',
+            'Ondo Polls',
+            'Official Calendar',
+            'Collation',
+          ].map(tag => (
+            <button
+              key={tag}
+              onClick={() => handleQuickTag(tag)}
+              className="px-2.5 py-1 rounded-lg bg-neutral-100 hover:bg-neutral-200/80 text-neutral-700 text-[11px] font-medium transition-colors cursor-pointer"
+            >
+              {tag}
+            </button>
+          ))}
+        </div>
+
+        {/* Minimal Trust Line */}
+        <div className="flex items-center justify-center gap-4 text-[11px] text-neutral-400 font-mono pt-1">
+          <span className="flex items-center gap-1">
+            <CheckCircle className="w-3 h-3 text-emerald-600" /> Nonpartisan
+          </span>
+          <span>&bull;</span>
+          <span className="flex items-center gap-1">
+            <Lock className="w-3 h-3 text-emerald-600" /> SHA-256 Tamper-Proof
+          </span>
+          <span>&bull;</span>
+          <span>Official Gazette Anchors</span>
         </div>
       </section>
 
-      {/* Registration Invitation Banner with Precise 1-Paragraph Summary */}
+      {/* Registration Invitation Banner with Animated Gradient Border */}
       {showRegisterPrompt && currentUser.subject === 'anonymous' && (
-        <section className="bg-gradient-to-r from-neutral-950 to-neutral-900 text-white rounded-2xl p-5 sm:p-6 shadow-xl relative overflow-hidden animate-in fade-in slide-in-from-top-4 duration-300">
-          <div className="absolute right-0 top-0 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5 relative z-10">
-            <div className="space-y-2 max-w-2xl">
-              <div className="flex items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[10px] font-semibold uppercase tracking-wider">
-                  Full Platform Access
-                </span>
-                <span className="text-xs text-neutral-400">Unlock Citizen & Fact-Checker Tools</span>
-              </div>
-              <h3 className="text-base sm:text-lg font-bold text-white tracking-tight">
-                Searching for an unverified statement or incident?
-              </h3>
-              {/* Mandatory 1 short paragraph summary of benefits */}
-              <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
-                Register for a free verified account to submit claims for instant multi-modal analysis, upload photos, official bulletins, and documents up to 20MB, receive real-time alerts for breaking electoral incidents in your local government area, and access tamper-proof cryptographic audit logs.
-              </p>
-            </div>
+        <section className="relative group max-w-3xl mx-auto animate-in fade-in slide-in-from-top-4 duration-300">
+          <div className="relative rounded-2xl p-[1.5px] overflow-hidden shadow-lg">
+            <div
+              className="absolute inset-[-150%] animate-spin-slow bg-[conic-gradient(from_0deg,#059669_0%,#10b981_16%,#38bdf8_32%,#e2e8f0_50%,#059669_66%,#06b6d4_82%,#10b981_100%)] pointer-events-none motion-reduce:animate-none"
+              aria-hidden="true"
+            />
+            <div className="relative z-10 bg-neutral-950 text-white rounded-[15px] p-5 sm:p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div className="space-y-1.5 max-w-xl">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px] font-semibold uppercase tracking-wider">
+                      Verified Access
+                    </span>
+                    <span className="text-xs text-neutral-400">Unlock Field Fact-Checking Tools</span>
+                  </div>
+                  <h3 className="text-base font-bold text-white tracking-tight">
+                    Searching for an unverified statement or incident?
+                  </h3>
+                  {/* Exact 1-paragraph summary of benefits */}
+                  <p className="text-xs text-neutral-300 leading-relaxed">
+                    Register for a free verified account to submit claims for instant multi-modal analysis, upload photos, official bulletins, and documents up to 20MB, receive real-time alerts for breaking electoral incidents in your local government area, and access tamper-proof cryptographic audit logs.
+                  </p>
+                </div>
 
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-shrink-0 w-full sm:w-auto">
-              <button
-                onClick={() => setShowAuthModal(true)}
-                className="px-4 py-2.5 rounded-xl bg-white hover:bg-neutral-100 text-neutral-950 font-semibold text-xs transition-colors text-center cursor-pointer shadow-sm"
-              >
-                Register / Sign In
-              </button>
-              <button
-                onClick={() => setShowRegisterPrompt(false)}
-                className="px-3 py-2 text-xs text-neutral-400 hover:text-white transition-colors cursor-pointer"
-              >
-                Dismiss
-              </button>
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-shrink-0 w-full sm:w-auto">
+                  <button
+                    onClick={() => setShowAuthModal(true)}
+                    className="px-4 py-2.5 rounded-xl bg-white hover:bg-neutral-100 text-neutral-950 font-semibold text-xs transition-colors text-center cursor-pointer shadow-sm"
+                  >
+                    Register / Sign In
+                  </button>
+                  <button
+                    onClick={() => setShowRegisterPrompt(false)}
+                    className="px-3 py-2 text-xs text-neutral-400 hover:text-white transition-colors cursor-pointer text-center"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </section>
       )}
 
-      {/* Recent Feeds Section */}
+      {/* Recent Verifications Section */}
       <section className="space-y-4">
         <div className="flex items-center justify-between border-b border-neutral-200 pb-3">
           <div>
             <h2 className="text-base font-bold text-neutral-950 tracking-tight">
-              Recent Verified Feeds & Incident Reports
+              Recent Verified Claims
             </h2>
-            <p className="text-xs text-neutral-500">
-              {searchQuery ? `Showing results matching "${searchQuery}"` : 'Live verified electoral statements verified by accredited fact-checkers'}
+            <p className="text-xs text-neutral-400">
+              {searchQuery ? `Showing results matching "${searchQuery}"` : 'Cryptographically signed and anchored against official sources'}
             </p>
           </div>
 
@@ -250,15 +286,15 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             <div className="w-10 h-10 rounded-full bg-neutral-100 mx-auto flex items-center justify-center text-neutral-400">
               <FileCheck2 className="w-5 h-5" />
             </div>
-            <h3 className="text-sm font-semibold text-neutral-800">No matching reports found</h3>
-            <p className="text-xs text-neutral-500 max-w-md mx-auto">
-              No reports in the verified feed match your search. You can submit this claim for verification using the Expert Workspace.
+            <h3 className="text-sm font-semibold text-neutral-800">No matching claims found</h3>
+            <p className="text-xs text-neutral-500 max-w-sm mx-auto">
+              Submit this claim for verification through the Expert Workspace.
             </p>
             <button
               onClick={onOpenWorkspace}
               className="inline-flex items-center gap-1.5 px-4 py-2 bg-neutral-900 text-white rounded-xl text-xs font-semibold hover:bg-neutral-800 transition-colors cursor-pointer"
             >
-              <span>Submit this Claim in Workspace</span>
+              <span>Submit Claim in Workspace</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -267,33 +303,33 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             {filteredReports.map(report => (
               <div
                 key={report.report_id}
-                className="bg-white rounded-2xl border border-neutral-200 hover:border-neutral-300 p-5 shadow-xs transition-all space-y-3 flex flex-col justify-between"
+                className="bg-white/90 backdrop-blur-xs rounded-2xl border border-neutral-200/80 hover:border-neutral-300 hover:shadow-sm p-5 transition-all space-y-3 flex flex-col justify-between group"
               >
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <LabelBadge label={report.label} size="sm" />
                     <span className="text-[11px] font-mono text-neutral-400">
                       v{report.version} &bull; {new Date(report.published_at).toLocaleDateString()}
                     </span>
                   </div>
-                  <h3 className="font-semibold text-sm sm:text-base text-neutral-950 leading-snug">
+                  <h3 className="font-semibold text-sm sm:text-base text-neutral-950 leading-snug group-hover:text-emerald-950 transition-colors">
                     "{report.claim}"
                   </h3>
-                  <p className="text-xs text-neutral-600 line-clamp-3 leading-relaxed">
+                  <p className="text-xs text-neutral-600 line-clamp-2 leading-relaxed">
                     {report.summary}
                   </p>
                 </div>
 
                 <div className="pt-3 border-t border-neutral-100 flex items-center justify-between">
-                  <span className="text-[11px] font-mono text-neutral-400">
-                    Hash: {report.integrity?.hash?.substring(0, 10)}...
+                  <span className="text-[10px] font-mono text-neutral-400 bg-neutral-50 px-2 py-0.5 rounded border border-neutral-200/60 truncate max-w-[160px]">
+                    SHA: {report.integrity?.hash?.substring(0, 10)}...
                   </span>
                   <button
                     onClick={() => onSelectReport(report.report_id)}
-                    className="flex items-center gap-1 text-xs font-semibold text-neutral-900 hover:underline cursor-pointer"
+                    className="flex items-center gap-1 text-xs font-semibold text-neutral-900 group-hover:text-emerald-700 transition-colors cursor-pointer"
                   >
-                    <span>Audit Report</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    <span>Verify Audit</span>
+                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
                   </button>
                 </div>
               </div>
@@ -302,14 +338,14 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         )}
       </section>
 
-      {/* Documentation Modal */}
+      {/* Methodology & Documentation Modal */}
       {showDocsModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/50 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl max-w-xl w-full p-6 space-y-4 shadow-2xl border border-neutral-200">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-neutral-200 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between border-b border-neutral-100 pb-3">
               <div className="flex items-center gap-2">
                 <BookOpen className="w-4 h-4 text-neutral-900" />
-                <h3 className="font-bold text-sm text-neutral-950">Platform Documentation & Methodology</h3>
+                <h3 className="font-bold text-sm text-neutral-950">Methodology & Nonpartisan Standards</h3>
               </div>
               <button
                 onClick={() => setShowDocsModal(false)}
@@ -321,16 +357,16 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
             <div className="space-y-3 text-xs text-neutral-600 leading-relaxed max-h-[60vh] overflow-y-auto pr-2">
               <p>
-                <strong>Electoral Information & Verification Platform:</strong> A production-grade multi-agent verification system designed for the Nigerian 2026 off-cycle and general elections.
+                <strong>Electoral Information & Verification Platform:</strong> Independent verification infrastructure for the Nigerian 2026 electoral cycle.
               </p>
               <div className="p-3 bg-neutral-50 rounded-xl space-y-1.5 border border-neutral-100 font-mono text-[11px]">
-                <div>1. <strong>Verification Labels:</strong> SUPPORTED, CONTRADICTED, DISPUTED, UNVERIFIABLE</div>
-                <div>2. <strong>Cryptographic Integrity:</strong> SHA-256 canonical UTF-8 JSON hashing on all published versions</div>
-                <div>3. <strong>Anti-DDoS & BOLA:</strong> User-scoped submission idempotency & presigned private S3 object isolation</div>
-                <div>4. <strong>RBAC Architecture:</strong> public_user, reviewer, admin</div>
+                <div>1. <strong>Strict Truth Labels:</strong> SUPPORTED, CONTRADICTED, DISPUTED, UNVERIFIABLE</div>
+                <div>2. <strong>AI Safeguard:</strong> Automated assessments never publish without accredited human review</div>
+                <div>3. <strong>Tamper-Proof Audit:</strong> Canonical SHA-256 hash anchoring on every version</div>
+                <div>4. <strong>Source Provenance:</strong> Grounded in verified gazettes and INEC bulletins</div>
               </div>
               <p>
-                Public citizens can freely read reports and audit cryptographic integrity. To submit claims, upload documents, and receive incident notifications, authenticate via your identity provider or generate a dev token.
+                Public citizens can search reports and verify cryptographic hashes. To submit claims, upload documents, and manage queues, authenticate as a citizen or reviewer.
               </p>
             </div>
 
@@ -402,7 +438,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             ) : (
               <div className="space-y-4">
                 <p className="text-xs text-neutral-600 leading-relaxed">
-                  Select your electoral role to sign in and unlock full platform capabilities including multi-modal claim submissions, local incident subscriptions, and audit logging.
+                  Select your role to sign in and unlock full citizen & fact-checking tools:
                 </p>
 
                 <div className="space-y-2">
