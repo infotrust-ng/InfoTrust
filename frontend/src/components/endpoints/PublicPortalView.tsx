@@ -27,11 +27,12 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   onOpenWorkspace,
   onOpenAuth,
 }) => {
-  const { fetchFeed, currentUser } = useApi();
+  const { fetchFeed, currentUser, switchPersona, logout } = useApi();
   const [searchQuery, setSearchQuery] = useState('');
   const [reports, setReports] = useState<ReportPayload[]>([]);
   const [loading, setLoading] = useState(false);
   const [showDocsModal, setShowDocsModal] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
   const [showRegisterPrompt, setShowRegisterPrompt] = useState(false);
 
   const loadFeed = async () => {
@@ -106,7 +107,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           </button>
 
           <button
-            onClick={onOpenAuth}
+            onClick={() => setShowAuthModal(true)}
             className="flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-lg border border-neutral-200 hover:bg-neutral-50 text-neutral-800 transition-colors cursor-pointer"
           >
             <LogIn className="w-3.5 h-3.5" />
@@ -204,7 +205,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-shrink-0 w-full sm:w-auto">
               <button
-                onClick={onOpenAuth}
+                onClick={() => setShowAuthModal(true)}
                 className="px-4 py-2.5 rounded-xl bg-white hover:bg-neutral-100 text-neutral-950 font-semibold text-xs transition-colors text-center cursor-pointer shadow-sm"
               >
                 Register / Sign In
@@ -341,6 +342,133 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 Close
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Authentication Modal */}
+      {showAuthModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/50 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-5 shadow-2xl border border-neutral-200 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between border-b border-neutral-100 pb-3">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-neutral-900 flex items-center justify-center text-white">
+                  <LogIn className="w-3.5 h-3.5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-sm text-neutral-950">Platform Sign In</h3>
+                  <p className="text-[11px] text-neutral-400">Verified Electoral Authentication</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowAuthModal(false)}
+                className="p-1 rounded-lg text-neutral-400 hover:text-neutral-900 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {currentUser.subject !== 'anonymous' ? (
+              <div className="space-y-4">
+                <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200/80 space-y-1">
+                  <div className="text-[10px] uppercase font-semibold text-neutral-400 tracking-wider">Signed In As</div>
+                  <div className="font-semibold text-neutral-900 text-sm truncate">{currentUser.subject}</div>
+                  <div className="flex items-center gap-2 pt-1">
+                    <span className="text-[10px] font-mono uppercase bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-medium">
+                      Role: {currentUser.role}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => {
+                      setShowAuthModal(false);
+                      onOpenWorkspace();
+                    }}
+                    className="flex-1 py-2 px-3 bg-neutral-900 hover:bg-neutral-800 text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <span>Launch Expert Workspace</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    onClick={() => logout()}
+                    className="py-2 px-3 border border-neutral-200 hover:bg-neutral-50 text-red-600 font-semibold text-xs rounded-xl cursor-pointer transition-colors"
+                  >
+                    Sign Out
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <p className="text-xs text-neutral-600 leading-relaxed">
+                  Select your electoral role to sign in and unlock full platform capabilities including multi-modal claim submissions, local incident subscriptions, and audit logging.
+                </p>
+
+                <div className="space-y-2">
+                  <button
+                    onClick={async () => {
+                      await switchPersona('public_user');
+                      setShowAuthModal(false);
+                    }}
+                    className="w-full text-left p-3 rounded-xl border border-neutral-200 hover:border-neutral-400 hover:bg-neutral-50 transition-all flex items-center justify-between cursor-pointer group"
+                  >
+                    <div>
+                      <div className="text-xs font-semibold text-neutral-900 group-hover:text-black">
+                        Citizen / Field Observer
+                      </div>
+                      <div className="text-[11px] text-neutral-500 font-mono">citizen-kemi@lagos.ng</div>
+                    </div>
+                    <span className="text-[10px] font-mono text-neutral-400 bg-neutral-100 px-2 py-0.5 rounded">public_user</span>
+                  </button>
+
+                  <button
+                    onClick={async () => {
+                      await switchPersona('reviewer');
+                      setShowAuthModal(false);
+                    }}
+                    className="w-full text-left p-3 rounded-xl border border-neutral-200 hover:border-neutral-400 hover:bg-neutral-50 transition-all flex items-center justify-between cursor-pointer group"
+                  >
+                    <div>
+                      <div className="text-xs font-semibold text-neutral-900 group-hover:text-black">
+                        Fact-Checker / Reviewer
+                      </div>
+                      <div className="text-[11px] text-neutral-500 font-mono">reviewer-amina@elections.ng</div>
+                    </div>
+                    <span className="text-[10px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">reviewer</span>
+                  </button>
+
+                  <button
+                    onClick={async () => {
+                      await switchPersona('admin');
+                      setShowAuthModal(false);
+                    }}
+                    className="w-full text-left p-3 rounded-xl border border-neutral-200 hover:border-neutral-400 hover:bg-neutral-50 transition-all flex items-center justify-between cursor-pointer group"
+                  >
+                    <div>
+                      <div className="text-xs font-semibold text-neutral-900 group-hover:text-black">
+                        System Administrator
+                      </div>
+                      <div className="text-[11px] text-neutral-500 font-mono">admin-chidi@inecnigeria.org</div>
+                    </div>
+                    <span className="text-[10px] font-mono text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-200">admin</span>
+                  </button>
+                </div>
+
+                <div className="pt-2 border-t border-neutral-100 flex items-center justify-between text-[11px]">
+                  <span className="text-neutral-400">Need custom token?</span>
+                  <button
+                    onClick={() => {
+                      setShowAuthModal(false);
+                      onOpenAuth();
+                    }}
+                    className="text-neutral-900 font-semibold hover:underline cursor-pointer"
+                  >
+                    Open Token Console &rarr;
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

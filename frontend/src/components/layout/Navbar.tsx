@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApi } from '../../context/ApiContext';
-import { Shield, ChevronDown, Menu, X } from 'lucide-react';
+import { Shield, ChevronDown, Menu, X, Globe } from 'lucide-react';
 import { NavTab } from './Sidebar';
 
 const TAB_META: Record<NavTab, { title: string; endpoint: string }> = {
@@ -21,12 +21,14 @@ interface NavbarProps {
   activeTab: NavTab;
   mobileMenuOpen: boolean;
   onToggleMobileMenu: () => void;
+  onSwitchToPublic: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   activeTab,
   mobileMenuOpen,
   onToggleMobileMenu,
+  onSwitchToPublic,
 }) => {
   const {
     currentUser,
@@ -78,6 +80,16 @@ export const Navbar: React.FC<NavbarProps> = ({
                 {currentMeta.endpoint}
               </span>
             </div>
+
+            {/* Switch to Public Search Portal Button */}
+            <button
+              onClick={onSwitchToPublic}
+              className="flex items-center gap-1.5 px-3 py-1 rounded-lg border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 text-neutral-800 font-medium text-[11px] transition-colors cursor-pointer"
+              title="Return to Citizen Public Search Portal"
+            >
+              <Globe className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Public Portal</span>
+            </button>
 
             {/* Live API Health Probe */}
             <button

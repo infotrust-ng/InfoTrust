@@ -14,9 +14,11 @@ import { HealthView } from './components/endpoints/HealthView';
 import { LiveDemoView } from './components/endpoints/LiveDemoView';
 import { ApiExplorerView } from './components/endpoints/ApiExplorerView';
 import { PublicPortalView } from './components/endpoints/PublicPortalView';
-import { X } from 'lucide-react';
+import { X, ArrowLeft } from 'lucide-react';
 
 const AppContent: React.FC = () => {
+  const [viewMode, setViewMode] = useState<'public' | 'expert'>('public');
+  const [publicReportId, setPublicReportId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<NavTab>('feed');
   const [selectedReportId, setSelectedReportId] = useState<string>(
     'a0000001-0000-0000-0000-000000000001'
@@ -24,12 +26,21 @@ const AppContent: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const handleSelectReport = (reportId: string) => {
-    setSelectedReportId(reportId);
-    setActiveTab('report');
+    if (viewMode === 'public') {
+      setPublicReportId(reportId);
+    } else {
+      setSelectedReportId(reportId);
+      setActiveTab('report');
+    }
   };
 
   const handleSelectTab = (tab: NavTab) => {
-    setActiveTab(tab);
+    if (tab === 'portal') {
+      setViewMode('public');
+      setPublicReportId(null);
+    } else {
+      setActiveTab(tab);
+    }
     setMobileMenuOpen(false);
   };
 
@@ -47,68 +58,115 @@ const AppContent: React.FC = () => {
         <div className="absolute -bottom-20 left-[10%] w-[580px] h-[520px] bg-gradient-to-tr from-emerald-500/12 via-teal-500/8 to-transparent rounded-full blur-[120px]" />
       </div>
 
-      <Navbar
-        activeTab={activeTab}
-        mobileMenuOpen={mobileMenuOpen}
-        onToggleMobileMenu={() => setMobileMenuOpen(!mobileMenuOpen)}
-      />
-
-      {/* Boxed Centered Layout matching Navbar boundary */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full flex-1 flex gap-6 lg:gap-8 pt-6 pb-12">
-        {/* Desktop Sticky Sidebar (Only animated gradient border) */}
-        <div className="hidden lg:block">
-          <Sidebar activeTab={activeTab} onSelectTab={handleSelectTab} />
-        </div>
-
-        {/* Mobile Drawer */}
-        {mobileMenuOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden flex">
-            <div
-              className="fixed inset-0 bg-neutral-950/40 backdrop-blur-xs transition-opacity"
-              onClick={() => setMobileMenuOpen(false)}
-            />
-            <div className="relative w-64 bg-white text-neutral-900 h-full z-10 flex flex-col shadow-2xl border-r border-neutral-200 animate-in slide-in-from-left duration-200">
-              <div className="p-4 border-b border-neutral-100 flex items-center justify-between">
-                <span className="font-bold text-sm text-neutral-900">Navigation</span>
+      {viewMode === 'public' ? (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full flex-1 pt-6 pb-12">
+          {publicReportId ? (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between bg-white/95 backdrop-blur-md border border-neutral-200/80 rounded-2xl p-4 sm:px-6 shadow-xs">
                 <button
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="p-1 rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer"
+                  onClick={() => setPublicReportId(null)}
+                  className="flex items-center gap-2 text-xs font-semibold text-neutral-700 hover:text-neutral-950 px-3 py-1.5 rounded-lg hover:bg-neutral-100 transition-colors cursor-pointer"
                 >
-                  <X className="w-5 h-5" />
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>Back to Public Search</span>
                 </button>
+                <div className="flex items-center gap-2 text-xs text-neutral-500">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  <span>Public Verification &amp; Cryptographic Audit</span>
+                </div>
               </div>
-              <div className="flex-1 overflow-y-auto p-3">
-                <Sidebar activeTab={activeTab} onSelectTab={handleSelectTab} />
-              </div>
+              <ReportView
+                reportId={publicReportId}
+                onBack={() => setPublicReportId(null)}
+              />
             </div>
-          </div>
-        )}
-
-        {/* Main Workspace Area */}
-        <main className="flex-1 min-w-0">
-          {activeTab === 'portal' && (
+          ) : (
             <PublicPortalView
-              onSelectReport={handleSelectReport}
-              onOpenWorkspace={() => setActiveTab('submissions')}
-              onOpenAuth={() => setActiveTab('auth')}
+              onSelectReport={(id) => setPublicReportId(id)}
+              onOpenWorkspace={() => {
+                setViewMode('expert');
+                setActiveTab('submissions');
+              }}
+              onOpenAuth={() => {
+                setViewMode('expert');
+                setActiveTab('auth');
+              }}
             />
           )}
-          {activeTab === 'feed' && <FeedView onSelectReport={handleSelectReport} />}
-          {activeTab === 'report' && (
-            <ReportView reportId={selectedReportId} onBack={() => setActiveTab('feed')} />
-          )}
-          {activeTab === 'submissions' && <SubmissionsView />}
-          {activeTab === 'review' && <ReviewView />}
-          {activeTab === 'sources' && <SourcesView />}
-          {activeTab === 'notifications' && (
-            <NotificationsView onSelectReport={handleSelectReport} />
-          )}
-          {activeTab === 'auth' && <AuthView />}
-          {activeTab === 'health' && <HealthView />}
-          {activeTab === 'demo' && <LiveDemoView />}
-          {activeTab === 'api-explorer' && <ApiExplorerView />}
-        </main>
-      </div>
+        </div>
+      ) : (
+        <>
+          <Navbar
+            activeTab={activeTab}
+            mobileMenuOpen={mobileMenuOpen}
+            onToggleMobileMenu={() => setMobileMenuOpen(!mobileMenuOpen)}
+            onSwitchToPublic={() => {
+              setViewMode('public');
+              setPublicReportId(null);
+            }}
+          />
+
+          {/* Boxed Centered Layout matching Navbar boundary */}
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full flex-1 flex gap-6 lg:gap-8 pt-6 pb-12">
+            {/* Desktop Sticky Sidebar (Only animated gradient border) */}
+            <div className="hidden lg:block">
+              <Sidebar activeTab={activeTab} onSelectTab={handleSelectTab} />
+            </div>
+
+            {/* Mobile Drawer */}
+            {mobileMenuOpen && (
+              <div className="fixed inset-0 z-50 lg:hidden flex">
+                <div
+                  className="fixed inset-0 bg-neutral-950/40 backdrop-blur-xs transition-opacity"
+                  onClick={() => setMobileMenuOpen(false)}
+                />
+                <div className="relative w-64 bg-white text-neutral-900 h-full z-10 flex flex-col shadow-2xl border-r border-neutral-200 animate-in slide-in-from-left duration-200">
+                  <div className="p-4 border-b border-neutral-100 flex items-center justify-between">
+                    <span className="font-bold text-sm text-neutral-900">Navigation</span>
+                    <button
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="p-1 rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+                  <div className="flex-1 overflow-y-auto p-3">
+                    <Sidebar activeTab={activeTab} onSelectTab={handleSelectTab} />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Main Workspace Area */}
+            <main className="flex-1 min-w-0">
+              {activeTab === 'portal' && (
+                <PublicPortalView
+                  onSelectReport={handleSelectReport}
+                  onOpenWorkspace={() => {
+                    setViewMode('expert');
+                    setActiveTab('submissions');
+                  }}
+                  onOpenAuth={() => setActiveTab('auth')}
+                />
+              )}
+              {activeTab === 'feed' && <FeedView onSelectReport={handleSelectReport} />}
+              {activeTab === 'report' && (
+                <ReportView reportId={selectedReportId} onBack={() => setActiveTab('feed')} />
+              )}
+              {activeTab === 'submissions' && <SubmissionsView />}
+              {activeTab === 'review' && <ReviewView />}
+              {activeTab === 'sources' && <SourcesView />}
+              {activeTab === 'notifications' && (
+                <NotificationsView onSelectReport={handleSelectReport} />
+              )}
+              {activeTab === 'auth' && <AuthView />}
+              {activeTab === 'health' && <HealthView />}
+              {activeTab === 'demo' && <LiveDemoView />}
+              {activeTab === 'api-explorer' && <ApiExplorerView />}
+            </main>
+          </div>
+        </>
+      )}
 
       <Footer />
     </div>
