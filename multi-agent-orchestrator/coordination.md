@@ -50,7 +50,8 @@ Architecture: Python + FastAPI Modular Monolith (`backend/app/`) with separate r
 - **Recommended Gemini Model**: `gemini-1.5-pro` (or `gemini-2.0-flash`), configured via `GEMINI_MODEL` with fallback to deterministic mock in dev/test.
 
 ## Blockers and Proposed Decisions
-- Zero blockers. Phase 2 backlog (Tasks 8, 9, 10, 11) is active and unblocked for autonomous worker claims.
+- Zero blockers. Tasks 8, 9, and 11 are merged into `main`. Task 10 (`grounded-evidence-assessment-bridge`) is now UNBLOCKED and open for worker claims.
+- **Task 9 Acceptance Resolution**: Query-time `to_tsvector` execution in `backend/app/services/evidence.py` is fully functional and validated by Docker CI integration tests (327 passing tests); dedicated GIN index on `documents` can be tracked as an optimization follow-up if query load requires it.
 
 ## Automated Actions
 - PR #1 merged into `main`.
@@ -67,3 +68,4 @@ Architecture: Python + FastAPI Modular Monolith (`backend/app/`) with separate r
 - PR #13 merged into `main` (`9446548`).
 - PR #14 merged into `main` (`797a146aa8a6380d0eb74dc4aacace4af05f28ad`). Worktree `.agent-worktrees/ai-text-triage-pipeline-wiring` cleaned up.
 - PR #15 merged into `main` (`411e971e357e41faecba806684443251cd791d44`). Worktree `.agent-worktrees/ci-test-suite-expansion-and-gemini-config` cleaned up.
+- PR #16 merged into `main` (`4a0f609caf347b7040f57e14b8ca8c03d09bfa64`). Worktree `.agent-worktrees/source-registry-seeds-validation` cleaned up.

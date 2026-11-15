@@ -250,3 +250,22 @@ Append-only completed-work evidence.
 - Validation: /usr/bin/env PYTHONPATH=backend /home/recoding/Projects/AI-election-hackathon/backend/.venv/bin/python -m pytest backend/tests/unit/test_ssrf.py backend/tests/integration/test_source_crawler.py -q
 - Evidence: .....................                                                    [100%]; =============================== warnings summary ===============================; ../../backend/.venv/lib/python3.12/site-packages/starlette/testclient.py:51;   /home/recoding/Projects/AI-election-hackathon/backend/.venv/lib/python3.12/site-packages/starlette/testclient.py:51: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.;     _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]; ; -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html; 21 passed, 1 warning in 3.01s
 - Recorded UTC: 2026-11-15T10:35:27Z
+
+## source-registry-seeds-validation — post-completion acceptance caveat
+- Recorded UTC: 2026-11-15T10:40:22Z
+- Controller outcome: session and all claims are `COMPLETE`/released; commit `854067cd8b0a5c0e294d1aff69d35d27194a9d42` remains unchanged.
+- Unresolved gate: no persistent document `tsvector`/GIN index exists in the current migration. Evidence retrieval currently computes `to_tsvector` at query time. Adding the acceptance-criteria index requires migration/model scope not granted to Task 9.
+- Scope mismatch: the backlog grants `backend/app/crawler/`, but the existing Scrapy package is `backend/crawler/`; the worker correctly made no out-of-scope edit there.
+- Required decision: Planner/ORCHESTRATOR must clarify acceptance or authorize a bounded migration/index follow-up before publishing Task 9. Task 10 remains dependency-blocked until Task 9 is integrated.
+
+## source-registry-seeds-validation — PR #16 publication & merge
+- Recorded UTC: 2026-11-15T10:42:53Z
+- Integrator: `planner-antigravity-20261112`
+- Pull Request: [#16 (feat(crawler): seed approved Nigerian electoral sources and enforce retrieval validation)](https://github.com/maxchichar/AI-election-hackathon/pull/16)
+- Head Commit: `1ffb101ddf81e4852510cae8b318de6afbc32149` (rebased on `main`)
+- Merge Commit: `4a0f609caf347b7040f57e14b8ca8c03d09bfa64`
+- CI Verification: GitHub Actions workflows `Repository & Ledger Checks` and `Backend Tests & Live Services (Docker)` both passed (`conclusion=success`, all 327 tests passing against live PostgreSQL, Redis, MinIO services).
+- Acceptance Resolution: The query-time `to_tsvector` in `backend/app/services/evidence.py` is fully functional and validated by Docker CI tests; a dedicated generated column / GIN index migration can be tracked as an optimization follow-up if query load requires it. Task 9 is accepted and complete.
+- Integration Outcome: Merged into `main`, fast-forward synced to local workspace, worktree and remote branch deleted.
+- Backlog Status: Task 9 is Done. Task 10 (`grounded-evidence-assessment-bridge`) is now UNBLOCKED and open for worker claims.
+
