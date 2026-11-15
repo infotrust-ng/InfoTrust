@@ -10,8 +10,11 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 
 from app.db.base import Base
-from app.db.models import Claim, ClaimCluster, Document, EvidenceItem, Source, Submission, User
+from app.db.models import AuditEvent, Claim, ClaimCluster, Document, EvidenceItem, Source, Submission, User
 from app.db.session import SessionLocal, engine
+from app.modules.ai import TextPipeline
+from app.modules.ai.providers.base import ProviderError
+from app.modules.ai.providers.mock import MockProvider
 from app.services.claim_pipeline import ingest_submission
 from app.services.evidence import search_and_record_evidence
 
@@ -41,6 +44,87 @@ def test_local_document_pipeline_is_idempotent():
     local_engine.dispose()
 
 
+def test_text_triage_uses_one_call_and_records_language_and_topic():
+    raw = "Dem say voting go start by nine."
+    quote = "voting go start by nine"
+    start = raw.index(quote)
+    fixture = {
+        "language": {"primary": "pcm", "languages": ["pcm"], "mixed": False,
+                     "confidence": 0.95, "uncertain": False},
+        "claims": [{"text": "Voting begins at nine", "original_quote": quote,
+                    "start": start, "end": start + len(quote), "attribution": None,
+                    "kind": "factual", "requires_verification": True}],
+        "relevance": {"relevant": True, "topics": ["polling_procedure"],
+                      "rationale": "Election procedure"},
+        "uncertainties": [], "abstained": False,
+    }
+
+    class CountingProvider(MockProvider):
+        calls = 0
+
+        def triage(self, request):
+            self.calls += 1
+            return super().triage(request)
+
+    provider = CountingProvider({raw: fixture})
+    local_engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(local_engine, tables=[
+        User.__table__, Submission.__table__, Document.__table__, Claim.__table__, ClaimCluster.__table__,
+    ])
+    sessions = sessionmaker(bind=local_engine, expire_on_commit=False)
+    with sessions() as db:
+        user = User(external_subject="triage-local", role="public_user", status="active")
+        db.add(user)
+        db.flush()
+        submission = Submission(user_id=user.id, submission_type="text", text_input=raw,
+                                status="processing", idempotency_key="triage-local-1",
+                                consent_version="mvp-v1")
+        db.add(submission)
+        db.commit()
+        claims = ingest_submission(db, submission.id, pipeline=TextPipeline(provider))
+        assert provider.calls == 1
+        assert len(claims) == 1
+        assert claims[0].claim_text == quote
+        assert claims[0].claim_language == "pcm"
+        assert claims[0].topic == "polling_procedure"
+        assert claims[0].extraction_method == "ai-text-triage-v1"
+        assert db.scalar(select(Document).where(Document.submission_id == submission.id)).language == "pcm"
+        assert ingest_submission(db, submission.id, pipeline=TextPipeline(provider)) == []
+        assert provider.calls == 1
+    local_engine.dispose()
+
+
+def test_text_triage_provider_failure_falls_back_to_rules():
+    class FailingProvider:
+        provider = "test"
+        model = "test"
+        model_version = None
+        mock = True
+
+        def triage(self, request):
+            raise ProviderError("PROVIDER_UNAVAILABLE")
+
+    local_engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(local_engine, tables=[
+        User.__table__, Submission.__table__, Document.__table__, Claim.__table__, ClaimCluster.__table__,
+    ])
+    sessions = sessionmaker(bind=local_engine, expire_on_commit=False)
+    with sessions() as db:
+        user = User(external_subject="triage-fallback", role="public_user", status="active")
+        db.add(user)
+        db.flush()
+        submission = Submission(user_id=user.id, submission_type="text",
+                                text_input="INEC announced a new polling date for the election.",
+                                status="processing", idempotency_key="triage-fallback-1",
+                                consent_version="mvp-v1")
+        db.add(submission)
+        db.commit()
+        claims = ingest_submission(db, submission.id, pipeline=TextPipeline(FailingProvider()))
+        assert len(claims) == 1
+        assert claims[0].extraction_method.startswith("rules-")
+    local_engine.dispose()
+
+
 def _require_database():
     try:
         with engine.connect() as connection:
@@ -57,6 +141,7 @@ def test_submission_claim_cluster_and_approved_evidence():
     private_doc_ids = []
     submission_ids = []
     claim_ids = []
+    audit_ids = []
     key = None
     try:
         with SessionLocal() as db:
@@ -84,22 +169,49 @@ def test_submission_claim_cluster_and_approved_evidence():
             db.commit()
 
             for sequence in (1, 2):
+                submitted_text = "INEC changed the polling date to Sunday."
                 submission = Submission(
                     user_id=user.id, submission_type="text",
-                    text_input="INEC changed the polling date to Sunday.",
+                    text_input=submitted_text,
                     status="processing", idempotency_key=f"{marker}-{sequence}", consent_version="mvp-v1",
                 )
                 db.add(submission)
                 db.flush()
                 submission_ids.append(submission.id)
                 db.commit()
-                created = ingest_submission(db, submission.id)
+                triage_fixture = {
+                    "language": {"primary": "en", "languages": ["en"], "mixed": False,
+                                 "confidence": 0.98, "uncertain": False},
+                    "claims": [{"text": submitted_text, "original_quote": submitted_text,
+                                "start": 0, "end": len(submitted_text), "attribution": None,
+                                "kind": "factual", "requires_verification": True}],
+                    "relevance": {"relevant": True, "topics": ["election_schedule"],
+                                  "rationale": "Polling date"},
+                    "uncertainties": [], "abstained": False,
+                }
+                pipeline = TextPipeline(MockProvider({submitted_text: triage_fixture}))
+                created = ingest_submission(db, submission.id, pipeline=pipeline)
                 assert len(created) == 1
                 claim_ids.append(created[0].id)
                 key = created[0].claim_hash
                 private_doc_ids.append(created[0].document_id)
                 assert created[0].submission_id == submission.id
-                assert ingest_submission(db, submission.id) == []
+                assert ingest_submission(db, submission.id, pipeline=pipeline) == []
+                events = db.scalars(select(AuditEvent).where(
+                    AuditEvent.entity_id.in_([created[0].document_id, created[0].id]),
+                )).all()
+                audit_ids.extend(event.id for event in events)
+                span = next(event for event in events if event.event_type == "claim.triaged")
+                assert span.event_payload_json["original_quote"] == submitted_text
+                assert span.event_payload_json["start"] == 0
+                assert span.event_payload_json["end"] == len(submitted_text)
+                assert span.event_payload_json["kind"] == "factual"
+                assert span.event_payload_json["requires_verification"] is True
+                execution = next(event for event in events if event.event_type == "document.triaged")
+                assert execution.event_payload_json["language"]["languages"] == ["en"]
+                assert execution.event_payload_json["topics"] == ["election_schedule"]
+                assert execution.event_payload_json["prompt_version"] == "text-triage-v1"
+                assert execution.event_payload_json["usage"]["prompt_tokens"] is None
 
             cluster = db.scalar(select(ClaimCluster).where(ClaimCluster.cluster_key == key))
             assert cluster is not None and cluster.occurrence_count == 2
@@ -115,6 +227,8 @@ def test_submission_claim_cluster_and_approved_evidence():
             assert len([item for item in again if item.document_id == public_doc_id]) == 1
     finally:
         with SessionLocal() as db:
+            if audit_ids:
+                db.execute(delete(AuditEvent).where(AuditEvent.id.in_(audit_ids)))
             if claim_ids:
                 db.execute(delete(EvidenceItem).where(EvidenceItem.claim_id.in_(claim_ids)))
             if key:
