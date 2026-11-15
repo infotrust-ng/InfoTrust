@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.models import Claim, Document, EvidenceItem, Source
+from app.schemas.assessment import EvidenceContext
 from app.services.normalisation import normalise_text
 
 
@@ -85,3 +86,41 @@ def search_and_record_evidence(db: Session, claim_id: uuid.UUID, *, limit: int =
         evidence.append(item)
     db.commit()
     return evidence
+
+
+def approved_assessment_context(
+    db: Session, claim_id: uuid.UUID, *, limit: int = 50,
+) -> list[EvidenceContext]:
+    """Load only current, approved source documents as model context."""
+    if not 1 <= limit <= 50:
+        raise ValueError("limit must be between 1 and 50")
+    rows = db.execute(
+        select(EvidenceItem, Document, Source)
+        .join(Document, EvidenceItem.document_id == Document.id)
+        .join(Source, Document.source_id == Source.id)
+        .where(
+            EvidenceItem.claim_id == claim_id,
+            Document.is_public.is_(True),
+            Document.canonical_url.is_not(None),
+            Document.text_content.is_not(None),
+            Source.is_enabled.is_(True),
+            Source.approved_at.is_not(None),
+            EvidenceItem.content_hash == Document.content_hash,
+            EvidenceItem.url == Document.canonical_url,
+        )
+        .order_by(EvidenceItem.created_at, EvidenceItem.id)
+        .limit(limit)
+    ).all()
+    return [
+        EvidenceContext(
+            id=item.id, excerpt=item.relevant_excerpt,
+            publisher=item.publisher, url=item.url,
+            direction=item.evidence_direction,
+            relevance_score=item.relevance_score,
+            source_type=item.source_type,
+            published_at=item.published_at,
+            retrieved_at=item.retrieved_at,
+            content_hash=item.content_hash,
+        )
+        for item, _, _ in rows
+    ]

@@ -1,12 +1,20 @@
 import json
 import uuid
+from datetime import datetime, timezone
 
 import httpx
+import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
 
+from app.db.models import Claim, Document, EvidenceItem, Source
+from app.db.session import SessionLocal, engine
 from app.integrations.gemini.adapter import GeminiAdapter, GeminiConfig
 from app.integrations.jev.adapter import JEVAdapter, JEVConfig
 from app.schemas.assessment import ClaimAssessmentInput, EvidenceContext, ProviderStatus
 from app.schemas.common import VerificationLabel
+from app.services.assessment import assess_claim
+from app.services.evidence import approved_assessment_context
 
 
 def assessment_input():
@@ -122,3 +130,93 @@ def test_jev_typed_success_and_mock_are_deterministic():
     second = mock_adapter.assess(request)
     assert first == second
     assert first.provider_status == ProviderStatus.MOCK
+
+
+def test_approved_postgres_evidence_bridges_to_grounded_assessment():
+    try:
+        with engine.connect() as connection:
+            if connection.scalar(text("SELECT to_regclass('public.evidence_items')")) is None:
+                pytest.skip("PostgreSQL migrations have not run")
+    except OperationalError:
+        pytest.skip("PostgreSQL is unavailable locally")
+
+    now = datetime.now(timezone.utc)
+    marker = uuid.uuid4().hex
+    with SessionLocal() as db:
+        try:
+            source = Source(
+                name=f"Assessment source {marker}", base_url=f"https://example.org/{marker}",
+                publisher="Official test publisher", source_type="official",
+                allowed_domains=["example.org"], crawl_method="http",
+                rate_limit_per_minute=10, crawl_interval_seconds=3600, priority=0,
+                is_enabled=True, approved_at=now,
+            )
+            db.add(source)
+            db.flush()
+            private = Document(
+                retrieved_at=now, content_type="text/plain", text_content="Private submitted claim",
+                content_hash="a" * 64, normalisation_version="test-v1", is_public=False,
+            )
+            approved = Document(
+                source_id=source.id, canonical_url=f"https://example.org/{marker}/notice",
+                publisher=source.publisher, retrieved_at=now, published_at=now,
+                content_type="text/plain", text_content="Official polling notice",
+                content_hash="b" * 64, normalisation_version="test-v1", is_public=True,
+            )
+            unapproved = Document(
+                source_id=source.id, canonical_url=f"https://example.org/{marker}/draft",
+                publisher=source.publisher, retrieved_at=now, content_type="text/plain",
+                text_content="Unapproved draft", content_hash="c" * 64,
+                normalisation_version="test-v1", is_public=False,
+            )
+            db.add_all([private, approved, unapproved])
+            db.flush()
+            claim = Claim(
+                document_id=private.id, claim_text="Polling starts at nine",
+                normalised_claim="polling starts at nine", claim_hash="d" * 64,
+                impact_level="medium", extraction_method="test",
+            )
+            db.add(claim)
+            db.flush()
+            valid = EvidenceItem(
+                claim_id=claim.id, document_id=approved.id, url=approved.canonical_url,
+                publisher=source.publisher, source_type="official",
+                published_at=now, retrieved_at=now, relevant_excerpt="Official polling notice",
+                evidence_direction="supports", relevance_score=0.9, content_hash=approved.content_hash,
+            )
+            stale = EvidenceItem(
+                claim_id=claim.id, document_id=approved.id, url=approved.canonical_url,
+                publisher=source.publisher, source_type="official",
+                published_at=now, retrieved_at=now, relevant_excerpt="Stale copy",
+                evidence_direction="supports", relevance_score=0.9, content_hash="e" * 64,
+            )
+            draft = EvidenceItem(
+                claim_id=claim.id, document_id=unapproved.id, url=unapproved.canonical_url,
+                publisher=source.publisher, source_type="official",
+                retrieved_at=now, relevant_excerpt="Unapproved draft",
+                evidence_direction="supports", relevance_score=0.9, content_hash=unapproved.content_hash,
+            )
+            db.add_all([valid, stale, draft])
+            db.flush()
+            context = approved_assessment_context(db, claim.id)
+            assert [item.id for item in context] == [valid.id]
+            assert context[0].source_type == "official"
+            assert context[0].content_hash == approved.content_hash
+            assert context[0].published_at is not None
+
+            assessment_request = ClaimAssessmentInput(
+                claim_id=claim.id, claim_text=claim.claim_text, context_documents=context,
+            )
+            adapter = GeminiAdapter(
+                GeminiConfig(api_key="secret", model="gemini-test", mock_mode=False),
+                httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(
+                    200, json={"candidates": [{"content": {"parts": [{"text": json.dumps(
+                        provider_payload(assessment_request)
+                    )}]}}]},
+                ))),
+            )
+            assessed = assess_claim(assessment_request, adapter)
+            assert assessed.decision == VerificationLabel.SUPPORTED
+            assert assessed.evidence_ids == [valid.id]
+        finally:
+            db.rollback()

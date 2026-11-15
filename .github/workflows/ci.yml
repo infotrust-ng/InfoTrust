@@ -138,7 +138,7 @@ jobs:
           AWS_ACCESS_KEY_ID: minio_test
           AWS_SECRET_ACCESS_KEY: minio_test_password
         run: |
-          pytest -v
+          pytest tests app/modules/ai/tests -q
 
       - name: Build backend Docker container image
         working-directory: backend

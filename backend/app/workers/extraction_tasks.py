@@ -7,6 +7,9 @@ import uuid
 from sqlalchemy import select
 
 from app.core.config import get_settings
+from app.modules.ai import TextPipeline
+from app.modules.ai.config import GeminiConfig
+from app.modules.ai.providers.gemini import GeminiProvider
 from app.db.models import Assessment, Claim, Submission
 from app.db.session import SessionLocal
 from app.schemas.submissions import SubmissionStatus
@@ -28,6 +31,15 @@ def _storage():
             secret_key=settings.s3_secret_key,
         )
     )
+
+
+def _triage_pipeline() -> TextPipeline | None:
+    settings = get_settings()
+    if not settings.ai_text_triage_enabled or not settings.gemini_api_key.strip():
+        return None
+    return TextPipeline(GeminiProvider(GeminiConfig(
+        api_key=settings.gemini_api_key, model=settings.gemini_model,
+    )))
 
 
 @celery_app.task(
@@ -73,7 +85,7 @@ def extract_submission(self, submission_id: str) -> dict[str, object]:
                 # this task passes only the already validated canonical URL.
                 input_size = len((submission.original_url or "").encode("utf-8"))
 
-            created = ingest_submission(db, identifier)
+            created = ingest_submission(db, identifier, pipeline=_triage_pipeline())
             claims = db.scalars(select(Claim).where(Claim.submission_id == identifier)).all()
             for claim in claims:
                 search_and_record_evidence(db, claim.id)

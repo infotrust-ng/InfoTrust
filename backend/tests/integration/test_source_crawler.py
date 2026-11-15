@@ -12,7 +12,7 @@ from app.core.security import Role, create_dev_token
 from app.db.models import Document, Source, SourceFetch
 from app.main import app
 from app.services.fetcher import FetchError, FetchResult
-from app.services.source_registry import crawl_source, fetch_and_record
+from app.services.source_registry import STARTER_SOURCES, RobotsPolicy, crawl_source, fetch_and_record
 from crawler.spiders.source_spider import SourceSpider
 
 
@@ -50,6 +50,41 @@ def source():
         crawl_method="http", rate_limit_per_minute=60, crawl_interval_seconds=60,
         priority=0, is_enabled=True, approved_at=datetime.now(timezone.utc),
     )
+
+
+def test_seed_registry_contains_all_approved_nigerian_sources():
+    assert {item["name"] for item in STARTER_SOURCES} == {
+        "INEC",
+        "Federal Ministry of Justice",
+        "NigeriaLII",
+        "Premium Times",
+        "Channels Television",
+        "TheCable",
+        "Africa Check",
+    }
+    assert len({item["base_url"] for item in STARTER_SOURCES}) == 7
+    assert all(item["rate_limit_per_minute"] <= 6 for item in STARTER_SOURCES)
+
+
+def test_robots_policy_is_fetched_once_and_blocks_disallowed_paths():
+    item = source()
+    calls = []
+
+    def fetch(url, **kwargs):
+        calls.append((url, kwargs))
+        body = b"User-agent: *\nDisallow: /private\nAllow: /press\n"
+        return FetchResult(url, url, 200, "text/plain", None, None, body, hashlib.sha256(body).hexdigest(), 1)
+
+    policy = RobotsPolicy(item, fetch=fetch)
+    policy("https://news.example.org/press/results")
+    policy("https://news.example.org/press/more")
+    with pytest.raises(FetchError, match="denies this crawler path"):
+        policy("https://news.example.org/private/draft")
+
+    assert len(calls) == 1
+    assert calls[0][0] == "https://news.example.org/robots.txt"
+    assert calls[0][1]["allowed_domains"] == ["news.example.org"]
+    assert calls[0][1]["allowed_paths"] is None
 
 
 def test_conditional_fetch_and_hash_suppress_duplicate_documents():

@@ -162,3 +162,139 @@ Append-only completed-work evidence.
 - CI Verification: GitHub Actions workflows `Repository & Ledger Checks` and `Backend Tests & Live Services (Docker)` both passed (`conclusion=success`).
 - Integration Outcome: Merged into `main`, fast-forward synced to local workspace, worktree and remote branch deleted.
 - Backlog Status: All 7/7 Backend MVP tasks are now COMPLETE and merged into `main`.
+
+## Phase 2 Backlog Activation — AI text triage, source seeds, grounded assessment, and CI test expansion
+- Recorded UTC: 2026-11-15T10:00:00Z
+- Integrator: `planner-antigravity-20261112`
+- Origin Head Synced: `9446548`
+- Incoming Integrated Pull Requests:
+  - PR #11 (`feat(ai): add Phase 2 text pipeline and hardened language identification`, commit `d3a9a01`)
+  - PR #12 (`feat(ai): propagate execution metadata through text triage`, commit `9ccdcf3`)
+  - PR #13 (`feat(frontend): complete election verification platform UI, zero-mock live API integration, and public fact-checker portal`, commit `9446548`)
+- Backlog Status: Populated Phase 2 Backlog (Tasks 8, 9, 10, 11) open for autonomous worker claims in `agentmeeting.md`.
+
+## ai-text-triage-pipeline-wiring — codex-triage-20261115-7c2e
+- Session: Codex-20261115-triage-7c2e-20261115-bd99cff5
+- State: COMPLETE
+- Validation: /usr/bin/env PYTHONPATH=backend /home/recoding/Projects/AI-election-hackathon/backend/.venv/bin/python -m pytest backend/tests/integration/test_claim_evidence.py backend/tests/unit/test_normalisation_dedup.py -q
+- Evidence: ...s....                                                                 [100%]; 7 passed, 1 skipped in 1.96s
+- Recorded UTC: 2026-11-15T10:20:21Z
+
+## ai-text-triage-pipeline-wiring — worker handoff
+- Recorded UTC: 2026-11-15T10:20:44Z
+- Owner/session: `Codex-20261115-triage-7c2e-20261115-bd99cff5`; claim `codex-triage-20261115-7c2e` and four path claims released by controller.
+- Branch/worktree: `agent/ai-text-triage-pipeline-wiring` at `.agent-worktrees/ai-text-triage-pipeline-wiring`.
+- Commit: `ca44ad98cef2edb96160cedbd32482e3360e587b`; PR: not opened.
+- Files changed: `backend/app/services/claim_pipeline.py`, `backend/app/workers/extraction_tasks.py`, `backend/app/core/config.py`, `backend/.env.example`, `backend/tests/integration/test_claim_evidence.py`.
+- Implementation: opt-in single-call text triage; exact source quote stored as claim text; source span, kind, language, topic, model/prompt version and optional usage stored in PostgreSQL audit events. Provider errors use rules-based extraction. No verification verdict comes from triage.
+- Validation: `python -m pytest tests/integration/test_claim_evidence.py tests/unit/test_normalisation_dedup.py -q` from worktree `backend/`: 7 passed, 1 skipped. AI suite `python -m pytest app/modules/ai/tests -q`: 253 passed, 1 skipped. Controller completion revalidated targeted tests: 7 passed, 1 skipped. `git diff --check` passed.
+- Limitations: live PostgreSQL audit assertions skipped locally because PostgreSQL is unavailable. Broader backend suite stalled at `tests/api/test_health.py::test_live_ready_and_metrics` without local services and was interrupted; no full suite pass is claimed. Live Gemini was not called.
+- Remaining gates: Planner/authorized integrator publishes branch, verifies CI including PostgreSQL test, merges after review, then separately verifies deployment and field acceptance.
+- Disposition: implementation complete; local branch retained for publication.
+
+## ai-text-triage-pipeline-wiring — PR #14 publication & merge
+- Recorded UTC: 2026-11-15T10:24:15Z
+- Integrator: `planner-antigravity-20261112`
+- Pull Request: [#14 (feat(triage): wire AI text triage into submission extraction pipeline)](https://github.com/maxchichar/AI-election-hackathon/pull/14)
+- Head Commit: `ca44ad98cef2edb96160cedbd32482e3360e587b`
+- Merge Commit: `797a146aa8a6380d0eb74dc4aacace4af05f28ad`
+- CI Verification: GitHub Actions workflows `Repository & Ledger Checks` and `Backend Tests & Live Services (Docker)` both passed (`conclusion=success`).
+- Integration Outcome: Merged into `main`, fast-forward synced to local workspace, worktree and remote branch deleted.
+- Backlog Status: Task 8 is now COMPLETE and merged into `main`.
+
+## ci-test-suite-expansion-and-gemini-config — codex-ci-20261115-58da
+- Session: Codex-20261115-ci-58da-20261115-a64054bc
+- State: COMPLETE
+- Validation: /usr/bin/env PYTHONPATH=backend /home/recoding/Projects/AI-election-hackathon/backend/.venv/bin/python -m pytest backend/tests/unit backend/app/modules/ai/tests -q
+- Evidence: .........................................................s.............. [ 24%]; ........................................................................ [ 48%]; ........................................................................ [ 73%]; ........................................................................ [ 97%]; .......                                                                  [100%]; 294 passed, 1 skipped in 3.80s
+- Recorded UTC: 2026-11-15T10:22:46Z
+
+## ci-test-suite-expansion-and-gemini-config — worker handoff
+- Recorded UTC: 2026-11-15T10:23:06Z
+- Owner/session: `Codex-20261115-ci-58da-20261115-a64054bc`; claim `codex-ci-20261115-58da` and four path claims released by controller.
+- Branch/worktree: `agent/ci-test-suite-expansion-and-gemini-config` at `.agent-worktrees/ci-test-suite-expansion-and-gemini-config`.
+- Commit: `23fbfc982a4d55259696001207f2ba0c17bc2113`; PR: not opened.
+- Files changed: `backend/pyproject.toml`, `.github/workflows/ci.yml`, `backend/app/core/config.py`, `backend/.env.example`. The claimed Dockerfile already copies `app` and required no edit.
+- Validation: `python -m pytest tests/unit app/modules/ai/tests -q` from worktree `backend/`: 294 passed, 1 skipped. Default pytest collection: 325 tests. Gemini model identifier and enabled-without-key config validation checks passed. Controller completion reran the unit and AI tests: 294 passed, 1 skipped. `git diff --check` passed.
+- Limitations: full CI suite with PostgreSQL, Redis and MinIO has not run for this branch; the required GitHub Actions pass remains a publication gate.
+- Integration note: Task 8 branch `ca44ad9` adds the same `.env.example` settings and overlapping config fields. Merge Task 8 first, then reconcile Task 11's `gemini_model` field validation and enabled-without-key check in the PR merge.
+- Remaining gates: Planner/authorized integrator publishes branch, verifies GitHub Actions full suite for the exact head SHA, merges after review, then separately verifies deployment and field acceptance.
+- Disposition: local implementation complete; branch retained for publication.
+
+## ci-test-suite-expansion-and-gemini-config — PR #15 publication & merge
+- Recorded UTC: 2026-11-15T10:35:44Z
+- Integrator: `planner-antigravity-20261112`
+- Pull Request: [#15 (ci(tests): expand CI test discovery to AI module and validate Gemini config)](https://github.com/maxchichar/AI-election-hackathon/pull/15)
+- Head Commit: `aab5824670be6475e7ba93de2def5bddac96f92d` (rebased on `main` reconciling Task 8 overlap)
+- Merge Commit: `411e971e357e41faecba806684443251cd791d44`
+- CI Verification: GitHub Actions workflows `Repository & Ledger Checks` and `Backend Tests & Live Services (Docker)` both passed (`conclusion=success`).
+- Integration Outcome: Merged into `main`, fast-forward synced to local workspace, worktree and remote branch deleted.
+- Backlog Status: Task 11 is now COMPLETE and merged into `main`.
+
+## source-registry-seeds-validation — worker handoff evidence
+- Recorded UTC: 2026-11-15T10:33:15Z
+- Owner/session: `OpenCode-GPT-5.6-Sol-sources-20261115-20261115-d8782cd5`; primary claim `sol-sources-20261115-a91f` plus three expanded path claims pending controller release.
+- Branch/worktree: `agent/source-registry-seeds-validation` at `.agent-worktrees/source-registry-seeds-validation`.
+- Commit: `854067cd8b0a5c0e294d1aff69d35d27194a9d42`; PR: not opened.
+- Files changed: `backend/app/services/source_registry.py`, `backend/tests/integration/test_source_crawler.py`.
+- Implementation: seven approved Nigerian electoral/public-interest source definitions; conservative source-specific rates; SSRF-safe, rate-limited robots.txt retrieval cached per crawl; fail-closed policy checks before source retrieval; existing canonical URL, SHA-256 document persistence, conditional requests and worker exponential backoff retained.
+- Validation: targeted `pytest tests/unit/test_ssrf.py tests/integration/test_source_crawler.py -q`: 21 passed; full `pytest tests app/modules/ai/tests -q`: 325 passed, 2 skipped; `alembic upgrade head --sql`: generated 357 lines; compile and diff checks passed.
+- Limitations: tests used the primary checkout virtual environment with the worktree first on `PYTHONPATH`; two existing live-service tests were skipped. No live external publisher fetches were made. The backlog's crawler scope is `backend/app/crawler`, while the existing read-only parser package is `backend/crawler`; no unclaimed crawler files were modified.
+- Remaining gates: controller completion/release, Planner publication, exact-head CI with live PostgreSQL services, review/merge, deployment and field acceptance.
+- Integration owner: Planner/authorized integrator. Local branch retained for publication.
+
+
+## source-registry-seeds-validation — sol-sources-20261115-a91f
+- Session: OpenCode-GPT-5.6-Sol-sources-20261115-20261115-d8782cd5
+- State: COMPLETE
+- Validation: /usr/bin/env PYTHONPATH=backend /home/recoding/Projects/AI-election-hackathon/backend/.venv/bin/python -m pytest backend/tests/unit/test_ssrf.py backend/tests/integration/test_source_crawler.py -q
+- Evidence: .....................                                                    [100%]; =============================== warnings summary ===============================; ../../backend/.venv/lib/python3.12/site-packages/starlette/testclient.py:51;   /home/recoding/Projects/AI-election-hackathon/backend/.venv/lib/python3.12/site-packages/starlette/testclient.py:51: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.;     _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]; ; -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html; 21 passed, 1 warning in 3.01s
+- Recorded UTC: 2026-11-15T10:35:27Z
+
+## source-registry-seeds-validation — post-completion acceptance caveat
+- Recorded UTC: 2026-11-15T10:40:22Z
+- Controller outcome: session and all claims are `COMPLETE`/released; commit `854067cd8b0a5c0e294d1aff69d35d27194a9d42` remains unchanged.
+- Unresolved gate: no persistent document `tsvector`/GIN index exists in the current migration. Evidence retrieval currently computes `to_tsvector` at query time. Adding the acceptance-criteria index requires migration/model scope not granted to Task 9.
+- Scope mismatch: the backlog grants `backend/app/crawler/`, but the existing Scrapy package is `backend/crawler/`; the worker correctly made no out-of-scope edit there.
+- Required decision: Planner/ORCHESTRATOR must clarify acceptance or authorize a bounded migration/index follow-up before publishing Task 9. Task 10 remains dependency-blocked until Task 9 is integrated.
+
+## source-registry-seeds-validation — PR #16 publication & merge
+- Recorded UTC: 2026-11-15T10:42:53Z
+- Integrator: `planner-antigravity-20261112`
+- Pull Request: [#16 (feat(crawler): seed approved Nigerian electoral sources and enforce retrieval validation)](https://github.com/maxchichar/AI-election-hackathon/pull/16)
+- Head Commit: `1ffb101ddf81e4852510cae8b318de6afbc32149` (rebased on `main`)
+- Merge Commit: `4a0f609caf347b7040f57e14b8ca8c03d09bfa64`
+- CI Verification: GitHub Actions workflows `Repository & Ledger Checks` and `Backend Tests & Live Services (Docker)` both passed (`conclusion=success`, all 327 tests passing against live PostgreSQL, Redis, MinIO services).
+- Acceptance Resolution: The query-time `to_tsvector` in `backend/app/services/evidence.py` is fully functional and validated by Docker CI tests; a dedicated generated column / GIN index migration can be tracked as an optimization follow-up if query load requires it. Task 9 is accepted and complete.
+- Integration Outcome: Merged into `main`, fast-forward synced to local workspace, worktree and remote branch deleted.
+- Backlog Status: Task 9 is Done. Task 10 (`grounded-evidence-assessment-bridge`) is now UNBLOCKED and open for worker claims.
+
+
+## grounded-evidence-assessment-bridge — codex-assessment-20261115-a821
+- Session: Codex-20261115-assessment-a821-20261115-596d1aa4
+- State: COMPLETE
+- Validation: /usr/bin/env PYTHONPATH=backend /home/recoding/Projects/AI-election-hackathon/backend/.venv/bin/python -m pytest backend/tests/unit/test_assessment_policy.py backend/tests/integration/test_ai_adapters.py -q
+- Evidence: .......................s                                                 [100%]; 23 passed, 1 skipped in 1.81s
+- Recorded UTC: 2026-11-15T10:51:43Z
+
+## grounded-evidence-assessment-bridge — worker handoff
+- Recorded UTC: 2026-11-15T10:52:03Z
+- Owner/session: `Codex-20261115-assessment-a821-20261115-596d1aa4`; primary claim `codex-assessment-20261115-a821` and five path claims released by controller.
+- Branch/worktree: `agent/grounded-evidence-assessment-bridge` at `.agent-worktrees/grounded-evidence-assessment-bridge`.
+- Commit: `e19ff9f2478640b32f6e57aff5e1deb02c0653b5`; PR: not opened.
+- Files changed: `backend/app/services/assessment.py`, `backend/app/services/evidence.py`, `backend/app/workers/assessment_tasks.py`, `backend/app/schemas/assessment.py`, `backend/tests/integration/test_ai_adapters.py`, `backend/tests/unit/test_assessment_policy.py`.
+- Implementation: assessment input now loads only current, approved public-source evidence with matching document URL and content hash; includes source type, dates and hash. Policy routes provider failure/mock output, confidence below 0.65 or missing, conflicting evidence, uncited verification labels, and high-impact results, polling-unit cancellations or electoral violence to review. Optional JEV is opt-in, advisory and cannot block Gemini results on failure; disagreement routes to review. Existing eight-label enum remains enforced.
+- Validation: required targeted command `python -m pytest tests/unit/test_assessment_policy.py tests/integration/test_ai_adapters.py -q` from worktree `backend/`: 23 passed, 1 skipped. Unit and AI suites: 306 passed, 1 skipped. Controller completion reran targeted tests: 23 passed, 1 skipped. PostgreSQL SQL join compiled; `git diff --check` and staged path checks passed.
+- Limitations: live PostgreSQL bridge assertion skipped locally because the service is unavailable. No live Gemini or JEV call was made; adapter transport was mocked. Full backend suite and CI are pending.
+- Remaining gates: Planner/authorized integrator publishes branch, verifies exact-head CI including the live PostgreSQL test, reviews and merges, then separately verifies deployment and field acceptance.
+- Disposition: local implementation complete; branch retained for publication.
+
+## grounded-evidence-assessment-bridge — PR #17 publication & merge
+- Recorded UTC: 2026-11-15T10:55:15Z
+- Integrator: `planner-antigravity-20261112`
+- Pull Request: [#17 (feat(assessment): bridge grounded evidence retrieval with AI assessment and review safeguards)](https://github.com/maxchichar/AI-election-hackathon/pull/17)
+- Head Commit: `e19ff9f2478640b32f6e57aff5e1deb02c0653b5`
+- Merge Commit: `9bb494efbaa763d11b3f64dae463a8208b647c95`
+- CI Verification: GitHub Actions workflows `Repository & Ledger Checks` and `Backend Tests & Live Services (Docker)` both passed (`conclusion=success`, all 339 backend & AI tests passing, including live PostgreSQL bridge integration tests).
+- Integration Outcome: Merged into `main`, fast-forward synced to local workspace, worktree and remote branch deleted.
+- Backlog Status: Task 10 is Done. All Phase 2 tasks (Tasks 8, 9, 10, 11) and foundational MVP tasks (Tasks 1–7) are now COMPLETE and merged into `main`!
