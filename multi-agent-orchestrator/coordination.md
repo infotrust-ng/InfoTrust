@@ -35,14 +35,20 @@ Architecture: Python + FastAPI Modular Monolith (`backend/app/`) with separate r
 - **2026-11-12**: Planner reviewed and merged PR #8 (`feat: extract candidate claims and retrieve approved evidence`, commit `41b82f4`). Task 4 is complete.
 - **2026-11-12**: Planner reviewed and merged PR #9 (`feat: add review publication and incremental feed`, commit `2c07fe4`). Task 6 is complete. Task 7 (`notifications-blockchain-hardening`) is UNBLOCKED.
 - **2026-11-13**: Planner reviewed and merged PR #10 (`feat: add notifications integrity and retention hardening`, commit `377c4a1`). Task 7 is complete. All 7 tasks in the Backend MVP backlog are now merged and integrated into `main`.
+- **2026-11-15**: Pulled `origin/main` at commit `9446548` integrating AI text triage module (PR #11 `d3a9a01`, PR #12 `9ccdcf3`) and frontend platform UI (PR #13 `9446548`). Approved Phase 2 backlog (Tasks 8–11) for AI triage pipeline integration, Nigerian evidence source validation, grounded evidence assessment bridge, and CI test suite expansion.
 
 ## Decisions Log
 - **Contract Freeze — API Envelope**: `/api/v1` JSON envelope `{data, request_id}`, async `202 Accepted` `{data: {id, status, status_url}, request_id}`, error `{error: {code, message, details}, request_id}`.
 - **Contract Freeze — Verification Labels**: Fixed 8-label enum (`SUPPORTED`, `CONTRADICTED`, `PARTIALLY_SUPPORTED`, `MISLEADING_CONTEXT`, `OUTDATED`, `UNVERIFIED`, `INSUFFICIENT_EVIDENCE`, `REVIEW_REQUIRED`).
 - **Contract Freeze — Offline Sync**: Cursor-based `GET /api/v1/feed?updated_since=...&cursor=...` + user-scoped `Idempotency-Key` on `POST /api/v1/submissions` for 30-min PWA offline support.
+- **AI Contract Freeze — Text Triage**: `TextPipeline.run_with_metadata(TextInput)` performs single-pass triage returning `TriageExecution` (result + usage). Do NOT call both `triage()` and `triage_with_metadata()` to prevent duplicate requests.
+- **AI Safety Freeze — Decoupling Triage from Truth**: `TriageResult` provides claim extraction, topic tagging, and language identification. It MUST NEVER be mapped directly to verification verdicts (`SUPPORTED` or `CONTRADICTED`). Verification verdicts are strictly produced in Phase 3 via backend evidence retrieval and human reviewer routing.
+- **AI & Integrity Freeze — Optional JEV**: Joint Electoral Verification (JEV) adapter remains optional and non-blocking behind provider-neutral interfaces.
+- **Evidence Sources — 7 Seed Domains**: Approved initial Nigerian electoral sources: INEC, Federal Ministry of Justice, NigeriaLII, Premium Times, Channels TV, TheCable, Africa Check.
+- **Recommended Gemini Model**: `gemini-1.5-pro` (or `gemini-2.0-flash`), configured via `GEMINI_MODEL` with fallback to deterministic mock in dev/test.
 
 ## Blockers and Proposed Decisions
-- Zero blockers. All 7 Backend MVP features (Phases 1–7) are fully implemented, verified via GitHub Actions Docker CI, and merged into `main`. Structured session state for `OpenCode-GPT-5.6-Sol-notifications-20261112-88853497` reconciled to `COMPLETE`.
+- Zero blockers. Phase 2 backlog (Tasks 8, 9, 10, 11) is active and unblocked for autonomous worker claims.
 
 ## Automated Actions
 - PR #1 merged into `main`.
@@ -54,3 +60,6 @@ Architecture: Python + FastAPI Modular Monolith (`backend/app/`) with separate r
 - PR #8 merged into `main` (`f65755928b18b6718d8f1ff79b322b3cfa9c20f0`). Worktree `.agent-worktrees/extraction-dedup-evidence` cleaned up.
 - PR #9 merged into `main` (`b46992ab1a731b7465d920b8a4ffdeb3b4eeb9e3`). Worktree `.agent-worktrees/review-publication-outbox` cleaned up.
 - PR #10 merged into `main` (`3288576572a0956c208d409cca8bc702c601bd00`). Worktree `.agent-worktrees/notifications-blockchain-hardening` cleaned up.
+- PR #11 merged into `main` (`d3a9a01`).
+- PR #12 merged into `main` (`9ccdcf3`).
+- PR #13 merged into `main` (`9446548`).
