@@ -12,12 +12,15 @@ The existing triage path returns language, atomic extraction and relevance in on
 bounded structured call for compatibility. The separate LanguagePipeline described
 below identifies language without invoking triage, extraction or relevance.
 Original input is retained verbatim. Claims remain in the original language.
-Translation, evidence assessment, semantic duplicates, urgency, multimodal inference
-and JEV execution are deferred. A relevance decision is never a truth verdict.
+Translation is available through the separate opt-in interface documented in
+[TRANSLATION.md](TRANSLATION.md). Evidence assessment, semantic duplicates, urgency,
+multimodal inference and JEV execution remain deferred. A relevance decision is
+never a truth verdict.
 
 Phase 1 design: this module boundary was preferred over modifying existing adapters
-because ownership and shared-contract transitions are not approved. Phase 2 delivers
-text triage only. The eight verification labels are retained as an AI-owned vocabulary,
+because ownership and shared-contract transitions are not approved. The initial
+Phase 2 interface delivers text triage; translation is an additive, separate
+interface. The eight verification labels are retained as an AI-owned vocabulary,
 with a compatibility test, but are not emitted as triage verdicts.
 
 ## Usage
@@ -245,8 +248,8 @@ TextPipeline or the backend assessment contract. Backend owners must approve ado
 supply authorized text/content IDs, persist results, route review, and enforce job
 budgets. Do not invoke both language identification and legacy triage merely to detect
 language: the latter still bundles tasks and would incur an additional model call.
-No existing consumer is rewired in this change. Translation, evidence verification,
-and Phase 3 remain outside scope.
+No existing consumer is rewired. Translation is now available separately through
+TranslationPipeline; evidence verification and Phase 3 remain outside scope.
 
 ### Language evaluation still required
 
@@ -302,3 +305,14 @@ No provider state is mutated to carry last-call usage or resolved version.
 Persist only approved metadata/usage fields in execution logs: result still contains
 the original submitted content and must not be logged wholesale. No credentials or raw
 provider payloads are added to execution metadata. Live verification remains pending.
+
+
+## Multilingual translation (opt-in)
+
+`TranslationPipeline.run(TranslationRequest) -> TranslationResult` supports en, pcm,
+ha, yo and ig targets, explicit or automatically detected sources, mixed-language
+input and unknown-language abstention. It shares Gemini transport and configuration.
+All results require human review; failed preservation checks withhold translated text.
+No existing triage or language method is changed or invoked implicitly by triage.
+See [TRANSLATION.md](TRANSLATION.md) for public contracts, examples, call counts,
+error/metadata handling, limitations and current verification evidence.

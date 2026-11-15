@@ -118,7 +118,7 @@ class GeminiProvider:
             self._generate(request, SYSTEM, ModelTriage.model_json_schema())
         )
 
-    def _generate(self, request: TextInput, system: str, schema: dict) -> bytearray:
+    def _generate(self, request: BaseModel, system: str, schema: dict) -> bytearray:
         """Shared bounded transport for AI-local structured tasks."""
         if not self.config.api_key.get_secret_value().strip():
             raise GeminiProviderError("CONFIGURATION_ERROR")
