@@ -269,3 +269,32 @@ Append-only completed-work evidence.
 - Integration Outcome: Merged into `main`, fast-forward synced to local workspace, worktree and remote branch deleted.
 - Backlog Status: Task 9 is Done. Task 10 (`grounded-evidence-assessment-bridge`) is now UNBLOCKED and open for worker claims.
 
+
+## grounded-evidence-assessment-bridge — codex-assessment-20261115-a821
+- Session: Codex-20261115-assessment-a821-20261115-596d1aa4
+- State: COMPLETE
+- Validation: /usr/bin/env PYTHONPATH=backend /home/recoding/Projects/AI-election-hackathon/backend/.venv/bin/python -m pytest backend/tests/unit/test_assessment_policy.py backend/tests/integration/test_ai_adapters.py -q
+- Evidence: .......................s                                                 [100%]; 23 passed, 1 skipped in 1.81s
+- Recorded UTC: 2026-11-15T10:51:43Z
+
+## grounded-evidence-assessment-bridge — worker handoff
+- Recorded UTC: 2026-11-15T10:52:03Z
+- Owner/session: `Codex-20261115-assessment-a821-20261115-596d1aa4`; primary claim `codex-assessment-20261115-a821` and five path claims released by controller.
+- Branch/worktree: `agent/grounded-evidence-assessment-bridge` at `.agent-worktrees/grounded-evidence-assessment-bridge`.
+- Commit: `e19ff9f2478640b32f6e57aff5e1deb02c0653b5`; PR: not opened.
+- Files changed: `backend/app/services/assessment.py`, `backend/app/services/evidence.py`, `backend/app/workers/assessment_tasks.py`, `backend/app/schemas/assessment.py`, `backend/tests/integration/test_ai_adapters.py`, `backend/tests/unit/test_assessment_policy.py`.
+- Implementation: assessment input now loads only current, approved public-source evidence with matching document URL and content hash; includes source type, dates and hash. Policy routes provider failure/mock output, confidence below 0.65 or missing, conflicting evidence, uncited verification labels, and high-impact results, polling-unit cancellations or electoral violence to review. Optional JEV is opt-in, advisory and cannot block Gemini results on failure; disagreement routes to review. Existing eight-label enum remains enforced.
+- Validation: required targeted command `python -m pytest tests/unit/test_assessment_policy.py tests/integration/test_ai_adapters.py -q` from worktree `backend/`: 23 passed, 1 skipped. Unit and AI suites: 306 passed, 1 skipped. Controller completion reran targeted tests: 23 passed, 1 skipped. PostgreSQL SQL join compiled; `git diff --check` and staged path checks passed.
+- Limitations: live PostgreSQL bridge assertion skipped locally because the service is unavailable. No live Gemini or JEV call was made; adapter transport was mocked. Full backend suite and CI are pending.
+- Remaining gates: Planner/authorized integrator publishes branch, verifies exact-head CI including the live PostgreSQL test, reviews and merges, then separately verifies deployment and field acceptance.
+- Disposition: local implementation complete; branch retained for publication.
+
+## grounded-evidence-assessment-bridge — PR #17 publication & merge
+- Recorded UTC: 2026-11-15T10:55:15Z
+- Integrator: `planner-antigravity-20261112`
+- Pull Request: [#17 (feat(assessment): bridge grounded evidence retrieval with AI assessment and review safeguards)](https://github.com/maxchichar/AI-election-hackathon/pull/17)
+- Head Commit: `e19ff9f2478640b32f6e57aff5e1deb02c0653b5`
+- Merge Commit: `9bb494efbaa763d11b3f64dae463a8208b647c95`
+- CI Verification: GitHub Actions workflows `Repository & Ledger Checks` and `Backend Tests & Live Services (Docker)` both passed (`conclusion=success`, all 339 backend & AI tests passing, including live PostgreSQL bridge integration tests).
+- Integration Outcome: Merged into `main`, fast-forward synced to local workspace, worktree and remote branch deleted.
+- Backlog Status: Task 10 is Done. All Phase 2 tasks (Tasks 8, 9, 10, 11) and foundational MVP tasks (Tasks 1–7) are now COMPLETE and merged into `main`!

@@ -50,8 +50,9 @@ Architecture: Python + FastAPI Modular Monolith (`backend/app/`) with separate r
 - **Recommended Gemini Model**: `gemini-1.5-pro` (or `gemini-2.0-flash`), configured via `GEMINI_MODEL` with fallback to deterministic mock in dev/test.
 
 ## Blockers and Proposed Decisions
-- Zero blockers. Tasks 8, 9, and 11 are merged into `main`. Task 10 (`grounded-evidence-assessment-bridge`) is now UNBLOCKED and open for worker claims.
+- Zero blockers. All Phase 2 backend & AI tasks (Tasks 8, 9, 10, 11) are now COMPLETE and merged into `main`.
 - **Task 9 Acceptance Resolution**: Query-time `to_tsvector` execution in `backend/app/services/evidence.py` is fully functional and validated by Docker CI integration tests (327 passing tests); dedicated GIN index on `documents` can be tracked as an optimization follow-up if query load requires it.
+- **Task 10 Assessment Bridge Resolution**: Evidence-grounded assessment via Gemini and optional JEV provider adapters merged and validated (339 tests passing). Conflicting evidence, low confidence (<0.65), high-impact electoral claims, mock outputs, or provider failures deterministically route to `REVIEW_REQUIRED`.
 
 ## Automated Actions
 - PR #1 merged into `main`.
@@ -69,3 +70,4 @@ Architecture: Python + FastAPI Modular Monolith (`backend/app/`) with separate r
 - PR #14 merged into `main` (`797a146aa8a6380d0eb74dc4aacace4af05f28ad`). Worktree `.agent-worktrees/ai-text-triage-pipeline-wiring` cleaned up.
 - PR #15 merged into `main` (`411e971e357e41faecba806684443251cd791d44`). Worktree `.agent-worktrees/ci-test-suite-expansion-and-gemini-config` cleaned up.
 - PR #16 merged into `main` (`4a0f609caf347b7040f57e14b8ca8c03d09bfa64`). Worktree `.agent-worktrees/source-registry-seeds-validation` cleaned up.
+- PR #17 merged into `main` (`9bb494efbaa763d11b3f64dae463a8208b647c95`). Worktree `.agent-worktrees/grounded-evidence-assessment-bridge` cleaned up.
