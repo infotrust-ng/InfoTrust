@@ -73,15 +73,15 @@ export const AuthPageView: React.FC<AuthPageViewProps> = ({
             <h1 className="text-2xl font-bold text-neutral-950 tracking-tight">
               Sign In
             </h1>
-            <p className="text-xs text-neutral-500 max-w-xs mx-auto leading-relaxed">
-              to continue to Electoral Verify Nigeria
+            <p className="text-xs text-neutral-500">
+              to continue to Electoral Verify
             </p>
           </div>
 
           {intent === 'submit' && (
             <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-medium text-left">
               <Sparkles className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
-              <span>Authentication required to submit claims and media evidence.</span>
+              <span>Please sign in to submit a claim for verification.</span>
             </div>
           )}
         </div>
@@ -245,7 +245,7 @@ export const AuthPageView: React.FC<AuthPageViewProps> = ({
 
         {/* Footer info */}
         <div className="pt-2 border-t border-neutral-100 text-center text-[11px] text-neutral-400 font-mono">
-          <span>Nonpartisan Verification Infrastructure • Nigeria 2026</span>
+          <span>Electoral Verify</span>
         </div>
       </div>
     </div>

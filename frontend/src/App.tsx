@@ -39,13 +39,56 @@ const AppContent: React.FC = () => {
   };
 
   const handleSelectTab = (tab: NavTab) => {
+    setMobileMenuOpen(false);
+
     if (tab === 'portal') {
       setViewMode('portal');
       setPublicReportId(null);
-    } else {
-      setActiveTab(tab);
+      return;
     }
-    setMobileMenuOpen(false);
+
+    // Protected Route: submissions requires authentication
+    if (tab === 'submissions') {
+      if (currentUser.subject === 'anonymous') {
+        setAuthIntent('submit');
+        setViewMode('auth');
+        return;
+      }
+      setViewMode('submissions');
+      return;
+    }
+
+    // Protected Route: notifications requires authentication
+    if (tab === 'notifications') {
+      if (currentUser.subject === 'anonymous') {
+        setAuthIntent('general');
+        setViewMode('auth');
+        return;
+      }
+      setActiveTab('notifications');
+      setViewMode('expert');
+      return;
+    }
+
+    // Protected Route: review requires reviewer or admin role
+    if (tab === 'review') {
+      if (currentUser.role !== 'reviewer' && currentUser.role !== 'admin') {
+        setAuthIntent('general');
+        setViewMode('auth');
+        return;
+      }
+      setActiveTab('review');
+      setViewMode('expert');
+      return;
+    }
+
+    if (tab === 'auth') {
+      setViewMode('auth');
+      return;
+    }
+
+    setActiveTab(tab);
+    setViewMode('expert');
   };
 
   return (
@@ -202,8 +245,48 @@ const AppContent: React.FC = () => {
               {activeTab === 'report' && (
                 <ReportView reportId={selectedReportId} onBack={() => setActiveTab('feed')} />
               )}
-              {activeTab === 'submissions' && <SubmissionsView />}
-              {activeTab === 'review' && <ReviewView />}
+              {activeTab === 'submissions' && (
+                currentUser.subject === 'anonymous' ? (
+                  <div className="p-8 text-center bg-white/95 rounded-2xl border border-neutral-200 space-y-3">
+                    <h3 className="font-bold text-sm text-neutral-900">Sign In Required</h3>
+                    <p className="text-xs text-neutral-500 max-w-sm mx-auto">
+                      Authentication is required to submit claims and upload evidence into the verification pipeline.
+                    </p>
+                    <button
+                      onClick={() => {
+                        setAuthIntent('submit');
+                        setViewMode('auth');
+                      }}
+                      className="px-4 py-2 bg-neutral-900 text-white rounded-xl text-xs font-semibold hover:bg-neutral-800 cursor-pointer"
+                    >
+                      Sign In to Continue
+                    </button>
+                  </div>
+                ) : (
+                  <SubmissionsView />
+                )
+              )}
+              {activeTab === 'review' && (
+                currentUser.role !== 'reviewer' && currentUser.role !== 'admin' ? (
+                  <div className="p-8 text-center bg-white/95 rounded-2xl border border-neutral-200 space-y-3">
+                    <h3 className="font-bold text-sm text-neutral-900">Reviewer Access Required</h3>
+                    <p className="text-xs text-neutral-500 max-w-sm mx-auto">
+                      Only accredited fact-checkers and administrators can review candidate claims and approve publication.
+                    </p>
+                    <button
+                      onClick={() => {
+                        setAuthIntent('general');
+                        setViewMode('auth');
+                      }}
+                      className="px-4 py-2 bg-neutral-900 text-white rounded-xl text-xs font-semibold hover:bg-neutral-800 cursor-pointer"
+                    >
+                      Sign in as Reviewer
+                    </button>
+                  </div>
+                ) : (
+                  <ReviewView />
+                )
+              )}
               {activeTab === 'sources' && <SourcesView />}
               {activeTab === 'notifications' && (
                 <NotificationsView onSelectReport={handleSelectReport} />
