@@ -69,6 +69,14 @@
   animation: float-gentle 6s ease-in-out infinite;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .animate-spin-slow,
+  .animate-pulse-slow,
+  .animate-float-gentle {
+    animation: none !important;
+  }
+}
+
 /* Subtle clean scrollbars */
 ::-webkit-scrollbar {
   width: 5px;

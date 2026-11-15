@@ -198,7 +198,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               </h3>
               {/* Mandatory 1 short paragraph summary of benefits */}
               <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
-                Register for a free verified account to submit claims for instant multi-modal analysis, upload photos, audio, and documents up to 20MB, receive real-time alerts for breaking electoral incidents in your local government area, and access tamper-proof cryptographic audit logs.
+                Register for a free verified account to submit claims for instant multi-modal analysis, upload photos, official bulletins, and documents up to 20MB, receive real-time alerts for breaking electoral incidents in your local government area, and access tamper-proof cryptographic audit logs.
               </p>
             </div>
 
