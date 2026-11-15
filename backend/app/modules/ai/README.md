@@ -266,3 +266,39 @@ reviewer agreement, confidence calibration, and review burden by text length. Es
 acceptance thresholds with reviewers; validate the 0.8/three-token routing heuristics.
 Measure schema validity, failure rate, token usage and latency on the configured live
 model separately. Until those gates pass, leave production integration disabled.
+
+
+## Text pipeline execution metadata
+
+Integration assumptions: backend still supplies authorized TextInput, owns persistence
+and retries, and chooses exactly one pipeline method for each execution. This additive
+AI-local interface does not change shared backend contracts or implement Phase 3.
+
+`TextPipeline.run_with_metadata(TextInput) -> TriageExecution` returns `result`
+(the existing TriageResult) and optional `usage` (the existing GeminiUsage shape).
+`result.metadata` contains provider, configured model ID, optional resolved model_version,
+prompt_version, mock flag and elapsed_ms. `usage.prompt_tokens` is the input token count;
+`output_tokens` and `total_tokens` are the provider-reported output and total counts.
+Missing usage or individual counts remain None, never inferred or treated as zero.
+`mock=false` identifies a provider execution, not proof of live network verification.
+
+```python
+execution = pipeline.run_with_metadata(request)
+triage_result = execution.result
+execution_metadata = triage_result.metadata
+token_usage = execution.usage
+```
+
+The optional MetadataTextProvider capability uses triage_with_metadata and the existing
+GeminiResponse shape; Gemini is called once. Legacy TextProvider implementations use
+triage once with unknown usage and their existing model_version. Errors propagate
+without fallback or retries. Both methods share source-span validation, abstention and
+human-review safeguards. Usage on provider errors remains available on GeminiProviderError
+when reported; post-provider span failures still raise ProviderError without usage.
+
+`run()` retains its return schema, provider method and legacy model-version behavior.
+Do not call run and run_with_metadata for the same job: each call executes the provider.
+No provider state is mutated to carry last-call usage or resolved version.
+Persist only approved metadata/usage fields in execution logs: result still contains
+the original submitted content and must not be logged wholesale. No credentials or raw
+provider payloads are added to execution metadata. Live verification remains pending.

@@ -1,5 +1,43 @@
 # Local delivery evidence
 
+## Execution metadata propagation — current local verification
+
+Base: `02aeb194793e83bb93ff312eff93b27ce0b96a2e`, branch `ai-engineer-dev`.
+The user approved development on this branch without synchronizing the newer backend
+commits from main. No merge, rebase, reset, cherry-pick, commit or push performed.
+Scope is limited to the AI module; pre-existing instruction copies are untouched.
+
+New interface: `TextPipeline.run_with_metadata(TextInput) -> TriageExecution`.
+Its `result` is the existing validated/review-routed TriageResult; optional `usage`
+contains provider-reported counts. Resolved version is attached to this call's
+result metadata. The original run return type and provider method remain unchanged.
+Both paths share source-span and review policy. No Phase 3 behavior was added.
+
+Fresh verification: **253 passed, 1 skipped** in Python **3.12.14**, with Pydantic
+**2.14.3**, httpx **0.28.1**, pytest **9.1.1**, and Ruff **0.14.3**. The skipped test
+is the optional live Gemini check; no live provider call was made.
+
+Commands from backend/ (isolated test tools under /tmp):
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 /tmp/ai-metadata-py312/bin/python -m pytest -p no:cacheprovider app/modules/ai/tests -q
+/tmp/ai-metadata-py312/bin/ruff check --no-cache app/modules/ai
+git diff --check
+```
+
+All commands passed. All AI Python files also passed AST parsing.
+The 16 new cases cover successful propagation, absent/partial usage, mock/legacy
+providers, timeout/rate-limit/schema errors without retry, invalid source spans on
+both paths, unchanged run output/review behavior, single invocation, and concurrent
+call-local metadata. Counts are not inferred; unknown is not zero. Secrets are absent
+from serialized results and submitted content is absent from metadata/usage fields.
+
+Limitations: no live Gemini compatibility/accuracy/cost validation or backend service
+integration was run. Provider errors retain their existing usage behavior; pipeline
+source-span errors do not carry usage. The wrapper still contains submitted content
+in result and must not be logged wholesale. Backend adoption/persistence remains a
+separate owner-approved change. Rollback is to continue using the unchanged run API.
+
 ## Publication preflight — 2026-11-13
 
 Scope: the 25 AI-owned source, test, fixture and documentation files under
