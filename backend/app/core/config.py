@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     private_upload_retention_days: int = Field(default=30, gt=0)
     ai_text_triage_enabled: bool = False
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-1.5-pro"
+    gemini_model: str = Field(default="gemini-1.5-pro", pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 
     @model_validator(mode="after")
     def validate_auth(self) -> "Settings":
@@ -35,6 +35,8 @@ class Settings(BaseSettings):
             raise ValueError("JWT_JWKS_URL is required when development authentication is disabled")
         if self.jwt_jwks_url and not self.jwt_issuer:
             raise ValueError("JWT_ISSUER is required with JWT_JWKS_URL")
+        if self.ai_text_triage_enabled and not self.gemini_api_key.strip():
+            raise ValueError("GEMINI_API_KEY is required when AI text triage is enabled")
         return self
 
 

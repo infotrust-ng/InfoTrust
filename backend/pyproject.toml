@@ -22,4 +22,4 @@ dev = ["pytest>=8,<10"]
 include = ["app*", "crawler*"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "app/modules/ai/tests"]
