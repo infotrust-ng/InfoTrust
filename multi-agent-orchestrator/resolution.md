@@ -172,3 +172,51 @@ Append-only completed-work evidence.
   - PR #12 (`feat(ai): propagate execution metadata through text triage`, commit `9ccdcf3`)
   - PR #13 (`feat(frontend): complete election verification platform UI, zero-mock live API integration, and public fact-checker portal`, commit `9446548`)
 - Backlog Status: Populated Phase 2 Backlog (Tasks 8, 9, 10, 11) open for autonomous worker claims in `agentmeeting.md`.
+
+## ai-text-triage-pipeline-wiring — codex-triage-20261115-7c2e
+- Session: Codex-20261115-triage-7c2e-20261115-bd99cff5
+- State: COMPLETE
+- Validation: /usr/bin/env PYTHONPATH=backend /home/recoding/Projects/AI-election-hackathon/backend/.venv/bin/python -m pytest backend/tests/integration/test_claim_evidence.py backend/tests/unit/test_normalisation_dedup.py -q
+- Evidence: ...s....                                                                 [100%]; 7 passed, 1 skipped in 1.96s
+- Recorded UTC: 2026-11-15T10:20:21Z
+
+## ai-text-triage-pipeline-wiring — worker handoff
+- Recorded UTC: 2026-11-15T10:20:44Z
+- Owner/session: `Codex-20261115-triage-7c2e-20261115-bd99cff5`; claim `codex-triage-20261115-7c2e` and four path claims released by controller.
+- Branch/worktree: `agent/ai-text-triage-pipeline-wiring` at `.agent-worktrees/ai-text-triage-pipeline-wiring`.
+- Commit: `ca44ad98cef2edb96160cedbd32482e3360e587b`; PR: not opened.
+- Files changed: `backend/app/services/claim_pipeline.py`, `backend/app/workers/extraction_tasks.py`, `backend/app/core/config.py`, `backend/.env.example`, `backend/tests/integration/test_claim_evidence.py`.
+- Implementation: opt-in single-call text triage; exact source quote stored as claim text; source span, kind, language, topic, model/prompt version and optional usage stored in PostgreSQL audit events. Provider errors use rules-based extraction. No verification verdict comes from triage.
+- Validation: `python -m pytest tests/integration/test_claim_evidence.py tests/unit/test_normalisation_dedup.py -q` from worktree `backend/`: 7 passed, 1 skipped. AI suite `python -m pytest app/modules/ai/tests -q`: 253 passed, 1 skipped. Controller completion revalidated targeted tests: 7 passed, 1 skipped. `git diff --check` passed.
+- Limitations: live PostgreSQL audit assertions skipped locally because PostgreSQL is unavailable. Broader backend suite stalled at `tests/api/test_health.py::test_live_ready_and_metrics` without local services and was interrupted; no full suite pass is claimed. Live Gemini was not called.
+- Remaining gates: Planner/authorized integrator publishes branch, verifies CI including PostgreSQL test, merges after review, then separately verifies deployment and field acceptance.
+- Disposition: implementation complete; local branch retained for publication.
+
+## ai-text-triage-pipeline-wiring — PR #14 publication & merge
+- Recorded UTC: 2026-11-15T10:24:15Z
+- Integrator: `planner-antigravity-20261112`
+- Pull Request: [#14 (feat(triage): wire AI text triage into submission extraction pipeline)](https://github.com/maxchichar/AI-election-hackathon/pull/14)
+- Head Commit: `ca44ad98cef2edb96160cedbd32482e3360e587b`
+- Merge Commit: `797a146aa8a6380d0eb74dc4aacace4af05f28ad`
+- CI Verification: GitHub Actions workflows `Repository & Ledger Checks` and `Backend Tests & Live Services (Docker)` both passed (`conclusion=success`).
+- Integration Outcome: Merged into `main`, fast-forward synced to local workspace, worktree and remote branch deleted.
+- Backlog Status: Task 8 is now COMPLETE and merged into `main`.
+
+## ci-test-suite-expansion-and-gemini-config — codex-ci-20261115-58da
+- Session: Codex-20261115-ci-58da-20261115-a64054bc
+- State: COMPLETE
+- Validation: /usr/bin/env PYTHONPATH=backend /home/recoding/Projects/AI-election-hackathon/backend/.venv/bin/python -m pytest backend/tests/unit backend/app/modules/ai/tests -q
+- Evidence: .........................................................s.............. [ 24%]; ........................................................................ [ 48%]; ........................................................................ [ 73%]; ........................................................................ [ 97%]; .......                                                                  [100%]; 294 passed, 1 skipped in 3.80s
+- Recorded UTC: 2026-11-15T10:22:46Z
+
+## ci-test-suite-expansion-and-gemini-config — worker handoff
+- Recorded UTC: 2026-11-15T10:23:06Z
+- Owner/session: `Codex-20261115-ci-58da-20261115-a64054bc`; claim `codex-ci-20261115-58da` and four path claims released by controller.
+- Branch/worktree: `agent/ci-test-suite-expansion-and-gemini-config` at `.agent-worktrees/ci-test-suite-expansion-and-gemini-config`.
+- Commit: `23fbfc982a4d55259696001207f2ba0c17bc2113`; PR: not opened.
+- Files changed: `backend/pyproject.toml`, `.github/workflows/ci.yml`, `backend/app/core/config.py`, `backend/.env.example`. The claimed Dockerfile already copies `app` and required no edit.
+- Validation: `python -m pytest tests/unit app/modules/ai/tests -q` from worktree `backend/`: 294 passed, 1 skipped. Default pytest collection: 325 tests. Gemini model identifier and enabled-without-key config validation checks passed. Controller completion reran the unit and AI tests: 294 passed, 1 skipped. `git diff --check` passed.
+- Limitations: full CI suite with PostgreSQL, Redis and MinIO has not run for this branch; the required GitHub Actions pass remains a publication gate.
+- Integration note: Task 8 branch `ca44ad9` adds the same `.env.example` settings and overlapping config fields. Merge Task 8 first, then reconcile Task 11's `gemini_model` field validation and enabled-without-key check in the PR merge.
+- Remaining gates: Planner/authorized integrator publishes branch, verifies GitHub Actions full suite for the exact head SHA, merges after review, then separately verifies deployment and field acceptance.
+- Disposition: local implementation complete; branch retained for publication.
