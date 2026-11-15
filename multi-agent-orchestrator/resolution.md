@@ -220,3 +220,33 @@ Append-only completed-work evidence.
 - Integration note: Task 8 branch `ca44ad9` adds the same `.env.example` settings and overlapping config fields. Merge Task 8 first, then reconcile Task 11's `gemini_model` field validation and enabled-without-key check in the PR merge.
 - Remaining gates: Planner/authorized integrator publishes branch, verifies GitHub Actions full suite for the exact head SHA, merges after review, then separately verifies deployment and field acceptance.
 - Disposition: local implementation complete; branch retained for publication.
+
+## ci-test-suite-expansion-and-gemini-config — PR #15 publication & merge
+- Recorded UTC: 2026-11-15T10:35:44Z
+- Integrator: `planner-antigravity-20261112`
+- Pull Request: [#15 (ci(tests): expand CI test discovery to AI module and validate Gemini config)](https://github.com/maxchichar/AI-election-hackathon/pull/15)
+- Head Commit: `aab5824670be6475e7ba93de2def5bddac96f92d` (rebased on `main` reconciling Task 8 overlap)
+- Merge Commit: `411e971e357e41faecba806684443251cd791d44`
+- CI Verification: GitHub Actions workflows `Repository & Ledger Checks` and `Backend Tests & Live Services (Docker)` both passed (`conclusion=success`).
+- Integration Outcome: Merged into `main`, fast-forward synced to local workspace, worktree and remote branch deleted.
+- Backlog Status: Task 11 is now COMPLETE and merged into `main`.
+
+## source-registry-seeds-validation — worker handoff evidence
+- Recorded UTC: 2026-11-15T10:33:15Z
+- Owner/session: `OpenCode-GPT-5.6-Sol-sources-20261115-20261115-d8782cd5`; primary claim `sol-sources-20261115-a91f` plus three expanded path claims pending controller release.
+- Branch/worktree: `agent/source-registry-seeds-validation` at `.agent-worktrees/source-registry-seeds-validation`.
+- Commit: `854067cd8b0a5c0e294d1aff69d35d27194a9d42`; PR: not opened.
+- Files changed: `backend/app/services/source_registry.py`, `backend/tests/integration/test_source_crawler.py`.
+- Implementation: seven approved Nigerian electoral/public-interest source definitions; conservative source-specific rates; SSRF-safe, rate-limited robots.txt retrieval cached per crawl; fail-closed policy checks before source retrieval; existing canonical URL, SHA-256 document persistence, conditional requests and worker exponential backoff retained.
+- Validation: targeted `pytest tests/unit/test_ssrf.py tests/integration/test_source_crawler.py -q`: 21 passed; full `pytest tests app/modules/ai/tests -q`: 325 passed, 2 skipped; `alembic upgrade head --sql`: generated 357 lines; compile and diff checks passed.
+- Limitations: tests used the primary checkout virtual environment with the worktree first on `PYTHONPATH`; two existing live-service tests were skipped. No live external publisher fetches were made. The backlog's crawler scope is `backend/app/crawler`, while the existing read-only parser package is `backend/crawler`; no unclaimed crawler files were modified.
+- Remaining gates: controller completion/release, Planner publication, exact-head CI with live PostgreSQL services, review/merge, deployment and field acceptance.
+- Integration owner: Planner/authorized integrator. Local branch retained for publication.
+
+
+## source-registry-seeds-validation — sol-sources-20261115-a91f
+- Session: OpenCode-GPT-5.6-Sol-sources-20261115-20261115-d8782cd5
+- State: COMPLETE
+- Validation: /usr/bin/env PYTHONPATH=backend /home/recoding/Projects/AI-election-hackathon/backend/.venv/bin/python -m pytest backend/tests/unit/test_ssrf.py backend/tests/integration/test_source_crawler.py -q
+- Evidence: .....................                                                    [100%]; =============================== warnings summary ===============================; ../../backend/.venv/lib/python3.12/site-packages/starlette/testclient.py:51;   /home/recoding/Projects/AI-election-hackathon/backend/.venv/lib/python3.12/site-packages/starlette/testclient.py:51: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.;     _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]; ; -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html; 21 passed, 1 warning in 3.01s
+- Recorded UTC: 2026-11-15T10:35:27Z

@@ -37,6 +37,7 @@ Architecture: Python + FastAPI Modular Monolith (`backend/app/`) with separate r
 - **2026-11-13**: Planner reviewed and merged PR #10 (`feat: add notifications integrity and retention hardening`, commit `377c4a1`). Task 7 is complete. All 7 tasks in the Backend MVP backlog are now merged and integrated into `main`.
 - **2026-11-15**: Pulled `origin/main` at commit `9446548` integrating AI text triage module (PR #11 `d3a9a01`, PR #12 `9ccdcf3`) and frontend platform UI (PR #13 `9446548`). Approved Phase 2 backlog (Tasks 8–11) for AI triage pipeline integration, Nigerian evidence source validation, grounded evidence assessment bridge, and CI test suite expansion.
 - **2026-11-15**: Planner reviewed and merged PR #14 (`feat(triage): wire AI text triage into submission extraction pipeline`, commit `ca44ad9`). Task 8 is complete. Task 10 (`grounded-evidence-assessment-bridge`) is partially unblocked (awaiting Task 9).
+- **2026-11-15**: Planner reviewed and merged PR #15 (`ci(tests): expand CI test discovery to AI module and validate Gemini config`, commit `aab5824`). Task 11 is complete.
 
 ## Decisions Log
 - **Contract Freeze — API Envelope**: `/api/v1` JSON envelope `{data, request_id}`, async `202 Accepted` `{data: {id, status, status_url}, request_id}`, error `{error: {code, message, details}, request_id}`.
@@ -65,3 +66,4 @@ Architecture: Python + FastAPI Modular Monolith (`backend/app/`) with separate r
 - PR #12 merged into `main` (`9ccdcf3`).
 - PR #13 merged into `main` (`9446548`).
 - PR #14 merged into `main` (`797a146aa8a6380d0eb74dc4aacace4af05f28ad`). Worktree `.agent-worktrees/ai-text-triage-pipeline-wiring` cleaned up.
+- PR #15 merged into `main` (`411e971e357e41faecba806684443251cd791d44`). Worktree `.agent-worktrees/ci-test-suite-expansion-and-gemini-config` cleaned up.
