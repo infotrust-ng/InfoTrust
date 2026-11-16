@@ -38,6 +38,7 @@ Architecture: Python + FastAPI Modular Monolith (`backend/app/`) with separate r
 - **2026-11-15**: Pulled `origin/main` at commit `9446548` integrating AI text triage module (PR #11 `d3a9a01`, PR #12 `9ccdcf3`) and frontend platform UI (PR #13 `9446548`). Approved Phase 2 backlog (Tasks 8–11) for AI triage pipeline integration, Nigerian evidence source validation, grounded evidence assessment bridge, and CI test suite expansion.
 - **2026-11-15**: Planner reviewed and merged PR #14 (`feat(triage): wire AI text triage into submission extraction pipeline`, commit `ca44ad9`). Task 8 is complete. Task 10 (`grounded-evidence-assessment-bridge`) is partially unblocked (awaiting Task 9).
 - **2026-11-15**: Planner reviewed and merged PR #15 (`ci(tests): expand CI test discovery to AI module and validate Gemini config`, commit `aab5824`). Task 11 is complete.
+- **2026-11-16**: Human operator (Engr. Eyung) confirmed deployment of `ReportIntegrityAnchor` on Arbitrum Sepolia (`0x244353C23f4922D174E6D95995021dc103ff7F5a`, Chain ID: 421614) via PR #21 and approved Phase 3 backlog (Tasks 12–15: Public Manifest API, Celery Batching Worker on Arbitrum Sepolia, Frontend Blockchain Verification UI, and AI Multilingual Metadata Propagation). Tasks 12 and 15 are unblocked and immediately open for worker claims.
 
 ## Decisions Log
 - **Contract Freeze — API Envelope**: `/api/v1` JSON envelope `{data, request_id}`, async `202 Accepted` `{data: {id, status, status_url}, request_id}`, error `{error: {code, message, details}, request_id}`.
