@@ -12,7 +12,10 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from sqlalchemy.orm.attributes import flag_modified
 
-from blockchain.integrity import build_batch, build_proof_package
+try:
+    from integrity import build_batch, build_proof_package
+except ImportError:
+    from blockchain.integrity import build_batch, build_proof_package
 
 from app.api.dependencies import current_principal, get_db
 from app.core.security import Principal, Role
