@@ -1,7 +1,6 @@
 import {
   AuthMe,
   ClaimDetailResponse,
-  DataEnvelope,
   FeedResponse,
   NotificationHistoryItem,
   NotificationPreference,
@@ -38,6 +37,18 @@ export class ApiError extends Error {
 export interface RequestOptions {
   headers?: Record<string, string>;
   token?: string | null;
+}
+
+export type ReportManifest = Record<string, unknown>;
+
+export interface ReportVerificationResult {
+  outcome: string;
+  report_id: string;
+  report_version: number;
+  computed_report_hash: string;
+  expected_report_hash: string;
+  hash_matches: boolean;
+  independently_verified: boolean;
 }
 
 export class ApiClient {
@@ -196,6 +207,27 @@ export class ApiClient {
   async getReportVersions(reportId: string, options?: RequestOptions) {
     return this.request<ReportPayload[]>(`/api/v1/reports/${reportId}/versions`, {
       method: 'GET',
+      ...options,
+    });
+  }
+
+  async getReportManifest(reportId: string, version?: number, options?: RequestOptions) {
+    const query = version ? `?version=${version}` : '';
+    return this.request<ReportManifest>(`/api/v1/reports/${reportId}/manifest${query}`, {
+      method: 'GET',
+      ...options,
+    });
+  }
+
+  async verifyReportManifest(
+    reportId: string,
+    manifest: ReportManifest,
+    version?: number,
+    options?: RequestOptions
+  ) {
+    return this.request<ReportVerificationResult>(`/api/v1/reports/${reportId}/verify`, {
+      method: 'POST',
+      body: JSON.stringify({ manifest, version: version || null }),
       ...options,
     });
   }

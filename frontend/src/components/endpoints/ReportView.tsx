@@ -4,14 +4,15 @@ import { ReportPayload } from '../../types/api';
 import { LabelBadge } from '../common/LabelBadge';
 import { EndpointPill } from '../common/EndpointPill';
 import { CodeBlock } from '../common/CodeBlock';
-import { calculateCanonicalHash } from '../../services/crypto';
+import { BlockchainIntegrityBadge, IntegrityStatus, MerkleProofPackage } from '../common/BlockchainIntegrityBadge';
+import { calculateCanonicalHash, calculateReportHash } from '../../services/crypto';
+import { defaultApiClient, ReportManifest, ReportVerificationResult } from '../../services/api';
 import {
   ArrowLeft,
   ShieldCheck,
   ShieldAlert,
   ExternalLink,
   RefreshCw,
-  Hash,
 } from 'lucide-react';
 
 interface ReportViewProps {
@@ -31,17 +32,27 @@ export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
   const [computedHash, setComputedHash] = useState<string>('');
   const [isTampered, setIsTampered] = useState(false);
   const [activeTab, setActiveTab] = useState<'evidence' | 'versions' | 'tamper' | 'json'>('evidence');
+  const [manifest, setManifest] = useState<ReportManifest | null>(null);
+  const [reportHash, setReportHash] = useState('');
+  const [verification, setVerification] = useState<ReportVerificationResult | null>(null);
+  const [verificationError, setVerificationError] = useState<string | null>(null);
+  const [verifying, setVerifying] = useState(false);
 
   const loadData = async () => {
     setLoading(true);
     setError(null);
     try {
-      const [r, vers] = await Promise.all([
+      const [r, vers, manifestResponse] = await Promise.all([
         fetchReport(reportId),
         fetchReportVersions(reportId),
+        defaultApiClient.getReportManifest(reportId),
       ]);
       setReport(r);
       setVersions(vers);
+      setManifest(manifestResponse.data);
+      setReportHash(await calculateReportHash(manifestResponse.data));
+      setVerification(null);
+      setVerificationError(null);
       setTamperedPayload(JSON.parse(JSON.stringify(r)));
       setTamperedText(r.summary);
 
@@ -90,6 +101,30 @@ export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
     setIsTampered(newText !== report.summary);
   };
 
+  const handleVerifyReport = async () => {
+    if (!report || !manifest) return;
+    setVerifying(true);
+    setVerification(null);
+    setVerificationError(null);
+    try {
+      const localHash = await calculateReportHash(manifest);
+      setReportHash(localHash);
+      const response = await defaultApiClient.verifyReportManifest(
+        report.report_id,
+        manifest,
+        report.version,
+      );
+      if (response.data.computed_report_hash !== localHash) {
+        setVerificationError('Browser and API manifest hashes differ.');
+      }
+      setVerification(response.data);
+    } catch (err: any) {
+      setVerificationError(err.message || 'Report verification failed');
+    } finally {
+      setVerifying(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="py-20 text-center text-xs text-neutral-400">
@@ -117,6 +152,10 @@ export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
 
   const registeredHash = report.integrity?.hash || computedHash;
   const hashMatches = !isTampered && computedHash === registeredHash;
+  const blockchainIntegrity = report.integrity as ReportPayload['integrity'] & {
+    proof_package?: MerkleProofPackage;
+  };
+  const integrityStatus = String(blockchainIntegrity?.status || 'PENDING').toUpperCase() as IntegrityStatus;
 
   return (
     <div className="space-y-6 w-full">
@@ -146,10 +185,19 @@ export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
       <div className="bg-white rounded-2xl border border-neutral-200 shadow-xs overflow-hidden">
         <div className="p-6 border-b border-neutral-100 space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <LabelBadge label={report.label} size="lg" />
-            <span className="text-xs font-mono text-neutral-400">
-              Version {report.version}.0
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <LabelBadge label={report.label} size="lg" />
+              <BlockchainIntegrityBadge
+                status={integrityStatus in { PENDING: 1, SUBMITTED: 1, CONFIRMED: 1, FAILED: 1, UNAVAILABLE: 1 } ? integrityStatus : 'UNAVAILABLE'}
+                proofPackage={blockchainIntegrity?.proof_package}
+                calculatedHash={reportHash}
+                verification={verification}
+                verificationError={verificationError}
+                verifying={verifying}
+                onVerify={handleVerifyReport}
+              />
+            </div>
+            <span className="text-xs font-mono text-neutral-400">Version {report.version}.0</span>
           </div>
 
           <h1 className="text-xl sm:text-2xl font-bold text-neutral-950 leading-snug">
