@@ -8,10 +8,13 @@ are deliberately absent from the contract.
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 import uuid
 from dataclasses import asdict, dataclass
 from typing import Protocol
+
+from app.core.config import get_settings
 
 
 SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
@@ -79,3 +82,48 @@ class DeterministicBlockchainAdapter:
             chain_id=self.chain_id,
             proof_reference=f"mock://{self.chain_id}/{transaction_hash}",
         )
+
+
+class LiveBatchAnchorAdapter:
+    """Configured Arbitrum client; chain dependencies are loaded only by the worker."""
+
+    def __init__(self):
+        try:
+            from web3 import Web3
+            try:
+                from integrity.anchor import AnchorClient
+            except ImportError:
+                from blockchain.integrity.anchor import AnchorClient
+        except ImportError as exc:
+            raise RuntimeError("Install blockchain[chain] to run the anchor worker") from exc
+        settings = get_settings()
+        private_key = os.environ.get("BLOCKCHAIN_PRIVATE_KEY")
+        if not private_key:
+            raise RuntimeError("BLOCKCHAIN_PRIVATE_KEY is required for anchoring")
+        self.client = AnchorClient(
+            Web3(Web3.HTTPProvider(settings.blockchain_rpc_url)),
+            contract_address=settings.blockchain_contract_address,
+            private_key=private_key,
+            confirmations_required=3,
+        )
+        if self.client.chain_id != settings.blockchain_chain_id:
+            raise RuntimeError("Blockchain RPC chain ID does not match configuration")
+
+    @property
+    def chain_id(self) -> int:
+        return self.client.chain_id
+
+    @property
+    def contract_address(self) -> str:
+        return self.client.contract_address
+
+    def submit(self, batch_id: str, root: str, count: int):
+        try:
+            from integrity.anchor import schema_hash
+        except ImportError:
+            from blockchain.integrity.anchor import schema_hash
+
+        return self.client.submit(batch_id, root, count, schema_hash("1.0"))
+
+    def check(self, transaction_hash: str):
+        return self.client.check(transaction_hash)
