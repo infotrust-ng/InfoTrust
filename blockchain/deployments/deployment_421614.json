@@ -1,0 +1,11 @@
+{
+  "chain_id": 421614,
+  "network": "Arbitrum Sepolia Testnet",
+  "contract_address": "0x244353C23f4922D174E6D95995021dc103ff7F5a",
+  "transaction_hash": "224907f03e8601a5656669425f6c174e59ef3458d51fa8b39adf08ccf41e0b02",
+  "block_number": 329796470,
+  "deployer": "0xe970d6D285cC6ad588de951120eCC4ddA87d0eC4",
+  "admin": "0xe970d6D285cC6ad588de951120eCC4ddA87d0eC4",
+  "relayer": "0xe970d6D285cC6ad588de951120eCC4ddA87d0eC4",
+  "deployed_at": "2026-11-16T13:50:59.827789+00:00"
+}
