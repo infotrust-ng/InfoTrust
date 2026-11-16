@@ -1,0 +1,282 @@
+[
+  {
+    "leaf_count": 1,
+    "report_hashes": [
+      "0x4ae01097438830a5f10e112793d22521f210d6128c4faec5064b09441489f230"
+    ],
+    "leaf_hashes": [
+      "0x00632262c79aa397f0554b2074194933f47592240de8a6e7263722c2ecedc843"
+    ],
+    "merkle_root": "0x00632262c79aa397f0554b2074194933f47592240de8a6e7263722c2ecedc843",
+    "batch_id": "0x09f32f630348bed5e1dffa1f65f2d732b3523b7a94dbea58a74cbfa44d02b9bb",
+    "proofs": [
+      {
+        "leaf_index": 0,
+        "leaf_count": 1,
+        "merkle_algorithm_version": "merkle-sha256-v1",
+        "siblings": [],
+        "directions": []
+      }
+    ]
+  },
+  {
+    "leaf_count": 2,
+    "report_hashes": [
+      "0x4ae01097438830a5f10e112793d22521f210d6128c4faec5064b09441489f230",
+      "0xe02cafaef79945e8c2920352f15d2174af8f1b1dbd23178bedd562188ddb743f"
+    ],
+    "leaf_hashes": [
+      "0x00632262c79aa397f0554b2074194933f47592240de8a6e7263722c2ecedc843",
+      "0xbbc39fe86d8bf44ab73a0a7a3b57a30a96d8aeaaf2f2f60deed15029546545af"
+    ],
+    "merkle_root": "0x1f648cd0e8bbde5f4b8dcdfb1904fef56b0a9ec33bf44fde45ff31c669723727",
+    "batch_id": "0xbff4940b052e4d3cd00aa3fd5dfe4718f49d1455f27a09b01d873794f5745979",
+    "proofs": [
+      {
+        "leaf_index": 0,
+        "leaf_count": 2,
+        "merkle_algorithm_version": "merkle-sha256-v1",
+        "siblings": [
+          "0xbbc39fe86d8bf44ab73a0a7a3b57a30a96d8aeaaf2f2f60deed15029546545af"
+        ],
+        "directions": [
+          "right"
+        ]
+      },
+      {
+        "leaf_index": 1,
+        "leaf_count": 2,
+        "merkle_algorithm_version": "merkle-sha256-v1",
+        "siblings": [
+          "0x00632262c79aa397f0554b2074194933f47592240de8a6e7263722c2ecedc843"
+        ],
+        "directions": [
+          "left"
+        ]
+      }
+    ]
+  },
+  {
+    "leaf_count": 3,
+    "report_hashes": [
+      "0x4ae01097438830a5f10e112793d22521f210d6128c4faec5064b09441489f230",
+      "0xe02cafaef79945e8c2920352f15d2174af8f1b1dbd23178bedd562188ddb743f",
+      "0xd73d543234e81f9c08970ee5d58626c823960afcc5646f90c6d3e3f69a7a987b"
+    ],
+    "leaf_hashes": [
+      "0x00632262c79aa397f0554b2074194933f47592240de8a6e7263722c2ecedc843",
+      "0xbbc39fe86d8bf44ab73a0a7a3b57a30a96d8aeaaf2f2f60deed15029546545af",
+      "0x97b062168aa34be1232103b0e15642ba1859864e26fe8d35695754fa9a4f2c39"
+    ],
+    "merkle_root": "0xf0c8beb484a9dacdb25d9e1c480f8a052c3419f79dee4c787b1d4da1ce3ea35c",
+    "batch_id": "0xe9119b4b1cd70caed276b741a667c7e7d5d58c7cd29c93aa9b767295a3570a86",
+    "proofs": [
+      {
+        "leaf_index": 0,
+        "leaf_count": 3,
+        "merkle_algorithm_version": "merkle-sha256-v1",
+        "siblings": [
+          "0xbbc39fe86d8bf44ab73a0a7a3b57a30a96d8aeaaf2f2f60deed15029546545af",
+          "0xde1146f40267206aded06f484b597e577c02c19a262a9586a9d8be6bdc21bdfb"
+        ],
+        "directions": [
+          "right",
+          "right"
+        ]
+      },
+      {
+        "leaf_index": 1,
+        "leaf_count": 3,
+        "merkle_algorithm_version": "merkle-sha256-v1",
+        "siblings": [
+          "0x00632262c79aa397f0554b2074194933f47592240de8a6e7263722c2ecedc843",
+          "0xde1146f40267206aded06f484b597e577c02c19a262a9586a9d8be6bdc21bdfb"
+        ],
+        "directions": [
+          "left",
+          "right"
+        ]
+      },
+      {
+        "leaf_index": 2,
+        "leaf_count": 3,
+        "merkle_algorithm_version": "merkle-sha256-v1",
+        "siblings": [
+          "0x97b062168aa34be1232103b0e15642ba1859864e26fe8d35695754fa9a4f2c39",
+          "0x1f648cd0e8bbde5f4b8dcdfb1904fef56b0a9ec33bf44fde45ff31c669723727"
+        ],
+        "directions": [
+          "right",
+          "left"
+        ]
+      }
+    ]
+  },
+  {
+    "leaf_count": 4,
+    "report_hashes": [
+      "0x4ae01097438830a5f10e112793d22521f210d6128c4faec5064b09441489f230",
+      "0xe02cafaef79945e8c2920352f15d2174af8f1b1dbd23178bedd562188ddb743f",
+      "0xd73d543234e81f9c08970ee5d58626c823960afcc5646f90c6d3e3f69a7a987b",
+      "0x60d1b23523ae5d22629464534b558e8cc513bf36e431092e8ef1019a07fdd57a"
+    ],
+    "leaf_hashes": [
+      "0x00632262c79aa397f0554b2074194933f47592240de8a6e7263722c2ecedc843",
+      "0xbbc39fe86d8bf44ab73a0a7a3b57a30a96d8aeaaf2f2f60deed15029546545af",
+      "0x97b062168aa34be1232103b0e15642ba1859864e26fe8d35695754fa9a4f2c39",
+      "0xe91a92c0cbb34816c34d99536ef0a0f924013bd496488bad3463650f032519c6"
+    ],
+    "merkle_root": "0x9701dfeac96bbb1929cb49f0d09a88b443552112142c317b3b89f5ee6fd9b774",
+    "batch_id": "0x4a122c821e1ccc2cc2410933804bd573c6c880e390ad15c3d80c5ac0124a7f12",
+    "proofs": [
+      {
+        "leaf_index": 0,
+        "leaf_count": 4,
+        "merkle_algorithm_version": "merkle-sha256-v1",
+        "siblings": [
+          "0xbbc39fe86d8bf44ab73a0a7a3b57a30a96d8aeaaf2f2f60deed15029546545af",
+          "0x21fd9ab18913670706ab5677ae0cdc06b89a24d14f7eab16b2cdea7b768ca833"
+        ],
+        "directions": [
+          "right",
+          "right"
+        ]
+      },
+      {
+        "leaf_index": 1,
+        "leaf_count": 4,
+        "merkle_algorithm_version": "merkle-sha256-v1",
+        "siblings": [
+          "0x00632262c79aa397f0554b2074194933f47592240de8a6e7263722c2ecedc843",
+          "0x21fd9ab18913670706ab5677ae0cdc06b89a24d14f7eab16b2cdea7b768ca833"
+        ],
+        "directions": [
+          "left",
+          "right"
+        ]
+      },
+      {
+        "leaf_index": 2,
+        "leaf_count": 4,
+        "merkle_algorithm_version": "merkle-sha256-v1",
+        "siblings": [
+          "0xe91a92c0cbb34816c34d99536ef0a0f924013bd496488bad3463650f032519c6",
+          "0x1f648cd0e8bbde5f4b8dcdfb1904fef56b0a9ec33bf44fde45ff31c669723727"
+        ],
+        "directions": [
+          "right",
+          "left"
+        ]
+      },
+      {
+        "leaf_index": 3,
+        "leaf_count": 4,
+        "merkle_algorithm_version": "merkle-sha256-v1",
+        "siblings": [
+          "0x97b062168aa34be1232103b0e15642ba1859864e26fe8d35695754fa9a4f2c39",
+          "0x1f648cd0e8bbde5f4b8dcdfb1904fef56b0a9ec33bf44fde45ff31c669723727"
+        ],
+        "directions": [
+          "left",
+          "left"
+        ]
+      }
+    ]
+  },
+  {
+    "leaf_count": 5,
+    "report_hashes": [
+      "0x4ae01097438830a5f10e112793d22521f210d6128c4faec5064b09441489f230",
+      "0xe02cafaef79945e8c2920352f15d2174af8f1b1dbd23178bedd562188ddb743f",
+      "0xd73d543234e81f9c08970ee5d58626c823960afcc5646f90c6d3e3f69a7a987b",
+      "0x60d1b23523ae5d22629464534b558e8cc513bf36e431092e8ef1019a07fdd57a",
+      "0x3dec0ca9bd40c7c8a303868b7c30aaa127673e058f4c5e8811e01f46a3ef4501"
+    ],
+    "leaf_hashes": [
+      "0x00632262c79aa397f0554b2074194933f47592240de8a6e7263722c2ecedc843",
+      "0xbbc39fe86d8bf44ab73a0a7a3b57a30a96d8aeaaf2f2f60deed15029546545af",
+      "0x97b062168aa34be1232103b0e15642ba1859864e26fe8d35695754fa9a4f2c39",
+      "0xe91a92c0cbb34816c34d99536ef0a0f924013bd496488bad3463650f032519c6",
+      "0x8b46ba1d2647020da6f93a44560f38f0817e9fca16ba2a066ceecb7a7c600449"
+    ],
+    "merkle_root": "0xc031e316241823be8e1e545579a46e0e50789106b43346988eb177510b28f62b",
+    "batch_id": "0x104c441003faa30af6472dd7c429864337cccd963a723274e0d48939afdf5898",
+    "proofs": [
+      {
+        "leaf_index": 0,
+        "leaf_count": 5,
+        "merkle_algorithm_version": "merkle-sha256-v1",
+        "siblings": [
+          "0xbbc39fe86d8bf44ab73a0a7a3b57a30a96d8aeaaf2f2f60deed15029546545af",
+          "0x21fd9ab18913670706ab5677ae0cdc06b89a24d14f7eab16b2cdea7b768ca833",
+          "0xc5b34c80c547dc66e3c105fd64618f08d42b2a4ef2da0d8390660d8ae4f2cc85"
+        ],
+        "directions": [
+          "right",
+          "right",
+          "right"
+        ]
+      },
+      {
+        "leaf_index": 1,
+        "leaf_count": 5,
+        "merkle_algorithm_version": "merkle-sha256-v1",
+        "siblings": [
+          "0x00632262c79aa397f0554b2074194933f47592240de8a6e7263722c2ecedc843",
+          "0x21fd9ab18913670706ab5677ae0cdc06b89a24d14f7eab16b2cdea7b768ca833",
+          "0xc5b34c80c547dc66e3c105fd64618f08d42b2a4ef2da0d8390660d8ae4f2cc85"
+        ],
+        "directions": [
+          "left",
+          "right",
+          "right"
+        ]
+      },
+      {
+        "leaf_index": 2,
+        "leaf_count": 5,
+        "merkle_algorithm_version": "merkle-sha256-v1",
+        "siblings": [
+          "0xe91a92c0cbb34816c34d99536ef0a0f924013bd496488bad3463650f032519c6",
+          "0x1f648cd0e8bbde5f4b8dcdfb1904fef56b0a9ec33bf44fde45ff31c669723727",
+          "0xc5b34c80c547dc66e3c105fd64618f08d42b2a4ef2da0d8390660d8ae4f2cc85"
+        ],
+        "directions": [
+          "right",
+          "left",
+          "right"
+        ]
+      },
+      {
+        "leaf_index": 3,
+        "leaf_count": 5,
+        "merkle_algorithm_version": "merkle-sha256-v1",
+        "siblings": [
+          "0x97b062168aa34be1232103b0e15642ba1859864e26fe8d35695754fa9a4f2c39",
+          "0x1f648cd0e8bbde5f4b8dcdfb1904fef56b0a9ec33bf44fde45ff31c669723727",
+          "0xc5b34c80c547dc66e3c105fd64618f08d42b2a4ef2da0d8390660d8ae4f2cc85"
+        ],
+        "directions": [
+          "left",
+          "left",
+          "right"
+        ]
+      },
+      {
+        "leaf_index": 4,
+        "leaf_count": 5,
+        "merkle_algorithm_version": "merkle-sha256-v1",
+        "siblings": [
+          "0x8b46ba1d2647020da6f93a44560f38f0817e9fca16ba2a066ceecb7a7c600449",
+          "0xb8d7a7b69da4b0c43d683b140145fb5640f1a3ad91f75f80195290748e98d63e",
+          "0x9701dfeac96bbb1929cb49f0d09a88b443552112142c317b3b89f5ee6fd9b774"
+        ],
+        "directions": [
+          "right",
+          "right",
+          "left"
+        ]
+      }
+    ]
+  }
+]
