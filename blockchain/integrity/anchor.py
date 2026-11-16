@@ -98,14 +98,16 @@ class AnchorClient:
         self,
         w3: Web3,
         contract_address: str,
-        private_key: str,
+        private_key: str | None = None,
         *,
         confirmations_required: int = 3,
+        from_block: int | None = None,
     ) -> None:
         self.w3 = w3
         self.contract = w3.eth.contract(address=Web3.to_checksum_address(contract_address), abi=ABI)
-        self._account = w3.eth.account.from_key(private_key)
+        self._account = w3.eth.account.from_key(private_key) if private_key else None
         self.confirmations_required = confirmations_required
+        self.from_block = from_block
 
     @property
     def chain_id(self) -> int:
@@ -120,6 +122,8 @@ class AnchorClient:
 
     def submit(self, batch_id: str, merkle_root: str, leaf_count: int, schema: str) -> SubmitResult:
         """Idempotent: a batch already on chain is never re-submitted."""
+        if self._account is None:
+            raise ValueError("private_key is required to submit transactions")
         try:
             if self.is_anchored(batch_id):
                 return SubmitResult(AnchorStatus.SUBMITTED, None, "ALREADY_ANCHORED")
@@ -187,13 +191,42 @@ class AnchorClient:
     def _anchor_is_confirmed(self, batch_id: str) -> bool:
         """Confirmed = the RootAnchored event sits in a canonical block that
         is at least `confirmations_required` deep."""
-        logs = self.contract.events.RootAnchored().get_logs(
-            from_block=0, argument_filters={"batchId": from_hex(batch_id)}
-        )
+        head = self.w3.eth.block_number
+        batch_bytes = from_hex(batch_id)
+
+        # Chunked search backwards to respect public RPC query limits (e.g. Arbitrum max 10M blocks)
+        chunk_size = 50_000
+        min_block = self.from_block if self.from_block is not None else max(0, head - 500_000)
+        to_block = head
+        logs = []
+
+        # If from_block is specifically given (e.g. proof package block number), query that exact range first
+        if self.from_block is not None:
+            query_to = min(head, self.from_block + 50)
+            logs = self.contract.events.RootAnchored().get_logs(
+                from_block=self.from_block,
+                to_block=query_to,
+                argument_filters={"batchId": batch_bytes},
+            )
+
+        if not logs:
+            while to_block >= min_block:
+                from_blk = max(min_block, to_block - chunk_size)
+                chunk_logs = self.contract.events.RootAnchored().get_logs(
+                    from_block=from_blk,
+                    to_block=to_block,
+                    argument_filters={"batchId": batch_bytes},
+                )
+                if chunk_logs:
+                    logs = chunk_logs
+                    break
+                if from_blk == min_block:
+                    break
+                to_block = from_blk - 1
+
         if not logs:
             return False
         log = logs[0]
-        head = self.w3.eth.block_number
         canonical = self.w3.eth.get_block(log["blockNumber"])
         if canonical["hash"] != log["blockHash"]:
             return False
