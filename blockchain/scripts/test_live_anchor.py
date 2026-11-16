@@ -31,7 +31,7 @@ from integrity import (
     build_proof_package,
     report_hash,
 )
-from integrity.anchor import AnchorClient, AnchorStatus
+from integrity.anchor import AnchorClient, AnchorStatus, schema_hash
 from integrity.verify import format_text_output, verify_manifest_and_package
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -121,11 +121,11 @@ def main():
         batch_id=batch.batch_id,
         merkle_root=batch.merkle_root,
         leaf_count=batch.leaf_count,
-        schema=batch.merkle_algorithm_version,
+        schema=schema_hash("1.0"),
     )
 
     if submit_res.status not in (AnchorStatus.SUBMITTED, AnchorStatus.CONFIRMED):
-        sys.exit(f"Submission failed: {submit_res.error_code}")
+        sys.exit(f"Submission failed: status={submit_res.status}, reason={submit_res.reason_code}")
 
     tx_hash = submit_res.transaction_hash
     print(f"   Submitted Tx: {tx_hash}")

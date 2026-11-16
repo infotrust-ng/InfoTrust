@@ -115,6 +115,7 @@ def verify_manifest_and_package(
                 w3,
                 contract_address=contract,
                 confirmations_required=confirmations,
+                from_block=package.get("block_number"),
             )
             anchor_lookup = client.lookup
         except ImportError:
