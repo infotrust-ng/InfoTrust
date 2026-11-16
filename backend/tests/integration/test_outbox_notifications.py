@@ -37,7 +37,10 @@ from app.services.storage import InMemoryObjectStorage, ObjectNotFound
 from app.workers.maintenance_tasks import purge_expired_private_content
 from app.workers.notification_tasks import process_anchor_event, sweep_anchor_batches
 
-from blockchain.integrity import verify_proof_package
+try:
+    from integrity import verify_proof_package
+except ImportError:
+    from blockchain.integrity import verify_proof_package
 
 
 @compiles(JSONB, "sqlite")
