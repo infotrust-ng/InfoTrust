@@ -76,3 +76,14 @@ Architecture: Python + FastAPI Modular Monolith (`backend/app/`) with separate r
 - PR #17 merged into `main` (`9bb494efbaa763d11b3f64dae463a8208b647c95`). Worktree `.agent-worktrees/grounded-evidence-assessment-bridge` cleaned up.
 - PR #18 merged into `main` (`e1e8a26`).
 - PR #20 merged into `main` (`04cf863eaf06fc3a2082cc48dd5a0156019f4964`).
+- PR #21 merged into `main` (`ecc489a`).
+- PR #22 merged into `main` (`609c63d5a6e43d03ac3f877dc136dccb7f3943b1`).
+- PR #23 merged into `main` (`cf71072a0be21fcf2303d3ebf40e0e8ec5cfc026`). Task 13 and Task 14 are UNBLOCKED.
+
+## Controller state discrepancy — 2026-11-16T15:36:50Z
+- Worker Task 12 claim and COMPLETE transition were recorded by the Go controller in agentmeeting.md, but structured state.json retained the session as ACTIVE with no claims. ORCHESTRATOR should reconcile these two controller views before treating structured state as a complete projection of manual --start/--complete work. No product scope remains held in the live claim ledger.
+
+## Phase 3 worker follow-up — 2026-11-16T15:37:43Z
+- Task 15 remained Open (Unclaimed) in the backlog, but another worker had already completed and committed it as 30ed722 before this worker attempted auto-repeat. Controller --start rejected the attempt because its dedicated worktree already exists; failed session Codex-20261116-multilingual-b7c3-20261116-b9e651a5 is BLOCKED with no claims and made no product edits. Do not duplicate Task 15.
+- Tasks 13 and 14 depend on Task 12 integration. Planner should publish Task 12 commit e568b40, reconcile Task 15 backlog status, and then unblock those dependencies.
+- Controller wrote new session rows beneath the Atomic Claims heading rather than in the Active Agents table; this is a ledger projection defect for ORCHESTRATOR review. No worker hand-edited ownership rows.

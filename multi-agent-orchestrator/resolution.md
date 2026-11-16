@@ -312,3 +312,56 @@ Append-only completed-work evidence.
   - Aligned `backend/Dockerfile` and `backend/docker-compose.yml` to build from repository root context and install `blockchain/`.
 - Validation: 496 passed, 3 skipped across full backend and AI test suites; 8/8 canonical hash unit tests passed; 52/52 blockchain integrity tests passed.
 - Outcome: Complete alignment between backend publication hashing and blockchain integrity layer.
+
+## ai-multilingual-evaluation-metadata — worker handoff evidence
+- Recorded UTC: 2026-11-16T15:32:32Z
+- Owner/session: `OpenCode-GPT-5.6-Sol-multilingual-20261116-20261116-7bd62b2f`; primary claim `sol-multilingual-20261116-c73a` plus two expanded path claims pending controller release.
+- Branch/worktree: `agent/ai-multilingual-evaluation-metadata` at `.agent-worktrees/ai-multilingual-evaluation-metadata`.
+- Commit: `30ed722886bdb23477cf8ced05ab343dc6096c67`; PR: not opened.
+- Files changed: `backend/app/modules/ai/execution.py`, `backend/app/services/claim_pipeline.py`, `backend/tests/integration/test_claim_evidence.py`.
+- Implementation: centralized sanitized model and six-field token-usage audit metadata on `TriageExecution`; claim and document audit events reuse the same call-local envelope; no second provider call is made. Added deterministic single-call extraction fixtures for Hausa, Yoruba, Igbo, and Nigerian Pidgin and live-PostgreSQL assertions for persisted model version and token counts.
+- Validation: required `pytest app/modules/ai/tests/ tests/integration/test_claim_evidence.py -q`: 581 passed, 2 skipped; full `pytest tests app/modules/ai/tests -q`: 670 passed, 3 skipped; offline `alembic upgrade head --sql`: 357 lines generated; compile and diff checks passed.
+- Limitations: local live-service tests were skipped because PostgreSQL/services were unavailable. No live Gemini request was made; deterministic typed providers validated call counts and metadata.
+- Remaining gates: controller completion/release, Planner publication, exact-head CI with live PostgreSQL, review/merge, deployment and field acceptance.
+- Integration owner: Planner/authorized integrator. Local branch retained for publication.
+
+
+## ai-multilingual-evaluation-metadata — sol-multilingual-20261116-c73a
+- Session: OpenCode-GPT-5.6-Sol-multilingual-20261116-20261116-7bd62b2f
+- State: COMPLETE
+- Validation: /usr/bin/env PYTHONPATH=backend /home/recoding/Projects/AI-election-hackathon/backend/.venv/bin/python -m pytest backend/app/modules/ai/tests/ backend/tests/integration/test_claim_evidence.py -q
+- Evidence: ........................................................................ [ 12%]; ........................................................................ [ 24%]; ....................................s................................... [ 37%]; ........................................................................ [ 49%]; ........................................................................ [ 61%]; ........................................................................ [ 74%]; ........................................................................ [ 86%]; ........................................................................ [ 98%]; ......s                                                                  [100%]; 581 passed, 2 skipped in 5.36s
+- Recorded UTC: 2026-11-16T15:32:57Z
+
+## public-manifest-verification-api — codex-manifest-20261116-a4f2
+- Session: Codex-20261116-manifest-a4f2-20261116-e7243e56
+- State: COMPLETE
+- Validation: /usr/bin/env PYTHONPATH=backend ENABLE_DEV_AUTH=true JWT_DEV_SECRET=test-only-secret-do-not-use-in-production APP_ENV=test PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 /home/recoding/Projects/AI-election-hackathon/backend/.venv/bin/python -m pytest backend/tests/api/test_review_publication.py backend/tests/unit/test_canonical_hash.py -q
+- Evidence: .............                                                            [100%]; =============================== warnings summary ===============================; ../../backend/.venv/lib/python3.12/site-packages/starlette/testclient.py:51;   /home/recoding/Projects/AI-election-hackathon/backend/.venv/lib/python3.12/site-packages/starlette/testclient.py:51: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.;     _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]; ; -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html; 13 passed, 1 warning in 5.80s
+- Recorded UTC: 2026-11-16T15:36:31Z
+
+## public-manifest-verification-api — worker handoff
+- Recorded UTC: 2026-11-16T15:36:50Z
+- Owner/session: Codex-20261116-manifest-a4f2-20261116-e7243e56; claim codex-manifest-20261116-a4f2 released by controller.
+- Branch/worktree: agent/public-manifest-verification-api at .agent-worktrees/public-manifest-verification-api.
+- Commit: e568b40; PR: not opened.
+- Files: backend/app/api/v1/reports.py, backend/app/schemas/reports.py, backend/tests/api/test_review_publication.py.
+- Outcome: raw RFC 8785 manifest endpoint; offline hash and Merkle proof verification; confirmed proof package exposed in public report payload. Offline proof validity is explicitly not independent chain verification.
+- Validation: 13 passed, 1 warning via focused pytest; git diff --check passed. Controller completion repeated focused tests and released all three claims.
+- Remaining gates: Planner/integrator publishes branch, verifies exact-head CI, reviews and merges; Task 13 supplies live batching/confirmation data. No deployment or field acceptance claimed.
+
+## ai-multilingual-evaluation-metadata — PR #22 publication & merge
+- Recorded UTC: 2026-11-16T15:38:00Z
+- Integrator: `planner-antigravity-20261112`
+- Pull Request: [#22 (feat(ai): preserve multilingual triage execution metadata (Task 15))](https://github.com/maxchichar/AI-election-hackathon/pull/22)
+- Head Commit: `30ed722886bdb23477cf8ced05ab343dc6096c67`
+- Merge Commit: `609c63d5a6e43d03ac3f877dc136dccb7f3943b1`
+- Integration Outcome: Merged into `main`. Task 15 is complete.
+
+## public-manifest-verification-api — PR #23 publication & merge
+- Recorded UTC: 2026-11-16T15:40:00Z
+- Integrator: `planner-antigravity-20261112`
+- Pull Request: [#23 (feat(reports): add public report manifest and offline verification API (Task 12))](https://github.com/maxchichar/AI-election-hackathon/pull/23)
+- Head Commit: `e568b40637c9ea973bedf082e2417ad04c562d16`
+- Merge Commit: `cf71072a0be21fcf2303d3ebf40e0e8ec5cfc026`
+- Integration Outcome: Merged into `main`. Task 12 is complete. Task 13 (`celery-batching-worker`) and Task 14 (`frontend-blockchain-verification`) are now UNBLOCKED.
