@@ -365,3 +365,66 @@ Append-only completed-work evidence.
 - Head Commit: `e568b40637c9ea973bedf082e2417ad04c562d16`
 - Merge Commit: `cf71072a0be21fcf2303d3ebf40e0e8ec5cfc026`
 - Integration Outcome: Merged into `main`. Task 12 is complete. Task 13 (`celery-batching-worker`) and Task 14 (`frontend-blockchain-verification`) are now UNBLOCKED.
+
+## celery-batching-worker — codex-batching-20261116-c9e1
+- Session: Codex-20261116-batching-c9e1-20261116-10dfade3
+- State: COMPLETE
+- Validation: /usr/bin/env PYTHONPATH=backend ENABLE_DEV_AUTH=true JWT_DEV_SECRET=test-only-secret-do-not-use-in-production APP_ENV=test PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 /home/recoding/Projects/AI-election-hackathon/backend/.venv/bin/python -m pytest backend/tests/integration/test_outbox_notifications.py backend/tests/security/test_security_controls.py -q
+- Evidence: ..........                                                               [100%]; =============================== warnings summary ===============================; ../../backend/.venv/lib/python3.12/site-packages/starlette/testclient.py:51;   /home/recoding/Projects/AI-election-hackathon/backend/.venv/lib/python3.12/site-packages/starlette/testclient.py:51: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.;     _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]; ; -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html; 10 passed, 1 warning in 5.86s
+- Recorded UTC: 2026-11-16T15:52:35Z
+
+## celery-batching-worker — worker handoff
+- Recorded UTC: 2026-11-16T15:52:51Z
+- Owner/session: Codex-20261116-batching-c9e1-20261116-10dfade3; primary claim codex-batching-20261116-c9e1 and four additional claims released by controller.
+- Branch/worktree: agent/celery-batching-worker at .agent-worktrees/celery-batching-worker.
+- Commit: 424fdb8; PR: not opened.
+- Files: backend/app/workers/notification_tasks.py, backend/app/workers/celery_app.py, backend/app/integrations/blockchain/adapter.py, backend/tests/integration/test_outbox_notifications.py, backend/Dockerfile. Dockerfile scope was added through controller before editing.
+- Outcome: 15-second Celery sweep; 100-leaf/300-second thresholds; deterministic ordered Merkle batches; live AnchorClient submission and three-block confirmation; transactional public proof package and integrity.anchor_confirmed outbox; duplicate request handling. Legacy queued anchor tasks now sweep batches instead of generating synthetic confirmations.
+- Validation: focused pytest integration and security suite 10 passed, 1 warning, including controller completion rerun; compileall and git diff --check passed.
+- Limitations: Docker CLI unavailable, so image build was not run. No live RPC or signer was available; chain submission and confirmation require deployment validation.
+- Remaining gates: Planner/integrator publishes branch, runs exact-head CI and Docker build, reviews and merges; verify real Arbitrum Sepolia signing, confirmation and public proof in the deployed worker.
+
+## frontend-blockchain-verification — worker handoff evidence
+- Recorded UTC: 2026-11-16T15:53:36Z
+- Owner/session: `OpenCode-GPT-5.6-Sol-frontend-verification-20261116-20261116-f139bbbb`; primary claim `sol-frontend-verification-20261116-d42e` plus two expanded path claims pending controller release.
+- Branch/worktree: `agent/frontend-blockchain-verification` at `.agent-worktrees/frontend-blockchain-verification`.
+- Commit: `98cc1435dbc1eebd7abe60ed6392baf995bbf127`; PR: not opened.
+- Files changed: `frontend/src/components/common/BlockchainIntegrityBadge.tsx`, `frontend/src/components/endpoints/ReportView.tsx`, `frontend/src/services/api.ts`, `frontend/src/services/crypto.ts`.
+- Implementation: public report integrity badge for PENDING, SUBMITTED, CONFIRMED, FAILED and UNAVAILABLE states; proof modal with Merkle root, transaction hash, Arbiscan link, block number and inclusion path; manifest and verify API clients; browser-side domain-separated report hashing; one-click proof verification with explicit offline-versus-independent-chain messaging.
+- Validation: `npm ci` installed the locked toolchain; required `npm run build` passed (`tsc -b && vite build`, 2107 modules); scoped Oxlint completed with no errors (two existing ReportView hook warnings); `git diff --check` passed.
+- Limitations: no live backend or Arbitrum RPC/browser session was available. Verification behavior is contract-tested by TypeScript compilation and backend API contracts; live proof display requires Task 13 to produce a confirmed proof package.
+- Remaining gates: controller completion/release, Planner publication, exact-head CI, browser review with confirmed proof data, merge, deployment and field acceptance.
+- Integration owner: Planner/authorized integrator. Local branch retained for publication.
+
+
+## frontend-blockchain-verification — sol-frontend-verification-20261116-d42e
+- Session: OpenCode-GPT-5.6-Sol-frontend-verification-20261116-20261116-f139bbbb
+- State: BLOCKED
+- Validation: /usr/bin/npm --prefix frontend run build
+- Evidence: 
+- Recorded UTC: 2026-11-16T15:53:54Z
+
+## frontend-blockchain-verification — sol-frontend-verification-20261116-d42e
+- Session: OpenCode-GPT-5.6-Sol-frontend-verification-20261116-20261116-f139bbbb
+- State: COMPLETE
+- Validation: /home/recoding/.nvm/versions/node/v24.22.1/bin/npm --prefix frontend run build
+- Evidence: > frontend@0.0.0 build; > tsc -b && vite build; ; vite v8.3.8 building client environment for production...; transforming...; ✓ 2107 modules transformed.; rendering chunks...; computing gzip size...; dist/index.html                   0.45 kB │ gzip:  0.29 kB; dist/assets/index-BQW5D7th.css   41.58 kB │ gzip:  7.73 kB; dist/assets/index-CbqyHTkx.js   356.72 kB │ gzip: 99.06 kB; ; ✓ built in 4.19s
+- Recorded UTC: 2026-11-16T15:56:32Z
+
+## celery-batching-worker — PR #24 publication & merge
+- Recorded UTC: 2026-11-16T15:59:00Z
+- Integrator: `planner-antigravity-20261112`
+- Pull Request: [#24 (feat(workers): batch report anchors with confirmed Merkle proofs (Task 13))](https://github.com/maxchichar/AI-election-hackathon/pull/24)
+- Head Commit: `424fdb8993ca93b9e0758312416841e5f895d9ad`
+- Merge Commit: `358b8734044d97c74c2d59d4e775d70e25317c2d`
+- CI Verification: GitHub Actions workflow `CI` (Run 43902050597) passed (`conclusion=success`).
+- Integration Outcome: Merged into `main`. Task 13 is complete.
+
+## frontend-blockchain-verification — PR #25 publication & merge
+- Recorded UTC: 2026-11-16T16:03:00Z
+- Integrator: `planner-antigravity-20261112`
+- Pull Request: [#25 (feat(frontend): add blockchain report verification UI (Task 14))](https://github.com/maxchichar/AI-election-hackathon/pull/25)
+- Head Commit: `98cc1435dbc1eebd7abe60ed6392baf995bbf127`
+- Merge Commit: `2821bb69e074687ad855ce46a6f328234fc4d806`
+- CI Verification: GitHub Actions workflow `CI` (Run 43902788513) passed (`conclusion=success`).
+- Integration Outcome: Merged into `main`. Task 14 is complete. All 15 tasks merged.
