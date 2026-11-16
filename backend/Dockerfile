@@ -3,7 +3,7 @@ WORKDIR /srv
 
 # Copy and install shared blockchain integrity package
 COPY blockchain /srv/blockchain
-RUN pip install --no-cache-dir /srv/blockchain
+RUN pip install --no-cache-dir '/srv/blockchain[chain]'
 
 # Copy and install backend application
 COPY backend/pyproject.toml ./
