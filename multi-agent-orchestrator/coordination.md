@@ -48,11 +48,13 @@ Architecture: Python + FastAPI Modular Monolith (`backend/app/`) with separate r
 - **AI & Integrity Freeze — Optional JEV**: Joint Electoral Verification (JEV) adapter remains optional and non-blocking behind provider-neutral interfaces.
 - **Evidence Sources — 7 Seed Domains**: Approved initial Nigerian electoral sources: INEC, Federal Ministry of Justice, NigeriaLII, Premium Times, Channels TV, TheCable, Africa Check.
 - **Recommended Gemini Model**: `gemini-1.5-pro` (or `gemini-2.0-flash`), configured via `GEMINI_MODEL` with fallback to deterministic mock in dev/test.
+- **Blockchain Integrity Alignment**: `backend/app/services/integrity.py` updated to RFC 8785 JCS, domain separator `ELECTION_REPORT:v1`, clean manifest hashing (`build_manifest()`), whole-second UTC timestamps with 'Z' suffix, and separate `integrity.anchor_requested` outbox event payload with `0x`-prefixed `report_hash`. Monorepo Docker build context aligned to repo root with `blockchain/` package installation.
 
 ## Blockers and Proposed Decisions
-- Zero blockers. All Phase 2 backend & AI tasks (Tasks 8, 9, 10, 11) are now COMPLETE and merged into `main`.
+- Zero blockers. All Phase 2 backend & AI tasks (Tasks 8, 9, 10, 11) and blockchain integrity alignment are now COMPLETE and merged into `main`.
 - **Task 9 Acceptance Resolution**: Query-time `to_tsvector` execution in `backend/app/services/evidence.py` is fully functional and validated by Docker CI integration tests (327 passing tests); dedicated GIN index on `documents` can be tracked as an optimization follow-up if query load requires it.
 - **Task 10 Assessment Bridge Resolution**: Evidence-grounded assessment via Gemini and optional JEV provider adapters merged and validated (339 tests passing). Conflicting evidence, low confidence (<0.65), high-impact electoral claims, mock outputs, or provider failures deterministically route to `REVIEW_REQUIRED`.
+- **Blockchain Integrity Contract Alignment**: Backend publication hashing aligned with `blockchain/docs/INTEGRITY_CONTRACT.md` and `blockchain/PUBLISH_EDIT.md`.
 
 ## Automated Actions
 - PR #1 merged into `main`.
@@ -71,3 +73,5 @@ Architecture: Python + FastAPI Modular Monolith (`backend/app/`) with separate r
 - PR #15 merged into `main` (`411e971e357e41faecba806684443251cd791d44`). Worktree `.agent-worktrees/ci-test-suite-expansion-and-gemini-config` cleaned up.
 - PR #16 merged into `main` (`4a0f609caf347b7040f57e14b8ca8c03d09bfa64`). Worktree `.agent-worktrees/source-registry-seeds-validation` cleaned up.
 - PR #17 merged into `main` (`9bb494efbaa763d11b3f64dae463a8208b647c95`). Worktree `.agent-worktrees/grounded-evidence-assessment-bridge` cleaned up.
+- PR #18 merged into `main` (`e1e8a26`).
+- PR #20 merged into `main` (`04cf863eaf06fc3a2082cc48dd5a0156019f4964`).

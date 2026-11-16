@@ -15,7 +15,7 @@ from app.core.security import Principal
 from app.db.models import Assessment, AuditEvent, Claim, Document, EvidenceItem, OutboxEvent, Report, ReportVersion, Source, User
 from app.schemas.reports import ReviewDecision
 from app.schemas.common import VerificationLabel
-from app.services.integrity import canonical_hash
+from app.services.integrity import anchor_hash, build_manifest, canonical_hash, utc_ts
 
 
 class PublicationError(ValueError):
@@ -87,7 +87,7 @@ def decide(db: Session, assessment_id: uuid.UUID, decision: ReviewDecision,
         assessment.status = {ReviewDecision.APPROVE: "approved", ReviewDecision.REJECT: "rejected",
                              ReviewDecision.REQUEST_CHANGES: "changes_requested"}[decision]
         assessment.reviewer_id = user.id
-        assessment.reviewed_at = datetime.now(timezone.utc)
+        assessment.reviewed_at = datetime.now(timezone.utc).replace(microsecond=0)
         db.scalar(select(Claim).where(Claim.id == assessment.claim_id).with_for_update())
         report = db.scalar(select(Report).where(Report.claim_id == assessment.claim_id)
                            .order_by(Report.created_at).with_for_update())
@@ -149,9 +149,11 @@ def _approved_evidence(db: Session, claim_id: uuid.UUID) -> list[dict]:
                       .where(EvidenceItem.claim_id == claim_id, Document.is_public.is_(True),
                              Source.is_enabled.is_(True), Source.approved_at.is_not(None))
                       .order_by(EvidenceItem.created_at, EvidenceItem.id)).all()
-    return [{"url": e.url, "publisher": e.publisher, "excerpt": e.relevant_excerpt,
-             "direction": e.evidence_direction, "published_at": e.published_at.isoformat() if e.published_at else None,
-             "retrieved_at": e.retrieved_at.isoformat()} for e, _, _ in rows]
+    return [{"id": str(e.id), "url": e.url, "publisher": e.publisher, "excerpt": e.relevant_excerpt,
+             "direction": e.evidence_direction,
+             "published_at": utc_ts(e.published_at) if e.published_at else None,
+             "retrieved_at": utc_ts(e.retrieved_at),
+             "content_hash": getattr(e, "content_hash", None)} for e, _, _ in rows]
 
 
 def publish(db: Session, report_id: uuid.UUID, principal: Principal,
@@ -176,16 +178,18 @@ def publish(db: Session, report_id: uuid.UUID, principal: Principal,
         if not evidence:
             raise PublicationError("At least one approved public evidence item is required")
         user = _reviewer(db, principal)
-        now = datetime.now(timezone.utc)
+        now = datetime.now(timezone.utc).replace(microsecond=0)
         number = latest.version_number + 1 if latest else 1
+        reviewed_at = utc_ts(assessment.reviewed_at or now)
         payload = {"report_id": str(report.id), "version": number, "claim": claim.claim_text,
                    "label": assessment.label, "summary": assessment.summary,
                    "context": assessment.reasoning_summary, "evidence": evidence,
-                   "uncertainty": assessment.uncertainty, "published_at": now.isoformat(),
-                   "last_checked_at": now.isoformat(), "review_status": "approved",
+                   "uncertainty": assessment.uncertainty, "published_at": utc_ts(now),
+                   "last_checked_at": utc_ts(now), "reviewed_at": reviewed_at,
+                   "review_status": "approved",
                    "previous_version": latest.version_number if latest else None,
                    "change_reason": change_reason, "integrity": {"status": "pending"}}
-        digest = canonical_hash(payload)
+        digest = canonical_hash(build_manifest(payload))
         version = ReportVersion(report_id=report.id, version_number=number,
                                 assessment_id=assessment.id, public_payload_json=payload,
                                 canonical_hash=digest, change_reason=change_reason,
@@ -201,9 +205,23 @@ def publish(db: Session, report_id: uuid.UUID, principal: Principal,
         event_payload = {"report_id": str(report.id), "version_id": str(version.id),
                          "version": number, "hash": digest}
         _audit(db, user, event_type, "report", report.id, event_payload, request_id)
+        anchor_payload = {
+            "event_id": str(uuid.uuid4()),
+            "schema_version": 1,
+            "report_id": str(report.id),
+            "report_version_id": str(version.id),
+            "report_version": number,
+            "report_hash": anchor_hash(digest),
+            "manifest_schema_version": "1.0",
+            "canonicalisation_version": "jcs-rfc8785-v1",
+            "hash_algorithm": "sha256",
+            "occurred_at": utc_ts(now),
+            "correlation_id": request_id,
+        }
         for kind in (event_type, "notification.requested", "integrity.anchor_requested"):
             db.add(OutboxEvent(event_type=kind, aggregate_type="report_version",
-                               aggregate_id=version.id, payload_json=event_payload))
+                               aggregate_id=version.id,
+                               payload_json=anchor_payload if kind == "integrity.anchor_requested" else event_payload))
         db.commit()
         return public_version(version)
     except Exception:

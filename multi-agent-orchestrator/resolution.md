@@ -298,3 +298,17 @@ Append-only completed-work evidence.
 - CI Verification: GitHub Actions workflows `Repository & Ledger Checks` and `Backend Tests & Live Services (Docker)` both passed (`conclusion=success`, all 339 backend & AI tests passing, including live PostgreSQL bridge integration tests).
 - Integration Outcome: Merged into `main`, fast-forward synced to local workspace, worktree and remote branch deleted.
 - Backlog Status: Task 10 is Done. All Phase 2 tasks (Tasks 8, 9, 10, 11) and foundational MVP tasks (Tasks 1–7) are now COMPLETE and merged into `main`!
+
+## blockchain-integrity-alignment — backend canonical hash & manifest alignment
+- Recorded UTC: 2026-11-16T11:30:00Z
+- Integrator: `planner-antigravity-20261112` / `Engr. Eyung`
+- References: PR #20 (`feat/blockchain-integrity`, merge commit `04cf863eaf06fc3a2082cc48dd5a0156019f4964`), `blockchain/PUBLISH_EDIT.md`, `blockchain/docs/INTEGRITY_CONTRACT.md`
+- Implementation:
+  - `backend/app/services/integrity.py` updated to use RFC 8785 JCS, domain separator `ELECTION_REPORT:v1`, and delegate to `blockchain.integrity` (with resilient multi-context fallback).
+  - Implemented `build_manifest()` mapping stored public payload to the agreed clean manifest (dropping nulls and private/integrity fields, sorting evidence references by `evidence_id`).
+  - Updated `_approved_evidence` to include `id`, `content_hash`, and RFC 3339 whole-second UTC timestamps with 'Z' suffix (`utc_ts`).
+  - Updated `publish()` to format `published_at`, `last_checked_at`, and `reviewed_at` with whole-second UTC 'Z' format, hash `build_manifest(payload)`, and generate dedicated `anchor_payload` for `integrity.anchor_requested` outbox event with `0x`-prefixed `report_hash`.
+  - Added `rfc8785>=0.1.4` to `backend/pyproject.toml`.
+  - Aligned `backend/Dockerfile` and `backend/docker-compose.yml` to build from repository root context and install `blockchain/`.
+- Validation: 496 passed, 3 skipped across full backend and AI test suites; 8/8 canonical hash unit tests passed; 52/52 blockchain integrity tests passed.
+- Outcome: Complete alignment between backend publication hashing and blockchain integrity layer.

@@ -1,10 +1,17 @@
 FROM python:3.12-slim
 WORKDIR /srv
-COPY pyproject.toml ./
-COPY app ./app
-COPY crawler ./crawler
-COPY alembic.ini ./
-COPY migrations ./migrations
+
+# Copy and install shared blockchain integrity package
+COPY blockchain /srv/blockchain
+RUN pip install --no-cache-dir /srv/blockchain
+
+# Copy and install backend application
+COPY backend/pyproject.toml ./
+COPY backend/app ./app
+COPY backend/crawler ./crawler
+COPY backend/alembic.ini ./
+COPY backend/migrations ./migrations
 RUN pip install --no-cache-dir .
+
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
