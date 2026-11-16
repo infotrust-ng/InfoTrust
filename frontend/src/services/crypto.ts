@@ -30,6 +30,25 @@ export async function calculateCanonicalHash(payload: Record<string, any>): Prom
   return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
+/**
+ * Calculates the blockchain report fingerprint:
+ * SHA-256("ELECTION_REPORT:v1" || 0x00 || RFC-8785-compatible JSON bytes).
+ */
+export async function calculateReportHash(manifest: Record<string, unknown>): Promise<string> {
+  const encoder = new TextEncoder();
+  const domain = encoder.encode('ELECTION_REPORT:v1');
+  const canonical = encoder.encode(stringifyCanonical(manifest));
+  const input = new Uint8Array(domain.length + 1 + canonical.length);
+  input.set(domain, 0);
+  input[domain.length] = 0;
+  input.set(canonical, domain.length + 1);
+  const digest = await crypto.subtle.digest('SHA-256', input);
+  const hex = Array.from(new Uint8Array(digest))
+    .map(byte => byte.toString(16).padStart(2, '0'))
+    .join('');
+  return `0x${hex}`;
+}
+
 function base64UrlEncode(bytes: Uint8Array): string {
   let binary = '';
   for (let i = 0; i < bytes.byteLength; i++) {
