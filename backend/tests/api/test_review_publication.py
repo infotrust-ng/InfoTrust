@@ -10,13 +10,16 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
+from sqlalchemy.orm.attributes import flag_modified
+
+from blockchain.integrity import build_batch, build_proof_package
 
 from app.api.dependencies import current_principal, get_db
 from app.core.security import Principal, Role
 from app.db.base import Base
 from app.db.models import Assessment, AuditEvent, Claim, Document, EvidenceItem, OutboxEvent, Report, ReportVersion, Source, User
 from app.main import app
-from app.services.integrity import canonical_hash
+from app.services.integrity import build_manifest, canonical_hash, canonical_json_bytes
 from app.services.report_publication import publish
 
 
@@ -125,6 +128,62 @@ def test_approval_publication_versions_and_feed(api):
     assert client.get(f"/api/v1/reports/{report_id}/versions").json()["data"] == [corrected.json()["data"], first]
     with sessions() as db:
         assert db.scalars(select(ReportVersion).order_by(ReportVersion.version_number)).first().canonical_hash == first["integrity"]["hash"]
+
+
+def test_public_manifest_and_offline_verification(api):
+    client, sessions, _, ids = api
+    approved = client.post(f"/api/v1/review/assessments/{ids['assessment']}/decision",
+                           json={"decision": "approve"})
+    report_id = approved.json()["data"]["report_id"]
+    manifest_url = f"/api/v1/reports/{report_id}/manifest"
+    verify_url = f"/api/v1/reports/{report_id}/verify"
+    assert client.get(manifest_url).status_code == 404
+    assert client.post(verify_url, json={"manifest": {}}).status_code == 404
+    published = client.post(f"/api/v1/reports/{report_id}/publish", json={})
+    assert published.status_code == 200, published.text
+    with sessions() as db:
+        version = db.scalar(select(ReportVersion))
+        expected = canonical_json_bytes(build_manifest(version.public_payload_json))
+    response = client.get(manifest_url)
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/json; charset=utf-8"
+    assert response.content == expected
+    assert response.json()["report_id"] == report_id
+    assert client.get(manifest_url, params={"version": 2}).status_code == 404
+    assert client.get(manifest_url, params={"version": 0}).status_code == 422
+
+    verification = client.post(verify_url, json={"manifest": response.json()})
+    assert verification.status_code == 200, verification.text
+    result = verification.json()["data"]
+    assert result["outcome"] == "ANCHOR_PENDING"
+    assert result["hash_matches"] is True
+    assert result["independently_verified"] is False
+    assert result["expected_report_hash"] == "0x" + published.json()["data"]["integrity"]["hash"]
+    altered = response.json()
+    altered["summary"] = "Tampered summary"
+    mismatch = client.post(verify_url, json={"manifest": altered})
+    assert mismatch.json()["data"]["outcome"] == "HASH_MISMATCH"
+    assert mismatch.json()["data"]["hash_matches"] is False
+    assert client.post(verify_url, json={"manifest": {}}).status_code == 422
+    assert client.post(verify_url, json={"manifest": response.json(), "version": 2}).status_code == 404
+
+    manifest = response.json()
+    batch = build_batch(["0x" + published.json()["data"]["integrity"]["hash"]])
+    package = build_proof_package(
+        manifest=manifest, batch=batch, leaf_index=0, chain_id=421614,
+        contract_address="0x244353C23f4922D174E6D95995021dc103ff7F5a",
+        transaction_hash="0x" + "1" * 64, block_number=123,
+    )
+    with sessions() as db:
+        version = db.scalar(select(ReportVersion))
+        version.public_payload_json["integrity"] = {"status": "confirmed", "proof_package": package}
+        flag_modified(version, "public_payload_json")
+        db.commit()
+    public = client.get(f"/api/v1/reports/{report_id}").json()["data"]
+    assert public["integrity"]["proof_package"] == package
+    checked = client.post(verify_url, json={"manifest": manifest}).json()["data"]
+    assert checked["outcome"] == "PROOF_VALID_OFFLINE"
+    assert checked["independently_verified"] is False
 
 
 def test_feed_cursor_and_updated_since(api):
