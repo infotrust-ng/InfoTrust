@@ -98,13 +98,13 @@ class AnchorClient:
         self,
         w3: Web3,
         contract_address: str,
-        private_key: str,
+        private_key: str | None = None,
         *,
         confirmations_required: int = 3,
     ) -> None:
         self.w3 = w3
         self.contract = w3.eth.contract(address=Web3.to_checksum_address(contract_address), abi=ABI)
-        self._account = w3.eth.account.from_key(private_key)
+        self._account = w3.eth.account.from_key(private_key) if private_key else None
         self.confirmations_required = confirmations_required
 
     @property
@@ -120,6 +120,8 @@ class AnchorClient:
 
     def submit(self, batch_id: str, merkle_root: str, leaf_count: int, schema: str) -> SubmitResult:
         """Idempotent: a batch already on chain is never re-submitted."""
+        if self._account is None:
+            raise ValueError("private_key is required to submit transactions")
         try:
             if self.is_anchored(batch_id):
                 return SubmitResult(AnchorStatus.SUBMITTED, None, "ALREADY_ANCHORED")
