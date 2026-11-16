@@ -48,14 +48,13 @@ def ingest_document(
             logger.warning("text triage fallback document_id=%s reason=%s", document.id, type(error).__name__)
     if triage is not None:
         result = triage.result
+        execution_metadata = triage.event_metadata()
         document.language = result.triage.language.primary
         candidates = [
             candidate for candidate in result.triage.claims
             if candidate.kind == "factual" and candidate.requires_verification
         ]
         if db.bind.dialect.name == "postgresql":
-            metadata = result.metadata
-            usage = triage.usage
             db.add(AuditEvent(
                 actor_type="system", event_type="document.triaged", entity_type="document",
                 entity_id=document.id, correlation_id=str(document.submission_id or document.id),
@@ -63,15 +62,7 @@ def ingest_document(
                     "language": result.triage.language.model_dump(),
                     "topics": result.triage.relevance.topics,
                     "abstained": result.triage.abstained,
-                    "provider": metadata.provider, "model": metadata.model,
-                    "model_version": metadata.model_version,
-                    "prompt_version": metadata.prompt_version,
-                    "mock": metadata.mock,
-                    "usage": {
-                        "prompt_tokens": usage.prompt_tokens if usage else None,
-                        "output_tokens": usage.output_tokens if usage else None,
-                        "total_tokens": usage.total_tokens if usage else None,
-                    },
+                    **execution_metadata,
                 },
             ))
     created: list[Claim] = []
@@ -97,8 +88,6 @@ def ingest_document(
         db.flush()
         record_cluster(db, claim.id, normalised)
         if triage is not None and db.bind.dialect.name == "postgresql":
-            metadata = triage.result.metadata
-            usage = triage.usage
             db.add(AuditEvent(
                 actor_type="system", event_type="claim.triaged", entity_type="claim",
                 entity_id=claim.id, correlation_id=str(document.id),
@@ -109,15 +98,7 @@ def ingest_document(
                     "requires_verification": candidate.requires_verification,
                     "language": triage.result.triage.language.model_dump(),
                     "topics": triage.result.triage.relevance.topics,
-                    "provider": metadata.provider, "model": metadata.model,
-                    "model_version": metadata.model_version,
-                    "prompt_version": metadata.prompt_version,
-                    "mock": metadata.mock,
-                    "usage": {
-                        "prompt_tokens": usage.prompt_tokens if usage else None,
-                        "output_tokens": usage.output_tokens if usage else None,
-                        "total_tokens": usage.total_tokens if usage else None,
-                    },
+                    **execution_metadata,
                 },
             ))
         created.append(claim)
