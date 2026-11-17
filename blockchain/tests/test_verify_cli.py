@@ -211,3 +211,25 @@ def test_mock_onchain_lookup_pending(valid_manifest, valid_proof_package):
 
     outcome = verify_proof_package(valid_manifest, valid_proof_package, anchor_lookup=mock_lookup)
     assert outcome == Outcome.ANCHOR_PENDING
+
+
+def test_committed_sample_report_verifies_offline():
+    """Verify the real Arbitrum Sepolia sample report committed in deployments/sample_report."""
+    sample_dir = Path(__file__).resolve().parent.parent / "deployments" / "sample_report"
+    manifest_path = sample_dir / "manifest.json"
+    package_path = sample_dir / "proof_package.json"
+
+    assert manifest_path.exists(), "Sample manifest must exist"
+    assert package_path.exists(), "Sample proof package must exist"
+
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    pkg = json.loads(package_path.read_text(encoding="utf-8"))
+
+    res = verify_manifest_and_package(manifest, pkg, offline=True)
+    assert res.outcome == Outcome.VERIFIED
+    assert res.report_id == "976ac4b3-2523-4e08-b59c-d5ba11d2ae33"
+    assert res.report_version == 1
+    assert pkg["chain_id"] == 421614
+    assert pkg["contract_address"] == "0x244353C23f4922D174E6D95995021dc103ff7F5a"
+    assert pkg["transaction_hash"] == "0xbd96c2de5f75d871a3c74f0beb4327d082908c872071717a2ffc0e772e4fded4"
+
