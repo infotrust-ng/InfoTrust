@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "election-integrity"
+version = "0.1.0"
+description = "Report integrity layer: JCS canonicalisation, SHA-256, Merkle batching, proofs, anchoring"
+requires-python = ">=3.11"
+dependencies = ["rfc8785>=0.1.4"]
+
+[project.optional-dependencies]
+chain = ["web3>=7"]
+dev = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+include = ["integrity*"]
+
+[tool.setuptools.package-data]
+integrity = ["vectors/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

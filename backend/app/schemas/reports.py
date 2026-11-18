@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from enum import StrEnum
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -37,3 +38,9 @@ class FeedPage(BaseModel):
     items: list[dict]
     next_cursor: str | None
     updated_since: datetime | None
+
+
+class VerifyReportInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    manifest: dict[str, Any]
+    version: int | None = Field(default=None, ge=1)

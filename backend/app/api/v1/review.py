@@ -9,7 +9,14 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import get_db, require_roles
 from app.core.security import Principal, Role
 from app.schemas.reports import CorrectionInput, DecisionInput
-from app.services.report_publication import PublicationError, claim_detail, decide, propose_correction, review_queue
+from app.services.report_publication import (
+    PublicationError,
+    claim_detail,
+    decide,
+    propose_correction,
+    review_queue,
+    unextracted_submission_queue,
+)
 
 router = APIRouter(prefix="/review", tags=["review"])
 Reviewer = Annotated[Principal, Depends(require_roles(Role.REVIEWER, Role.ADMIN))]
@@ -19,6 +26,11 @@ Database = Annotated[Session, Depends(get_db)]
 @router.get("/queue")
 def queue(request: Request, principal: Reviewer, db: Database, limit: int = Query(20, ge=1, le=50)):
     return {"data": review_queue(db, limit), "request_id": request.state.request_id}
+
+
+@router.get("/unextracted")
+def unextracted_queue(request: Request, principal: Reviewer, db: Database, limit: int = Query(20, ge=1, le=50)):
+    return {"data": unextracted_submission_queue(db, limit), "request_id": request.state.request_id}
 
 
 @router.get("/claims/{claim_id}")

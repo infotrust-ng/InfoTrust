@@ -32,7 +32,7 @@ def test_multilingual_contract_replay(case):
     assert a.original_text == case["text"]
     assert a.content_id == IDENTIFIER
     assert a.requires_human_review and not a.verification_performed
-    assert a.metadata.mock and a.metadata.prompt_version == "text-triage-v1"
+    assert a.metadata.mock and a.metadata.prompt_version == "text-triage-v2"
 
 @pytest.mark.parametrize("text", ["", " ", "x" * 20001])
 def test_bad_input(text):

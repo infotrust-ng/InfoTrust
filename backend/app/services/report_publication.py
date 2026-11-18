@@ -12,10 +12,11 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from app.core.security import Principal
-from app.db.models import Assessment, AuditEvent, Claim, Document, EvidenceItem, OutboxEvent, Report, ReportVersion, Source, User
+from app.db.models import Assessment, AuditEvent, Claim, Document, EvidenceItem, OutboxEvent, Report, ReportVersion, Source, Submission, User
 from app.schemas.reports import ReviewDecision
+from app.schemas.submissions import SubmissionStatus
 from app.schemas.common import VerificationLabel
-from app.services.integrity import canonical_hash
+from app.services.integrity import anchor_hash, build_manifest, canonical_hash, utc_ts
 
 
 class PublicationError(ValueError):
@@ -48,6 +49,47 @@ def review_queue(db: Session, limit: int = 20) -> list[dict]:
     ).order_by(Assessment.created_at, Assessment.id).limit(limit)).all()
     return [{"assessment_id": str(a.id), "claim_id": str(a.claim_id), "label": a.label,
              "status": a.status, "created_at": a.created_at.isoformat()} for a in assessments]
+
+
+def unextracted_submission_queue(db: Session, limit: int = 20) -> list[dict]:
+    """List submissions awaiting human review that have no extracted claims."""
+    if not 1 <= limit <= 50:
+        raise ValueError("limit must be between 1 and 50")
+    submissions = db.scalars(
+        select(Submission)
+        .where(
+            Submission.status == SubmissionStatus.AWAITING_REVIEW.value,
+            ~select(Claim.id).where(Claim.submission_id == Submission.id).exists(),
+        )
+        .order_by(Submission.updated_at.desc(), Submission.id)
+        .limit(limit)
+    ).all()
+    queue = []
+    for s in submissions:
+        doc = db.scalar(select(Document).where(Document.submission_id == s.id).limit(1))
+        escalation_event = None
+        if db.bind.dialect.name == "postgresql":
+            escalation_event = db.scalar(
+                select(AuditEvent)
+                .where(
+                    AuditEvent.entity_type == "submission",
+                    AuditEvent.entity_id == s.id,
+                    AuditEvent.event_type == "submission.escalated",
+                )
+                .order_by(AuditEvent.created_at.desc(), AuditEvent.id)
+                .limit(1)
+            )
+        queue.append({
+            "submission_id": str(s.id),
+            "submission_type": s.submission_type,
+            "status": s.status,
+            "text": s.text_input,
+            "url": s.original_url,
+            "language": doc.language if doc else None,
+            "escalation": escalation_event.event_payload_json if escalation_event else None,
+            "updated_at": s.updated_at.isoformat() if s.updated_at else None,
+        })
+    return queue
 
 
 def claim_detail(db: Session, claim_id: uuid.UUID) -> dict:
@@ -87,7 +129,7 @@ def decide(db: Session, assessment_id: uuid.UUID, decision: ReviewDecision,
         assessment.status = {ReviewDecision.APPROVE: "approved", ReviewDecision.REJECT: "rejected",
                              ReviewDecision.REQUEST_CHANGES: "changes_requested"}[decision]
         assessment.reviewer_id = user.id
-        assessment.reviewed_at = datetime.now(timezone.utc)
+        assessment.reviewed_at = datetime.now(timezone.utc).replace(microsecond=0)
         db.scalar(select(Claim).where(Claim.id == assessment.claim_id).with_for_update())
         report = db.scalar(select(Report).where(Report.claim_id == assessment.claim_id)
                            .order_by(Report.created_at).with_for_update())
@@ -149,9 +191,11 @@ def _approved_evidence(db: Session, claim_id: uuid.UUID) -> list[dict]:
                       .where(EvidenceItem.claim_id == claim_id, Document.is_public.is_(True),
                              Source.is_enabled.is_(True), Source.approved_at.is_not(None))
                       .order_by(EvidenceItem.created_at, EvidenceItem.id)).all()
-    return [{"url": e.url, "publisher": e.publisher, "excerpt": e.relevant_excerpt,
-             "direction": e.evidence_direction, "published_at": e.published_at.isoformat() if e.published_at else None,
-             "retrieved_at": e.retrieved_at.isoformat()} for e, _, _ in rows]
+    return [{"id": str(e.id), "url": e.url, "publisher": e.publisher, "excerpt": e.relevant_excerpt,
+             "direction": e.evidence_direction,
+             "published_at": utc_ts(e.published_at) if e.published_at else None,
+             "retrieved_at": utc_ts(e.retrieved_at),
+             "content_hash": getattr(e, "content_hash", None)} for e, _, _ in rows]
 
 
 def publish(db: Session, report_id: uuid.UUID, principal: Principal,
@@ -176,16 +220,18 @@ def publish(db: Session, report_id: uuid.UUID, principal: Principal,
         if not evidence:
             raise PublicationError("At least one approved public evidence item is required")
         user = _reviewer(db, principal)
-        now = datetime.now(timezone.utc)
+        now = datetime.now(timezone.utc).replace(microsecond=0)
         number = latest.version_number + 1 if latest else 1
+        reviewed_at = utc_ts(assessment.reviewed_at or now)
         payload = {"report_id": str(report.id), "version": number, "claim": claim.claim_text,
                    "label": assessment.label, "summary": assessment.summary,
                    "context": assessment.reasoning_summary, "evidence": evidence,
-                   "uncertainty": assessment.uncertainty, "published_at": now.isoformat(),
-                   "last_checked_at": now.isoformat(), "review_status": "approved",
+                   "uncertainty": assessment.uncertainty, "published_at": utc_ts(now),
+                   "last_checked_at": utc_ts(now), "reviewed_at": reviewed_at,
+                   "review_status": "approved",
                    "previous_version": latest.version_number if latest else None,
                    "change_reason": change_reason, "integrity": {"status": "pending"}}
-        digest = canonical_hash(payload)
+        digest = canonical_hash(build_manifest(payload))
         version = ReportVersion(report_id=report.id, version_number=number,
                                 assessment_id=assessment.id, public_payload_json=payload,
                                 canonical_hash=digest, change_reason=change_reason,
@@ -201,9 +247,23 @@ def publish(db: Session, report_id: uuid.UUID, principal: Principal,
         event_payload = {"report_id": str(report.id), "version_id": str(version.id),
                          "version": number, "hash": digest}
         _audit(db, user, event_type, "report", report.id, event_payload, request_id)
+        anchor_payload = {
+            "event_id": str(uuid.uuid4()),
+            "schema_version": 1,
+            "report_id": str(report.id),
+            "report_version_id": str(version.id),
+            "report_version": number,
+            "report_hash": anchor_hash(digest),
+            "manifest_schema_version": "1.0",
+            "canonicalisation_version": "jcs-rfc8785-v1",
+            "hash_algorithm": "sha256",
+            "occurred_at": utc_ts(now),
+            "correlation_id": request_id,
+        }
         for kind in (event_type, "notification.requested", "integrity.anchor_requested"):
             db.add(OutboxEvent(event_type=kind, aggregate_type="report_version",
-                               aggregate_id=version.id, payload_json=event_payload))
+                               aggregate_id=version.id,
+                               payload_json=anchor_payload if kind == "integrity.anchor_requested" else event_payload))
         db.commit()
         return public_version(version)
     except Exception:

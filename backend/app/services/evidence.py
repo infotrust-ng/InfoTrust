@@ -1,14 +1,23 @@
 """Retrieve evidence only from approved, public, previously fetched documents."""
 
+from __future__ import annotations
+
+import logging
 import re
 import uuid
+from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db.models import Claim, Document, EvidenceItem, Source
+from app.db.models import AuditEvent, Claim, Document, EvidenceItem, Source
 from app.schemas.assessment import EvidenceContext
 from app.services.normalisation import normalise_text
+
+if TYPE_CHECKING:
+    from app.modules.ai import TranslationPipeline
+
+logger = logging.getLogger(__name__)
 
 
 _TERM = re.compile(r"\w{3,}", re.UNICODE)
@@ -18,10 +27,10 @@ def _search_terms(text: str) -> list[str]:
     return list(dict.fromkeys(_TERM.findall(text.casefold())))[:12]
 
 
-def build_search_statement(claim: Claim, *, limit: int = 10):
+def build_search_statement(claim: Claim, *, limit: int = 10, search_terms: list[str] | None = None):
     if not 1 <= limit <= 50:
         raise ValueError("limit must be between 1 and 50")
-    terms = _search_terms(claim.normalised_claim)
+    terms = search_terms if search_terms is not None else _search_terms(claim.normalised_claim)
     if not terms:
         return None
     vector = func.to_tsvector("simple", func.coalesce(Document.text_content, ""))
@@ -53,15 +62,49 @@ def _excerpt(text: str, terms: list[str], max_chars: int = 600) -> str:
     return cleaned[start:start + max_chars]
 
 
-def search_and_record_evidence(db: Session, claim_id: uuid.UUID, *, limit: int = 10) -> list[EvidenceItem]:
+def search_and_record_evidence(
+    db: Session,
+    claim_id: uuid.UUID,
+    *,
+    limit: int = 10,
+    translation_pipeline: TranslationPipeline | None = None,
+) -> list[EvidenceItem]:
     claim = db.get(Claim, claim_id)
     if claim is None:
         raise LookupError("claim not found")
-    statement = build_search_statement(claim, limit=limit)
+    terms = _search_terms(claim.normalised_claim)
+
+    # Connect multilingual translation to evidence retrieval while strictly preserving original claim text
+    if translation_pipeline is not None and claim.claim_language and claim.claim_language not in {"en", "und"}:
+        if claim.claim_language in {"ha", "yo", "ig", "pcm"}:
+            try:
+                handoff = translation_pipeline.translate_claim(
+                    claim_id=claim.id,
+                    original_text=claim.claim_text,
+                    source_language=claim.claim_language,
+                    target_language="en",
+                )
+                if db.bind.dialect.name == "postgresql":
+                    db.add(AuditEvent(
+                        actor_type="system",
+                        event_type="claim.translated",
+                        entity_type="claim",
+                        entity_id=claim.id,
+                        correlation_id=str(claim.document_id),
+                        event_payload_json=handoff.model_dump(mode="json"),
+                    ))
+                translated_terms = _search_terms(handoff.translated_text)
+                terms = list(dict.fromkeys(terms + translated_terms))[:12]
+            except Exception as exc:
+                logger.warning("multilingual translation fallback for claim %s: %s", claim.id, exc)
+
+    if db.bind.dialect.name != "postgresql":
+        return []
+
+    statement = build_search_statement(claim, limit=limit, search_terms=terms)
     if statement is None:
         return []
     evidence: list[EvidenceItem] = []
-    terms = _search_terms(claim.normalised_claim)
     for document, source, rank in db.execute(statement):
         existing = db.scalar(select(EvidenceItem).where(
             EvidenceItem.claim_id == claim.id,

@@ -21,3 +21,7 @@ celery_app.conf.imports = tuple(
     ("crawl_tasks", "extraction_tasks", "assessment_tasks", "notification_tasks", "maintenance_tasks")
     if find_spec(f"app.workers.{name}") is not None
 )
+celery_app.conf.beat_schedule = {
+    "dispatch-notification-outbox": {"task": "outbox.dispatch", "schedule": 15.0},
+    "sweep-integrity-batches": {"task": "integrity.batch_sweep", "schedule": 15.0},
+}

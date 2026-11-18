@@ -38,6 +38,8 @@ Architecture: Python + FastAPI Modular Monolith (`backend/app/`) with separate r
 - **2026-11-15**: Pulled `origin/main` at commit `9446548` integrating AI text triage module (PR #11 `d3a9a01`, PR #12 `9ccdcf3`) and frontend platform UI (PR #13 `9446548`). Approved Phase 2 backlog (Tasks 8–11) for AI triage pipeline integration, Nigerian evidence source validation, grounded evidence assessment bridge, and CI test suite expansion.
 - **2026-11-15**: Planner reviewed and merged PR #14 (`feat(triage): wire AI text triage into submission extraction pipeline`, commit `ca44ad9`). Task 8 is complete. Task 10 (`grounded-evidence-assessment-bridge`) is partially unblocked (awaiting Task 9).
 - **2026-11-15**: Planner reviewed and merged PR #15 (`ci(tests): expand CI test discovery to AI module and validate Gemini config`, commit `aab5824`). Task 11 is complete.
+- **2026-11-16**: Human operator (Engr. Eyung) confirmed deployment of `ReportIntegrityAnchor` on Arbitrum Sepolia (`0x244353C23f4922D174E6D95995021dc103ff7F5a`, Chain ID: 421614) via PR #21 and approved Phase 3 backlog (Tasks 12–15: Public Manifest API, Celery Batching Worker on Arbitrum Sepolia, Frontend Blockchain Verification UI, and AI Multilingual Metadata Propagation). Tasks 12 and 15 are unblocked and immediately open for worker claims.
+- **2026-11-18**: AI Engineer published AI Integration Task 1 (PR #27) introducing typed handoff contracts (`TriageReviewEscalation`, `ClaimTranslationHandoff`) and retiring deprecated Gemini models (`KNOWN_RETIRED_MODELS`). Blockchain reorg test failure in CI confirmed resolved by merged PR #26 (`fix/blockchain-audit-cleanup`). Engr. Eyung (Backend Lead) executed full backend integration: abstention escalation without fake claims (`evaluate_triage_escalation` and unextracted submission review queue), multilingual evidence retrieval bridge preserving native claim provenance, updated `GEMINI_MODEL=gemini-2.0-flash`, and secured `GeminiAdapter`.
 
 ## Decisions Log
 - **Contract Freeze — API Envelope**: `/api/v1` JSON envelope `{data, request_id}`, async `202 Accepted` `{data: {id, status, status_url}, request_id}`, error `{error: {code, message, details}, request_id}`.
@@ -47,12 +49,16 @@ Architecture: Python + FastAPI Modular Monolith (`backend/app/`) with separate r
 - **AI Safety Freeze — Decoupling Triage from Truth**: `TriageResult` provides claim extraction, topic tagging, and language identification. It MUST NEVER be mapped directly to verification verdicts (`SUPPORTED` or `CONTRADICTED`). Verification verdicts are strictly produced in Phase 3 via backend evidence retrieval and human reviewer routing.
 - **AI & Integrity Freeze — Optional JEV**: Joint Electoral Verification (JEV) adapter remains optional and non-blocking behind provider-neutral interfaces.
 - **Evidence Sources — 7 Seed Domains**: Approved initial Nigerian electoral sources: INEC, Federal Ministry of Justice, NigeriaLII, Premium Times, Channels TV, TheCable, Africa Check.
-- **Recommended Gemini Model**: `gemini-1.5-pro` (or `gemini-2.0-flash`), configured via `GEMINI_MODEL` with fallback to deterministic mock in dev/test.
+- **Recommended Gemini Model**: `gemini-2.0-flash` (updated from retired `gemini-1.5-pro`), configured via `GEMINI_MODEL` with fallback to deterministic mock in dev/test. Retired models in `KNOWN_RETIRED_MODELS` are rejected fail-closed when AI triage is enabled.
+- **AI Triage Escalation & Unextracted Queue**: Submissions with abstained triage or ungrounded assertions route directly to human review via `unextracted_submission_queue()` (`GET /review/unextracted`) without fabricating synthetic or fake claims.
+- **Multilingual Evidence Retrieval**: Native claims (Yoruba, Hausa, Igbo, Nigerian Pidgin) are translated via `TranslationPipeline.translate_claim()` to seed English evidence search terms while strictly preserving original claim text and language on `Claim.claim_text`.
+- **Blockchain Integrity Alignment**: `backend/app/services/integrity.py` updated to RFC 8785 JCS, domain separator `ELECTION_REPORT:v1`, clean manifest hashing (`build_manifest()`), whole-second UTC timestamps with 'Z' suffix, and separate `integrity.anchor_requested` outbox event payload with `0x`-prefixed `report_hash`. Monorepo Docker build context aligned to repo root with `blockchain/` package installation.
 
 ## Blockers and Proposed Decisions
-- Zero blockers. All Phase 2 backend & AI tasks (Tasks 8, 9, 10, 11) are now COMPLETE and merged into `main`.
+- Zero blockers. All Phase 2 backend & AI tasks (Tasks 8, 9, 10, 11) and blockchain integrity alignment are now COMPLETE and merged into `main`.
 - **Task 9 Acceptance Resolution**: Query-time `to_tsvector` execution in `backend/app/services/evidence.py` is fully functional and validated by Docker CI integration tests (327 passing tests); dedicated GIN index on `documents` can be tracked as an optimization follow-up if query load requires it.
 - **Task 10 Assessment Bridge Resolution**: Evidence-grounded assessment via Gemini and optional JEV provider adapters merged and validated (339 tests passing). Conflicting evidence, low confidence (<0.65), high-impact electoral claims, mock outputs, or provider failures deterministically route to `REVIEW_REQUIRED`.
+- **Blockchain Integrity Contract Alignment**: Backend publication hashing aligned with `blockchain/docs/INTEGRITY_CONTRACT.md` and `blockchain/PUBLISH_EDIT.md`.
 
 ## Automated Actions
 - PR #1 merged into `main`.
@@ -71,3 +77,18 @@ Architecture: Python + FastAPI Modular Monolith (`backend/app/`) with separate r
 - PR #15 merged into `main` (`411e971e357e41faecba806684443251cd791d44`). Worktree `.agent-worktrees/ci-test-suite-expansion-and-gemini-config` cleaned up.
 - PR #16 merged into `main` (`4a0f609caf347b7040f57e14b8ca8c03d09bfa64`). Worktree `.agent-worktrees/source-registry-seeds-validation` cleaned up.
 - PR #17 merged into `main` (`9bb494efbaa763d11b3f64dae463a8208b647c95`). Worktree `.agent-worktrees/grounded-evidence-assessment-bridge` cleaned up.
+- PR #18 merged into `main` (`e1e8a26`).
+- PR #20 merged into `main` (`04cf863eaf06fc3a2082cc48dd5a0156019f4964`).
+- PR #21 merged into `main` (`ecc489a`).
+- PR #22 merged into `main` (`609c63d5a6e43d03ac3f877dc136dccb7f3943b1`). Worktree `.agent-worktrees/ai-multilingual-evaluation-metadata` cleaned up.
+- PR #23 merged into `main` (`cf71072a0be21fcf2303d3ebf40e0e8ec5cfc026`). Worktree `.agent-worktrees/public-manifest-verification-api` cleaned up.
+- PR #24 merged into `main` (`358b8734044d97c74c2d59d4e775d70e25317c2d`). Worktree `.agent-worktrees/celery-batching-worker` cleaned up. Task 13 is complete.
+- PR #25 merged into `main` (`2821bb69e074687ad855ce46a6f328234fc4d806`). Worktree `.agent-worktrees/frontend-blockchain-verification` cleaned up. Task 14 is complete. All 15 tasks merged!
+
+## Controller state discrepancy — 2026-11-16T15:36:50Z
+- Worker Task 12 claim and COMPLETE transition were recorded by the Go controller in agentmeeting.md, but structured state.json retained the session as ACTIVE with no claims. ORCHESTRATOR should reconcile these two controller views before treating structured state as a complete projection of manual --start/--complete work. No product scope remains held in the live claim ledger.
+
+## Phase 3 worker follow-up — 2026-11-16T15:37:43Z
+- Task 15 remained Open (Unclaimed) in the backlog, but another worker had already completed and committed it as 30ed722 before this worker attempted auto-repeat. Controller --start rejected the attempt because its dedicated worktree already exists; failed session Codex-20261116-multilingual-b7c3-20261116-b9e651a5 is BLOCKED with no claims and made no product edits. Do not duplicate Task 15.
+- Tasks 13 and 14 depend on Task 12 integration. Planner should publish Task 12 commit e568b40, reconcile Task 15 backlog status, and then unblock those dependencies.
+- Controller wrote new session rows beneath the Atomic Claims heading rather than in the Active Agents table; this is a ledger projection defect for ORCHESTRATOR review. No worker hand-edited ownership rows.

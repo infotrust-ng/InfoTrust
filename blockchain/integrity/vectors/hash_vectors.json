@@ -1,0 +1,146 @@
+[
+  {
+    "name": "basic",
+    "manifest": {
+      "schema_version": "1.0",
+      "report_id": "00000000-0000-4000-8000-000000000001",
+      "report_version": 1,
+      "status": "PUBLISHED",
+      "classification": "SUPPORTED",
+      "claim": "Example electoral information claim 1",
+      "summary": "Example human-reviewed explanation",
+      "evidence_references": [
+        {
+          "evidence_id": "00000000-0000-4000-9000-000000000001",
+          "source_type": "official",
+          "source_url": "https://example.org/official-document",
+          "content_hash": "0xabababababababababababababababababababababababababababababababab"
+        }
+      ],
+      "review": {
+        "decision": "APPROVED",
+        "reviewed_at": "2026-11-12T10:00:00Z"
+      },
+      "published_at": "2026-11-12T10:15:00Z"
+    },
+    "canonical_bytes_utf8": "{\"claim\":\"Example electoral information claim 1\",\"classification\":\"SUPPORTED\",\"evidence_references\":[{\"content_hash\":\"0xabababababababababababababababababababababababababababababababab\",\"evidence_id\":\"00000000-0000-4000-9000-000000000001\",\"source_type\":\"official\",\"source_url\":\"https://example.org/official-document\"}],\"published_at\":\"2026-11-12T10:15:00Z\",\"report_id\":\"00000000-0000-4000-8000-000000000001\",\"report_version\":1,\"review\":{\"decision\":\"APPROVED\",\"reviewed_at\":\"2026-11-12T10:00:00Z\"},\"schema_version\":\"1.0\",\"status\":\"PUBLISHED\",\"summary\":\"Example human-reviewed explanation\"}",
+    "canonical_bytes_hex": "7b22636c61696d223a224578616d706c6520656c6563746f72616c20696e666f726d6174696f6e20636c61696d2031222c22636c617373696669636174696f6e223a22535550504f52544544222c2265766964656e63655f7265666572656e636573223a5b7b22636f6e74656e745f68617368223a22307861626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162222c2265766964656e63655f6964223a2230303030303030302d303030302d343030302d393030302d303030303030303030303031222c22736f757263655f74797065223a226f6666696369616c222c22736f757263655f75726c223a2268747470733a2f2f6578616d706c652e6f72672f6f6666696369616c2d646f63756d656e74227d5d2c227075626c69736865645f6174223a22323032362d31312d31325431303a31353a30305a222c227265706f72745f6964223a2230303030303030302d303030302d343030302d383030302d303030303030303030303031222c227265706f72745f76657273696f6e223a312c22726576696577223a7b226465636973696f6e223a22415050524f564544222c2272657669657765645f6174223a22323032362d31312d31325431303a30303a30305a227d2c22736368656d615f76657273696f6e223a22312e30222c22737461747573223a225055424c4953484544222c2273756d6d617279223a224578616d706c652068756d616e2d7265766965776564206578706c616e6174696f6e227d",
+    "report_hash": "0x9e85bbbe801fd8af6b15f5bebabc2ea2cbf80247cff4e5cc8b92f2dae9df3651"
+  },
+  {
+    "name": "key_order_reversed",
+    "manifest": {
+      "published_at": "2026-11-12T10:15:00Z",
+      "review": {
+        "decision": "APPROVED",
+        "reviewed_at": "2026-11-12T10:00:00Z"
+      },
+      "evidence_references": [
+        {
+          "evidence_id": "00000000-0000-4000-9000-000000000001",
+          "source_type": "official",
+          "source_url": "https://example.org/official-document",
+          "content_hash": "0xabababababababababababababababababababababababababababababababab"
+        }
+      ],
+      "summary": "Example human-reviewed explanation",
+      "claim": "Example electoral information claim 1",
+      "classification": "SUPPORTED",
+      "status": "PUBLISHED",
+      "report_version": 1,
+      "report_id": "00000000-0000-4000-8000-000000000001",
+      "schema_version": "1.0"
+    },
+    "canonical_bytes_utf8": "{\"claim\":\"Example electoral information claim 1\",\"classification\":\"SUPPORTED\",\"evidence_references\":[{\"content_hash\":\"0xabababababababababababababababababababababababababababababababab\",\"evidence_id\":\"00000000-0000-4000-9000-000000000001\",\"source_type\":\"official\",\"source_url\":\"https://example.org/official-document\"}],\"published_at\":\"2026-11-12T10:15:00Z\",\"report_id\":\"00000000-0000-4000-8000-000000000001\",\"report_version\":1,\"review\":{\"decision\":\"APPROVED\",\"reviewed_at\":\"2026-11-12T10:00:00Z\"},\"schema_version\":\"1.0\",\"status\":\"PUBLISHED\",\"summary\":\"Example human-reviewed explanation\"}",
+    "canonical_bytes_hex": "7b22636c61696d223a224578616d706c6520656c6563746f72616c20696e666f726d6174696f6e20636c61696d2031222c22636c617373696669636174696f6e223a22535550504f52544544222c2265766964656e63655f7265666572656e636573223a5b7b22636f6e74656e745f68617368223a22307861626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162222c2265766964656e63655f6964223a2230303030303030302d303030302d343030302d393030302d303030303030303030303031222c22736f757263655f74797065223a226f6666696369616c222c22736f757263655f75726c223a2268747470733a2f2f6578616d706c652e6f72672f6f6666696369616c2d646f63756d656e74227d5d2c227075626c69736865645f6174223a22323032362d31312d31325431303a31353a30305a222c227265706f72745f6964223a2230303030303030302d303030302d343030302d383030302d303030303030303030303031222c227265706f72745f76657273696f6e223a312c22726576696577223a7b226465636973696f6e223a22415050524f564544222c2272657669657765645f6174223a22323032362d31312d31325431303a30303a30305a227d2c22736368656d615f76657273696f6e223a22312e30222c22737461747573223a225055424c4953484544222c2273756d6d617279223a224578616d706c652068756d616e2d7265766965776564206578706c616e6174696f6e227d",
+    "report_hash": "0x9e85bbbe801fd8af6b15f5bebabc2ea2cbf80247cff4e5cc8b92f2dae9df3651"
+  },
+  {
+    "name": "nfd_input",
+    "manifest": {
+      "schema_version": "1.0",
+      "report_id": "00000000-0000-4000-8000-000000000002",
+      "report_version": 1,
+      "status": "PUBLISHED",
+      "classification": "SUPPORTED",
+      "claim": "Café polling unit",
+      "summary": "Example human-reviewed explanation",
+      "evidence_references": [
+        {
+          "evidence_id": "00000000-0000-4000-9000-000000000002",
+          "source_type": "official",
+          "source_url": "https://example.org/official-document",
+          "content_hash": "0xabababababababababababababababababababababababababababababababab"
+        }
+      ],
+      "review": {
+        "decision": "APPROVED",
+        "reviewed_at": "2026-11-12T10:00:00Z"
+      },
+      "published_at": "2026-11-12T10:15:00Z"
+    },
+    "canonical_bytes_utf8": "{\"claim\":\"Café polling unit\",\"classification\":\"SUPPORTED\",\"evidence_references\":[{\"content_hash\":\"0xabababababababababababababababababababababababababababababababab\",\"evidence_id\":\"00000000-0000-4000-9000-000000000002\",\"source_type\":\"official\",\"source_url\":\"https://example.org/official-document\"}],\"published_at\":\"2026-11-12T10:15:00Z\",\"report_id\":\"00000000-0000-4000-8000-000000000002\",\"report_version\":1,\"review\":{\"decision\":\"APPROVED\",\"reviewed_at\":\"2026-11-12T10:00:00Z\"},\"schema_version\":\"1.0\",\"status\":\"PUBLISHED\",\"summary\":\"Example human-reviewed explanation\"}",
+    "canonical_bytes_hex": "7b22636c61696d223a22436166c3a920706f6c6c696e6720756e6974222c22636c617373696669636174696f6e223a22535550504f52544544222c2265766964656e63655f7265666572656e636573223a5b7b22636f6e74656e745f68617368223a22307861626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162222c2265766964656e63655f6964223a2230303030303030302d303030302d343030302d393030302d303030303030303030303032222c22736f757263655f74797065223a226f6666696369616c222c22736f757263655f75726c223a2268747470733a2f2f6578616d706c652e6f72672f6f6666696369616c2d646f63756d656e74227d5d2c227075626c69736865645f6174223a22323032362d31312d31325431303a31353a30305a222c227265706f72745f6964223a2230303030303030302d303030302d343030302d383030302d303030303030303030303032222c227265706f72745f76657273696f6e223a312c22726576696577223a7b226465636973696f6e223a22415050524f564544222c2272657669657765645f6174223a22323032362d31312d31325431303a30303a30305a227d2c22736368656d615f76657273696f6e223a22312e30222c22737461747573223a225055424c4953484544222c2273756d6d617279223a224578616d706c652068756d616e2d7265766965776564206578706c616e6174696f6e227d",
+    "report_hash": "0x6cc128d50b4a66288b1197591131b92d652118920aea42cdbba97142c5bd37cd"
+  },
+  {
+    "name": "nfc_input",
+    "manifest": {
+      "schema_version": "1.0",
+      "report_id": "00000000-0000-4000-8000-000000000002",
+      "report_version": 1,
+      "status": "PUBLISHED",
+      "classification": "SUPPORTED",
+      "claim": "Café polling unit",
+      "summary": "Example human-reviewed explanation",
+      "evidence_references": [
+        {
+          "evidence_id": "00000000-0000-4000-9000-000000000002",
+          "source_type": "official",
+          "source_url": "https://example.org/official-document",
+          "content_hash": "0xabababababababababababababababababababababababababababababababab"
+        }
+      ],
+      "review": {
+        "decision": "APPROVED",
+        "reviewed_at": "2026-11-12T10:00:00Z"
+      },
+      "published_at": "2026-11-12T10:15:00Z"
+    },
+    "canonical_bytes_utf8": "{\"claim\":\"Café polling unit\",\"classification\":\"SUPPORTED\",\"evidence_references\":[{\"content_hash\":\"0xabababababababababababababababababababababababababababababababab\",\"evidence_id\":\"00000000-0000-4000-9000-000000000002\",\"source_type\":\"official\",\"source_url\":\"https://example.org/official-document\"}],\"published_at\":\"2026-11-12T10:15:00Z\",\"report_id\":\"00000000-0000-4000-8000-000000000002\",\"report_version\":1,\"review\":{\"decision\":\"APPROVED\",\"reviewed_at\":\"2026-11-12T10:00:00Z\"},\"schema_version\":\"1.0\",\"status\":\"PUBLISHED\",\"summary\":\"Example human-reviewed explanation\"}",
+    "canonical_bytes_hex": "7b22636c61696d223a22436166c3a920706f6c6c696e6720756e6974222c22636c617373696669636174696f6e223a22535550504f52544544222c2265766964656e63655f7265666572656e636573223a5b7b22636f6e74656e745f68617368223a22307861626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162222c2265766964656e63655f6964223a2230303030303030302d303030302d343030302d393030302d303030303030303030303032222c22736f757263655f74797065223a226f6666696369616c222c22736f757263655f75726c223a2268747470733a2f2f6578616d706c652e6f72672f6f6666696369616c2d646f63756d656e74227d5d2c227075626c69736865645f6174223a22323032362d31312d31325431303a31353a30305a222c227265706f72745f6964223a2230303030303030302d303030302d343030302d383030302d303030303030303030303032222c227265706f72745f76657273696f6e223a312c22726576696577223a7b226465636973696f6e223a22415050524f564544222c2272657669657765645f6174223a22323032362d31312d31325431303a30303a30305a227d2c22736368656d615f76657273696f6e223a22312e30222c22737461747573223a225055424c4953484544222c2273756d6d617279223a224578616d706c652068756d616e2d7265766965776564206578706c616e6174696f6e227d",
+    "report_hash": "0x6cc128d50b4a66288b1197591131b92d652118920aea42cdbba97142c5bd37cd"
+  },
+  {
+    "name": "unsorted_evidence",
+    "manifest": {
+      "schema_version": "1.0",
+      "report_id": "00000000-0000-4000-8000-000000000003",
+      "report_version": 1,
+      "status": "PUBLISHED",
+      "classification": "SUPPORTED",
+      "claim": "Example electoral information claim 3",
+      "summary": "Example human-reviewed explanation",
+      "evidence_references": [
+        {
+          "evidence_id": "b",
+          "source_type": "media",
+          "source_url": "https://example.org/b"
+        },
+        {
+          "evidence_id": "a",
+          "source_type": "official",
+          "source_url": "https://example.org/a"
+        }
+      ],
+      "review": {
+        "decision": "APPROVED",
+        "reviewed_at": "2026-11-12T10:00:00Z"
+      },
+      "published_at": "2026-11-12T10:15:00Z"
+    },
+    "canonical_bytes_utf8": "{\"claim\":\"Example electoral information claim 3\",\"classification\":\"SUPPORTED\",\"evidence_references\":[{\"evidence_id\":\"a\",\"source_type\":\"official\",\"source_url\":\"https://example.org/a\"},{\"evidence_id\":\"b\",\"source_type\":\"media\",\"source_url\":\"https://example.org/b\"}],\"published_at\":\"2026-11-12T10:15:00Z\",\"report_id\":\"00000000-0000-4000-8000-000000000003\",\"report_version\":1,\"review\":{\"decision\":\"APPROVED\",\"reviewed_at\":\"2026-11-12T10:00:00Z\"},\"schema_version\":\"1.0\",\"status\":\"PUBLISHED\",\"summary\":\"Example human-reviewed explanation\"}",
+    "canonical_bytes_hex": "7b22636c61696d223a224578616d706c6520656c6563746f72616c20696e666f726d6174696f6e20636c61696d2033222c22636c617373696669636174696f6e223a22535550504f52544544222c2265766964656e63655f7265666572656e636573223a5b7b2265766964656e63655f6964223a2261222c22736f757263655f74797065223a226f6666696369616c222c22736f757263655f75726c223a2268747470733a2f2f6578616d706c652e6f72672f61227d2c7b2265766964656e63655f6964223a2262222c22736f757263655f74797065223a226d65646961222c22736f757263655f75726c223a2268747470733a2f2f6578616d706c652e6f72672f62227d5d2c227075626c69736865645f6174223a22323032362d31312d31325431303a31353a30305a222c227265706f72745f6964223a2230303030303030302d303030302d343030302d383030302d303030303030303030303033222c227265706f72745f76657273696f6e223a312c22726576696577223a7b226465636973696f6e223a22415050524f564544222c2272657669657765645f6174223a22323032362d31312d31325431303a30303a30305a227d2c22736368656d615f76657273696f6e223a22312e30222c22737461747573223a225055424c4953484544222c2273756d6d617279223a224578616d706c652068756d616e2d7265766965776564206578706c616e6174696f6e227d",
+    "report_hash": "0x5375a8930c74351b47468a8558140e2ccf4a8213409f15c08183ee47902c2f73"
+  }
+]
