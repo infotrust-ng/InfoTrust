@@ -7,7 +7,7 @@ interface InfoTrustLogoProps {
   inverted?: boolean;
 }
 
-export const InfoTrustLogo: React.FC<InfoTrustLogoProps> = ({
+export const VeriFyLogo: React.FC<InfoTrustLogoProps> = ({
   size = 'md',
   showWordmark = false,
   className = '',
@@ -21,14 +21,14 @@ export const InfoTrustLogo: React.FC<InfoTrustLogoProps> = ({
   }[size];
 
   const wordmarkSizes = {
-    sm: 'text-sm',
+    sm: 'text-sm font-bold tracking-tight',
     md: 'text-base font-bold tracking-tight',
     lg: 'text-2xl font-bold tracking-tight',
     xl: 'text-4xl sm:text-5xl font-extrabold tracking-tight',
   }[size];
 
   return (
-    <div className={`inline-flex items-center gap-2.5 select-none ${className}`}>
+    <div className={`inline-flex items-center gap-2 select-none ${className}`}>
       {/* Precision Geometric Trust Seal Icon */}
       <div
         className={`${iconSizes} rounded-xl sm:rounded-2xl flex items-center justify-center flex-shrink-0 transition-transform ${
@@ -65,9 +65,11 @@ export const InfoTrustLogo: React.FC<InfoTrustLogoProps> = ({
 
       {showWordmark && (
         <span className={`${wordmarkSizes} ${inverted ? 'text-white' : 'text-neutral-950'}`}>
-          info<span className="text-emerald-700 font-extrabold">Trust</span>
+          veri<span className={inverted ? 'text-emerald-300 font-black' : 'text-emerald-700 font-black'}>Fy</span>
         </span>
       )}
     </div>
   );
 };
+
+export const InfoTrustLogo = VeriFyLogo;

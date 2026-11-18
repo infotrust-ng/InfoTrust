@@ -1,7 +1,7 @@
 {
-  "name": "infoTrust",
-  "short_name": "infoTrust",
-  "description": "Verified electoral intelligence, claim verification, and cryptographic transparency.",
+  "name": "veriFy",
+  "short_name": "veriFy",
+  "description": "Universal claim verification, media forensics, and cryptographic transparency.",
   "start_url": "/",
   "id": "/",
   "display": "standalone",

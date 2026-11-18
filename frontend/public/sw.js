@@ -1,4 +1,4 @@
-const CACHE_NAME = 'infotrust-v1';
+const CACHE_NAME = 'verify-v1';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

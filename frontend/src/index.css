@@ -42,10 +42,31 @@
 /* =========================================================================
    ACCESSIBILITY: WCAG 2.2 Focus Indicators (Criterion 2.4.11 & 2.4.13)
    ========================================================================= */
-:focus-visible {
+a:focus-visible,
+button:focus-visible,
+[role="button"]:focus-visible,
+[tabindex="0"]:focus-visible {
   outline: 2.5px solid #047857 !important;
   outline-offset: 2px !important;
   border-radius: 4px;
+}
+
+/* Forms Focus Mode: Remove inner green border/outline completely */
+input,
+select,
+textarea {
+  outline: none !important;
+}
+
+input:focus,
+input:focus-visible,
+select:focus,
+select:focus-visible,
+textarea:focus,
+textarea:focus-visible {
+  outline: none !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
 }
 
 /* Skip-to-content Link for Keyboard and Screen Reader Users */

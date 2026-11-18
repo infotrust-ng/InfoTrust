@@ -300,165 +300,167 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         {/* ----------------- Top Navigation Bar (Overlaid on Hero) ----------------- */}
         <header
           role="banner"
-          className="relative z-30 w-full flex items-center justify-between py-3 sm:py-3.5 px-4 sm:px-8 lg:px-12 border-b border-white/15 select-none flex-shrink-0"
+          className="relative z-30 w-full border-b border-white/15 select-none flex-shrink-0"
         >
-          {/* Left: Brand Monogram & Wordmark */}
-          <div
-            onClick={() => {
-              setSearchQuery('');
-              setHasSearched(false);
-            }}
-            className="flex items-center gap-2 cursor-pointer group"
-            role="link"
-            tabIndex={0}
-            aria-label="infoTrust Home"
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
+          <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 w-full flex items-center justify-between py-3 sm:py-3.5">
+            {/* Left: Brand Monogram & Wordmark */}
+            <div
+              onClick={() => {
                 setSearchQuery('');
                 setHasSearched(false);
-              }
-            }}
-          >
-            <InfoTrustLogo size="sm" showWordmark={true} inverted={true} />
-            <span className="hidden sm:inline-block text-[10px] font-semibold text-emerald-100 bg-white/15 border border-white/20 px-2 py-0.5 rounded-full uppercase tracking-wider ml-1">
-              Truth Engine
-            </span>
-          </div>
+              }}
+              className="flex items-center gap-2 cursor-pointer group"
+              role="link"
+              tabIndex={0}
+              aria-label="veriFy Home"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  setSearchQuery('');
+                  setHasSearched(false);
+                }
+              }}
+            >
+              <InfoTrustLogo size="sm" showWordmark={true} inverted={true} />
+              <span className="hidden sm:inline-block text-[10px] font-semibold text-emerald-100 bg-white/15 border border-white/20 px-2 py-0.5 rounded-full uppercase tracking-wider ml-1">
+                Truth Engine
+              </span>
+            </div>
 
-          {/* Center Navigation Links: Smooth Scroll Anchor Links */}
-          <nav aria-label="Landing Page Navigation" className="hidden lg:flex items-center gap-7 text-xs font-semibold tracking-wide uppercase">
-            <button
-              onClick={() => scrollToSection('why-us')}
-              className="text-white/80 hover:text-white transition-colors cursor-pointer"
-            >
-              Why Us
-            </button>
-            <button
-              onClick={() => scrollToSection('services')}
-              className="text-white/80 hover:text-white transition-colors cursor-pointer"
-            >
-              Services
-            </button>
-            <button
-              onClick={() => scrollToSection('how-it-works')}
-              className="text-white/80 hover:text-white transition-colors cursor-pointer"
-            >
-              How It Works
-            </button>
-            <button
-              onClick={() => scrollToSection('audit-proofs')}
-              className="text-white/80 hover:text-white transition-colors cursor-pointer"
-            >
-              Audit Proofs
-            </button>
-            <button
-              onClick={() => scrollToSection('transparency')}
-              className="text-white/80 hover:text-white transition-colors cursor-pointer"
-            >
-              Transparency
-            </button>
-          </nav>
-
-          {/* Right Action Buttons */}
-          <div className="flex items-center gap-3 text-xs">
-            {/* Accessibility Launcher */}
-            {onOpenA11y && (
+            {/* Center Navigation Links: Smooth Scroll Anchor Links */}
+            <nav aria-label="Landing Page Navigation" className="hidden lg:flex items-center gap-7 text-xs font-semibold tracking-wide uppercase">
               <button
-                onClick={onOpenA11y}
-                className="p-2 rounded-full hover:bg-white/15 text-white/90 hover:text-white transition-colors cursor-pointer"
-                title="Accessibility Preferences"
-                aria-label="Accessibility preferences"
+                onClick={() => scrollToSection('why-us')}
+                className="text-white/80 hover:text-white transition-colors cursor-pointer"
               >
-                <Eye className="w-4 h-4" />
+                Why Us
               </button>
-            )}
-
-            {/* Submit Claim Button */}
-            <button
-              onClick={handleActionSubmit}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-white/40 hover:bg-white/10 text-white font-semibold transition-all cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Submit Claim</span>
-            </button>
-
-            {/* Login / User Profile Pill Button */}
-            {currentUser.subject === 'anonymous' ? (
               <button
-                onClick={() => onOpenAuth('general')}
-                className="px-5 py-2 rounded-lg bg-white hover:bg-neutral-100 text-emerald-950 font-bold text-xs uppercase tracking-wider transition-all shadow-md cursor-pointer"
+                onClick={() => scrollToSection('services')}
+                className="text-white/80 hover:text-white transition-colors cursor-pointer"
               >
-                Sign In
+                Services
               </button>
-            ) : (
-              <div className="relative">
+              <button
+                onClick={() => scrollToSection('how-it-works')}
+                className="text-white/80 hover:text-white transition-colors cursor-pointer"
+              >
+                How It Works
+              </button>
+              <button
+                onClick={() => scrollToSection('audit-proofs')}
+                className="text-white/80 hover:text-white transition-colors cursor-pointer"
+              >
+                Audit Proofs
+              </button>
+              <button
+                onClick={() => scrollToSection('transparency')}
+                className="text-white/80 hover:text-white transition-colors cursor-pointer"
+              >
+                Transparency
+              </button>
+            </nav>
+
+            {/* Right Action Buttons */}
+            <div className="flex items-center gap-3 text-xs">
+              {/* Accessibility Launcher */}
+              {onOpenA11y && (
                 <button
-                  onClick={() => setUserMenuOpen(!userMenuOpen)}
-                  className="flex items-center gap-2 p-1 rounded-full bg-white/20 hover:bg-white/30 transition-all cursor-pointer"
-                  aria-label={`User menu for ${currentUser.subject}`}
-                  aria-expanded={userMenuOpen}
+                  onClick={onOpenA11y}
+                  className="p-2 rounded-full hover:bg-white/15 text-white/90 hover:text-white transition-colors cursor-pointer"
+                  title="Accessibility Preferences"
+                  aria-label="Accessibility preferences"
                 >
-                  <div className="w-7 h-7 rounded-full bg-white text-emerald-900 text-xs font-bold flex items-center justify-center shadow-xs">
-                    {currentUser.subject.charAt(0).toUpperCase()}
-                  </div>
+                  <Eye className="w-4 h-4" />
                 </button>
+              )}
 
-                {userMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-white text-neutral-900 shadow-2xl border border-neutral-200 py-2.5 z-50 text-xs animate-in fade-in zoom-in-95 duration-100">
-                    <div className="px-4 py-2 border-b border-neutral-100">
-                      <div className="font-semibold text-neutral-900 truncate">{currentUser.subject}</div>
-                      <div className="text-[11px] text-emerald-700 font-mono uppercase mt-0.5">
-                        {currentUser.role.replace('_', ' ')}
+              {/* Submit Claim Button */}
+              <button
+                onClick={handleActionSubmit}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-white/40 hover:bg-white/10 text-white font-semibold transition-all cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Submit Claim</span>
+              </button>
+
+              {/* Login / User Profile Pill Button */}
+              {currentUser.subject === 'anonymous' ? (
+                <button
+                  onClick={() => onOpenAuth('general')}
+                  className="px-5 py-2 rounded-lg bg-white hover:bg-neutral-100 text-emerald-950 font-bold text-xs uppercase tracking-wider transition-all shadow-md cursor-pointer"
+                >
+                  Sign In
+                </button>
+              ) : (
+                <div className="relative">
+                  <button
+                    onClick={() => setUserMenuOpen(!userMenuOpen)}
+                    className="flex items-center gap-2 p-1 rounded-full bg-white/20 hover:bg-white/30 transition-all cursor-pointer"
+                    aria-label={`User menu for ${currentUser.subject}`}
+                    aria-expanded={userMenuOpen}
+                  >
+                    <div className="w-7 h-7 rounded-full bg-white text-emerald-900 text-xs font-bold flex items-center justify-center shadow-xs">
+                      {currentUser.subject.charAt(0).toUpperCase()}
+                    </div>
+                  </button>
+
+                  {userMenuOpen && (
+                    <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-white text-neutral-900 shadow-2xl border border-neutral-200 py-2.5 z-50 text-xs animate-in fade-in zoom-in-95 duration-100">
+                      <div className="px-4 py-2 border-b border-neutral-100">
+                        <div className="font-semibold text-neutral-900 truncate">{currentUser.subject}</div>
+                        <div className="text-[11px] text-emerald-700 font-mono uppercase mt-0.5">
+                          {currentUser.role.replace('_', ' ')}
+                        </div>
+                      </div>
+
+                      <div className="py-1">
+                        <button
+                          onClick={() => {
+                            setUserMenuOpen(false);
+                            handleActionSubmit();
+                          }}
+                          className="w-full text-left px-4 py-2 hover:bg-neutral-50 font-medium text-neutral-800 flex items-center gap-2 cursor-pointer"
+                        >
+                          <Plus className="w-4 h-4 text-emerald-700" />
+                          <span>Submit Claim</span>
+                        </button>
+                        <button
+                          onClick={() => {
+                            setUserMenuOpen(false);
+                            onOpenWorkspace();
+                          }}
+                          className="w-full text-left px-4 py-2 hover:bg-neutral-50 font-medium text-neutral-800 flex items-center gap-2 cursor-pointer"
+                        >
+                          <LayoutGrid className="w-4 h-4 text-neutral-400" />
+                          <span>Workspace Desk</span>
+                        </button>
+                      </div>
+
+                      <div className="border-t border-neutral-100 pt-1">
+                        <button
+                          onClick={() => {
+                            setUserMenuOpen(false);
+                            logout();
+                          }}
+                          className="w-full text-left px-4 py-2 text-rose-600 hover:bg-rose-50 font-medium cursor-pointer"
+                        >
+                          Sign Out
+                        </button>
                       </div>
                     </div>
+                  )}
+                </div>
+              )}
 
-                    <div className="py-1">
-                      <button
-                        onClick={() => {
-                          setUserMenuOpen(false);
-                          handleActionSubmit();
-                        }}
-                        className="w-full text-left px-4 py-2 hover:bg-neutral-50 font-medium text-neutral-800 flex items-center gap-2 cursor-pointer"
-                      >
-                        <Plus className="w-4 h-4 text-emerald-700" />
-                        <span>Submit Claim</span>
-                      </button>
-                      <button
-                        onClick={() => {
-                          setUserMenuOpen(false);
-                          onOpenWorkspace();
-                        }}
-                        className="w-full text-left px-4 py-2 hover:bg-neutral-50 font-medium text-neutral-800 flex items-center gap-2 cursor-pointer"
-                      >
-                        <LayoutGrid className="w-4 h-4 text-neutral-400" />
-                        <span>Workspace Desk</span>
-                      </button>
-                    </div>
-
-                    <div className="border-t border-neutral-100 pt-1">
-                      <button
-                        onClick={() => {
-                          setUserMenuOpen(false);
-                          logout();
-                        }}
-                        className="w-full text-left px-4 py-2 text-rose-600 hover:bg-rose-50 font-medium cursor-pointer"
-                      >
-                        Sign Out
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Mobile Hamburger Button (Only on Public Page) */}
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="lg:hidden p-2 rounded-lg bg-white/15 text-white hover:bg-white/25 transition-colors cursor-pointer"
-              aria-label="Toggle mobile menu"
-            >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
+              {/* Mobile Hamburger Button (Only on Public Page) */}
+              <button
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                className="lg:hidden p-2 rounded-lg bg-white/15 text-white hover:bg-white/25 transition-colors cursor-pointer"
+                aria-label="Toggle mobile menu"
+              >
+                {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              </button>
+            </div>
           </div>
         </header>
 
@@ -738,7 +740,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                           ? 'Add caption or context for uploaded image/video...'
                           : 'Search public statements, viral claims, policy facts...'
                       }
-                      className="w-full text-xs sm:text-sm font-semibold text-neutral-900 placeholder-neutral-400 focus:outline-none"
+                      className="w-full text-xs sm:text-sm font-semibold text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-0 border-0 ring-0 shadow-none bg-transparent"
                     />
 
                     {searchQuery && (
@@ -785,7 +787,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         setSelectedDomain(e.target.value);
                         setHasSearched(true);
                       }}
-                      className="w-full text-xs sm:text-sm font-semibold text-neutral-900 bg-transparent focus:outline-none cursor-pointer"
+                      className="w-full text-xs sm:text-sm font-semibold text-neutral-900 bg-transparent focus:outline-none focus:ring-0 border-0 ring-0 shadow-none cursor-pointer"
                     >
                       {verificationDomains.map((dom) => (
                         <option key={dom} value={dom}>
@@ -981,19 +983,19 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       )}
 
       {/* =========================================================================
-          SECTION 1: WHY US (Why infoTrust)
+          SECTION 1: WHY US (Why veriFy)
           ========================================================================= */}
       <section id="why-us" className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 w-full py-16 sm:py-20 border-b border-neutral-200/80">
         <div className="max-w-3xl mb-12 space-y-2">
           <div className="inline-flex items-center gap-2 text-xs font-bold text-emerald-700 uppercase tracking-wider">
             <Shield className="w-4 h-4" />
-            <span>Why infoTrust</span>
+            <span>Why veriFy</span>
           </div>
           <h2 className="text-2xl sm:text-4xl font-extrabold text-neutral-950 tracking-tight">
             Cryptographic Integrity in an Age of Disinformation
           </h2>
           <p className="text-sm text-neutral-600 leading-relaxed">
-            Unlike traditional fact-checking that relies on unverifiable claims, infoTrust combines multimodal artificial intelligence, human editorial verification, and cryptographic anchoring on Arbitrum Sepolia.
+            Unlike traditional fact-checking that relies on unverifiable claims, veriFy combines multimodal artificial intelligence, human editorial verification, and cryptographic anchoring on Arbitrum Sepolia.
           </p>
         </div>
 
@@ -1092,7 +1094,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             <span>The Pipeline</span>
           </div>
           <h2 className="text-2xl sm:text-4xl font-extrabold text-neutral-950 tracking-tight">
-            How infoTrust Verifies Information
+            How veriFy Verifies Information
           </h2>
           <p className="text-sm text-neutral-600 leading-relaxed">
             A deterministic, multi-stage architecture designed to stop false consensus before publication.
@@ -1205,7 +1207,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             Nonpartisan Verification Principles
           </h2>
           <p className="text-sm text-neutral-600 leading-relaxed">
-            infoTrust operates under strict nonpartisan evidentiary guidelines:
+            veriFy operates under strict nonpartisan evidentiary guidelines:
           </p>
         </div>
 
@@ -1232,7 +1234,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px]">
           <div className="flex items-center gap-2 text-neutral-600">
             <span className="w-2 h-2 rounded-full bg-emerald-600" aria-hidden="true" />
-            <span className="font-bold text-neutral-900 text-xs">infoTrust</span>
+            <span className="font-bold text-neutral-900 text-xs">veriFy</span>
             <span>· Universal Information Integrity</span>
           </div>
 

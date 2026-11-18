@@ -100,7 +100,7 @@ export const AuthPageView: React.FC<AuthPageViewProps> = ({
         </button>
 
         <span className="text-[11px] font-mono text-neutral-400">
-          infoTrust · Auth
+          veriFy · Auth
         </span>
       </div>
 
@@ -109,7 +109,7 @@ export const AuthPageView: React.FC<AuthPageViewProps> = ({
         {/* Brand Header */}
         <div className="text-center space-y-2.5">
           <div className="flex justify-center mb-1">
-            <InfoTrustLogo size="lg" showWordmark={false} />
+            <InfoTrustLogo size="lg" showWordmark={true} />
           </div>
 
           <div className="space-y-1">
@@ -117,7 +117,7 @@ export const AuthPageView: React.FC<AuthPageViewProps> = ({
               {currentUser.subject !== 'anonymous'
                 ? 'Active Observer Session'
                 : authMode === 'signin'
-                ? 'Sign In to infoTrust'
+                ? 'Sign In to veriFy'
                 : 'Register Observer'}
             </h1>
             <p className="text-xs text-neutral-500">
@@ -318,13 +318,13 @@ export const AuthPageView: React.FC<AuthPageViewProps> = ({
                       value={customSubject}
                       onChange={(e) => setCustomSubject(e.target.value)}
                       placeholder="e.g. monitor@yopmail.com"
-                      className="w-full px-3 py-2 rounded-xl border border-neutral-200 text-xs text-neutral-900 focus:outline-none focus:border-emerald-600"
+                      className="w-full px-3 py-2 rounded-xl border border-neutral-200 text-xs text-neutral-900 focus:outline-none focus:border-neutral-800"
                     />
                     <div className="flex items-center gap-2">
                       <select
                         value={customRole}
                         onChange={(e) => setCustomRole(e.target.value as UserRole)}
-                        className="px-2.5 py-1.5 rounded-xl border border-neutral-200 text-xs text-neutral-700 bg-white"
+                        className="px-2.5 py-1.5 rounded-xl border border-neutral-200 text-xs text-neutral-700 bg-white focus:outline-none focus:border-neutral-800"
                       >
                         <option value="public_user">public_user</option>
                         <option value="reviewer">reviewer</option>
@@ -357,7 +357,7 @@ export const AuthPageView: React.FC<AuthPageViewProps> = ({
                       value={registerName}
                       onChange={(e) => setRegisterName(e.target.value)}
                       placeholder="e.g. Adebayo Johnson"
-                      className="w-full px-3 py-2 rounded-xl border border-neutral-200 text-xs text-neutral-900 focus:outline-none focus:border-emerald-600 focus-visible:ring-2"
+                      className="w-full px-3 py-2 rounded-xl border border-neutral-200 text-xs text-neutral-900 focus:outline-none focus:border-neutral-800"
                     />
                   </div>
 
@@ -372,7 +372,7 @@ export const AuthPageView: React.FC<AuthPageViewProps> = ({
                       value={registerEmail}
                       onChange={(e) => setRegisterEmail(e.target.value)}
                       placeholder="e.g. adebayo@observer.ng"
-                      className="w-full px-3 py-2 rounded-xl border border-neutral-200 text-xs text-neutral-900 focus:outline-none focus:border-emerald-600 focus-visible:ring-2"
+                      className="w-full px-3 py-2 rounded-xl border border-neutral-200 text-xs text-neutral-900 focus:outline-none focus:border-neutral-800"
                     />
                   </div>
 
