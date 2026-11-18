@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ApiProvider, useApi } from './context/ApiContext';
 import { AccessibilityProvider } from './context/AccessibilityContext';
 import { AccessibilityToolbar } from './components/common/AccessibilityToolbar';
-import { FloatingMobileNav } from './components/layout/FloatingMobileNav';
+import { FloatingBottomNav } from './components/layout/FloatingMobileNav';
 import { Navbar } from './components/layout/Navbar';
 import { NavTab, Sidebar } from './components/layout/Sidebar';
 import { Footer } from './components/layout/Footer';
@@ -194,23 +194,18 @@ const AppContent: React.FC = () => {
             onOpenA11y={() => setA11yOpen(true)}
           />
 
-          {/* Boxed Centered Layout matching Navbar boundary */}
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full flex-1 flex gap-6 lg:gap-8 pt-6 pb-12">
-            {/* Desktop Sticky Sidebar (Only animated gradient border) */}
-            <div className="hidden lg:block">
-              <Sidebar activeTab={activeTab} onSelectTab={handleSelectTab} />
-            </div>
-
-            {/* Mobile Drawer */}
+          {/* Centered Workspace Canvas: Sidebar replaced by Breno-style Floating Nav */}
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full flex-1 pt-6 pb-28">
+            {/* Slide-over Full Navigation Drawer (Triggered by Grip / Menu) */}
             {mobileMenuOpen && (
-              <div className="fixed inset-0 z-50 lg:hidden flex">
+              <div className="fixed inset-0 z-50 flex">
                 <div
                   className="fixed inset-0 bg-neutral-950/40 backdrop-blur-xs transition-opacity"
                   onClick={() => setMobileMenuOpen(false)}
                 />
-                <div className="relative w-64 bg-white text-neutral-900 h-full z-10 flex flex-col shadow-2xl border-r border-neutral-200 animate-in slide-in-from-left duration-200">
+                <div className="relative w-72 bg-white text-neutral-900 h-full z-10 flex flex-col shadow-2xl border-r border-neutral-200 animate-in slide-in-from-left duration-200">
                   <div className="p-4 border-b border-neutral-100 flex items-center justify-between">
-                    <span className="font-bold text-sm text-neutral-900">Navigation</span>
+                    <span className="font-bold text-sm text-neutral-900">All Modules</span>
                     <button
                       onClick={() => setMobileMenuOpen(false)}
                       className="p-1 rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer"
@@ -296,33 +291,20 @@ const AppContent: React.FC = () => {
         </>
       )}
 
-      {/* Breno-style Floating Bottom Navigation for Mobile & PWA */}
-      <FloatingMobileNav
-        currentView={viewMode === 'expert' ? activeTab : viewMode}
-        onNavigate={(tab) => {
-          if (tab === 'portal') {
-            setViewMode('portal');
-            setPublicReportId(null);
-          } else if (tab === 'feed') {
-            setViewMode('expert');
-            setActiveTab('feed');
-          } else if (tab === 'workspace') {
-            setViewMode('expert');
-            setActiveTab('review');
-          } else if (tab === 'auth') {
-            setViewMode('auth');
-          }
-        }}
-        onSubmitClaim={() => {
-          if (currentUser.subject === 'anonymous') {
-            setAuthIntent('submit');
-            setViewMode('auth');
-          } else {
+      {/* Breno-style Floating Bottom Navigation (Only after login, replaces sidebar) */}
+      {currentUser.subject !== 'anonymous' && viewMode !== 'portal' && (
+        <FloatingBottomNav
+          activeTab={activeTab}
+          onSelectTab={(tab) => handleSelectTab(tab)}
+          onOpenMoreMenu={() => setMobileMenuOpen(true)}
+          onAddContent={() => {
             setViewMode('submissions');
-          }
-        }}
-        onOpenA11y={() => setA11yOpen(true)}
-      />
+          }}
+          onQuickVerify={() => {
+            handleSelectTab('review');
+          }}
+        />
+      )}
 
       {/* Accessibility Preferences Modal */}
       <AccessibilityToolbar isOpen={a11yOpen} onClose={() => setA11yOpen(false)} />

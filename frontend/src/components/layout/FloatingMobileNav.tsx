@@ -1,130 +1,128 @@
 import React from 'react';
 import {
-  Compass,
-  FileCheck2,
+  House,
+  Library,
+  Hash,
   Plus,
-  LayoutGrid,
-  User,
+  Grip,
   ShieldCheck,
-  Send,
+  Search,
 } from 'lucide-react';
-import { useApi } from '../../context/ApiContext';
+import { NavTab } from './Sidebar';
 
-export type MobileTab = 'portal' | 'feed' | 'submit' | 'workspace' | 'auth';
-
-interface FloatingMobileNavProps {
-  currentView: string;
-  onNavigate: (tab: MobileTab) => void;
-  onSubmitClaim: () => void;
-  onOpenA11y?: () => void;
+interface FloatingBottomNavProps {
+  activeTab: NavTab;
+  onSelectTab: (tab: NavTab) => void;
+  onOpenMoreMenu?: () => void;
+  onAddContent: () => void;
+  onQuickVerify?: () => void;
 }
 
-export const FloatingMobileNav: React.FC<FloatingMobileNavProps> = ({
-  currentView,
-  onNavigate,
-  onSubmitClaim,
+/**
+ * Breno-style Floating Bottom Navigation
+ * Mirrors apps/web/components/shell/floating-bottom-nav.tsx from Breno:
+ * Left pill for core destination links + Right floating circular action buttons.
+ * Replaces the traditional sidebar on mobile/PWA after login.
+ */
+export const FloatingBottomNav: React.FC<FloatingBottomNavProps> = ({
+  activeTab,
+  onSelectTab,
+  onOpenMoreMenu,
+  onAddContent,
+  onQuickVerify,
 }) => {
-  const { currentUser } = useApi();
-
-  const isPortalActive = currentView === 'portal';
-  const isFeedActive = currentView === 'feed';
-  const isWorkspaceActive = currentView === 'expert' || currentView === 'workspace';
-  const isAuthActive = currentView === 'auth';
+  const isFeed = activeTab === 'feed';
+  const isReport = activeTab === 'report';
+  const isReview = activeTab === 'review';
 
   return (
     <nav
       aria-label="Mobile Bottom Navigation"
-      className="md:hidden fixed bottom-4 inset-x-3 max-w-sm mx-auto z-40"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex items-center justify-between px-4 pb-[max(1rem,env(safe-area-inset-bottom,1rem))] pt-2"
     >
-      <div className="bg-white/95 backdrop-blur-xl border border-neutral-200/90 shadow-[0_16px_40px_-8px_rgba(0,0,0,0.18)] rounded-full px-2.5 py-1.5 flex items-center justify-between text-xs select-none">
-        {/* 1. Search / Portal Tab */}
+      {/* Left Pill: Core Navigation Items */}
+      <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-neutral-200/90 bg-white/95 p-1.5 shadow-xl backdrop-blur-md">
+        {/* 1. Feed / Home */}
         <button
           type="button"
-          onClick={() => onNavigate('portal')}
-          className={`flex-1 py-1.5 flex flex-col items-center justify-center rounded-full transition-colors cursor-pointer ${
-            isPortalActive
-              ? 'text-emerald-700 font-bold'
-              : 'text-neutral-500 hover:text-neutral-900'
+          onClick={() => onSelectTab('feed')}
+          aria-label="Feed"
+          className={`flex h-11 w-11 items-center justify-center rounded-full transition-all cursor-pointer ${
+            isFeed
+              ? 'border border-neutral-300 bg-neutral-100 text-emerald-800 shadow-xs font-bold'
+              : 'text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900'
           }`}
-          aria-label="Search and Home"
-          aria-current={isPortalActive ? 'page' : undefined}
+          title="Verified Feed"
         >
-          <Compass className={`w-5 h-5 ${isPortalActive ? 'stroke-[2.5px]' : 'stroke-2'}`} />
-          <span className="text-[10px] mt-0.5 tracking-tight">Search</span>
+          <House className="w-5 h-5 stroke-[2px]" />
         </button>
 
-        {/* 2. Feed Tab */}
+        {/* 2. Reports / Knowledge Library */}
         <button
           type="button"
-          onClick={() => onNavigate('feed')}
-          className={`flex-1 py-1.5 flex flex-col items-center justify-center rounded-full transition-colors cursor-pointer ${
-            isFeedActive
-              ? 'text-emerald-700 font-bold'
-              : 'text-neutral-500 hover:text-neutral-900'
+          onClick={() => onSelectTab('report')}
+          aria-label="Reports"
+          className={`flex h-11 w-11 items-center justify-center rounded-full transition-all cursor-pointer ${
+            isReport
+              ? 'border border-neutral-300 bg-neutral-100 text-emerald-800 shadow-xs font-bold'
+              : 'text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900'
           }`}
-          aria-label="Verified Feed"
-          aria-current={isFeedActive ? 'page' : undefined}
+          title="Verified Reports"
         >
-          <FileCheck2 className={`w-5 h-5 ${isFeedActive ? 'stroke-[2.5px]' : 'stroke-2'}`} />
-          <span className="text-[10px] mt-0.5 tracking-tight">Feed</span>
+          <Library className="w-5 h-5 stroke-[2px]" />
         </button>
 
-        {/* 3. Center Floating Action Button (FAB) - Breno Style */}
-        <div className="px-1 flex items-center justify-center">
+        {/* 3. Review Queue / Analyst Desk */}
+        <button
+          type="button"
+          onClick={() => onSelectTab('review')}
+          aria-label="Review Queue"
+          className={`flex h-11 w-11 items-center justify-center rounded-full transition-all cursor-pointer ${
+            isReview
+              ? 'border border-neutral-300 bg-neutral-100 text-emerald-800 shadow-xs font-bold'
+              : 'text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900'
+          }`}
+          title="Review Queue"
+        >
+          <Hash className="w-5 h-5 stroke-[2px]" />
+        </button>
+
+        {/* 4. More Menu / Grip Toggle */}
+        {onOpenMoreMenu && (
           <button
             type="button"
-            onClick={onSubmitClaim}
-            className="w-11 h-11 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white flex items-center justify-center shadow-lg shadow-emerald-700/35 active:scale-95 transition-transform cursor-pointer border-2 border-white"
-            title="Submit Claim or Evidence"
-            aria-label="Submit Claim or Evidence"
+            onClick={onOpenMoreMenu}
+            aria-label="More Navigation"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 transition-all cursor-pointer"
+            title="More Options"
           >
-            <Plus className="w-5 h-5 stroke-[2.75px]" />
+            <Grip className="w-5 h-5 stroke-[1.8px]" />
           </button>
-        </div>
+        )}
+      </div>
 
-        {/* 4. Workspace Tab */}
+      {/* Right Actions: Floating + and Quick Verify Action Buttons */}
+      <div className="pointer-events-auto flex items-center gap-2.5">
+        {/* + Add Content / Submit Claim Button */}
         <button
           type="button"
-          onClick={() => onNavigate('workspace')}
-          className={`flex-1 py-1.5 flex flex-col items-center justify-center rounded-full transition-colors cursor-pointer ${
-            isWorkspaceActive
-              ? 'text-emerald-700 font-bold'
-              : 'text-neutral-500 hover:text-neutral-900'
-          }`}
-          aria-label="Workspace & Blockchain"
-          aria-current={isWorkspaceActive ? 'page' : undefined}
+          onClick={onAddContent}
+          aria-label="Submit Claim or Evidence"
+          className="flex h-12 w-12 items-center justify-center rounded-full border border-neutral-200/90 bg-white/95 text-neutral-900 shadow-xl backdrop-blur-md transition-all active:scale-95 hover:bg-neutral-50 cursor-pointer"
+          title="Submit Claim"
         >
-          <LayoutGrid className={`w-5 h-5 ${isWorkspaceActive ? 'stroke-[2.5px]' : 'stroke-2'}`} />
-          <span className="text-[10px] mt-0.5 tracking-tight">Desk</span>
+          <Plus className="w-6 h-6 stroke-[2.2px] text-neutral-800" />
         </button>
 
-        {/* 5. Account / Auth Tab */}
+        {/* Primary Action Button (Verify FAB) */}
         <button
           type="button"
-          onClick={() => onNavigate('auth')}
-          className={`flex-1 py-1.5 flex flex-col items-center justify-center rounded-full transition-colors cursor-pointer ${
-            isAuthActive
-              ? 'text-emerald-700 font-bold'
-              : 'text-neutral-500 hover:text-neutral-900'
-          }`}
-          aria-label="Observer Account"
-          aria-current={isAuthActive ? 'page' : undefined}
+          onClick={onQuickVerify || onAddContent}
+          aria-label="Audit Proofs"
+          className="flex h-12 w-12 items-center justify-center rounded-full border border-emerald-600 bg-emerald-700 text-white shadow-xl transition-all active:scale-95 hover:bg-emerald-800 cursor-pointer"
+          title="Verify & Audit"
         >
-          {currentUser.subject === 'anonymous' ? (
-            <>
-              <User className={`w-5 h-5 ${isAuthActive ? 'stroke-[2.5px]' : 'stroke-2'}`} />
-              <span className="text-[10px] mt-0.5 tracking-tight">Sign In</span>
-            </>
-          ) : (
-            <>
-              <div className="w-5 h-5 rounded-full bg-emerald-700 text-white text-[10px] font-bold flex items-center justify-center">
-                {currentUser.subject.charAt(0).toUpperCase()}
-              </div>
-              <span className="text-[10px] mt-0.5 tracking-tight truncate max-w-[42px]">
-                {currentUser.subject.split('@')[0]}
-              </span>
-            </>
-          )}
+          <ShieldCheck className="w-5 h-5 stroke-[2.2px]" />
         </button>
       </div>
     </nav>
