@@ -3,25 +3,19 @@ import { useApi } from '../../context/ApiContext';
 import { useAccessibility } from '../../context/AccessibilityContext';
 import { ReportPayload } from '../../types/api';
 import { LabelBadge } from '../common/LabelBadge';
+import { InfoTrustLogo } from '../common/InfoTrustLogo';
 import {
   Search,
   Mic,
-  Camera,
   X,
   Plus,
-  Sparkles,
-  Paperclip,
   Compass,
   FileCheck2,
   LayoutGrid,
   Send,
   ShieldCheck,
-  Activity,
-  Code2,
-  Shield,
   ExternalLink,
   Globe,
-  CheckCircle2,
   Volume2,
   VolumeX,
   Eye,
@@ -58,9 +52,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   const [reports, setReports] = useState<ReportPayload[]>([]);
   const [loading, setLoading] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [appsMenuOpen, setAppsMenuOpen] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
-  const [aiMode, setAiMode] = useState(false);
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
 
   const loadFeed = async () => {
@@ -69,7 +61,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       const res = await fetchFeed();
       setReports(res.items);
     } catch {
-      // Backend uncontactable
+      // Offline / initial fallback
     } finally {
       setLoading(false);
     }
@@ -92,32 +84,22 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
     }
   };
 
-  const handleLucky = () => {
-    if (reports.length > 0) {
-      const randomReport = reports[Math.floor(Math.random() * reports.length)];
-      onSelectReport(randomReport.report_id);
-    } else {
-      setSearchQuery('INEC Official Schedule 2026');
-      setHasSearched(true);
-    }
-  };
-
   const handleMicClick = () => {
     if (isListening) {
       stopListening();
       setVoiceNotice(null);
     } else {
-      setVoiceNotice('Listening in Nigerian English & Pidgin... Speak your election query.');
+      setVoiceNotice('Listening in English / Pidgin... Speak now.');
       startListening(
         (transcript) => {
           setSearchQuery(transcript);
           setHasSearched(true);
-          setVoiceNotice(`Heard: "${transcript}"`);
-          setTimeout(() => setVoiceNotice(null), 3500);
+          setVoiceNotice(`"${transcript}"`);
+          setTimeout(() => setVoiceNotice(null), 3000);
         },
         (error) => {
-          setVoiceNotice(`Microphone note: ${error}`);
-          setTimeout(() => setVoiceNotice(null), 4000);
+          setVoiceNotice(String(error));
+          setTimeout(() => setVoiceNotice(null), 3500);
         }
       );
     }
@@ -134,38 +116,38 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   });
 
   return (
-    <div className="min-h-screen flex flex-col justify-between">
-      {/* WCAG 2.2 Criterion 2.4.1: Skip-to-content Link */}
-      <a href="#portal-search-input" className="skip-to-content">
-        Skip to search and verification content
+    <div className="min-h-screen flex flex-col justify-between pb-24 md:pb-0">
+      {/* WCAG Skip-to-content Link */}
+      <a href="#search-input" className="skip-to-content">
+        Skip to search
       </a>
 
-      {/* Screen Reader ARIA Live Region for Dynamic Announcements */}
+      {/* Screen Reader ARIA Live Region */}
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {isListening
-          ? 'Microphone is active. Speak your election rumor or question.'
+          ? 'Listening for speech input.'
           : loading
-          ? 'Searching verified election registry...'
+          ? 'Searching verified reports...'
           : hasSearched
-          ? `${filteredReports.length} verified reports found.`
+          ? `${filteredReports.length} reports found.`
           : ''}
       </div>
 
-      {/* Authentic Platform Header: Logo & Branding on Left, Nav & Auth on Right */}
+      {/* Top Header: Clean & Native App Bar */}
       <header
         role="banner"
-        className="w-full flex items-center justify-between py-3.5 px-6 sm:px-8 border-b border-neutral-200/70 bg-white/80 backdrop-blur-md select-none sticky top-0 z-40"
+        className="w-full flex items-center justify-between py-3.5 px-4 sm:px-8 border-b border-neutral-200/80 bg-white/95 backdrop-blur-md select-none sticky top-0 z-30"
       >
-        {/* Left: Brand Wordmark with Emblem */}
+        {/* Left: InfoTrust Brand Monogram & Name */}
         <div
           onClick={() => {
             setSearchQuery('');
             setHasSearched(false);
           }}
-          className="flex items-center gap-2.5 cursor-pointer group"
+          className="flex items-center gap-2 cursor-pointer group"
           role="link"
           tabIndex={0}
-          aria-label="ElectoralVerify Home"
+          aria-label="infoTrust Home"
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               setSearchQuery('');
@@ -173,198 +155,82 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             }
           }}
         >
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
-            <ShieldCheck className="w-5 h-5 text-white" aria-hidden="true" />
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="text-base sm:text-lg font-bold text-neutral-950 tracking-tight">
-              Electoral<span className="text-emerald-600">Verify</span>
-            </span>
-            <span className="hidden sm:inline-block text-[10px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full uppercase tracking-wider">
-              Nigeria 2026
-            </span>
-          </div>
+          <InfoTrustLogo size="sm" showWordmark={true} />
+          <span className="hidden sm:inline-block text-[10px] font-semibold text-neutral-500 bg-neutral-100 border border-neutral-200 px-2 py-0.5 rounded-full uppercase tracking-wider ml-1">
+            2026
+          </span>
         </div>
 
-        {/* Right: Navigation, Inclusivity Tools, Apps Drawer & Authentication */}
-        <div className="flex items-center gap-3 sm:gap-4 text-xs text-neutral-700">
+        {/* Right: Clean Action Controls */}
+        <div className="flex items-center gap-2.5 sm:gap-4 text-xs text-neutral-700">
           <button
             onClick={() => {
               setSearchQuery('');
               setHasSearched(true);
             }}
-            className="hover:text-emerald-700 font-medium transition-colors cursor-pointer hidden sm:block focus-visible:ring-2"
+            className="hover:text-emerald-700 font-medium transition-colors cursor-pointer hidden md:block"
           >
             Verified Feed
           </button>
 
           <button
             onClick={onOpenWorkspace}
-            className="hover:text-emerald-700 font-medium transition-colors cursor-pointer focus-visible:ring-2"
+            className="hover:text-emerald-700 font-medium transition-colors cursor-pointer hidden sm:block"
           >
             Workspace
           </button>
 
-          {/* Accessibility Settings Quick Launcher */}
+          {/* Accessibility Settings Launcher */}
           {onOpenA11y && (
             <button
               onClick={onOpenA11y}
-              className="p-2 rounded-full hover:bg-emerald-50 text-neutral-600 hover:text-emerald-800 transition-colors cursor-pointer focus-visible:ring-2"
-              title="Accessibility & Inclusivity Preferences (High contrast, text scaling, speech, motion)"
-              aria-label="Open accessibility and inclusivity preferences"
+              className="p-2 rounded-full hover:bg-neutral-100 text-neutral-600 hover:text-neutral-900 transition-colors cursor-pointer"
+              title="Accessibility & Preferences"
+              aria-label="Accessibility preferences"
             >
               <Eye className="w-4 h-4" />
             </button>
           )}
 
-          {/* 9-dot Platform Tools Launcher */}
-          <div className="relative">
-            <button
-              onClick={() => {
-                setAppsMenuOpen(!appsMenuOpen);
-                setUserMenuOpen(false);
-              }}
-              className="p-2 rounded-full hover:bg-neutral-100 text-neutral-600 hover:text-neutral-900 transition-colors cursor-pointer focus-visible:ring-2"
-              title="Platform services & tools"
-              aria-label="Platform tools drawer"
-              aria-expanded={appsMenuOpen}
-            >
-              <LayoutGrid className="w-4 h-4" />
-            </button>
-
-            {appsMenuOpen && (
-              <div className="absolute right-0 mt-2 w-72 rounded-3xl bg-white shadow-2xl border border-neutral-200/90 p-4 z-50 text-xs animate-in fade-in zoom-in-95 duration-100">
-                <div className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider px-2 mb-2">
-                  Electoral Services
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                  <button
-                    onClick={() => {
-                      setAppsMenuOpen(false);
-                      setHasSearched(true);
-                    }}
-                    className="flex flex-col items-center justify-center p-2.5 rounded-2xl hover:bg-emerald-50/50 transition-colors cursor-pointer group text-center"
-                  >
-                    <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center mb-1 group-hover:scale-105 transition-transform">
-                      <FileCheck2 className="w-5 h-5" />
-                    </div>
-                    <span className="text-[11px] font-medium text-neutral-800">Public Feed</span>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setAppsMenuOpen(false);
-                      handleActionSubmit();
-                    }}
-                    className="flex flex-col items-center justify-center p-2.5 rounded-2xl hover:bg-emerald-50/50 transition-colors cursor-pointer group text-center"
-                  >
-                    <div className="w-10 h-10 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center mb-1 group-hover:scale-105 transition-transform">
-                      <Send className="w-5 h-5" />
-                    </div>
-                    <span className="text-[11px] font-medium text-neutral-800">Submit Claim</span>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setAppsMenuOpen(false);
-                      onOpenWorkspace();
-                    }}
-                    className="flex flex-col items-center justify-center p-2.5 rounded-2xl hover:bg-emerald-50/50 transition-colors cursor-pointer group text-center"
-                  >
-                    <div className="w-10 h-10 rounded-2xl bg-cyan-50 text-cyan-700 flex items-center justify-center mb-1 group-hover:scale-105 transition-transform">
-                      <ShieldCheck className="w-5 h-5" />
-                    </div>
-                    <span className="text-[11px] font-medium text-neutral-800">Arbitrum Anchor</span>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setAppsMenuOpen(false);
-                      onOpenWorkspace();
-                    }}
-                    className="flex flex-col items-center justify-center p-2.5 rounded-2xl hover:bg-emerald-50/50 transition-colors cursor-pointer group text-center"
-                  >
-                    <div className="w-10 h-10 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center mb-1 group-hover:scale-105 transition-transform">
-                      <Activity className="w-5 h-5" />
-                    </div>
-                    <span className="text-[11px] font-medium text-neutral-800">Review Queue</span>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setAppsMenuOpen(false);
-                      onOpenWorkspace();
-                    }}
-                    className="flex flex-col items-center justify-center p-2.5 rounded-2xl hover:bg-emerald-50/50 transition-colors cursor-pointer group text-center"
-                  >
-                    <div className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-700 flex items-center justify-center mb-1 group-hover:scale-105 transition-transform">
-                      <Code2 className="w-5 h-5" />
-                    </div>
-                    <span className="text-[11px] font-medium text-neutral-800">API Explorer</span>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setAppsMenuOpen(false);
-                      onOpenWorkspace();
-                    }}
-                    className="flex flex-col items-center justify-center p-2.5 rounded-2xl hover:bg-emerald-50/50 transition-colors cursor-pointer group text-center"
-                  >
-                    <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center mb-1 group-hover:scale-105 transition-transform">
-                      <Sparkles className="w-5 h-5" />
-                    </div>
-                    <span className="text-[11px] font-medium text-neutral-800">AI Triage</span>
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* User Profile Avatar / Sign In Button */}
+          {/* User Sign In / Profile */}
           {currentUser.subject === 'anonymous' ? (
             <button
               onClick={() => onOpenAuth('general')}
-              className="px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition-colors cursor-pointer shadow-xs focus-visible:ring-2"
+              className="px-3.5 py-1.5 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white font-semibold text-xs transition-colors cursor-pointer"
             >
               Sign In
             </button>
           ) : (
             <div className="relative">
               <button
-                onClick={() => {
-                  setUserMenuOpen(!userMenuOpen);
-                  setAppsMenuOpen(false);
-                }}
-                className="flex items-center gap-2 p-1 rounded-full hover:ring-2 hover:ring-emerald-300 transition-all cursor-pointer focus-visible:ring-2"
+                onClick={() => setUserMenuOpen(!userMenuOpen)}
+                className="flex items-center gap-2 p-1 rounded-full hover:ring-2 hover:ring-emerald-300 transition-all cursor-pointer"
                 aria-label={`User menu for ${currentUser.subject}`}
                 aria-expanded={userMenuOpen}
               >
-                <div className="w-7 h-7 rounded-full bg-emerald-600 text-white text-xs font-semibold flex items-center justify-center shadow-xs">
+                <div className="w-7 h-7 rounded-full bg-emerald-700 text-white text-xs font-bold flex items-center justify-center">
                   {currentUser.subject.charAt(0).toUpperCase()}
                 </div>
               </button>
 
               {userMenuOpen && (
-                <div className="absolute right-0 mt-2 w-64 rounded-3xl bg-white shadow-2xl border border-neutral-200/90 py-3 z-50 text-xs animate-in fade-in zoom-in-95 duration-100">
-                  <div className="px-5 py-3 border-b border-neutral-100 text-center">
-                    <div className="w-11 h-11 rounded-full bg-emerald-600 text-white text-base font-bold flex items-center justify-center mx-auto mb-2 shadow-xs">
-                      {currentUser.subject.charAt(0).toUpperCase()}
-                    </div>
+                <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-white shadow-xl border border-neutral-200 py-2.5 z-50 text-xs animate-in fade-in zoom-in-95 duration-100">
+                  <div className="px-4 py-2 border-b border-neutral-100">
                     <div className="font-semibold text-neutral-900 truncate">{currentUser.subject}</div>
                     <div className="text-[11px] text-emerald-700 font-mono uppercase mt-0.5">
                       {currentUser.role.replace('_', ' ')}
                     </div>
                   </div>
 
-                  <div className="py-2 px-2">
+                  <div className="py-1">
                     <button
                       onClick={() => {
                         setUserMenuOpen(false);
                         handleActionSubmit();
                       }}
-                      className="w-full text-left px-4 py-2 rounded-xl hover:bg-neutral-50 font-medium text-neutral-800 flex items-center gap-2.5 cursor-pointer"
+                      className="w-full text-left px-4 py-2 hover:bg-neutral-50 font-medium text-neutral-800 flex items-center gap-2 cursor-pointer"
                     >
-                      <Send className="w-4 h-4 text-emerald-600" />
+                      <Plus className="w-4 h-4 text-emerald-700" />
                       <span>Submit Claim</span>
                     </button>
                     <button
@@ -372,20 +238,20 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         setUserMenuOpen(false);
                         onOpenWorkspace();
                       }}
-                      className="w-full text-left px-4 py-2 rounded-xl hover:bg-neutral-50 font-medium text-neutral-800 flex items-center gap-2.5 cursor-pointer"
+                      className="w-full text-left px-4 py-2 hover:bg-neutral-50 font-medium text-neutral-800 flex items-center gap-2 cursor-pointer"
                     >
                       <LayoutGrid className="w-4 h-4 text-neutral-400" />
-                      <span>Workspace Desk</span>
+                      <span>Workspace</span>
                     </button>
                   </div>
 
-                  <div className="border-t border-neutral-100 pt-2 px-2">
+                  <div className="border-t border-neutral-100 pt-1">
                     <button
                       onClick={() => {
                         setUserMenuOpen(false);
                         logout();
                       }}
-                      className="w-full text-left px-4 py-2 rounded-xl text-red-600 hover:bg-red-50 font-medium cursor-pointer"
+                      className="w-full text-left px-4 py-2 text-rose-600 hover:bg-rose-50 font-medium cursor-pointer"
                     >
                       Sign Out
                     </button>
@@ -397,52 +263,38 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         </div>
       </header>
 
-      {/* Main Center Area: Authentic Electoral Integrity Portal */}
-      <main id="main-content" role="main" className="flex-1 flex flex-col items-center justify-center px-4 max-w-3xl mx-auto w-full pt-8 pb-16 space-y-6">
-        {/* Platform Identity: Emerald Shield Emblem & Authoritative Typography */}
-        <div className="text-center select-none space-y-2 mb-1">
-          <div className="inline-flex items-center justify-center w-14 h-14 sm:w-16 sm:h-16 rounded-3xl bg-gradient-to-tr from-emerald-600 via-teal-500 to-cyan-500 text-white shadow-xl shadow-emerald-500/15 mb-2">
-            <ShieldCheck className="w-8 h-8 sm:w-9 sm:h-9" aria-hidden="true" />
+      {/* Main Content Canvas: Minimal & Focused */}
+      <main id="main-content" role="main" className="flex-1 flex flex-col items-center justify-center px-4 max-w-2xl mx-auto w-full pt-8 pb-12 space-y-6">
+        {/* Brand Focus: Authentic infoTrust Seal & Bold Typographic Identity */}
+        <div className="text-center select-none space-y-2 mb-2">
+          <div className="inline-flex items-center justify-center mb-1">
+            <InfoTrustLogo size="xl" showWordmark={false} />
           </div>
-          <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-neutral-950">
-            <span>Electoral</span>
-            <span className="text-emerald-600">Verify</span>
+          <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-neutral-950">
+            info<span className="text-emerald-700">Trust</span>
           </h1>
-          <p className="text-xs sm:text-sm text-neutral-500 font-medium max-w-md mx-auto">
-            Decentralized fact-checking, AI claim extraction, and cryptographic proofs for Nigerian elections.
+          <p className="text-xs sm:text-sm text-neutral-500 font-medium">
+            Verified Nigerian election intelligence
           </p>
         </div>
 
-        {/* Stadium Pill Search Bar with Continuous Rotating Gradient Border */}
-        <form onSubmit={handleSearchSubmit} role="search" className="w-full max-w-2xl">
-          <div className="continuous-gradient-border rounded-full flex items-center px-4 sm:px-5 py-2.5 shadow-xs hover:shadow-md transition-shadow bg-white">
-            {/* Quick Action Plus Button */}
-            <button
-              type="button"
-              onClick={handleActionSubmit}
-              className="p-1.5 rounded-full hover:bg-emerald-50 text-neutral-400 hover:text-emerald-700 transition-colors cursor-pointer mr-2 flex-shrink-0 focus-visible:ring-2"
-              title="Submit claim or upload evidence"
-              aria-label="Submit claim or upload evidence"
-            >
-              <Plus className="w-5 h-5" />
-            </button>
+        {/* Premium Native App Stadium Search Bar */}
+        <form onSubmit={handleSearchSubmit} role="search" className="w-full">
+          <div className="rounded-full flex items-center px-4 sm:px-5 py-3 border border-neutral-300 hover:border-neutral-400 focus-within:border-emerald-700 focus-within:ring-4 focus-within:ring-emerald-700/10 shadow-xs hover:shadow-sm transition-all bg-white">
+            <Search className="w-5 h-5 text-neutral-400 mr-3 flex-shrink-0" aria-hidden="true" />
 
-            <label htmlFor="portal-search-input" className="sr-only">
-              Search verified claims, election rumors, BVAS updates, or candidate statements
+            <label htmlFor="search-input" className="sr-only">
+              Search verified election statements, polling centers, or candidate claims
             </label>
             <input
-              id="portal-search-input"
+              id="search-input"
               type="text"
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
                 if (e.target.value.trim().length > 0) setHasSearched(true);
               }}
-              placeholder={
-                aiMode
-                  ? 'Ask AI Verify about any election rumor, candidate statement, or BVAS report...'
-                  : 'Search verified claims, election rumors, BVAS updates...'
-              }
+              placeholder="Search verified statements, candidates, BVAS..."
               className="w-full bg-transparent text-sm sm:text-base text-neutral-900 placeholder-neutral-400 focus:outline-none"
             />
 
@@ -453,103 +305,58 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   setSearchQuery('');
                   setHasSearched(false);
                 }}
-                className="p-1 rounded-full text-neutral-400 hover:text-neutral-700 transition-colors cursor-pointer mr-2 flex-shrink-0"
-                aria-label="Clear search query"
+                className="p-1 rounded-full text-neutral-400 hover:text-neutral-700 transition-colors cursor-pointer mr-1.5 flex-shrink-0"
+                aria-label="Clear search"
               >
                 <X className="w-4 h-4" />
               </button>
             )}
 
-            {/* Right-side icon cluster: Mic, Camera & AI Mode pill */}
-            <div className="flex items-center gap-1.5 text-neutral-400 pl-1">
-              {/* Accessible Speech Recognition Mic Button */}
-              <button
-                type="button"
-                onClick={handleMicClick}
-                className={`p-1.5 rounded-full cursor-pointer transition-colors focus-visible:ring-2 ${
-                  isListening
-                    ? 'bg-rose-100 text-rose-600 animate-pulse ring-2 ring-rose-400'
-                    : 'hover:bg-neutral-100 hover:text-neutral-700 text-neutral-400'
-                }`}
-                title={
-                  isListening
-                    ? 'Listening... Click to stop voice search'
-                    : 'Voice search (Speak your election claim)'
-                }
-                aria-label={
-                  isListening
-                    ? 'Listening for speech input. Click to stop.'
-                    : 'Start voice search in Nigerian English or Pidgin'
-                }
-              >
-                <Mic className="w-4 h-4" />
-              </button>
-
-              <button
-                type="button"
-                onClick={handleActionSubmit}
-                className="p-1.5 rounded-full hover:bg-neutral-100 hover:text-neutral-700 cursor-pointer transition-colors focus-visible:ring-2"
-                title="Submit photo or media evidence"
-                aria-label="Submit photo or media evidence"
-              >
-                <Camera className="w-4 h-4" />
-              </button>
-
-              {/* AI Verification Mode Pill Button */}
-              <button
-                type="button"
-                onClick={() => setAiMode(!aiMode)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium cursor-pointer transition-all ml-1 focus-visible:ring-2 ${
-                  aiMode
-                    ? 'bg-emerald-50 border-emerald-300 text-emerald-800 shadow-2xs'
-                    : 'bg-neutral-100 hover:bg-neutral-200/80 border-neutral-200/90 text-neutral-700'
-                }`}
-                title="Toggle AI Verification Mode"
-                aria-pressed={aiMode}
-              >
-                <Sparkles className={`w-3.5 h-3.5 ${aiMode ? 'text-emerald-600' : 'text-neutral-500'}`} />
-                <span>AI Mode</span>
-              </button>
-            </div>
+            {/* Speech Microphone Trigger */}
+            <button
+              type="button"
+              onClick={handleMicClick}
+              className={`p-1.5 rounded-full cursor-pointer transition-colors ${
+                isListening
+                  ? 'bg-rose-100 text-rose-600 animate-pulse ring-2 ring-rose-400'
+                  : 'hover:bg-neutral-100 text-neutral-400 hover:text-neutral-700'
+              }`}
+              title={isListening ? 'Listening (Speak now)' : 'Voice search'}
+              aria-label={isListening ? 'Stop listening' : 'Start voice search'}
+            >
+              <Mic className="w-4 h-4" />
+            </button>
           </div>
         </form>
 
-        {/* Voice Speech Notice Banner */}
+        {/* Voice Feedback Banner */}
         {voiceNotice && (
           <div
-            className="w-full max-w-2xl text-xs bg-emerald-50 text-emerald-900 border border-emerald-200 rounded-2xl px-4 py-2.5 flex items-center justify-between animate-in fade-in"
+            className="w-full text-xs bg-emerald-50 text-emerald-900 border border-emerald-200 rounded-xl px-3.5 py-2 flex items-center justify-between"
             role="status"
           >
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-emerald-600 animate-ping" />
-              <span className="font-medium">{voiceNotice}</span>
+              <span>{voiceNotice}</span>
             </div>
             <button
               onClick={() => setVoiceNotice(null)}
-              className="text-emerald-600 hover:text-emerald-950 p-1"
-              aria-label="Dismiss speech notice"
+              className="text-emerald-700 p-0.5"
+              aria-label="Dismiss notice"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
         )}
 
-        {/* System Capabilities Action Chips: Specific to Our Real Platform Features */}
-        <nav aria-label="Quick verification actions" className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 pt-1 text-xs">
+        {/* Minimal Action Chips: Only Essential Shortcuts */}
+        <nav aria-label="Quick actions" className="flex items-center justify-center gap-2 pt-1 text-xs">
           <button
             onClick={handleActionSubmit}
-            className="px-4 py-2 rounded-full border border-neutral-200/90 bg-white hover:bg-emerald-50/60 hover:border-emerald-300 text-neutral-800 font-medium transition-all cursor-pointer shadow-2xs hover:shadow-xs flex items-center gap-2 group focus-visible:ring-2"
+            className="px-3.5 py-1.5 rounded-full border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-800 font-medium transition-colors cursor-pointer shadow-2xs flex items-center gap-1.5"
           >
-            <Send className="w-3.5 h-3.5 text-emerald-600 group-hover:scale-110 transition-transform" />
+            <Plus className="w-3.5 h-3.5 text-emerald-700" />
             <span>Submit Claim</span>
-          </button>
-
-          <button
-            onClick={onOpenWorkspace}
-            className="px-4 py-2 rounded-full border border-neutral-200/90 bg-white hover:bg-cyan-50/60 hover:border-cyan-300 text-neutral-800 font-medium transition-all cursor-pointer shadow-2xs hover:shadow-xs flex items-center gap-2 group focus-visible:ring-2"
-          >
-            <ShieldCheck className="w-3.5 h-3.5 text-cyan-600 group-hover:scale-110 transition-transform" />
-            <span>Blockchain Anchor</span>
           </button>
 
           <button
@@ -557,33 +364,31 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               setSearchQuery('');
               setHasSearched(true);
             }}
-            className="px-4 py-2 rounded-full border border-neutral-200/90 bg-white hover:bg-teal-50/60 hover:border-teal-300 text-neutral-800 font-medium transition-all cursor-pointer shadow-2xs hover:shadow-xs flex items-center gap-2 group focus-visible:ring-2"
+            className="px-3.5 py-1.5 rounded-full border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-800 font-medium transition-colors cursor-pointer shadow-2xs flex items-center gap-1.5"
           >
-            <Compass className="w-3.5 h-3.5 text-teal-600 group-hover:scale-110 transition-transform" />
+            <FileCheck2 className="w-3.5 h-3.5 text-neutral-600" />
             <span>Public Feed</span>
           </button>
 
           <button
-            onClick={handleLucky}
-            className="px-4 py-2 rounded-full border border-neutral-200/90 bg-white hover:bg-neutral-100 text-neutral-700 font-medium transition-all cursor-pointer shadow-2xs hover:shadow-xs focus-visible:ring-2"
+            onClick={onOpenWorkspace}
+            className="px-3.5 py-1.5 rounded-full border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-800 font-medium transition-colors cursor-pointer shadow-2xs flex items-center gap-1.5"
           >
-            Random Fact-Check
+            <ShieldCheck className="w-3.5 h-3.5 text-neutral-600" />
+            <span>Audit Proofs</span>
           </button>
         </nav>
 
-        {/* Multilingual Support Line: Native Nigerian Translation Pipeline */}
-        <div className="text-xs sm:text-[13px] text-neutral-600 pt-2 select-none flex items-center justify-center gap-1.5 flex-wrap">
-          <span className="flex items-center gap-1 text-neutral-500">
-            <Globe className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
-            <span>Verified in Nigerian languages:</span>
-          </span>
+        {/* Clean Multilingual Language Switcher */}
+        <div className="text-xs text-neutral-500 pt-1 select-none flex items-center justify-center gap-1.5">
+          <span className="text-neutral-400">Languages:</span>
           <button
             type="button"
             onClick={() => {
               setSearchQuery('Hausa');
               setHasSearched(true);
             }}
-            className="text-emerald-700 hover:text-emerald-900 font-medium hover:underline cursor-pointer px-1 focus-visible:ring-2"
+            className="text-emerald-700 hover:underline font-medium cursor-pointer"
           >
             Hausa
           </button>
@@ -594,7 +399,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               setSearchQuery('Igbo');
               setHasSearched(true);
             }}
-            className="text-emerald-700 hover:text-emerald-900 font-medium hover:underline cursor-pointer px-1 focus-visible:ring-2"
+            className="text-emerald-700 hover:underline font-medium cursor-pointer"
           >
             Igbo
           </button>
@@ -605,9 +410,9 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               setSearchQuery('Èdè Yorùbá');
               setHasSearched(true);
             }}
-            className="text-emerald-700 hover:text-emerald-900 font-medium hover:underline cursor-pointer px-1 focus-visible:ring-2"
+            className="text-emerald-700 hover:underline font-medium cursor-pointer"
           >
-            Èdè Yorùbá
+            Yorùbá
           </button>
           <span className="text-neutral-300" aria-hidden="true">·</span>
           <button
@@ -616,24 +421,24 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               setSearchQuery('Nigerian Pidgin');
               setHasSearched(true);
             }}
-            className="text-emerald-700 hover:text-emerald-900 font-medium hover:underline cursor-pointer px-1 focus-visible:ring-2"
+            className="text-emerald-700 hover:underline font-medium cursor-pointer"
           >
-            Nigerian Pidgin
+            Pidgin
           </button>
         </div>
 
-        {/* Search Results (appears when searched or typed) */}
+        {/* Dynamic Search Results */}
         {(hasSearched || searchQuery.trim().length > 0) && (
-          <section aria-label="Search results" className="w-full max-w-2xl pt-4 space-y-3 animate-in fade-in duration-200">
+          <section aria-label="Verified Search Results" className="w-full pt-4 space-y-3">
             <div className="flex items-center justify-between text-xs text-neutral-400 px-1">
-              <span>{filteredReports.length} results</span>
+              <span>{filteredReports.length} verified records</span>
               <button
                 onClick={() => {
                   setHasSearched(false);
                   setSearchQuery('');
                   stopSpeaking();
                 }}
-                className="hover:text-neutral-700 cursor-pointer focus-visible:ring-2 px-2 py-0.5 rounded"
+                className="hover:text-neutral-700 cursor-pointer"
               >
                 Clear
               </button>
@@ -644,15 +449,15 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 Searching verified registry...
               </div>
             ) : filteredReports.length === 0 ? (
-              <div className="text-center py-8 bg-white/95 rounded-2xl border border-neutral-200 p-6 space-y-2">
+              <div className="text-center py-8 bg-white rounded-2xl border border-neutral-200 p-6 space-y-2">
                 <FileCheck2 className="w-6 h-6 text-neutral-400 mx-auto" />
                 <div className="text-xs font-semibold text-neutral-800">No verified reports found</div>
                 <button
                   onClick={handleActionSubmit}
-                  className="mt-2 inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-600 text-white rounded-xl text-xs font-semibold hover:bg-emerald-700 transition-colors cursor-pointer focus-visible:ring-2"
+                  className="mt-2 inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-neutral-900 text-white rounded-xl text-xs font-semibold hover:bg-neutral-800 transition-colors cursor-pointer"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span>Submit for Verification</span>
+                  <span>Submit Claim</span>
                 </button>
               </div>
             ) : (
@@ -663,12 +468,12 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   return (
                     <article
                       key={report.report_id}
-                      className="bg-white/95 rounded-2xl border border-neutral-200/80 hover:border-emerald-300 p-4 transition-all shadow-2xs hover:shadow-xs space-y-2 group"
+                      className="bg-white rounded-2xl border border-neutral-200/90 hover:border-neutral-300 p-4 transition-all shadow-2xs hover:shadow-xs space-y-2 group"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <LabelBadge label={report.label} size="sm" />
                         <div className="flex items-center gap-2">
-                          {/* Audio Speech Read-Aloud Button for Accessibility */}
+                          {/* Audio Speech Read-Aloud Button */}
                           <button
                             type="button"
                             onClick={(e) => {
@@ -677,25 +482,25 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                                 stopSpeaking();
                               } else {
                                 speak(
-                                  `Election fact check report. Claim: ${report.claim}. Verdict: ${report.label}. Summary: ${report.summary}`,
+                                  `Claim: ${report.claim}. Verdict: ${report.label}. Summary: ${report.summary}`,
                                   'en-NG'
                                 );
                               }
                             }}
-                            className={`px-2.5 py-1 rounded-lg border text-xs flex items-center gap-1.5 cursor-pointer transition-colors focus-visible:ring-2 ${
+                            className={`px-2 py-0.5 rounded-lg border text-xs flex items-center gap-1 cursor-pointer transition-colors ${
                               speakingThis
                                 ? 'bg-rose-50 text-rose-700 border-rose-300'
-                                : 'bg-neutral-50 hover:bg-emerald-50 text-neutral-600 hover:text-emerald-800 border-neutral-200'
+                                : 'bg-neutral-50 hover:bg-neutral-100 text-neutral-600 border-neutral-200'
                             }`}
-                            title="Listen to this fact-check report read aloud"
-                            aria-label={`Listen to fact-check verdict about ${report.claim}`}
+                            title="Listen"
+                            aria-label={`Listen to verdict about ${report.claim}`}
                           >
                             {speakingThis ? (
-                              <VolumeX className="w-3.5 h-3.5 text-rose-600" />
+                              <VolumeX className="w-3 h-3 text-rose-600" />
                             ) : (
-                              <Volume2 className="w-3.5 h-3.5 text-emerald-600" />
+                              <Volume2 className="w-3 h-3 text-neutral-600" />
                             )}
-                            <span className="text-[11px] font-medium hidden sm:inline">
+                            <span className="text-[10px] font-medium hidden sm:inline">
                               {speakingThis ? 'Stop' : 'Listen'}
                             </span>
                           </button>
@@ -708,7 +513,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
                       <h2
                         onClick={() => onSelectReport(report.report_id)}
-                        className="font-semibold text-sm text-neutral-950 group-hover:text-emerald-700 transition-colors leading-snug cursor-pointer"
+                        className="font-semibold text-sm text-neutral-950 group-hover:text-emerald-800 transition-colors leading-snug cursor-pointer"
                         tabIndex={0}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') onSelectReport(report.report_id);
@@ -717,12 +522,12 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         "{report.claim}"
                       </h2>
 
-                      {/* Summary with Plain-Language Mode Support */}
+                      {/* Summary with Plain-Language Mode */}
                       <div className="text-xs text-neutral-600 leading-relaxed">
                         {plainLanguage ? (
-                          <div className="bg-amber-50/70 p-2.5 rounded-xl border border-amber-200/80 text-amber-950 space-y-1">
-                            <span className="font-bold text-[10px] text-amber-800 uppercase tracking-wider block">
-                              Citizen Plain-Language Summary
+                          <div className="bg-neutral-50 p-2.5 rounded-xl border border-neutral-200 text-neutral-900 space-y-1">
+                            <span className="font-bold text-[10px] text-neutral-500 uppercase tracking-wider block">
+                              Plain Summary
                             </span>
                             <p>{report.summary}</p>
                           </div>
@@ -735,9 +540,9 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onSelectReport(report.report_id)}
-                          className="text-emerald-700 hover:underline font-medium flex items-center gap-1 cursor-pointer focus-visible:ring-2"
+                          className="text-emerald-700 hover:underline font-medium flex items-center gap-1 cursor-pointer"
                         >
-                          <span>Inspect Cryptographic Audit & Evidence</span>
+                          <span>Audit Trail</span>
                           <ExternalLink className="w-3 h-3" />
                         </button>
                       </div>
@@ -750,52 +555,34 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         )}
       </main>
 
-      {/* Two-Tier Minimalist Footer with Network Anchor Details & Accessibility Shortcut */}
-      <footer role="contentinfo" className="w-full border-t border-neutral-200/80 bg-white/70 backdrop-blur-md text-xs text-neutral-500 mt-auto select-none">
-        <div className="max-w-7xl mx-auto px-6 sm:px-8 py-3 border-b border-neutral-200/50 text-[12px] text-neutral-600 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
-            <span className="font-semibold text-neutral-800">Nigeria 2026 Elections</span>
-            <span className="text-neutral-400 hidden sm:inline">· Independent Fact-Checking Infrastructure</span>
+      {/* Minimalist Bottom Bar */}
+      <footer role="contentinfo" className="w-full border-t border-neutral-200/80 bg-white text-xs text-neutral-500 select-none">
+        <div className="max-w-7xl mx-auto px-4 sm:px-8 py-3 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px]">
+          <div className="flex items-center gap-2 text-neutral-600">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" aria-hidden="true" />
+            <span className="font-semibold text-neutral-800">infoTrust</span>
+            <span>· Nigeria 2026</span>
           </div>
-          <div className="text-[11px] font-mono text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+
+          <div className="font-mono text-neutral-400">
             Arbitrum Sepolia: 421614
           </div>
-        </div>
 
-        <div className="max-w-7xl mx-auto px-6 sm:px-8 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 text-[12px]">
-          <div className="flex items-center gap-5 sm:gap-6 flex-wrap justify-center sm:justify-start">
-            <button onClick={onOpenWorkspace} className="hover:text-emerald-700 cursor-pointer transition-colors focus-visible:ring-2">
-              About
-            </button>
-            <button onClick={onOpenWorkspace} className="hover:text-emerald-700 cursor-pointer transition-colors focus-visible:ring-2">
-              Transparency
-            </button>
-            <button onClick={onOpenWorkspace} className="hover:text-emerald-700 cursor-pointer transition-colors focus-visible:ring-2">
-              Methodology
-            </button>
-            <button onClick={onOpenWorkspace} className="hover:text-emerald-700 cursor-pointer transition-colors focus-visible:ring-2">
-              How Verification Works
-            </button>
-          </div>
-
-          <div className="text-neutral-400 hidden lg:block text-center text-[11px]">
-            RFC 8785 Canonical Merkle Trees · Zero-Mock Cryptographic Anchors
-          </div>
-
-          <div className="flex items-center gap-4 sm:gap-5">
+          <div className="flex items-center gap-4">
             {onOpenA11y && (
               <button
                 onClick={onOpenA11y}
-                className="text-emerald-700 hover:text-emerald-900 font-semibold cursor-pointer transition-colors flex items-center gap-1 focus-visible:ring-2"
-                title="Accessibility Preferences"
+                className="text-neutral-600 hover:text-neutral-900 font-medium cursor-pointer"
               >
-                <Eye className="w-3.5 h-3.5" />
-                <span>Accessibility</span>
+                Accessibility
               </button>
             )}
-            <span className="hover:text-neutral-900 cursor-pointer transition-colors">Privacy</span>
-            <span className="hover:text-neutral-900 cursor-pointer transition-colors">Terms</span>
+            <button onClick={onOpenWorkspace} className="hover:text-neutral-900 cursor-pointer">
+              Transparency
+            </button>
+            <button onClick={onOpenWorkspace} className="hover:text-neutral-900 cursor-pointer">
+              Methodology
+            </button>
           </div>
         </div>
       </footer>

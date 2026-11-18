@@ -1,0 +1,20 @@
+{
+  "name": "infoTrust",
+  "short_name": "infoTrust",
+  "description": "Verified electoral intelligence, claim verification, and cryptographic transparency.",
+  "start_url": "/",
+  "id": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#047857",
+  "orientation": "portrait-primary",
+  "categories": ["news", "government", "utilities"],
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

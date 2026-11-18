@@ -72,7 +72,7 @@ export const AccessibilityToolbar: React.FC<AccessibilityToolbarProps> = ({ isOp
       stopSpeaking();
     } else {
       speak(
-        'Electoral Verify accessibility is active. All Nigerian election fact-checks and cryptographic proofs are verified for every citizen.',
+        'infoTrust accessibility is active. All Nigerian election fact-checks and cryptographic proofs are verified for every citizen.',
         'en-NG'
       );
     }
@@ -191,7 +191,7 @@ export const AccessibilityToolbar: React.FC<AccessibilityToolbarProps> = ({ isOp
                   Reduced Motion & No Spin
                 </span>
                 <span className="text-[11px] text-neutral-500">
-                  Disables rotating gradient borders, glowing pulses, and transitions for vestibular safety.
+                  Disables interface animations and transitions for vestibular safety.
                 </span>
               </div>
               <button

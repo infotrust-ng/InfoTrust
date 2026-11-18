@@ -19,19 +19,31 @@
     letter-spacing: -0.011em;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
   }
 
-  /* Smooth inputs */
   input, select, textarea, button {
     font-family: inherit;
   }
 }
 
 /* =========================================================================
+   PWA & NATIVE MOBILE APP UTILITIES
+   ========================================================================= */
+.pb-safe {
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 1.25rem));
+}
+
+.pt-safe {
+  padding-top: max(0.75rem, env(safe-area-inset-top, 0.75rem));
+}
+
+/* =========================================================================
    ACCESSIBILITY: WCAG 2.2 Focus Indicators (Criterion 2.4.11 & 2.4.13)
    ========================================================================= */
 :focus-visible {
-  outline: 2.5px solid #059669 !important;
+  outline: 2.5px solid #047857 !important;
   outline-offset: 2px !important;
   border-radius: 4px;
 }
@@ -118,95 +130,18 @@ html.theme-high-contrast input::placeholder {
 }
 
 html.theme-high-contrast :focus-visible {
-  outline: 3px solid #facc15 !important; /* Bright amber high-contrast outline */
+  outline: 3px solid #facc15 !important;
   outline-offset: 3px !important;
 }
 
 /* =========================================================================
-   ANIMATIONS & MOTION
-   ========================================================================= */
-@keyframes spin-slow {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes pulse-slow {
-  0%, 100% {
-    opacity: 0.65;
-    transform: scale(0.98);
-  }
-  50% {
-    opacity: 0.95;
-    transform: scale(1.02);
-  }
-}
-
-@keyframes float-gentle {
-  0%, 100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-4px);
-  }
-}
-
-.animate-spin-slow {
-  animation: spin-slow 7s linear infinite;
-}
-
-.animate-pulse-slow {
-  animation: pulse-slow 4.5s ease-in-out infinite;
-}
-
-.animate-float-gentle {
-  animation: float-gentle 6s ease-in-out infinite;
-}
-
-/* Continuous rotating border via @property */
-@property --border-angle {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
-
-@keyframes rotate-border {
-  to {
-    --border-angle: 360deg;
-  }
-}
-
-.continuous-gradient-border {
-  background:
-    linear-gradient(#ffffff, #ffffff) padding-box,
-    conic-gradient(from var(--border-angle), #059669 0%, #10b981 25%, #06b6d4 50%, #14b8a6 75%, #059669 100%) border-box;
-  border: 1.5px solid transparent;
-  animation: rotate-border 5s linear infinite;
-}
-
-/* =========================================================================
-   ACCESSIBILITY: Vestibular Safety & Reduced Motion (Criterion 2.2.2 & 2.3.1)
+   ACCESSIBILITY: Reduced Motion (Criterion 2.2.2 & 2.3.1)
    ========================================================================= */
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
-  }
-
-  .continuous-gradient-border {
-    animation: none !important;
-    background: #ffffff !important;
-    border: 2px solid #059669 !important;
-  }
-
-  .animate-spin-slow,
-  .animate-pulse-slow,
-  .animate-float-gentle {
-    animation: none !important;
   }
 }
 
@@ -217,16 +152,10 @@ html.reduced-motion ::after {
   transition: none !important;
 }
 
-html.reduced-motion .continuous-gradient-border {
-  animation: none !important;
-  background: #ffffff !important;
-  border: 2px solid #059669 !important;
-}
-
 /* Subtle clean scrollbars */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;

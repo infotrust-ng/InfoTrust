@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApi } from '../../context/ApiContext';
 import { UserRole } from '../../types/api';
+import { InfoTrustLogo } from '../common/InfoTrustLogo';
 import {
   Shield,
   ArrowLeft,
@@ -99,16 +100,16 @@ export const AuthPageView: React.FC<AuthPageViewProps> = ({
         </button>
 
         <span className="text-[11px] font-mono text-neutral-400">
-          ElectoralVerify · Auth
+          infoTrust · Auth
         </span>
       </div>
 
       {/* Main Authentic Auth Card */}
-      <div className="w-full max-w-md bg-white/95 backdrop-blur-md rounded-3xl border border-neutral-200/90 shadow-xl p-7 sm:p-9 space-y-6">
+      <div className="w-full max-w-md bg-white rounded-3xl border border-neutral-200/90 shadow-xl p-7 sm:p-9 space-y-6">
         {/* Brand Header */}
         <div className="text-center space-y-2.5">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 mx-auto flex items-center justify-center text-white shadow-lg shadow-emerald-500/15">
-            <ShieldCheck className="w-6 h-6 text-white" />
+          <div className="flex justify-center mb-1">
+            <InfoTrustLogo size="lg" showWordmark={false} />
           </div>
 
           <div className="space-y-1">
@@ -116,13 +117,13 @@ export const AuthPageView: React.FC<AuthPageViewProps> = ({
               {currentUser.subject !== 'anonymous'
                 ? 'Active Observer Session'
                 : authMode === 'signin'
-                ? 'Sign In to Electoral Verify'
-                : 'Register as Observer'}
+                ? 'Sign In to infoTrust'
+                : 'Register Observer'}
             </h1>
             <p className="text-xs text-neutral-500">
               {currentUser.subject !== 'anonymous'
-                ? 'Manage your electoral verification credentials'
-                : 'Cryptographic session attribution for claims and evidence'}
+                ? 'Manage your verification credentials'
+                : 'Cryptographic session attribution for claims'}
             </p>
           </div>
 

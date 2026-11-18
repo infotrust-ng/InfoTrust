@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ApiProvider, useApi } from './context/ApiContext';
 import { AccessibilityProvider } from './context/AccessibilityContext';
 import { AccessibilityToolbar } from './components/common/AccessibilityToolbar';
+import { FloatingMobileNav } from './components/layout/FloatingMobileNav';
 import { Navbar } from './components/layout/Navbar';
 import { NavTab, Sidebar } from './components/layout/Sidebar';
 import { Footer } from './components/layout/Footer';
@@ -96,18 +97,6 @@ const AppContent: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#fafafa] flex flex-col text-neutral-900 font-sans relative overflow-x-hidden">
-      {/* Main App Ambient Glowing Gradient Background Canvas */}
-      <div className="fixed inset-0 pointer-events-none overflow-hidden -z-10" aria-hidden="true">
-        {/* Top center radiant glowing aura: Emerald & Teal */}
-        <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[1000px] h-[550px] bg-gradient-to-b from-emerald-500/18 via-teal-400/12 to-transparent rounded-full blur-[110px] animate-pulse-slow" />
-
-        {/* Floating cyan & teal ambient light on workspace right */}
-        <div className="absolute top-[320px] right-[8%] w-[600px] h-[600px] bg-gradient-to-tr from-teal-400/12 via-cyan-500/10 to-transparent rounded-full blur-[125px] animate-float-gentle" />
-
-        {/* Soft emerald light on workspace bottom left */}
-        <div className="absolute -bottom-20 left-[10%] w-[580px] h-[520px] bg-gradient-to-tr from-emerald-500/12 via-teal-500/8 to-transparent rounded-full blur-[120px]" />
-      </div>
-
       {/* View Mode Router */}
       {viewMode === 'portal' && (
         <PublicPortalView
@@ -306,6 +295,34 @@ const AppContent: React.FC = () => {
           <Footer />
         </>
       )}
+
+      {/* Breno-style Floating Bottom Navigation for Mobile & PWA */}
+      <FloatingMobileNav
+        currentView={viewMode === 'expert' ? activeTab : viewMode}
+        onNavigate={(tab) => {
+          if (tab === 'portal') {
+            setViewMode('portal');
+            setPublicReportId(null);
+          } else if (tab === 'feed') {
+            setViewMode('expert');
+            setActiveTab('feed');
+          } else if (tab === 'workspace') {
+            setViewMode('expert');
+            setActiveTab('review');
+          } else if (tab === 'auth') {
+            setViewMode('auth');
+          }
+        }}
+        onSubmitClaim={() => {
+          if (currentUser.subject === 'anonymous') {
+            setAuthIntent('submit');
+            setViewMode('auth');
+          } else {
+            setViewMode('submissions');
+          }
+        }}
+        onOpenA11y={() => setA11yOpen(true)}
+      />
 
       {/* Accessibility Preferences Modal */}
       <AccessibilityToolbar isOpen={a11yOpen} onClose={() => setA11yOpen(false)} />

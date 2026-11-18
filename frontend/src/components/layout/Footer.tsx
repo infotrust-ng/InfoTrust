@@ -6,17 +6,15 @@ export const Footer: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <span className="font-semibold text-neutral-800">
-            Electoral Information Platform
+            infoTrust
           </span>
           <span className="text-neutral-300">&bull;</span>
-          <span>Nigeria 2026 Elections</span>
+          <span>Nigeria 2026</span>
         </div>
         <div className="flex items-center gap-4 text-[11px] text-neutral-400 font-mono">
-          <span>SHA-256 Audit Anchors</span>
+          <span>Arbitrum Sepolia: 421614</span>
           <span>&bull;</span>
-          <span>FastAPI + PostgreSQL</span>
-          <span>&bull;</span>
-          <span>Nonpartisan</span>
+          <span>RFC 8785 Canonical Anchors</span>
         </div>
       </div>
     </footer>

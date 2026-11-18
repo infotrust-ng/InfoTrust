@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useApi } from '../../context/ApiContext';
-import { Shield, ChevronDown, Menu, X, Globe, Eye } from 'lucide-react';
+import { ChevronDown, Menu, X, Globe, Eye } from 'lucide-react';
 import { NavTab } from './Sidebar';
+import { InfoTrustLogo } from '../common/InfoTrustLogo';
 
 const TAB_META: Record<NavTab, { title: string; endpoint: string }> = {
   portal: { title: 'Citizen Search', endpoint: 'Public Interface' },
@@ -58,16 +59,14 @@ export const Navbar: React.FC<NavbarProps> = ({
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
 
-            <div className="flex items-center gap-2.5">
-              <div className="w-7 h-7 rounded-lg bg-neutral-900 flex items-center justify-center text-white">
-                <Shield className="w-4 h-4" />
-              </div>
-              <div className="flex items-baseline gap-1.5">
-                <span className="font-bold text-neutral-950 text-sm tracking-tight">
-                  Electoral Verify
-                </span>
-                <span className="text-[10px] font-mono text-neutral-400">2026</span>
-              </div>
+            <div
+              onClick={onSwitchToPublic}
+              className="cursor-pointer"
+              role="link"
+              tabIndex={0}
+              aria-label="infoTrust Home"
+            >
+              <InfoTrustLogo size="sm" showWordmark={true} />
             </div>
           </div>
 
