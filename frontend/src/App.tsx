@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { ApiProvider, useApi } from './context/ApiContext';
+import { AccessibilityProvider } from './context/AccessibilityContext';
+import { AccessibilityToolbar } from './components/common/AccessibilityToolbar';
 import { Navbar } from './components/layout/Navbar';
 import { NavTab, Sidebar } from './components/layout/Sidebar';
 import { Footer } from './components/layout/Footer';
@@ -27,6 +29,7 @@ const AppContent: React.FC = () => {
     'a0000001-0000-0000-0000-000000000001'
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [a11yOpen, setA11yOpen] = useState(false);
 
   const handleSelectReport = (reportId: string) => {
     if (viewMode === 'portal' || viewMode === 'report') {
@@ -110,6 +113,7 @@ const AppContent: React.FC = () => {
         <PublicPortalView
           onSelectReport={handleSelectReport}
           onOpenWorkspace={() => setViewMode('expert')}
+          onOpenA11y={() => setA11yOpen(true)}
           onOpenAuth={(intent = 'general') => {
             setAuthIntent(intent);
             setViewMode('auth');
@@ -198,6 +202,7 @@ const AppContent: React.FC = () => {
               setViewMode('portal');
               setPublicReportId(null);
             }}
+            onOpenA11y={() => setA11yOpen(true)}
           />
 
           {/* Boxed Centered Layout matching Navbar boundary */}
@@ -301,14 +306,19 @@ const AppContent: React.FC = () => {
           <Footer />
         </>
       )}
+
+      {/* Accessibility Preferences Modal */}
+      <AccessibilityToolbar isOpen={a11yOpen} onClose={() => setA11yOpen(false)} />
     </div>
   );
 };
 
 export default function App() {
   return (
-    <ApiProvider>
-      <AppContent />
-    </ApiProvider>
+    <AccessibilityProvider>
+      <ApiProvider>
+        <AppContent />
+      </ApiProvider>
+    </AccessibilityProvider>
   );
 }

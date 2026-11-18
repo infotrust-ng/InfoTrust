@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useApi } from '../../context/ApiContext';
+import { useAccessibility } from '../../context/AccessibilityContext';
 import { ReportPayload } from '../../types/api';
 import { LabelBadge } from '../common/LabelBadge';
 import { EndpointPill } from '../common/EndpointPill';
@@ -13,6 +14,9 @@ import {
   ShieldAlert,
   ExternalLink,
   RefreshCw,
+  Volume2,
+  VolumeX,
+  Sparkles,
 } from 'lucide-react';
 
 interface ReportViewProps {
@@ -22,6 +26,7 @@ interface ReportViewProps {
 
 export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
   const { fetchReport, fetchReportVersions } = useApi();
+  const { isSpeaking, currentlySpeakingText, speak, stopSpeaking, plainLanguage, togglePlainLanguage } = useAccessibility();
   const [report, setReport] = useState<ReportPayload | null>(null);
   const [versions, setVersions] = useState<ReportPayload[]>([]);
   const [loading, setLoading] = useState(true);
@@ -204,13 +209,75 @@ export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
             "{report.claim}"
           </h1>
 
-          <div className="bg-neutral-50 rounded-xl p-4 border border-neutral-100 space-y-1">
-            <div className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider">
-              Summary
+          <div className="bg-neutral-50 rounded-xl p-4 border border-neutral-100 space-y-2">
+            <div className="flex items-center justify-between">
+              <div className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider">
+                {plainLanguage ? 'Citizen Plain-Language Summary' : 'Evidentiary Summary'}
+              </div>
+              <div className="flex items-center gap-2">
+                {/* Audio Read-Aloud for Inclusivity */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isSpeaking && currentlySpeakingText === report.summary) {
+                      stopSpeaking();
+                    } else {
+                      speak(
+                        `Report on election claim: ${report.claim}. Verdict: ${report.label}. Summary: ${report.summary}`,
+                        'en-NG'
+                      );
+                    }
+                  }}
+                  className={`px-2.5 py-1 rounded-lg border text-xs flex items-center gap-1.5 cursor-pointer transition-colors focus-visible:ring-2 ${
+                    isSpeaking && currentlySpeakingText === report.summary
+                      ? 'bg-rose-50 text-rose-700 border-rose-300'
+                      : 'bg-white hover:bg-emerald-50 text-neutral-700 hover:text-emerald-800 border-neutral-200'
+                  }`}
+                  title="Listen to this report read aloud in Nigerian English"
+                  aria-label="Listen to report audio narration"
+                >
+                  {isSpeaking && currentlySpeakingText === report.summary ? (
+                    <VolumeX className="w-3.5 h-3.5 text-rose-600" />
+                  ) : (
+                    <Volume2 className="w-3.5 h-3.5 text-emerald-600" />
+                  )}
+                  <span className="text-[11px] font-medium">
+                    {isSpeaking && currentlySpeakingText === report.summary ? 'Stop Audio' : 'Listen'}
+                  </span>
+                </button>
+
+                {/* Plain-Language Toggle */}
+                <button
+                  type="button"
+                  onClick={togglePlainLanguage}
+                  className={`px-2.5 py-1 rounded-lg border text-xs flex items-center gap-1 cursor-pointer transition-colors focus-visible:ring-2 ${
+                    plainLanguage
+                      ? 'bg-amber-100 text-amber-900 border-amber-300'
+                      : 'bg-white hover:bg-neutral-100 text-neutral-600 border-neutral-200'
+                  }`}
+                  title="Toggle simplified plain language mode for low-literacy voters"
+                  aria-pressed={plainLanguage}
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                  <span className="text-[11px] font-medium">
+                    {plainLanguage ? 'Plain Language: ON' : 'Plain Language'}
+                  </span>
+                </button>
+              </div>
             </div>
-            <p className="text-xs sm:text-sm text-neutral-800 leading-relaxed">
-              {report.summary}
-            </p>
+
+            {plainLanguage ? (
+              <div className="bg-amber-50/70 p-3 rounded-lg border border-amber-200/80 text-amber-950 text-xs sm:text-sm leading-relaxed space-y-1">
+                <span className="font-bold text-[11px] text-amber-800 uppercase tracking-wide block">
+                  Simple Takeaway:
+                </span>
+                <p>{report.summary}</p>
+              </div>
+            ) : (
+              <p className="text-xs sm:text-sm text-neutral-800 leading-relaxed">
+                {report.summary}
+              </p>
+            )}
           </div>
 
           {(report.context || report.uncertainty) && (

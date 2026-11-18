@@ -178,15 +178,19 @@ export const AuthPageView: React.FC<AuthPageViewProps> = ({
           </div>
         ) : (
           <div className="space-y-5">
-            {/* Mode Switcher: Sign In vs Register */}
-            <div className="grid grid-cols-2 p-1 bg-neutral-100 rounded-2xl text-xs font-semibold">
+            {/* Mode Switcher: Sign In vs Register (Accessible Tablist) */}
+            <div role="tablist" aria-label="Authentication modes" className="grid grid-cols-2 p-1 bg-neutral-100 rounded-2xl text-xs font-semibold">
               <button
                 type="button"
+                role="tab"
+                id="tab-signin"
+                aria-selected={authMode === 'signin'}
+                aria-controls="panel-signin"
                 onClick={() => {
                   setAuthMode('signin');
                   setError(null);
                 }}
-                className={`py-2 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                className={`py-2 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 focus-visible:ring-2 ${
                   authMode === 'signin'
                     ? 'bg-white text-neutral-950 shadow-2xs font-bold'
                     : 'text-neutral-500 hover:text-neutral-900'
@@ -198,11 +202,15 @@ export const AuthPageView: React.FC<AuthPageViewProps> = ({
 
               <button
                 type="button"
+                role="tab"
+                id="tab-register"
+                aria-selected={authMode === 'register'}
+                aria-controls="panel-register"
                 onClick={() => {
                   setAuthMode('register');
                   setError(null);
                 }}
-                className={`py-2 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                className={`py-2 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 focus-visible:ring-2 ${
                   authMode === 'register'
                     ? 'bg-white text-neutral-950 shadow-2xs font-bold'
                     : 'text-neutral-500 hover:text-neutral-900'
@@ -215,7 +223,7 @@ export const AuthPageView: React.FC<AuthPageViewProps> = ({
 
             {authMode === 'signin' ? (
               /* ================= SIGN IN TAB ================= */
-              <div className="space-y-4">
+              <div id="panel-signin" role="tabpanel" aria-labelledby="tab-signin" className="space-y-4">
                 <div className="space-y-2">
                   <div className="text-[11px] font-medium text-neutral-400">
                     Quick-access verified personas:
@@ -334,33 +342,38 @@ export const AuthPageView: React.FC<AuthPageViewProps> = ({
               </div>
             ) : (
               /* ================= REGISTER OBSERVER TAB ================= */
-              <form onSubmit={handleRegisterSubmit} className="space-y-3.5 text-xs">
-                <div>
-                  <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
-                    Observer Name or Alias
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={registerName}
-                    onChange={(e) => setRegisterName(e.target.value)}
-                    placeholder="e.g. Adebayo Johnson"
-                    className="w-full px-3 py-2 rounded-xl border border-neutral-200 text-xs text-neutral-900 focus:outline-none focus:border-emerald-600"
-                  />
-                </div>
+              <div id="panel-register" role="tabpanel" aria-labelledby="tab-register">
+                <form onSubmit={handleRegisterSubmit} className="space-y-3.5 text-xs">
+                  <div>
+                    <label htmlFor="reg-name" className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                      Observer Name or Alias
+                    </label>
+                    <input
+                      id="reg-name"
+                      type="text"
+                      required
+                      autoComplete="name"
+                      value={registerName}
+                      onChange={(e) => setRegisterName(e.target.value)}
+                      placeholder="e.g. Adebayo Johnson"
+                      className="w-full px-3 py-2 rounded-xl border border-neutral-200 text-xs text-neutral-900 focus:outline-none focus:border-emerald-600 focus-visible:ring-2"
+                    />
+                  </div>
 
-                <div>
-                  <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
-                    Observer Email or Contact
-                  </label>
-                  <input
-                    type="email"
-                    value={registerEmail}
-                    onChange={(e) => setRegisterEmail(e.target.value)}
-                    placeholder="e.g. adebayo@observer.ng"
-                    className="w-full px-3 py-2 rounded-xl border border-neutral-200 text-xs text-neutral-900 focus:outline-none focus:border-emerald-600"
-                  />
-                </div>
+                  <div>
+                    <label htmlFor="reg-email" className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                      Observer Email or Contact
+                    </label>
+                    <input
+                      id="reg-email"
+                      type="email"
+                      autoComplete="email"
+                      value={registerEmail}
+                      onChange={(e) => setRegisterEmail(e.target.value)}
+                      placeholder="e.g. adebayo@observer.ng"
+                      className="w-full px-3 py-2 rounded-xl border border-neutral-200 text-xs text-neutral-900 focus:outline-none focus:border-emerald-600 focus-visible:ring-2"
+                    />
+                  </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
@@ -411,6 +424,7 @@ export const AuthPageView: React.FC<AuthPageViewProps> = ({
                   <span>Register & Activate Session</span>
                 </button>
               </form>
+            </div>
             )}
           </div>
         )}

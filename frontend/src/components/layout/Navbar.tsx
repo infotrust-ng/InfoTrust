@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApi } from '../../context/ApiContext';
-import { Shield, ChevronDown, Menu, X, Globe } from 'lucide-react';
+import { Shield, ChevronDown, Menu, X, Globe, Eye } from 'lucide-react';
 import { NavTab } from './Sidebar';
 
 const TAB_META: Record<NavTab, { title: string; endpoint: string }> = {
@@ -22,6 +22,7 @@ interface NavbarProps {
   mobileMenuOpen: boolean;
   onToggleMobileMenu: () => void;
   onSwitchToPublic: () => void;
+  onOpenA11y?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -29,6 +30,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   mobileMenuOpen,
   onToggleMobileMenu,
   onSwitchToPublic,
+  onOpenA11y,
 }) => {
   const {
     currentUser,
@@ -84,12 +86,24 @@ export const Navbar: React.FC<NavbarProps> = ({
             {/* Switch to Public Search Portal Button */}
             <button
               onClick={onSwitchToPublic}
-              className="flex items-center gap-1.5 px-3 py-1 rounded-lg border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 text-neutral-800 font-medium text-[11px] transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1 rounded-lg border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 text-neutral-800 font-medium text-[11px] transition-colors cursor-pointer focus-visible:ring-2"
               title="Return to Citizen Public Search Portal"
             >
               <Globe className="w-3.5 h-3.5 text-emerald-600" />
               <span>Public Portal</span>
             </button>
+
+            {/* Accessibility Quick Preferences */}
+            {onOpenA11y && (
+              <button
+                onClick={onOpenA11y}
+                className="p-1.5 rounded-lg border border-neutral-200 bg-neutral-50 hover:bg-emerald-50 text-neutral-700 hover:text-emerald-800 transition-colors cursor-pointer focus-visible:ring-2"
+                title="Accessibility Preferences (Contrast, Font scaling, Speech, Motion)"
+                aria-label="Open accessibility and inclusivity preferences"
+              >
+                <Eye className="w-4 h-4 text-emerald-600" />
+              </button>
+            )}
 
             {/* Live API Health Probe */}
             <button
