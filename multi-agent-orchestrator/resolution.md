@@ -480,3 +480,15 @@ Append-only completed-work evidence.
   - Blockchain test suite: 64 passed, 1 skipped.
   - AI module test suite: 1,110 passed, 3 skipped, 2 xfailed.
   - All repo and ledger validation checks passed.
+
+## ci-pytest-collision-and-blockchain-reorg-fix — CI Defect Resolution
+- Recorded UTC: 2026-11-18T19:30:00Z
+- Author: `Engr. Eyung (Backend Lead)`
+- Workstream Scope: `backend/tests/api/test_qa_api.py`, `backend/tests/unit/test_qa_retrieval_service.py`, `blockchain/tests/test_anchor_e2e.py`
+- Key Requirements Addressed:
+  1. Backend Services CI: Fixed pytest collection error `import file mismatch: imported module 'test_qa'` caused by identical module basename between `tests/api/test_qa.py` and `app/modules/ai/tests/test_qa.py` by renaming to `test_qa_api.py` and `test_qa_retrieval_service.py`. Verified full test discovery passes (1,227 tests collected and passing).
+  2. Blockchain CI: Fixed intermittent race failure in `test_anchor_e2e.py::test_reorg_detected` where `client.check()` was called immediately after `client.submit()` before Anvil mined the receipt, returning `SUBMITTED` with `confirmations=0`. Added `w3.eth.wait_for_transaction_receipt(res.transaction_hash, timeout=5)` to guarantee receipt availability before the initial confirmation assertion.
+- Validation:
+  - Full backend and AI pytest suite (`pytest tests app/modules/ai/tests`): 1,227 passed, 5 skipped, 2 xfailed in 16.25s.
+  - Blockchain test suite (`pytest blockchain/tests`): 64 passed, 1 skipped in 0.34s.
+  - All repository and ledger validation checks passed.

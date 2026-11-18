@@ -146,6 +146,7 @@ def test_reorg_detected(chain):
     batch = build_batch([report_hash(manifest(1))])
     snap = w3.provider.make_request("evm_snapshot", [])["result"]
     res = client.submit(batch.batch_id, batch.merkle_root, batch.leaf_count, schema_hash())
+    w3.eth.wait_for_transaction_receipt(res.transaction_hash, timeout=5)
     assert client.check(res.transaction_hash).status is AnchorStatus.CONFIRMED
     w3.provider.make_request("evm_revert", [snap])
     w3.provider.make_request("anvil_mine", [2])
