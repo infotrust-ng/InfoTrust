@@ -211,3 +211,27 @@ html.reduced-motion ::after {
   animation-play-state: paused !important;
 }
 
+/* =========================================================================
+   PIPELINE LASER BEAM ANIMATION
+   ========================================================================= */
+@keyframes beam-travel {
+  0% {
+    top: 0%;
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    top: 100%;
+    opacity: 0;
+  }
+}
+
+.animate-beam {
+  animation: beam-travel 4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+

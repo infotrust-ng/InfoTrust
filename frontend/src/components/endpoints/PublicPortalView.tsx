@@ -1521,26 +1521,33 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           </p>
         </div>
 
-        {/* ===================== DESKTOP CONNECTING PIPELINE (Horizontal with Scroll Reveal) ===================== */}
-        <div className="relative hidden lg:block">
-          {/* Background Rail Track */}
-          <div className="absolute top-7 left-12 right-12 h-1 bg-neutral-200/80 rounded-full z-0" />
+        {/* =========================================================================
+            DESKTOP & TABLET: ALTERNATING ANIMATED STACK WITH CONNECTING SPINE
+            ========================================================================= */}
+        <div className="relative hidden lg:block my-6 py-4">
+          {/* Continuous Central Connecting Spine Line */}
+          <div className="absolute left-1/2 -translate-x-1/2 top-8 bottom-12 w-1 bg-neutral-200/90 rounded-full z-0" />
 
-          {/* Animated Connecting Progress Line */}
+          {/* Dynamic Active Progress Fill Line */}
           <div
-            className="absolute top-7 left-12 h-1 bg-gradient-to-r from-emerald-500 via-emerald-600 to-teal-500 rounded-full transition-all duration-1000 ease-out z-0 shadow-sm shadow-emerald-600/30"
+            className="absolute left-1/2 -translate-x-1/2 top-8 w-1 bg-gradient-to-b from-emerald-500 via-teal-400 to-emerald-600 rounded-full transition-all duration-700 ease-out z-0 shadow-sm shadow-emerald-500/30"
             style={{
-              width: pipelineRevealed
-                ? `${Math.max(((activePipelineStep + 1) / pipelineSteps.length) * 100, 20)}%`
+              height: pipelineRevealed
+                ? `${Math.max(((activePipelineStep + 1) / pipelineSteps.length) * 100, 15)}%`
                 : '0%',
-              maxWidth: 'calc(100% - 6rem)',
             }}
           />
 
-          {/* 5 Pipeline Cards Grid */}
-          <div className="grid grid-cols-5 gap-5 relative z-10">
+          {/* Animated Laser Light Beam Traveling Continuously Down the Spine */}
+          <div className="absolute left-1/2 -translate-x-1/2 top-8 bottom-12 w-1 overflow-hidden pointer-events-none z-0">
+            <div className="w-full h-36 bg-gradient-to-b from-transparent via-emerald-400 to-teal-300 rounded-full animate-beam opacity-85" />
+          </div>
+
+          {/* The 5 Alternating Stack Rows */}
+          <div className="space-y-12 lg:space-y-16 relative z-10">
             {pipelineSteps.map((step, idx) => {
               const IconComp = step.icon;
+              const isLeft = idx % 2 === 0;
               const isPassed = idx <= activePipelineStep;
               const isCurrent = idx === activePipelineStep;
 
@@ -1549,78 +1556,221 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   key={step.num}
                   onMouseEnter={() => setActivePipelineStep(idx)}
                   onClick={() => setActivePipelineStep(idx)}
-                  className={`flex flex-col transition-all duration-700 ease-out cursor-pointer ${
-                    pipelineRevealed
-                      ? 'opacity-100 translate-y-0'
-                      : 'opacity-0 translate-y-10'
-                  }`}
-                  style={{
-                    transitionDelay: pipelineRevealed ? `${idx * 150}ms` : '0ms',
-                  }}
+                  className="relative flex items-center w-full z-10 cursor-pointer"
+                  style={{ zIndex: isCurrent ? 50 : 20 + idx }}
                 >
-                  {/* Circular Node with Milestone Indicator (Perfect Circle) */}
-                  <div className="flex items-center justify-center mb-6">
+                  {/* Central Milestone Node on the Spine */}
+                  <div className="absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2 z-30">
                     <div
                       className={`w-14 h-14 rounded-full border-2 transition-all duration-500 flex items-center justify-center shadow-lg relative ${
                         isCurrent
-                          ? 'bg-emerald-700 border-emerald-500 text-white shadow-emerald-900/30 ring-4 ring-emerald-200 scale-110 z-20'
+                          ? 'bg-gradient-to-br from-emerald-800 to-emerald-950 border-emerald-400 text-white shadow-emerald-950/40 ring-4 ring-emerald-400/30 scale-110'
                           : isPassed
-                          ? 'bg-emerald-600 border-emerald-400 text-white shadow-md z-10'
-                          : 'bg-white border-neutral-300 text-neutral-400 hover:border-emerald-400 hover:text-emerald-700 z-10'
+                          ? 'bg-emerald-600 border-emerald-400 text-white shadow-md'
+                          : 'bg-white border-neutral-300 text-neutral-400 hover:border-emerald-400 hover:text-emerald-700'
                       }`}
                     >
                       <IconComp className="w-6 h-6" />
-                      {/* Active Pulse Ring */}
                       {isCurrent && (
-                        <span className="absolute inset-0 rounded-full bg-emerald-500 animate-ping opacity-25" />
+                        <span className="absolute -inset-1 rounded-full bg-emerald-400 animate-ping opacity-35 pointer-events-none" />
                       )}
                     </div>
                   </div>
 
-                  {/* Stage Card */}
+                  {/* Horizontal Connector Rail (From Spine Node to Card) */}
+                  {isLeft ? (
+                    <div
+                      className={`absolute right-1/2 top-1/2 -translate-y-1/2 h-0.5 w-[calc(4%_+_1.5rem)] transition-all duration-500 z-10 ${
+                        isCurrent
+                          ? 'bg-gradient-to-l from-emerald-500 via-teal-400 to-emerald-600 shadow-sm shadow-emerald-500/50'
+                          : isPassed
+                          ? 'bg-emerald-400/80'
+                          : 'bg-neutral-200'
+                      }`}
+                    />
+                  ) : (
+                    <div
+                      className={`absolute left-1/2 top-1/2 -translate-y-1/2 h-0.5 w-[calc(4%_+_1.5rem)] transition-all duration-500 z-10 ${
+                        isCurrent
+                          ? 'bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-600 shadow-sm shadow-emerald-500/50'
+                          : isPassed
+                          ? 'bg-emerald-400/80'
+                          : 'bg-neutral-200'
+                      }`}
+                    />
+                  )}
+
+                  {/* Card Container (Alternating Left / Right) */}
                   <div
-                    className={`bg-white rounded-3xl p-6 border flex flex-col justify-between flex-1 transition-all duration-300 group min-h-[260px] ${
-                      isCurrent
-                        ? 'border-emerald-500/80 ring-2 ring-emerald-500/20 shadow-xl shadow-emerald-950/5 -translate-y-2'
-                        : 'border-neutral-200/90 shadow-sm hover:shadow-lg hover:border-neutral-300'
+                    className={`w-full lg:w-[46%] xl:w-[45%] ${
+                      isLeft ? 'mr-auto' : 'ml-auto'
+                    } transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] transform-gpu ${
+                      pipelineRevealed
+                        ? 'opacity-100 translate-x-0'
+                        : isLeft
+                        ? 'opacity-0 -translate-x-16'
+                        : 'opacity-0 translate-x-16'
                     }`}
+                    style={{
+                      transitionDelay: pipelineRevealed ? `${idx * 150}ms` : '0ms',
+                    }}
                   >
-                    <div>
-                      {/* Step Number & Phase Badge */}
-                      <div className="flex items-center justify-between mb-3">
-                        <span
-                          className={`text-xs font-mono font-bold tracking-wider ${
-                            isCurrent ? 'text-emerald-700' : 'text-neutral-400'
-                          }`}
-                        >
-                          {step.num} / {step.phase}
-                        </span>
-                        <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-600 font-semibold group-hover:bg-emerald-50 group-hover:text-emerald-800 transition-colors">
+                    <div
+                      className={`bg-white rounded-3xl p-7 sm:p-8 border transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group relative overflow-hidden ${
+                        isCurrent
+                          ? 'border-emerald-500/80 ring-4 ring-emerald-500/20 shadow-[0_25px_60px_-15px_rgba(6,78,59,0.25)] -translate-y-2 scale-[1.02]'
+                          : 'border-neutral-200/90 shadow-md hover:shadow-2xl hover:border-emerald-300 hover:-translate-y-1'
+                      }`}
+                    >
+                      {/* Active Background Ambient Highlight */}
+                      {isCurrent && (
+                        <div className="absolute -inset-1 bg-gradient-to-br from-emerald-500/10 via-teal-500/5 to-transparent rounded-3xl pointer-events-none" />
+                      )}
+
+                      {/* Header Row: Stage Pill & Tech Tag */}
+                      <div className="flex items-center justify-between gap-3 mb-4 relative z-10">
+                        <div className="flex items-center gap-2.5">
+                          <span className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-900 font-mono font-bold text-xs flex items-center justify-center shadow-xs">
+                            {step.num}
+                          </span>
+                          <span className="font-mono text-xs font-bold text-emerald-700 uppercase tracking-wider">
+                            {step.phase}
+                          </span>
+                        </div>
+                        <span className="text-[11px] font-mono uppercase px-3 py-1 rounded-full bg-neutral-100 text-neutral-700 font-bold border border-neutral-200/80 group-hover:bg-emerald-50 group-hover:text-emerald-900 transition-colors">
                           {step.tag}
                         </span>
                       </div>
 
-                      {/* Title & Subtitle */}
-                      <h4 className="font-extrabold text-base text-neutral-900 group-hover:text-emerald-900 transition-colors leading-snug">
-                        {step.title}
-                      </h4>
-                      <p className="text-xs font-semibold text-neutral-500 mt-0.5">
-                        {step.subtitle}
-                      </p>
+                      {/* Title, Subtitle & Description */}
+                      <div className="relative z-10">
+                        <h3 className="text-xl sm:text-2xl font-black text-neutral-950 tracking-tight group-hover:text-emerald-950 transition-colors leading-snug">
+                          {step.title}
+                        </h3>
+                        <p className="text-xs sm:text-sm font-semibold text-emerald-700/80 mt-1">
+                          {step.subtitle}
+                        </p>
+                        <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed mt-3">
+                          {step.description}
+                        </p>
+                      </div>
 
-                      {/* Description */}
-                      <p className="text-xs text-neutral-600 leading-relaxed mt-3">
-                        {step.description}
-                      </p>
-                    </div>
+                      {/* Live Technical Forensic Artifact Proof Display */}
+                      <div className="relative z-10 mt-5">
+                        {idx === 0 && (
+                          <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200/80 font-mono text-[11px] space-y-2">
+                            <div className="flex items-center justify-between text-neutral-500">
+                              <span>INGEST ENVELOPE</span>
+                              <span className="text-emerald-700 font-bold flex items-center gap-1">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                IMMUTABLE HASH
+                              </span>
+                            </div>
+                            <div className="text-neutral-700 truncate bg-white p-2 rounded-lg border border-neutral-200 font-mono text-[10px]">
+                              sha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+                            </div>
+                            <div className="flex flex-wrap gap-1.5 pt-0.5">
+                              <span className="px-2 py-0.5 rounded bg-emerald-100/70 text-emerald-900 font-semibold text-[10px]">Web Submissions</span>
+                              <span className="px-2 py-0.5 rounded bg-neutral-200/70 text-neutral-700 text-[10px]">WhatsApp Voice</span>
+                              <span className="px-2 py-0.5 rounded bg-neutral-200/70 text-neutral-700 text-[10px]">REST API</span>
+                            </div>
+                          </div>
+                        )}
 
-                    <div className="mt-5 pt-3 border-t border-neutral-100 flex items-center justify-between text-[11px] font-mono text-neutral-400">
-                      <span>STAGE {idx + 1} OF 5</span>
-                      {isCurrent && (
-                        <span className="text-emerald-700 font-bold flex items-center gap-1 animate-pulse">
-                          Active Phase &bull;
-                        </span>
-                      )}
+                        {idx === 1 && (
+                          <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200/80 font-mono text-[11px] space-y-2">
+                            <div className="flex items-center justify-between text-neutral-500">
+                              <span>ATOMIC DISAGGREGATION</span>
+                              <span className="text-emerald-700 font-bold">HALLUCINATION GUARD: ACTIVE</span>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2 text-[10px]">
+                              <div className="bg-white p-2 rounded-lg border border-neutral-200">
+                                <span className="text-neutral-400 block">CLAIMS EXTRACTED</span>
+                                <span className="font-bold text-neutral-900 text-xs">3 Factual Statements</span>
+                              </div>
+                              <div className="bg-white p-2 rounded-lg border border-neutral-200">
+                                <span className="text-neutral-400 block">RHETORIC FILTERED</span>
+                                <span className="font-bold text-emerald-700 text-xs">Safe Abstention ON</span>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        {idx === 2 && (
+                          <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200/80 font-mono text-[11px] space-y-2">
+                            <div className="flex items-center justify-between text-neutral-500">
+                              <span>EVIDENTIARY CITATION TREE</span>
+                              <span className="text-emerald-700 font-bold">100% GROUNDED</span>
+                            </div>
+                            <div className="space-y-1 text-[10px]">
+                              <div className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-neutral-200 text-neutral-700">
+                                <span className="truncate">Federal Gazette Vol. 110 No. 42</span>
+                                <span className="text-emerald-700 font-bold ml-2">VERIFIED</span>
+                              </div>
+                              <div className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-neutral-200 text-neutral-700">
+                                <span className="truncate">Hansard National Assembly Archives</span>
+                                <span className="text-emerald-700 font-bold ml-2">VERIFIED</span>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        {idx === 3 && (
+                          <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200/80 font-mono text-[11px] space-y-2">
+                            <div className="flex items-center justify-between text-neutral-500">
+                              <span>DOUBLE-BLIND EDITORIAL AUDIT</span>
+                              <span className="text-emerald-700 font-bold">CONSENSUS REACHED</span>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2 text-[10px]">
+                              <div className="bg-white p-2 rounded-lg border border-neutral-200 flex items-center justify-between">
+                                <span className="text-neutral-600">Reviewer #1</span>
+                                <span className="text-emerald-700 font-bold font-mono">CONFIRMED</span>
+                              </div>
+                              <div className="bg-white p-2 rounded-lg border border-neutral-200 flex items-center justify-between">
+                                <span className="text-neutral-600">Reviewer #2</span>
+                                <span className="text-emerald-700 font-bold font-mono">CONFIRMED</span>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        {idx === 4 && (
+                          <div className="p-3.5 rounded-2xl bg-gradient-to-br from-neutral-900 to-emerald-950 text-white font-mono text-[11px] space-y-2 border border-emerald-500/30">
+                            <div className="flex items-center justify-between text-emerald-300">
+                              <span className="flex items-center gap-1.5">
+                                <Lock className="w-3.5 h-3.5 text-emerald-400" />
+                                ARBITRUM SEPOLIA ANCHOR
+                              </span>
+                              <span className="text-[10px] bg-emerald-800/80 px-2 py-0.5 rounded text-emerald-200 border border-emerald-500/40">
+                                CHAIN ID 421614
+                              </span>
+                            </div>
+                            <div className="text-[10px] bg-black/40 p-2 rounded-lg border border-emerald-500/20 text-emerald-200 truncate">
+                              Root: 0x8f2d5a71c8901be...committed_rfc8785
+                            </div>
+                            <div className="flex items-center justify-between text-[10px] text-emerald-300 pt-1">
+                              <span>Deterministic Canonical JSON</span>
+                              <span className="font-bold text-white">Immutable & Final</span>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Card Footer */}
+                      <div className="mt-5 pt-3.5 border-t border-neutral-100 flex items-center justify-between text-xs font-mono text-neutral-400 relative z-10">
+                        <span>STAGE {idx + 1} OF 5</span>
+                        {isCurrent ? (
+                          <span className="text-emerald-700 font-bold flex items-center gap-1.5 animate-pulse">
+                            <span className="w-2 h-2 rounded-full bg-emerald-600" />
+                            Active Pipeline Phase
+                          </span>
+                        ) : (
+                          <span className="text-neutral-400 group-hover:text-emerald-700 transition-colors flex items-center gap-1">
+                            <span>Inspect Stage</span>
+                            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1676,9 +1826,9 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
                   {/* Card Content */}
                   <div
-                    className={`bg-white rounded-2xl p-5 border transition-all duration-300 ${
+                    className={`bg-white rounded-3xl p-6 border transition-all duration-300 ${
                       isCurrent
-                        ? 'border-emerald-500/80 ring-2 ring-emerald-500/20 shadow-md'
+                        ? 'border-emerald-500/80 ring-2 ring-emerald-500/20 shadow-xl'
                         : 'border-neutral-200 shadow-xs'
                     }`}
                   >
