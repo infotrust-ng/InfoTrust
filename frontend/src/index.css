@@ -212,26 +212,54 @@ html.reduced-motion ::after {
 }
 
 /* =========================================================================
-   PIPELINE LASER BEAM ANIMATION
+   PIPELINE LASER BEAM & LINE ANIMATIONS
    ========================================================================= */
 @keyframes beam-travel {
   0% {
-    top: 0%;
+    top: -5%;
     opacity: 0;
   }
-  10% {
-    opacity: 1;
+  15% {
+    opacity: 0.75;
   }
   85% {
-    opacity: 1;
+    opacity: 0.75;
   }
   100% {
-    top: 100%;
+    top: 105%;
     opacity: 0;
   }
 }
 
 .animate-beam {
-  animation: beam-travel 4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: beam-travel 3.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes pulse-subtle {
+  0%, 100% {
+    opacity: 0.4;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.8;
+    transform: scale(1.04);
+  }
+}
+
+.animate-pulse-subtle {
+  animation: pulse-subtle 3s ease-in-out infinite;
+}
+
+@keyframes connector-pulse {
+  0%, 100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+.animate-connector {
+  animation: connector-pulse 2s ease-in-out infinite;
 }
 

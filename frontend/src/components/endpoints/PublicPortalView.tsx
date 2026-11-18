@@ -31,6 +31,7 @@ import {
   Video,
   Upload,
   Cpu,
+  Terminal,
   Lock,
   ArrowRight,
   Menu,
@@ -1525,12 +1526,12 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             DESKTOP & TABLET: ALTERNATING ANIMATED STACK WITH CONNECTING SPINE
             ========================================================================= */}
         <div className="relative hidden lg:block my-6 py-4">
-          {/* Continuous Central Connecting Spine Line */}
-          <div className="absolute left-1/2 -translate-x-1/2 top-8 bottom-12 w-1 bg-neutral-200/90 rounded-full z-0" />
+          {/* Continuous Central Connecting Spine Line (Hairline thin, reduced opacity) */}
+          <div className="absolute left-1/2 -translate-x-1/2 top-8 bottom-12 w-[1.5px] bg-neutral-200/50 rounded-full z-0" />
 
-          {/* Dynamic Active Progress Fill Line */}
+          {/* Dynamic Active Progress Fill Line (Hairline thin, refined subtle emerald glow) */}
           <div
-            className="absolute left-1/2 -translate-x-1/2 top-8 w-1 bg-gradient-to-b from-emerald-500 via-teal-400 to-emerald-600 rounded-full transition-all duration-700 ease-out z-0 shadow-sm shadow-emerald-500/30"
+            className="absolute left-1/2 -translate-x-1/2 top-8 w-[1.5px] bg-gradient-to-b from-emerald-500/40 via-teal-400/40 to-emerald-500/30 rounded-full transition-all duration-700 ease-out z-0"
             style={{
               height: pipelineRevealed
                 ? `${Math.max(((activePipelineStep + 1) / pipelineSteps.length) * 100, 15)}%`
@@ -1538,9 +1539,9 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             }}
           />
 
-          {/* Animated Laser Light Beam Traveling Continuously Down the Spine */}
-          <div className="absolute left-1/2 -translate-x-1/2 top-8 bottom-12 w-1 overflow-hidden pointer-events-none z-0">
-            <div className="w-full h-36 bg-gradient-to-b from-transparent via-emerald-400 to-teal-300 rounded-full animate-beam opacity-85" />
+          {/* Animated Laser Light Beam Traveling Continuously Down the Spine (Hairline light packet) */}
+          <div className="absolute left-1/2 -translate-x-1/2 top-8 bottom-12 w-[1.5px] overflow-hidden pointer-events-none z-0">
+            <div className="w-full h-32 bg-gradient-to-b from-transparent via-emerald-400/70 to-transparent rounded-full animate-beam" />
           </div>
 
           {/* The 5 Alternating Stack Rows */}
@@ -1559,50 +1560,50 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   className="relative flex items-center w-full z-10 cursor-pointer"
                   style={{ zIndex: isCurrent ? 50 : 20 + idx }}
                 >
-                  {/* Central Milestone Node on the Spine */}
+                  {/* Central Milestone Node on the Spine (Sleek, white background, refined ring) */}
                   <div className="absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2 z-30">
                     <div
-                      className={`w-14 h-14 rounded-full border-2 transition-all duration-500 flex items-center justify-center shadow-lg relative ${
+                      className={`w-11 h-11 rounded-full border transition-all duration-500 flex items-center justify-center bg-white shadow-xs relative ${
                         isCurrent
-                          ? 'bg-gradient-to-br from-emerald-800 to-emerald-950 border-emerald-400 text-white shadow-emerald-950/40 ring-4 ring-emerald-400/30 scale-110'
+                          ? 'border-emerald-500 text-emerald-800 ring-4 ring-emerald-400/20 shadow-md scale-105'
                           : isPassed
-                          ? 'bg-emerald-600 border-emerald-400 text-white shadow-md'
-                          : 'bg-white border-neutral-300 text-neutral-400 hover:border-emerald-400 hover:text-emerald-700'
+                          ? 'border-neutral-300 text-neutral-700 bg-neutral-50'
+                          : 'border-neutral-200 text-neutral-400 bg-white hover:border-emerald-300 hover:text-emerald-700'
                       }`}
                     >
-                      <IconComp className="w-6 h-6" />
+                      <IconComp className="w-4 h-4" />
                       {isCurrent && (
-                        <span className="absolute -inset-1 rounded-full bg-emerald-400 animate-ping opacity-35 pointer-events-none" />
+                        <span className="absolute -inset-1 rounded-full bg-emerald-400/20 animate-ping pointer-events-none" />
                       )}
                     </div>
                   </div>
 
-                  {/* Horizontal Connector Rail (From Spine Node to Card) */}
+                  {/* Horizontal Connector Rail (Hairline thin, reduced opacity, smooth transition) */}
                   {isLeft ? (
                     <div
-                      className={`absolute right-1/2 top-1/2 -translate-y-1/2 h-0.5 w-[calc(4%_+_1.5rem)] transition-all duration-500 z-10 ${
+                      className={`absolute right-1/2 top-1/2 -translate-y-1/2 h-[1.5px] w-[calc(4%_+_1.5rem)] transition-all duration-500 z-10 ${
                         isCurrent
-                          ? 'bg-gradient-to-l from-emerald-500 via-teal-400 to-emerald-600 shadow-sm shadow-emerald-500/50'
+                          ? 'bg-gradient-to-l from-emerald-400/60 via-teal-400/40 to-emerald-500/30 animate-connector'
                           : isPassed
-                          ? 'bg-emerald-400/80'
-                          : 'bg-neutral-200'
+                          ? 'bg-neutral-300/60'
+                          : 'bg-neutral-200/40'
                       }`}
                     />
                   ) : (
                     <div
-                      className={`absolute left-1/2 top-1/2 -translate-y-1/2 h-0.5 w-[calc(4%_+_1.5rem)] transition-all duration-500 z-10 ${
+                      className={`absolute left-1/2 top-1/2 -translate-y-1/2 h-[1.5px] w-[calc(4%_+_1.5rem)] transition-all duration-500 z-10 ${
                         isCurrent
-                          ? 'bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-600 shadow-sm shadow-emerald-500/50'
+                          ? 'bg-gradient-to-r from-emerald-400/60 via-teal-400/40 to-emerald-500/30 animate-connector'
                           : isPassed
-                          ? 'bg-emerald-400/80'
-                          : 'bg-neutral-200'
+                          ? 'bg-neutral-300/60'
+                          : 'bg-neutral-200/40'
                       }`}
                     />
                   )}
 
                   {/* Card Container (Alternating Left / Right) */}
                   <div
-                    className={`w-full lg:w-[46%] xl:w-[45%] ${
+                    className={`w-full lg:w-[47%] xl:w-[46%] ${
                       isLeft ? 'mr-auto' : 'ml-auto'
                     } transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] transform-gpu ${
                       pipelineRevealed
@@ -1615,161 +1616,336 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       transitionDelay: pipelineRevealed ? `${idx * 150}ms` : '0ms',
                     }}
                   >
+                    {/* Gradient Border Wrapper (Crisp gradient border, pure white background, no green BG on hover) */}
                     <div
-                      className={`bg-white rounded-3xl p-7 sm:p-8 border transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group relative overflow-hidden ${
+                      className={`p-[1.5px] rounded-3xl transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group ${
                         isCurrent
-                          ? 'border-emerald-500/80 ring-4 ring-emerald-500/20 shadow-[0_25px_60px_-15px_rgba(6,78,59,0.25)] -translate-y-2 scale-[1.02]'
-                          : 'border-neutral-200/90 shadow-md hover:shadow-2xl hover:border-emerald-300 hover:-translate-y-1'
+                          ? 'bg-gradient-to-br from-emerald-500/45 via-teal-400/30 to-emerald-400/20 shadow-[0_20px_50px_-15px_rgba(16,185,129,0.14)] -translate-y-2 scale-[1.015]'
+                          : 'bg-gradient-to-br from-neutral-200/80 via-neutral-100 to-emerald-500/10 shadow-xs hover:shadow-xl hover:bg-gradient-to-br hover:from-emerald-500/35 hover:via-teal-400/25 hover:to-neutral-200 hover:-translate-y-1 hover:scale-[1.01]'
                       }`}
                     >
-                      {/* Active Background Ambient Highlight */}
-                      {isCurrent && (
-                        <div className="absolute -inset-1 bg-gradient-to-br from-emerald-500/10 via-teal-500/5 to-transparent rounded-3xl pointer-events-none" />
-                      )}
-
-                      {/* Header Row: Stage Pill & Tech Tag */}
-                      <div className="flex items-center justify-between gap-3 mb-4 relative z-10">
-                        <div className="flex items-center gap-2.5">
-                          <span className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-900 font-mono font-bold text-xs flex items-center justify-center shadow-xs">
-                            {step.num}
-                          </span>
-                          <span className="font-mono text-xs font-bold text-emerald-700 uppercase tracking-wider">
-                            {step.phase}
+                      <div className="bg-white rounded-[22.5px] p-6 sm:p-7 relative overflow-hidden flex flex-col justify-between h-full">
+                        {/* Header Row: Stage Pill & Tech Tag */}
+                        <div className="flex items-center justify-between gap-3 mb-3 relative z-10">
+                          <div className="flex items-center gap-2">
+                            <span className="w-7 h-7 rounded-full bg-neutral-100 text-neutral-800 font-mono font-bold text-xs flex items-center justify-center border border-neutral-200/80">
+                              {step.num}
+                            </span>
+                            <span className="font-mono text-xs font-bold text-neutral-700 uppercase tracking-wider">
+                              {step.phase}
+                            </span>
+                          </div>
+                          <span className="text-[11px] font-mono uppercase px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-700 font-bold border border-neutral-200/80 group-hover:bg-emerald-50 group-hover:text-emerald-800 group-hover:border-emerald-200 transition-colors">
+                            {step.tag}
                           </span>
                         </div>
-                        <span className="text-[11px] font-mono uppercase px-3 py-1 rounded-full bg-neutral-100 text-neutral-700 font-bold border border-neutral-200/80 group-hover:bg-emerald-50 group-hover:text-emerald-900 transition-colors">
-                          {step.tag}
-                        </span>
-                      </div>
 
-                      {/* Title, Subtitle & Description */}
-                      <div className="relative z-10">
-                        <h3 className="text-xl sm:text-2xl font-black text-neutral-950 tracking-tight group-hover:text-emerald-950 transition-colors leading-snug">
-                          {step.title}
-                        </h3>
-                        <p className="text-xs sm:text-sm font-semibold text-emerald-700/80 mt-1">
-                          {step.subtitle}
-                        </p>
-                        <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed mt-3">
-                          {step.description}
-                        </p>
-                      </div>
+                        {/* Title, Subtitle & Description */}
+                        <div className="relative z-10">
+                          <h3 className="text-xl sm:text-2xl font-black text-neutral-950 tracking-tight leading-snug">
+                            {step.title}
+                          </h3>
+                          <p className="text-xs sm:text-sm font-semibold text-neutral-500 mt-0.5">
+                            {step.subtitle}
+                          </p>
+                          <p className="text-xs text-neutral-600 leading-relaxed mt-2">
+                            {step.description}
+                          </p>
+                        </div>
 
-                      {/* Live Technical Forensic Artifact Proof Display */}
-                      <div className="relative z-10 mt-5">
-                        {idx === 0 && (
-                          <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200/80 font-mono text-[11px] space-y-2">
-                            <div className="flex items-center justify-between text-neutral-500">
-                              <span>INGEST ENVELOPE</span>
-                              <span className="text-emerald-700 font-bold flex items-center gap-1">
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                IMMUTABLE HASH
-                              </span>
-                            </div>
-                            <div className="text-neutral-700 truncate bg-white p-2 rounded-lg border border-neutral-200 font-mono text-[10px]">
-                              sha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
-                            </div>
-                            <div className="flex flex-wrap gap-1.5 pt-0.5">
-                              <span className="px-2 py-0.5 rounded bg-emerald-100/70 text-emerald-900 font-semibold text-[10px]">Web Submissions</span>
-                              <span className="px-2 py-0.5 rounded bg-neutral-200/70 text-neutral-700 text-[10px]">WhatsApp Voice</span>
-                              <span className="px-2 py-0.5 rounded bg-neutral-200/70 text-neutral-700 text-[10px]">REST API</span>
-                            </div>
-                          </div>
-                        )}
-
-                        {idx === 1 && (
-                          <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200/80 font-mono text-[11px] space-y-2">
-                            <div className="flex items-center justify-between text-neutral-500">
-                              <span>ATOMIC DISAGGREGATION</span>
-                              <span className="text-emerald-700 font-bold">HALLUCINATION GUARD: ACTIVE</span>
-                            </div>
-                            <div className="grid grid-cols-2 gap-2 text-[10px]">
-                              <div className="bg-white p-2 rounded-lg border border-neutral-200">
-                                <span className="text-neutral-400 block">CLAIMS EXTRACTED</span>
-                                <span className="font-bold text-neutral-900 text-xs">3 Factual Statements</span>
+                        {/* =========================================================================
+                            ACTUAL UI INTERACTIVE DEMOS FOR EACH VERIFICATION STEP
+                            ========================================================================= */}
+                        <div className="relative z-10 mt-4">
+                          {/* Step 1: Actual Ingestion Console UI Demo */}
+                          {idx === 0 && (
+                            <div className="rounded-2xl bg-neutral-50/90 border border-neutral-200/80 p-3.5 space-y-2.5 font-sans">
+                              {/* Channel Switcher */}
+                              <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-1 p-0.5 bg-white rounded-lg border border-neutral-200 text-[10px] font-semibold text-neutral-600">
+                                  <span className="px-2 py-0.5 rounded bg-emerald-700 text-white font-bold flex items-center gap-1 shadow-xs">
+                                    <Globe className="w-2.5 h-2.5" />
+                                    <span>Web</span>
+                                  </span>
+                                  <span className="px-2 py-0.5 rounded hover:text-neutral-900 flex items-center gap-1 text-neutral-500">
+                                    <Radio className="w-2.5 h-2.5" />
+                                    <span>WhatsApp</span>
+                                  </span>
+                                  <span className="px-2 py-0.5 rounded hover:text-neutral-900 flex items-center gap-1 text-neutral-500">
+                                    <Terminal className="w-2.5 h-2.5" />
+                                    <span>API</span>
+                                  </span>
+                                </div>
+                                <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold flex items-center gap-1">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                  GATEWAY LIVE
+                                </span>
                               </div>
-                              <div className="bg-white p-2 rounded-lg border border-neutral-200">
-                                <span className="text-neutral-400 block">RHETORIC FILTERED</span>
-                                <span className="font-bold text-emerald-700 text-xs">Safe Abstention ON</span>
-                              </div>
-                            </div>
-                          </div>
-                        )}
 
-                        {idx === 2 && (
-                          <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200/80 font-mono text-[11px] space-y-2">
-                            <div className="flex items-center justify-between text-neutral-500">
-                              <span>EVIDENTIARY CITATION TREE</span>
-                              <span className="text-emerald-700 font-bold">100% GROUNDED</span>
-                            </div>
-                            <div className="space-y-1 text-[10px]">
-                              <div className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-neutral-200 text-neutral-700">
-                                <span className="truncate">Federal Gazette Vol. 110 No. 42</span>
-                                <span className="text-emerald-700 font-bold ml-2">VERIFIED</span>
+                              {/* Incoming Statement Payload */}
+                              <div className="p-2.5 bg-white rounded-xl border border-neutral-200 text-xs text-neutral-800 font-medium leading-relaxed">
+                                <span className="text-neutral-400 block text-[9.5px] font-mono mb-0.5">INCOMING PAYLOAD:</span>
+                                &ldquo;Breaking: Federal Gazette confirms nationwide civil service baseline wage adjustment to ₦70,000.&rdquo;
+                                
+                                {/* Audio Attachment Pill */}
+                                <div className="mt-2 flex items-center gap-2 px-2.5 py-1 rounded-lg bg-neutral-100/80 border border-neutral-200/80 text-[10.5px] font-mono text-neutral-700">
+                                  <Mic className="w-3 h-3 text-emerald-700" />
+                                  <span className="font-semibold">voice_hausa_14s.ogg</span>
+                                  <span className="text-neutral-400">· 184 KB</span>
+                                  <span className="text-emerald-700 font-bold ml-auto tracking-tighter">▂▃▅▇▅▃▂</span>
+                                </div>
                               </div>
-                              <div className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-neutral-200 text-neutral-700">
-                                <span className="truncate">Hansard National Assembly Archives</span>
-                                <span className="text-emerald-700 font-bold ml-2">VERIFIED</span>
+
+                              {/* Live Cryptographic SHA-256 Hash */}
+                              <div className="p-2 rounded-xl bg-neutral-100/90 border border-neutral-200/90 font-mono text-[9.5px] space-y-1">
+                                <div className="flex items-center justify-between text-neutral-500 font-semibold">
+                                  <span>CANONICAL RFC 8785 HASH</span>
+                                  <span className="text-emerald-700 font-bold">STATUS: COMMITTED</span>
+                                </div>
+                                <div className="text-neutral-700 truncate bg-white px-2 py-1 rounded border border-neutral-200/80 select-all font-mono">
+                                  sha256: 7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069
+                                </div>
                               </div>
                             </div>
-                          </div>
-                        )}
+                          )}
 
-                        {idx === 3 && (
-                          <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200/80 font-mono text-[11px] space-y-2">
-                            <div className="flex items-center justify-between text-neutral-500">
-                              <span>DOUBLE-BLIND EDITORIAL AUDIT</span>
-                              <span className="text-emerald-700 font-bold">CONSENSUS REACHED</span>
-                            </div>
-                            <div className="grid grid-cols-2 gap-2 text-[10px]">
-                              <div className="bg-white p-2 rounded-lg border border-neutral-200 flex items-center justify-between">
-                                <span className="text-neutral-600">Reviewer #1</span>
-                                <span className="text-emerald-700 font-bold font-mono">CONFIRMED</span>
+                          {/* Step 2: Actual Atomic Claim Extraction & Disaggregation UI Demo */}
+                          {idx === 1 && (
+                            <div className="rounded-2xl bg-neutral-50/90 border border-neutral-200/80 p-3.5 space-y-2.5 font-sans">
+                              {/* Triage Banner */}
+                              <div className="flex items-center justify-between text-[10.5px]">
+                                <span className="font-mono text-[10px] text-neutral-500 font-semibold uppercase">
+                                  Atomic Claim Triage
+                                </span>
+                                <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold font-mono text-[9.5px] flex items-center gap-1">
+                                  <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                                  SAFE ABSTENTION: ON
+                                </span>
                               </div>
-                              <div className="bg-white p-2 rounded-lg border border-neutral-200 flex items-center justify-between">
-                                <span className="text-neutral-600">Reviewer #2</span>
-                                <span className="text-emerald-700 font-bold font-mono">CONFIRMED</span>
+
+                              {/* Dissected Claim Cards */}
+                              <div className="space-y-1.5">
+                                {/* Claim 1: Factual Assertion */}
+                                <div className="p-2 bg-white rounded-xl border border-neutral-200 flex items-start justify-between gap-2.5">
+                                  <div className="text-xs">
+                                    <div className="flex items-center gap-1.5 mb-0.5">
+                                      <span className="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-900 font-mono font-bold text-[9px] uppercase">
+                                        Factual Assertion
+                                      </span>
+                                      <span className="text-[9.5px] font-mono text-emerald-700 font-semibold">99.4% Verifiable</span>
+                                    </div>
+                                    <p className="text-neutral-800 font-medium text-[11.5px]">
+                                      &ldquo;Statutory wage baseline established at ₦70,000.&rdquo;
+                                    </p>
+                                  </div>
+                                  <span className="px-1.5 py-0.5 rounded bg-neutral-100 text-[9.5px] font-mono font-semibold text-neutral-600 whitespace-nowrap">
+                                    Queued
+                                  </span>
+                                </div>
+
+                                {/* Claim 2: Rhetoric Filtered */}
+                                <div className="p-2 bg-white rounded-xl border border-neutral-200 flex items-start justify-between gap-2.5 opacity-75">
+                                  <div className="text-xs">
+                                    <div className="flex items-center gap-1.5 mb-0.5">
+                                      <span className="px-1.5 py-0.2 rounded bg-neutral-100 text-neutral-600 font-mono font-bold text-[9px] uppercase">
+                                        Rhetorical Noise
+                                      </span>
+                                      <span className="text-[9.5px] font-mono text-neutral-400">Non-Factual</span>
+                                    </div>
+                                    <p className="text-neutral-500 line-through text-[11.5px]">
+                                      &ldquo;Politicians are doing this only for political goodwill.&rdquo;
+                                    </p>
+                                  </div>
+                                  <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[9.5px] font-mono font-semibold whitespace-nowrap">
+                                    Abstained
+                                  </span>
+                                </div>
+                              </div>
+
+                              {/* Guardrail Metrics */}
+                              <div className="flex items-center justify-between text-[9.5px] font-mono text-neutral-500 pt-0.5">
+                                <span>Model Temp: 0.0 (Deterministic)</span>
+                                <span className="text-emerald-700 font-bold">Hallucination Risk: 0.00%</span>
                               </div>
                             </div>
-                          </div>
-                        )}
+                          )}
 
-                        {idx === 4 && (
-                          <div className="p-3.5 rounded-2xl bg-gradient-to-br from-neutral-900 to-emerald-950 text-white font-mono text-[11px] space-y-2 border border-emerald-500/30">
-                            <div className="flex items-center justify-between text-emerald-300">
-                              <span className="flex items-center gap-1.5">
-                                <Lock className="w-3.5 h-3.5 text-emerald-400" />
-                                ARBITRUM SEPOLIA ANCHOR
-                              </span>
-                              <span className="text-[10px] bg-emerald-800/80 px-2 py-0.5 rounded text-emerald-200 border border-emerald-500/40">
-                                CHAIN ID 421614
-                              </span>
-                            </div>
-                            <div className="text-[10px] bg-black/40 p-2 rounded-lg border border-emerald-500/20 text-emerald-200 truncate">
-                              Root: 0x8f2d5a71c8901be...committed_rfc8785
-                            </div>
-                            <div className="flex items-center justify-between text-[10px] text-emerald-300 pt-1">
-                              <span>Deterministic Canonical JSON</span>
-                              <span className="font-bold text-white">Immutable & Final</span>
-                            </div>
-                          </div>
-                        )}
-                      </div>
+                          {/* Step 3: Actual Evidentiary Retrieval & Citations UI Demo */}
+                          {idx === 2 && (
+                            <div className="rounded-2xl bg-neutral-50/90 border border-neutral-200/80 p-3.5 space-y-2.5 font-sans">
+                              {/* Search Query Bar */}
+                              <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white border border-neutral-200 text-xs">
+                                <Search className="w-3 h-3 text-neutral-400 flex-shrink-0" />
+                                <span className="font-mono text-neutral-700 truncate text-[11px]">
+                                  Query: &ldquo;Federal Gazette minimum wage 2024&rdquo;
+                                </span>
+                                <span className="ml-auto text-[9.5px] font-mono text-emerald-700 font-bold whitespace-nowrap">
+                                  98.2% Match
+                                </span>
+                              </div>
 
-                      {/* Card Footer */}
-                      <div className="mt-5 pt-3.5 border-t border-neutral-100 flex items-center justify-between text-xs font-mono text-neutral-400 relative z-10">
-                        <span>STAGE {idx + 1} OF 5</span>
-                        {isCurrent ? (
-                          <span className="text-emerald-700 font-bold flex items-center gap-1.5 animate-pulse">
-                            <span className="w-2 h-2 rounded-full bg-emerald-600" />
-                            Active Pipeline Phase
-                          </span>
-                        ) : (
-                          <span className="text-neutral-400 group-hover:text-emerald-700 transition-colors flex items-center gap-1">
-                            <span>Inspect Stage</span>
-                            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-                          </span>
-                        )}
+                              {/* Retrieved Primary Sources */}
+                              <div className="space-y-1.5">
+                                {/* Source 1 */}
+                                <div className="p-2 bg-white rounded-xl border border-neutral-200 text-xs space-y-1">
+                                  <div className="flex items-center justify-between">
+                                    <span className="font-bold text-neutral-900 flex items-center gap-1.5 text-[11.5px]">
+                                      <FileCheck2 className="w-3.5 h-3.5 text-emerald-700" />
+                                      Federal Gazette Vol. 111 No. 58
+                                    </span>
+                                    <span className="text-[9px] font-mono bg-emerald-50 text-emerald-800 px-1.5 py-0.2 rounded font-bold border border-emerald-200">
+                                      PRIMARY RECORD
+                                    </span>
+                                  </div>
+                                  <p className="text-[10.5px] text-neutral-600 line-clamp-1 italic bg-neutral-50 p-1 rounded border border-neutral-100">
+                                    &ldquo;National Minimum Wage (Amendment) Act 2024 baseline established at ₦70,000...&rdquo;
+                                  </p>
+                                </div>
+
+                                {/* Source 2 */}
+                                <div className="p-2 bg-white rounded-xl border border-neutral-200 text-xs space-y-1">
+                                  <div className="flex items-center justify-between">
+                                    <span className="font-bold text-neutral-900 flex items-center gap-1.5 text-[11.5px]">
+                                      <FileSearch className="w-3.5 h-3.5 text-emerald-700" />
+                                      National Assembly Hansard #2024-07
+                                    </span>
+                                    <span className="text-[9px] font-mono bg-neutral-100 text-neutral-700 px-1.5 py-0.2 rounded font-semibold">
+                                      LEGISLATIVE RECORD
+                                    </span>
+                                  </div>
+                                  <p className="text-[10.5px] text-neutral-600 line-clamp-1 italic bg-neutral-50 p-1 rounded border border-neutral-100">
+                                    &ldquo;Concurrence passed by the Senate on minimum wage statutory baseline...&rdquo;
+                                  </p>
+                                </div>
+                              </div>
+
+                              {/* Retrieval Integrity Seal */}
+                              <div className="flex items-center justify-between text-[9.5px] font-mono text-neutral-500 pt-0.5">
+                                <span>Grounding: 100% Primary Gazette</span>
+                                <span className="text-emerald-700 font-bold">Unverified Citations: 0</span>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Step 4: Actual Editorial Audit Console UI Demo */}
+                          {idx === 3 && (
+                            <div className="rounded-2xl bg-neutral-50/90 border border-neutral-200/80 p-3.5 space-y-2.5 font-sans">
+                              {/* Auditor Cards Grid */}
+                              <div className="grid grid-cols-2 gap-2 text-xs">
+                                <div className="p-2 bg-white rounded-xl border border-neutral-200 space-y-1">
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-[9.5px] font-mono font-bold text-neutral-500">AUDITOR #A12</span>
+                                    <span className="text-[9.5px] font-mono font-bold text-emerald-700 flex items-center gap-0.5">
+                                      <Check className="w-2.5 h-2.5" /> TRUE
+                                    </span>
+                                  </div>
+                                  <p className="text-[10.5px] text-neutral-600 line-clamp-2">
+                                    Cross-checked Gazette Vol. 111. Primary citations verified accurate.
+                                  </p>
+                                </div>
+
+                                <div className="p-2 bg-white rounded-xl border border-neutral-200 space-y-1">
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-[9.5px] font-mono font-bold text-neutral-500">AUDITOR #B09</span>
+                                    <span className="text-[9.5px] font-mono font-bold text-emerald-700 flex items-center gap-0.5">
+                                      <Check className="w-2.5 h-2.5" /> TRUE
+                                    </span>
+                                  </div>
+                                  <p className="text-[10.5px] text-neutral-600 line-clamp-2">
+                                    Zero nonpartisan conflicts detected. Statutory concurrence verified.
+                                  </p>
+                                </div>
+                              </div>
+
+                              {/* Audit Rubric Checklist */}
+                              <div className="p-2 bg-white rounded-xl border border-neutral-200 text-[9.5px] font-mono space-y-1 text-neutral-600">
+                                <div className="flex items-center gap-1.5 text-emerald-700 font-semibold">
+                                  <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                  <span>Double-blind consensus protocol preserved</span>
+                                </div>
+                                <div className="flex items-center gap-1.5 text-emerald-700 font-semibold">
+                                  <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                  <span>Grounded in official gazetted primary evidence</span>
+                                </div>
+                              </div>
+
+                              {/* Definitive Verdict Banner */}
+                              <div className="flex items-center justify-between p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-mono">
+                                <span className="text-emerald-900 font-bold flex items-center gap-1.5 text-[11px]">
+                                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
+                                  FINAL AUDIT VERDICT: TRUE
+                                </span>
+                                <span className="text-[9.5px] text-emerald-800 font-semibold">
+                                  Consensus: 100%
+                                </span>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Step 5: Actual On-Chain Merkle Proof Explorer UI Demo */}
+                          {idx === 4 && (
+                            <div className="rounded-2xl bg-neutral-50/90 border border-neutral-200/80 p-3.5 space-y-2.5 font-sans">
+                              {/* Network & Block Pill */}
+                              <div className="flex items-center justify-between text-xs font-mono">
+                                <span className="flex items-center gap-1.5 font-bold text-neutral-900 text-[11.5px]">
+                                  <Lock className="w-3 h-3 text-emerald-700" />
+                                  Arbitrum Sepolia L2
+                                </span>
+                                <span className="text-[9.5px] bg-neutral-200/80 px-2 py-0.5 rounded text-neutral-700 font-semibold">
+                                  CHAIN ID 421614
+                                </span>
+                              </div>
+
+                              {/* Merkle Root & Block Details */}
+                              <div className="p-2 bg-white rounded-xl border border-neutral-200 text-[9.5px] font-mono space-y-1">
+                                <div className="flex items-center justify-between text-neutral-500 font-semibold">
+                                  <span>MERKLE ROOT HASH</span>
+                                  <span className="text-emerald-700 font-bold">IMMUTABLE ANCHOR</span>
+                                </div>
+                                <div className="text-neutral-800 bg-neutral-50 p-1.5 rounded border border-neutral-200/80 truncate font-mono select-all font-semibold">
+                                  0x8f2d5a71c8901be4498ec0d2217f7b7640c4a45318ec8785committed
+                                </div>
+                                <div className="flex items-center justify-between text-neutral-500 pt-0.5">
+                                  <span>Block: #19,842,109</span>
+                                  <span>Tx: 0x4b78...e912 (Gas: 21,430)</span>
+                                </div>
+                              </div>
+
+                              {/* Canonical RFC 8785 JSON Snippet */}
+                              <div className="p-2 bg-neutral-900 text-neutral-200 rounded-xl font-mono text-[9px] leading-relaxed border border-neutral-800">
+                                <span className="text-emerald-400 font-semibold">{`{"verdict":"TRUE","claimId":"vfy-2024-0842","merkleRoot":"0x8f2d...","proofValid":true}`}</span>
+                              </div>
+
+                              {/* Verification Action */}
+                              <div className="flex items-center justify-between text-[9.5px] font-mono text-neutral-600 pt-0.5">
+                                <span className="text-emerald-700 font-semibold flex items-center gap-1">
+                                  <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                  Mathematically Verifiable Offline
+                                </span>
+                                <span className="text-neutral-500 underline cursor-pointer hover:text-emerald-700 flex items-center gap-0.5">
+                                  <span>Arbiscan Explorer</span>
+                                  <ExternalLink className="w-2.5 h-2.5" />
+                                </span>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Card Footer */}
+                        <div className="mt-4 pt-3 border-t border-neutral-100 flex items-center justify-between text-xs font-mono text-neutral-400 relative z-10">
+                          <span>STAGE {idx + 1} OF 5</span>
+                          {isCurrent ? (
+                            <span className="text-emerald-700 font-bold flex items-center gap-1.5">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
+                              Active Step Demo
+                            </span>
+                          ) : (
+                            <span className="text-neutral-400 group-hover:text-emerald-700 transition-colors flex items-center gap-1">
+                              <span>Inspect Step</span>
+                              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1781,10 +1957,10 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
         {/* ===================== MOBILE / TABLET VERTICAL TIMELINE ===================== */}
         <div className="relative lg:hidden">
-          {/* Vertical Spine Line */}
-          <div className="absolute left-6 top-6 bottom-6 w-1 bg-neutral-200 rounded-full" />
+          {/* Vertical Spine Line (Hairline thin, reduced opacity) */}
+          <div className="absolute left-6 top-6 bottom-6 w-[1.5px] bg-neutral-200/50 rounded-full" />
           <div
-            className="absolute left-6 top-6 w-1 bg-gradient-to-b from-emerald-500 via-emerald-600 to-teal-600 rounded-full transition-all duration-1000 ease-out shadow-sm shadow-emerald-600/30"
+            className="absolute left-6 top-6 w-[1.5px] bg-gradient-to-b from-emerald-500/40 via-teal-400/40 to-emerald-500/30 rounded-full transition-all duration-1000 ease-out"
             style={{
               height: pipelineRevealed
                 ? `${Math.max(((activePipelineStep + 1) / pipelineSteps.length) * 100, 20)}%`
@@ -1811,44 +1987,80 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     transitionDelay: pipelineRevealed ? `${idx * 120}ms` : '0ms',
                   }}
                 >
-                  {/* Milestone Node on Vertical Spine (Perfect Circle) */}
+                  {/* Milestone Node on Vertical Spine (Hairline circle) */}
                   <div
-                    className={`absolute -left-16 top-5 w-12 h-12 rounded-full border-2 transition-all duration-500 flex items-center justify-center shadow-md ${
+                    className={`absolute -left-16 top-5 w-10 h-10 rounded-full border transition-all duration-500 flex items-center justify-center shadow-xs bg-white ${
                       isCurrent
-                        ? 'bg-emerald-700 border-emerald-500 text-white ring-4 ring-emerald-200 scale-105'
+                        ? 'border-emerald-500 text-emerald-800 ring-2 ring-emerald-400/30 scale-105'
                         : isPassed
-                        ? 'bg-emerald-600 border-emerald-400 text-white'
-                        : 'bg-white border-neutral-300 text-neutral-400'
+                        ? 'border-neutral-300 text-neutral-700 bg-neutral-50'
+                        : 'border-neutral-200 text-neutral-400 bg-white'
                     }`}
                   >
-                    <IconComp className="w-5 h-5" />
+                    <IconComp className="w-4 h-4" />
                   </div>
 
-                  {/* Card Content */}
+                  {/* Gradient Border Card Wrapper */}
                   <div
-                    className={`bg-white rounded-3xl p-6 border transition-all duration-300 ${
+                    className={`p-[1.5px] rounded-2xl transition-all duration-300 ${
                       isCurrent
-                        ? 'border-emerald-500/80 ring-2 ring-emerald-500/20 shadow-xl'
-                        : 'border-neutral-200 shadow-xs'
+                        ? 'bg-gradient-to-br from-emerald-500/45 via-teal-400/30 to-emerald-400/20 shadow-lg'
+                        : 'bg-gradient-to-br from-neutral-200/80 via-neutral-100 to-emerald-500/10 shadow-xs'
                     }`}
                   >
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-xs font-mono font-bold text-emerald-700">
-                        {step.num} / {step.phase}
-                      </span>
-                      <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-600 font-semibold">
-                        {step.tag}
-                      </span>
+                    <div className="bg-white rounded-[14.5px] p-5">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-xs font-mono font-bold text-neutral-800">
+                          {step.num} / {step.phase}
+                        </span>
+                        <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-600 font-semibold border border-neutral-200/60">
+                          {step.tag}
+                        </span>
+                      </div>
+                      <h4 className="font-extrabold text-base text-neutral-900">
+                        {step.title}
+                      </h4>
+                      <p className="text-xs font-semibold text-neutral-500 mt-0.5">
+                        {step.subtitle}
+                      </p>
+                      <p className="text-xs text-neutral-600 leading-relaxed mt-2">
+                        {step.description}
+                      </p>
+
+                      {/* Brief Demo Preview for Mobile */}
+                      <div className="mt-3 p-2.5 rounded-xl bg-neutral-50 border border-neutral-200/80 font-mono text-[10px] text-neutral-600 space-y-1">
+                        {idx === 0 && (
+                          <div className="flex items-center justify-between">
+                            <span>INGEST HASH:</span>
+                            <span className="text-emerald-700 font-bold truncate max-w-[170px]">sha256: 7f83b165...</span>
+                          </div>
+                        )}
+                        {idx === 1 && (
+                          <div className="flex items-center justify-between">
+                            <span>SAFE ABSTENTION:</span>
+                            <span className="text-emerald-700 font-bold">Active (0% Hallucination)</span>
+                          </div>
+                        )}
+                        {idx === 2 && (
+                          <div className="flex items-center justify-between">
+                            <span>OFFICIAL RECORD:</span>
+                            <span className="text-emerald-700 font-bold">Gazette Vol. 111 No. 58</span>
+                          </div>
+                        )}
+                        {idx === 3 && (
+                          <div className="flex items-center justify-between">
+                            <span>EDITORIAL CONSENSUS:</span>
+                            <span className="text-emerald-700 font-bold">Double-Blind 100%</span>
+                          </div>
+                        )}
+                        {idx === 4 && (
+                          <div className="flex items-center justify-between">
+                            <span>L2 COMMITMENT:</span>
+                            <span className="text-emerald-700 font-bold">Arbitrum Sepolia 421614</span>
+                          </div>
+                        )}
+                      </div>
                     </div>
-                    <h4 className="font-extrabold text-base text-neutral-900">
-                      {step.title}
-                    </h4>
-                    <p className="text-xs font-semibold text-neutral-500 mt-0.5">
-                      {step.subtitle}
-                    </p>
-                    <p className="text-xs text-neutral-600 leading-relaxed mt-2">
-                      {step.description}
-                    </p>
                   </div>
                 </div>
               );
