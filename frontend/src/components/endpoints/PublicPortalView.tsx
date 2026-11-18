@@ -42,6 +42,8 @@ import {
   Clipboard,
   MoreHorizontal,
   Sparkles,
+  ChevronRight,
+  UserCheck,
 } from 'lucide-react';
 
 interface PublicPortalViewProps {
@@ -858,9 +860,9 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       )}
 
       {/* =========================================================================
-          SECTION 1: WHY US (Why veriFy)
+          SECTION 1: WHY US (Why veriFy - Portrait Feature Card Showcase)
           ========================================================================= */}
-      <section id="why-us" className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 w-full py-16 sm:py-20 border-b border-neutral-200/80">
+      <section id="why-us" className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 w-full py-16 sm:py-24 border-b border-neutral-200/80">
         <div className="max-w-3xl mb-12 space-y-2">
           <div className="inline-flex items-center gap-2 text-xs font-bold text-emerald-700 uppercase tracking-wider">
             <Shield className="w-4 h-4" />
@@ -874,36 +876,145 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="bg-white rounded-2xl border border-neutral-200 p-6 space-y-3 shadow-xs">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold">
-              <ShieldCheck className="w-5 h-5" />
+        {/* 4 Portrait Feature Cards (Inspired by Reference Design) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 pt-4">
+          
+          {/* Card 1: Tamper-Proof Proofs */}
+          <div className="group h-[380px] sm:h-[420px] rounded-3xl overflow-hidden relative flex flex-col justify-between p-6 shadow-xl transition-all duration-300 hover:-translate-y-2 cursor-pointer bg-gradient-to-b from-emerald-950 via-neutral-900 to-neutral-950 border border-emerald-900/40">
+            {/* Background Ambient Glow & Graphic */}
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-600/30 via-transparent to-transparent opacity-80 group-hover:opacity-100 transition-opacity" />
+            <div className="absolute top-6 right-6 w-12 h-12 rounded-2xl bg-white/10 backdrop-blur-md border border-white/10 flex items-center justify-center text-emerald-300 group-hover:scale-110 transition-transform">
+              <ShieldCheck className="w-6 h-6" />
             </div>
-            <h3 className="font-bold text-base text-neutral-900">Tamper-Proof Proofs</h3>
-            <p className="text-xs text-neutral-600 leading-relaxed">
-              Every fact-check is canonicalized via RFC 8785 and anchored into Merkle trees on Ethereum Arbitrum Sepolia. Anyone can mathematically verify verdicts offline.
-            </p>
+
+            {/* Top Tag */}
+            <div className="relative z-10">
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                01 · Cryptography
+              </span>
+            </div>
+
+            {/* Bottom Content & Pill Button */}
+            <div className="relative z-10 space-y-3">
+              <div>
+                <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                  <span>Tamper-Proof</span>
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 inline-block animate-pulse" />
+                </h3>
+                <p className="text-xs text-neutral-400 mt-1">
+                  RFC 8785 · Arbitrum L2 · 100% Math
+                </p>
+              </div>
+
+              <div className="bg-white/10 hover:bg-white/20 backdrop-blur-md rounded-full px-4 py-2.5 text-xs font-semibold text-white flex items-center justify-between border border-white/20 transition-all">
+                <span>Explore Proofs</span>
+                <ChevronRight className="w-4 h-4 text-emerald-300 group-hover:translate-x-1 transition-transform" />
+              </div>
+            </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-neutral-200 p-6 space-y-3 shadow-xs">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold">
-              <Cpu className="w-5 h-5" />
+          {/* Card 2: Multimodal Forensics */}
+          <div className="group h-[380px] sm:h-[420px] rounded-3xl overflow-hidden relative flex flex-col justify-between p-6 shadow-xl transition-all duration-300 hover:-translate-y-2 cursor-pointer bg-gradient-to-b from-teal-950 via-neutral-900 to-neutral-950 border border-teal-900/40">
+            {/* Background Ambient Glow & Graphic */}
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-teal-600/30 via-transparent to-transparent opacity-80 group-hover:opacity-100 transition-opacity" />
+            <div className="absolute top-6 right-6 w-12 h-12 rounded-2xl bg-white/10 backdrop-blur-md border border-white/10 flex items-center justify-center text-teal-300 group-hover:scale-110 transition-transform">
+              <Cpu className="w-6 h-6" />
             </div>
-            <h3 className="font-bold text-base text-neutral-900">Multimodal Forensics</h3>
-            <p className="text-xs text-neutral-600 leading-relaxed">
-              Accepts text statements, images, manipulated videos, and audio voice notes. Grounded retrieval prevents hallucinations and abstains when evidence is insufficient.
-            </p>
+
+            {/* Top Tag */}
+            <div className="relative z-10">
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-teal-500/20 text-teal-300 border border-teal-400/30">
+                02 · AI Forensics
+              </span>
+            </div>
+
+            {/* Bottom Content & Pill Button */}
+            <div className="relative z-10 space-y-3">
+              <div>
+                <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                  <span>Multimodal AI</span>
+                  <span className="w-2 h-2 rounded-full bg-teal-400 inline-block" />
+                </h3>
+                <p className="text-xs text-neutral-400 mt-1">
+                  Vision · Audio · Deepfake Detection
+                </p>
+              </div>
+
+              <div className="bg-white/10 hover:bg-white/20 backdrop-blur-md rounded-full px-4 py-2.5 text-xs font-semibold text-white flex items-center justify-between border border-white/20 transition-all">
+                <span>Explore Forensics</span>
+                <ChevronRight className="w-4 h-4 text-teal-300 group-hover:translate-x-1 transition-transform" />
+              </div>
+            </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-neutral-200 p-6 space-y-3 shadow-xs">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold">
-              <Globe className="w-5 h-5" />
+          {/* Card 3: Human Editorial Rigor (Elevated -translate-y-4 just like Dubai in reference) */}
+          <div className="group h-[380px] sm:h-[420px] rounded-3xl overflow-hidden relative flex flex-col justify-between p-6 shadow-2xl transition-all duration-300 lg:-translate-y-4 hover:-translate-y-6 cursor-pointer bg-gradient-to-b from-emerald-800 via-emerald-950 to-neutral-950 border border-emerald-400/40 ring-2 ring-emerald-500/20">
+            {/* Background Ambient Glow & Graphic */}
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-400/40 via-transparent to-transparent opacity-90 group-hover:opacity-100 transition-opacity" />
+            <div className="absolute top-6 right-6 w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center text-white group-hover:scale-110 transition-transform">
+              <UserCheck className="w-6 h-6 text-emerald-200" />
             </div>
-            <h3 className="font-bold text-base text-neutral-900">Universal & Multilingual</h3>
-            <p className="text-xs text-neutral-600 leading-relaxed">
-              Covers national policy, health, financial rumors, and elections with native linguistic fidelity in Hausa, Igbo, Yorùbá, Nigerian Pidgin, and English.
-            </p>
+
+            {/* Top Tag: Featured / Rigor */}
+            <div className="relative z-10">
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-400/30 text-emerald-100 border border-emerald-300/40">
+                03 · Editorial Rigor
+              </span>
+            </div>
+
+            {/* Bottom Content & Pill Button */}
+            <div className="relative z-10 space-y-3">
+              <div>
+                <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                  <span>Human Sign-off</span>
+                  <span className="w-2 h-2 rounded-full bg-emerald-300 inline-block animate-pulse" />
+                </h3>
+                <p className="text-xs text-emerald-200/90 mt-1">
+                  IFCN Principles · Double-Blind Review
+                </p>
+              </div>
+
+              <div className="bg-emerald-500/30 hover:bg-emerald-500/40 backdrop-blur-md rounded-full px-4 py-2.5 text-xs font-bold text-white flex items-center justify-between border border-emerald-300/40 transition-all shadow-md">
+                <span>Explore Rigor</span>
+                <ChevronRight className="w-4 h-4 text-emerald-100 group-hover:translate-x-1 transition-transform" />
+              </div>
+            </div>
           </div>
+
+          {/* Card 4: Universal & Multilingual */}
+          <div className="group h-[380px] sm:h-[420px] rounded-3xl overflow-hidden relative flex flex-col justify-between p-6 shadow-xl transition-all duration-300 hover:-translate-y-2 cursor-pointer bg-gradient-to-b from-teal-900 via-neutral-900 to-neutral-950 border border-teal-900/40">
+            {/* Background Ambient Glow & Graphic */}
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-teal-600/30 via-transparent to-transparent opacity-80 group-hover:opacity-100 transition-opacity" />
+            <div className="absolute top-6 right-6 w-12 h-12 rounded-2xl bg-white/10 backdrop-blur-md border border-white/10 flex items-center justify-center text-teal-300 group-hover:scale-110 transition-transform">
+              <Globe className="w-6 h-6" />
+            </div>
+
+            {/* Top Tag */}
+            <div className="relative z-10">
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-teal-500/20 text-teal-300 border border-teal-400/30">
+                04 · Linguistics
+              </span>
+            </div>
+
+            {/* Bottom Content & Pill Button */}
+            <div className="relative z-10 space-y-3">
+              <div>
+                <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                  <span>Multilingual</span>
+                  <span className="w-2 h-2 rounded-full bg-teal-400 inline-block" />
+                </h3>
+                <p className="text-xs text-neutral-400 mt-1">
+                  5 Regional Tongues · Native Nuance
+                </p>
+              </div>
+
+              <div className="bg-white/10 hover:bg-white/20 backdrop-blur-md rounded-full px-4 py-2.5 text-xs font-semibold text-white flex items-center justify-between border border-white/20 transition-all">
+                <span>Explore Coverage</span>
+                <ChevronRight className="w-4 h-4 text-teal-300 group-hover:translate-x-1 transition-transform" />
+              </div>
+            </div>
+          </div>
+
         </div>
       </section>
 
@@ -1010,7 +1121,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       </section>
 
       {/* =========================================================================
-          SECTION 4: AUDIT PROOFS & BLOCKCHAIN (Signature Card Style)
+          SECTION 4: AUDIT PROOFS & BLOCKCHAIN (Zero-Mock Transparency)
           ========================================================================= */}
       <section id="audit-proofs" className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 w-full py-16 sm:py-24 border-b border-neutral-200/80">
         <div className="relative pt-6 sm:pt-10">
@@ -1018,155 +1129,39 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           <div className="bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-900 rounded-3xl lg:rounded-[36px] shadow-2xl shadow-emerald-950/20 p-6 sm:p-10 lg:p-12 text-white relative border border-emerald-400/20">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
               
-              {/* Left Column: 1/3 of the card width (lg:col-span-4) - Tall Clean White Card Framing Terminal Screen */}
+              {/* Left Column: 1/3 Width (lg:col-span-4) - Meaningful Archival Monument Photograph */}
               <div className="lg:col-span-4 lg:-ml-16 sm:-my-6 lg:-my-10 relative z-10 flex justify-center">
-                {/* Clean White Div Container (No Gradient Border) */}
                 <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl p-3.5 sm:p-4.5 w-full max-w-sm lg:max-w-none transition-transform hover:-translate-y-1 duration-300">
-                  {/* Device / Terminal Screen Frame with Increased Height */}
-                  <div className="bg-neutral-950 rounded-xl sm:rounded-2xl border border-neutral-800 shadow-2xl overflow-hidden font-mono min-h-[420px] sm:min-h-[460px] flex flex-col justify-between">
-                    
-                    {/* Screen Titlebar with macOS Window Controls */}
-                    <div className="h-8 sm:h-9 px-3 sm:px-4 bg-neutral-900/95 border-b border-neutral-800/80 flex items-center justify-between select-none flex-shrink-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded-full bg-rose-500/90 inline-block" />
-                        <span className="w-2.5 h-2.5 rounded-full bg-amber-500/90 inline-block" />
-                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/90 inline-block" />
-                      </div>
-                      <span className="text-[10px] sm:text-[11px] font-medium text-neutral-300 tracking-wide truncate max-w-[130px]">
-                        canonical_manifest.json
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-[9px] font-bold text-emerald-400 bg-emerald-950/80 border border-emerald-500/30 px-1.5 py-0.5 rounded">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                        0xVALID
-                      </span>
-                    </div>
-
-                    {/* Screen Code Area: Tall Syntax Highlighted RFC 8785 JSON */}
-                    <div className="p-3 sm:p-4 bg-[#0d1117] flex-1 text-[10px] sm:text-[11px] leading-relaxed overflow-x-auto flex">
-                      {/* Line Numbers */}
-                      <div className="select-none text-neutral-600 pr-2.5 sm:pr-3 text-right space-y-1 font-mono flex-shrink-0">
-                        <div>1</div>
-                        <div>2</div>
-                        <div>3</div>
-                        <div>4</div>
-                        <div>5</div>
-                        <div>6</div>
-                        <div>7</div>
-                        <div>8</div>
-                        <div>9</div>
-                        <div>10</div>
-                        <div>11</div>
-                        <div>12</div>
-                        <div>13</div>
-                        <div>14</div>
-                        <div>15</div>
-                      </div>
-                      {/* Code Content */}
-                      <div className="space-y-1 font-mono text-neutral-300 whitespace-nowrap flex-1">
-                        <div><span className="text-neutral-500">{'{'}</span></div>
-                        <div className="pl-2 sm:pl-3">
-                          <span className="text-teal-300">"domain"</span>
-                          <span className="text-neutral-500">: </span>
-                          <span className="text-amber-200">"TRUTH_REPORT:v1"</span>
-                          <span className="text-neutral-500">,</span>
-                        </div>
-                        <div className="pl-2 sm:pl-3">
-                          <span className="text-teal-300">"report_id"</span>
-                          <span className="text-neutral-500">: </span>
-                          <span className="text-amber-200">"a0000001-0000..."</span>
-                          <span className="text-neutral-500">,</span>
-                        </div>
-                        <div className="pl-2 sm:pl-3">
-                          <span className="text-teal-300">"verdict"</span>
-                          <span className="text-neutral-500">: </span>
-                          <span className="text-emerald-400 font-bold">"SUPPORTED"</span>
-                          <span className="text-neutral-500">,</span>
-                        </div>
-                        <div className="pl-2 sm:pl-3">
-                          <span className="text-teal-300">"confidence"</span>
-                          <span className="text-neutral-500">: </span>
-                          <span className="text-sky-300">0.984</span>
-                          <span className="text-neutral-500">,</span>
-                        </div>
-                        <div className="pl-2 sm:pl-3">
-                          <span className="text-teal-300">"claim_hash"</span>
-                          <span className="text-neutral-500">: </span>
-                          <span className="text-amber-200">"0x4f8a91bc7d..."</span>
-                          <span className="text-neutral-500">,</span>
-                        </div>
-                        <div className="pl-2 sm:pl-3">
-                          <span className="text-teal-300">"merkle_root"</span>
-                          <span className="text-neutral-500">: </span>
-                          <span className="text-amber-200">"0x89e217ab09..."</span>
-                          <span className="text-neutral-500">,</span>
-                        </div>
-                        <div className="pl-2 sm:pl-3">
-                          <span className="text-teal-300">"network"</span>
-                          <span className="text-neutral-500">: </span>
-                          <span className="text-amber-200">"arbitrum-sepolia"</span>
-                          <span className="text-neutral-500">,</span>
-                        </div>
-                        <div className="pl-2 sm:pl-3">
-                          <span className="text-teal-300">"chain_id"</span>
-                          <span className="text-neutral-500">: </span>
-                          <span className="text-sky-300 font-semibold">421614</span>
-                          <span className="text-neutral-500">,</span>
-                        </div>
-                        <div className="pl-2 sm:pl-3">
-                          <span className="text-teal-300">"block_num"</span>
-                          <span className="text-neutral-500">: </span>
-                          <span className="text-sky-300 font-semibold">14920831</span>
-                          <span className="text-neutral-500">,</span>
-                        </div>
-                        <div className="pl-2 sm:pl-3">
-                          <span className="text-teal-300">"evidence_n"</span>
-                          <span className="text-neutral-500">: </span>
-                          <span className="text-sky-300">8</span>
-                          <span className="text-neutral-500">,</span>
-                        </div>
-                        <div className="pl-2 sm:pl-3">
-                          <span className="text-teal-300">"timestamp"</span>
-                          <span className="text-neutral-500">: </span>
-                          <span className="text-amber-200">"2026-11-18Z"</span>
-                          <span className="text-neutral-500">,</span>
-                        </div>
-                        <div className="pl-2 sm:pl-3">
-                          <span className="text-teal-300">"immutable"</span>
-                          <span className="text-neutral-500">: </span>
-                          <span className="text-purple-300 font-semibold">true</span>
-                        </div>
-                        <div><span className="text-neutral-500">{'}'}</span></div>
-                      </div>
-                    </div>
-
-                    {/* Screen Status Bar */}
-                    <div className="h-6 px-3 bg-neutral-900/90 border-t border-neutral-800/80 text-[10px] text-neutral-400 flex items-center justify-between font-mono select-none flex-shrink-0">
-                      <span>RFC 8785 · Merkle</span>
-                      <span>Arbitrum Sepolia</span>
-                    </div>
-
+                  <div className="w-full aspect-[3/4] sm:aspect-[4/5] overflow-hidden rounded-xl sm:rounded-2xl bg-neutral-100 flex items-center justify-center">
+                    <img
+                      src="/blockchain_monument.jpg"
+                      alt="Archival stone and glass monument symbolizing immutable cryptographic truth and zero-mock transparency"
+                      className="w-full h-full object-cover object-center transform hover:scale-105 transition-transform duration-500"
+                    />
                   </div>
                 </div>
               </div>
 
-              {/* Right Column: 2/3 of the card width (lg:col-span-8) - Title and Meaningful Description Only */}
+              {/* Right Column: 2/3 Width (lg:col-span-8) - Short Title & Punchy Description */}
               <div className="lg:col-span-8 space-y-4 lg:pl-6">
-                {/* Main Headline */}
+                {/* Shortened, Punchy Title */}
                 <h2 className="text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-extrabold text-white tracking-tight leading-tight">
-                  Zero-Mock Blockchain Transparency
+                  Zero-Mock Transparency
                 </h2>
 
-                {/* Meaningful Description */}
-                <div className="space-y-3.5 text-xs sm:text-sm lg:text-base text-emerald-50/95 leading-relaxed font-normal">
-                  <p>
-                    Every published fact-check verdict and forensic evidence payload is serialized using deterministic JSON canonicalization (RFC 8785). This mathematical standard eliminates whitespace discrepancies, key-order variations, and character encodings, guaranteeing bit-for-bit reproducibility across independent audit systems.
-                  </p>
-                  <p>
-                    Verification batches are assembled into cryptographic SHA-256 Merkle trees whose roots commit immutably to our anchor smart contract on the Arbitrum Sepolia network (Chain ID: 421614).
-                  </p>
-                  <p>
-                    There are no simulated mocks or black-box databases. Citizens, newsrooms, and external algorithms can independently audit any record at zero latency—either through pure mathematics offline or via direct public RPC queries on-chain.
-                  </p>
+                {/* Shortened, Meaningful Description */}
+                <p className="text-sm sm:text-base lg:text-lg text-emerald-50/95 leading-relaxed font-normal">
+                  Every verdict is anchored to Arbitrum Sepolia as a deterministic Merkle root (RFC 8785). With zero simulated data, anyone can independently verify any claim mathematically offline or live on-chain.
+                </p>
+
+                <div className="pt-2">
+                  <button
+                    onClick={onOpenWorkspace}
+                    className="px-5 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white font-semibold text-xs transition-colors flex items-center gap-2 border border-white/20 cursor-pointer"
+                  >
+                    <span>Open Audit Explorer</span>
+                    <ChevronRight className="w-4 h-4 text-emerald-300" />
+                  </button>
                 </div>
               </div>
 
