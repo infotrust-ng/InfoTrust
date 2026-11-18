@@ -99,10 +99,48 @@ export interface SubmissionDetail {
   completed_at?: string | null;
 }
 
+export interface SubmissionVerdictClaim {
+  claim_id: string;
+  claim_text: string;
+  verdict: VerificationLabel;
+  summary: string;
+  status: string;
+  report_id?: string;
+}
+
+export interface SubmissionVerdictPayload {
+  verdict?: VerificationLabel;
+  label?: VerificationLabel;
+  summary?: string;
+  report_id?: string;
+  report_url?: string;
+  claims?: SubmissionVerdictClaim[];
+}
+
 export interface SubmissionResult {
   id: string;
   status: SubmissionStatus;
-  result: Record<string, any> | null;
+  result: SubmissionVerdictPayload | Record<string, any> | null;
+}
+
+export interface UnextractedSubmissionItem {
+  submission_id: string;
+  submission_type: string;
+  status: string;
+  text?: string | null;
+  url?: string | null;
+  language?: string | null;
+  escalation?: {
+    reason?: string;
+    action?: string;
+    escalated_to?: string;
+    triage_metadata?: Record<string, any>;
+    [key: string]: any;
+  } | null;
+  triage_reason?: string | null;
+  user_id?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
 }
 
 export interface SourceRead {

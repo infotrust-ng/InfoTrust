@@ -15,6 +15,7 @@ import {
   SubmissionAccepted,
   SubmissionDetail,
   SubmissionResult,
+  UnextractedSubmissionItem,
   UserRole,
   VerificationLabel,
 } from '../types/api';
@@ -61,8 +62,14 @@ interface ApiContextType {
   deleteSourceAction: (id: string) => Promise<void>;
   crawlSourceAction: (id: string) => Promise<{ id: string; status: string; status_url: string }>;
   fetchReviewQueue: (limit?: number) => Promise<ReviewQueueItem[]>;
+  fetchUnextractedQueue: (limit?: number) => Promise<UnextractedSubmissionItem[]>;
   fetchClaimDetail: (claimId: string) => Promise<ClaimDetailResponse>;
-  decideAssessmentAction: (assessmentId: string, decision: ReviewDecision, reason?: string) => Promise<any>;
+  decideAssessmentAction: (
+    assessmentId: string,
+    decision: ReviewDecision,
+    reason?: string,
+    finalLabel?: VerificationLabel | null
+  ) => Promise<any>;
   proposeCorrectionAction: (
     claimId: string,
     payload: { label: VerificationLabel; summary: string; uncertainty?: string | null; reason: string }
@@ -307,13 +314,23 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return res.data;
   };
 
+  const fetchUnextractedQueue = async (limit: number = 20): Promise<UnextractedSubmissionItem[]> => {
+    const res = await apiClient.getUnextractedQueue(limit, { token });
+    return res.data;
+  };
+
   const fetchClaimDetail = async (claimId: string): Promise<ClaimDetailResponse> => {
     const res = await apiClient.getClaimDetail(claimId, { token });
     return res.data;
   };
 
-  const decideAssessmentAction = async (assessmentId: string, decision: ReviewDecision, reason?: string): Promise<any> => {
-    const res = await apiClient.decideAssessment(assessmentId, decision, reason, { token });
+  const decideAssessmentAction = async (
+    assessmentId: string,
+    decision: ReviewDecision,
+    reason?: string,
+    finalLabel?: VerificationLabel | null
+  ): Promise<any> => {
+    const res = await apiClient.decideAssessment(assessmentId, decision, reason, finalLabel, { token });
     return res.data;
   };
 
@@ -370,6 +387,7 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         deleteSourceAction,
         crawlSourceAction,
         fetchReviewQueue,
+        fetchUnextractedQueue,
         fetchClaimDetail,
         decideAssessmentAction,
         proposeCorrectionAction,

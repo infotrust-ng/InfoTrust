@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useApi } from '../../context/ApiContext';
-import { SubmissionAccepted, SubmissionDetail, SubmissionResult, SubmissionType } from '../../types/api';
+import { SubmissionAccepted, SubmissionDetail, SubmissionResult, SubmissionType, VerificationLabel } from '../../types/api';
 import { StatusBadge } from '../common/StatusBadge';
+import { LabelBadge } from '../common/LabelBadge';
 import { EndpointPill } from '../common/EndpointPill';
 import {
   Send,
@@ -13,6 +14,8 @@ import {
   RefreshCw,
   Download,
   Repeat,
+  CheckCircle2,
+  ExternalLink,
 } from 'lucide-react';
 
 export const SubmissionsView: React.FC = () => {
@@ -32,6 +35,7 @@ export const SubmissionsView: React.FC = () => {
   const [acceptedResponse, setAcceptedResponse] = useState<SubmissionAccepted | null>(null);
   const [activeTrackingId, setActiveTrackingId] = useState<string | null>(null);
   const [trackedDetail, setTrackedDetail] = useState<SubmissionDetail | null>(null);
+  const [submissionResult, setSubmissionResult] = useState<SubmissionResult | null>(null);
   const [trackingLoading, setTrackingLoading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -89,6 +93,11 @@ export const SubmissionsView: React.FC = () => {
 
       const detail = await fetchSubmission(res.id);
       setTrackedDetail(detail);
+
+      try {
+        const resultRes = await fetchSubmissionResult(res.id);
+        setSubmissionResult(resultRes);
+      } catch {}
     } catch (err: any) {
       setFormError(err.message || 'Submission failed');
     } finally {
@@ -102,6 +111,11 @@ export const SubmissionsView: React.FC = () => {
     try {
       const detail = await fetchSubmission(activeTrackingId);
       setTrackedDetail(detail);
+
+      try {
+        const resultRes = await fetchSubmissionResult(activeTrackingId);
+        setSubmissionResult(resultRes);
+      } catch {}
     } catch (err) {
       console.warn(err);
     } finally {
@@ -336,6 +350,59 @@ export const SubmissionsView: React.FC = () => {
                   <Download className="w-3 h-3" />
                   <span>Download Object</span>
                 </a>
+              )}
+
+              {/* Real Verdict Result Card */}
+              {submissionResult?.result && (
+                <div className="pt-3 border-t border-neutral-200 space-y-2.5 animate-in fade-in duration-200">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-neutral-900 text-xs flex items-center gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Verification Result</span>
+                    </span>
+                    {submissionResult.result.label && (
+                      <LabelBadge label={submissionResult.result.label as VerificationLabel} size="sm" />
+                    )}
+                  </div>
+
+                  {submissionResult.result.summary && (
+                    <p className="text-neutral-700 bg-neutral-50 p-2.5 rounded-xl border border-neutral-200 text-xs leading-relaxed">
+                      {submissionResult.result.summary}
+                    </p>
+                  )}
+
+                  {submissionResult.result.report_id && (
+                    <a
+                      href={`/api/v1/reports/${submissionResult.result.report_id}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] text-blue-600 hover:underline font-medium"
+                    >
+                      <span>View Official Published Report</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+
+                  {Array.isArray(submissionResult.result.claims) && submissionResult.result.claims.length > 0 && (
+                    <div className="space-y-1.5 pt-1">
+                      <div className="text-[10px] font-semibold text-neutral-400 uppercase">
+                        Claims Breakdown ({submissionResult.result.claims.length})
+                      </div>
+                      {submissionResult.result.claims.map(claim => (
+                        <div
+                          key={claim.claim_id}
+                          className="p-2 bg-neutral-50 border border-neutral-100 rounded-lg text-[11px] space-y-1"
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="font-medium text-neutral-900 truncate">"{claim.claim_text}"</span>
+                            <LabelBadge label={claim.verdict as VerificationLabel} size="sm" />
+                          </div>
+                          {claim.summary && <p className="text-neutral-500 line-clamp-1">{claim.summary}</p>}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           ) : (
