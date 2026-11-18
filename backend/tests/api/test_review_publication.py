@@ -274,3 +274,28 @@ def test_outbox_insert_failure_rolls_back_publication(api):
         assert report.publication_status == "draft"
         assert report.visibility == "private"
         assert db.scalars(select(OutboxEvent)).all() == []
+
+
+def test_review_required_approval_requires_final_label(api):
+    client, sessions, _, ids = api
+    with sessions() as db:
+        assessment = db.get(Assessment, uuid.UUID(ids["assessment"]))
+        assessment.label = "REVIEW_REQUIRED"
+        db.commit()
+
+    conflict = client.post(
+        f"/api/v1/review/assessments/{ids['assessment']}/decision",
+        json={"decision": "approve"},
+    )
+    assert conflict.status_code == 409
+    assert "final_label" in conflict.json()["detail"]
+
+    approved = client.post(
+        f"/api/v1/review/assessments/{ids['assessment']}/decision",
+        json={"decision": "approve", "final_label": "SUPPORTED", "reason": "Verified against official INEC timetable"},
+    )
+    assert approved.status_code == 200
+    with sessions() as db:
+        updated = db.get(Assessment, uuid.UUID(ids["assessment"]))
+        assert updated.label == "SUPPORTED"
+        assert updated.status == "approved"

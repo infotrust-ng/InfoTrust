@@ -60,7 +60,7 @@ def decision(assessment_id: uuid.UUID, body: DecisionInput, request: Request,
              principal: Reviewer, db: Database):
     try:
         result = decide(db, assessment_id, body.decision, principal,
-                        request.state.request_id, body.reason)
+                        request.state.request_id, body.reason, body.final_label)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except PublicationError as exc:

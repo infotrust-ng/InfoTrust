@@ -19,6 +19,7 @@ class DecisionInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     decision: ReviewDecision
     reason: str | None = Field(default=None, max_length=2000)
+    final_label: VerificationLabel | None = Field(default=None)
 
 
 class PublishInput(BaseModel):

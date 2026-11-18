@@ -1,4 +1,5 @@
 import base64
+import uuid
 
 import pytest
 from fastapi.testclient import TestClient
@@ -10,7 +11,7 @@ from app.api.dependencies import current_principal, get_db
 from app.api.v1.submissions import get_submission_enqueue, get_submission_storage
 from app.core.security import Principal, Role
 from app.db.base import Base
-from app.db.models import Claim, ClaimCluster, Document, Submission, User
+from app.db.models import Assessment, Claim, ClaimCluster, Document, Report, Submission, User
 from app.main import app
 from app.services.storage import InMemoryObjectStorage
 from app.workers import extraction_tasks
@@ -23,7 +24,7 @@ def api():
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
-    Base.metadata.create_all(engine, tables=[User.__table__, Submission.__table__])
+    Base.metadata.create_all(engine, tables=[User.__table__, Submission.__table__, Document.__table__, Claim.__table__, Assessment.__table__, Report.__table__])
     sessions = sessionmaker(bind=engine, expire_on_commit=False)
     storage = InMemoryObjectStorage()
     queued: list[str] = []
@@ -42,7 +43,7 @@ def api():
             yield client, storage, queued, principal
     finally:
         app.dependency_overrides.clear()
-        Base.metadata.drop_all(engine, tables=[Submission.__table__, User.__table__])
+        Base.metadata.drop_all(engine, tables=[Report.__table__, Assessment.__table__, Claim.__table__, Document.__table__, Submission.__table__, User.__table__])
         engine.dispose()
 
 
@@ -170,3 +171,65 @@ def test_async_extraction_task_advances_submission_idempotently(monkeypatch):
         assert db.get(Submission, submission.id).status == "awaiting_review"
         assert db.query(Document).filter_by(submission_id=submission.id).count() == 1
     engine.dispose()
+
+
+def test_submission_result_populates_verdict_when_assessed(api):
+    client, _, _, principal = api
+    headers = {"Idempotency-Key": "result-test-001"}
+    response = client.post("/api/v1/submissions", headers=headers, json={"type": "text", "text": "Voting starts at 8am"})
+    assert response.status_code == 202
+    sub_id = response.json()["data"]["id"]
+
+    # Before assessment: result is None
+    assert client.get(f"/api/v1/submissions/{sub_id}/result").json()["data"]["result"] is None
+
+    # Attach claim and assessment
+    db_gen = app.dependency_overrides[get_db]()
+    db = next(db_gen)
+    try:
+        doc = Document(
+            submission_id=uuid.UUID(sub_id),
+            source_type="user_text",
+            language="en",
+            raw_content_hash="h1",
+            content_length=20,
+        )
+        db.add(doc)
+        db.flush()
+        claim = Claim(
+            document_id=doc.id,
+            submission_id=uuid.UUID(sub_id),
+            claim_text="Voting starts at 8am",
+            normalised_claim="voting starts at 8am",
+            claim_hash="hash001",
+            extraction_method="deterministic",
+        )
+        db.add(claim)
+        db.flush()
+        assessment = Assessment(
+            claim_id=claim.id,
+            version=1,
+            label="SUPPORTED",
+            summary="Official INEC election timetable confirms 8am opening.",
+            model_provider="human",
+            model_name="reviewer",
+            prompt_version="v1",
+            status="approved",
+        )
+        db.add(assessment)
+        db.commit()
+    finally:
+        try:
+            next(db_gen)
+        except StopIteration:
+            pass
+
+    res = client.get(f"/api/v1/submissions/{sub_id}/result")
+    assert res.status_code == 200
+    res_data = res.json()["data"]
+    assert res_data["status"] == "completed"
+    assert res_data["result"]["verdict"] == "SUPPORTED"
+    assert res_data["result"]["label"] == "SUPPORTED"
+    assert "confirms 8am" in res_data["result"]["summary"]
+    assert len(res_data["result"]["claims"]) == 1
+    assert res_data["result"]["claims"][0]["claim_text"] == "Voting starts at 8am"

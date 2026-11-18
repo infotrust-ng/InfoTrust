@@ -79,14 +79,23 @@ def unextracted_submission_queue(db: Session, limit: int = 20) -> list[dict]:
                 .order_by(AuditEvent.created_at.desc(), AuditEvent.id)
                 .limit(1)
             )
+        triage_reason = (
+            escalation_event.event_payload_json.get("reason")
+            if escalation_event and isinstance(escalation_event.event_payload_json, dict)
+            else "abstained / ungrounded"
+        )
+        created_at_val = getattr(s, "created_at", None)
         queue.append({
             "submission_id": str(s.id),
+            "user_id": str(s.user_id) if getattr(s, "user_id", None) else None,
             "submission_type": s.submission_type,
             "status": s.status,
             "text": s.text_input,
             "url": s.original_url,
             "language": doc.language if doc else None,
+            "triage_reason": triage_reason,
             "escalation": escalation_event.event_payload_json if escalation_event else None,
+            "created_at": created_at_val.isoformat() if created_at_val else (s.updated_at.isoformat() if s.updated_at else None),
             "updated_at": s.updated_at.isoformat() if s.updated_at else None,
         })
     return queue
@@ -110,7 +119,8 @@ def claim_detail(db: Session, claim_id: uuid.UUID) -> dict:
 
 
 def decide(db: Session, assessment_id: uuid.UUID, decision: ReviewDecision,
-           principal: Principal, request_id: str, reason: str | None = None) -> dict:
+           principal: Principal, request_id: str, reason: str | None = None,
+           final_label: VerificationLabel | None = None) -> dict:
     try:
         assessment = db.scalar(select(Assessment).where(Assessment.id == assessment_id).with_for_update())
         if assessment is None:
@@ -124,7 +134,9 @@ def decide(db: Session, assessment_id: uuid.UUID, decision: ReviewDecision,
         if decision != ReviewDecision.APPROVE and not reason:
             raise PublicationError("A reason is required for rejection or requested changes")
         if decision == ReviewDecision.APPROVE and assessment.label == "REVIEW_REQUIRED":
-            raise PublicationError("A REVIEW_REQUIRED assessment needs a new final assessment")
+            if not final_label:
+                raise PublicationError("A REVIEW_REQUIRED assessment requires final_label to approve")
+            assessment.label = final_label.value if hasattr(final_label, "value") else str(final_label)
         user = _reviewer(db, principal)
         assessment.status = {ReviewDecision.APPROVE: "approved", ReviewDecision.REJECT: "rejected",
                              ReviewDecision.REQUEST_CHANGES: "changes_requested"}[decision]
@@ -138,8 +150,11 @@ def decide(db: Session, assessment_id: uuid.UUID, decision: ReviewDecision,
                             visibility="private", publication_status="draft")
             db.add(report)
             db.flush()
+        audit_payload = {"decision": decision.value, "reason": reason}
+        if final_label:
+            audit_payload["final_label"] = assessment.label
         _audit(db, user, f"assessment.{assessment.status}", "assessment", assessment.id,
-               {"decision": decision.value, "reason": reason}, request_id)
+               audit_payload, request_id)
         db.commit()
         return {"assessment_id": str(assessment.id), "status": assessment.status,
                 "report_id": str(report.id) if report else None}

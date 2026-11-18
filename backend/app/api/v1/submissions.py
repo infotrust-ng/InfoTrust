@@ -8,11 +8,13 @@ from functools import lru_cache
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import current_principal, get_db
 from app.core.config import get_settings
 from app.core.security import Principal
+from app.db.models import Assessment, Claim, Report
 from app.schemas.common import DataEnvelope
 from app.schemas.submissions import (
     SubmissionAccepted,
@@ -149,10 +151,67 @@ def get_submission_result(
         submission = get_submission_for_principal(db, submission_id, principal)
     except SubmissionNotFound as exc:
         raise _not_found() from exc
-    # Assessment/report payloads are attached by the extraction, assessment and
-    # publication features. Until then this endpoint is a stable polling
-    # contract and reports the current state with a null result.
+
+    claims = db.scalars(
+        select(Claim).where(Claim.submission_id == submission.id).order_by(Claim.created_at, Claim.id)
+    ).all()
+
+    result_payload = None
+    status_val = SubmissionStatus(submission.status)
+
+    if claims:
+        claim_items = []
+        assessed_or_published_count = 0
+        primary_verdict = None
+        primary_summary = None
+        primary_report_id = None
+
+        for c in claims:
+            assessment = db.scalar(
+                select(Assessment)
+                .where(Assessment.claim_id == c.id)
+                .order_by(Assessment.version.desc())
+                .limit(1)
+            )
+            report = db.scalar(
+                select(Report)
+                .where(Report.claim_id == c.id)
+                .order_by(Report.created_at.desc())
+                .limit(1)
+            )
+            if assessment:
+                verdict = assessment.label
+                summary = assessment.summary
+                is_published = bool(report and report.publication_status == "published")
+                status_str = "published" if is_published else assessment.status
+                if is_published or assessment.status == "approved":
+                    assessed_or_published_count += 1
+                if not primary_verdict:
+                    primary_verdict = verdict
+                    primary_summary = summary
+                    if report and is_published:
+                        primary_report_id = str(report.id)
+                claim_items.append({
+                    "claim_id": str(c.id),
+                    "claim_text": c.claim_text,
+                    "verdict": verdict,
+                    "summary": summary,
+                    "status": status_str,
+                    "report_id": str(report.id) if report else None,
+                })
+
+        if claim_items and assessed_or_published_count > 0:
+            status_val = SubmissionStatus.COMPLETED
+            result_payload = {
+                "verdict": primary_verdict,
+                "label": primary_verdict,
+                "summary": primary_summary or "",
+                "report_id": primary_report_id,
+                "report_url": f"/api/v1/reports/{primary_report_id}" if primary_report_id else None,
+                "claims": claim_items,
+            }
+
     result = SubmissionResult(
-        id=str(submission.id), status=SubmissionStatus(submission.status), result=None
+        id=str(submission.id), status=status_val, result=result_payload
     )
     return {"data": result, "request_id": request.state.request_id}
