@@ -304,11 +304,11 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       </div>
 
       {/* =========================================================================
-          FLOATING PILL HEADER ON SCROLL (Exact Style from Reference Image)
+          FLOATING HEADER ON SCROLL (Glassy background, shadow-md, matching normal width)
           ========================================================================= */}
       {isScrolled && (
-        <div className="fixed top-3 sm:top-4 inset-x-0 z-50 px-3 sm:px-6 max-w-5xl lg:max-w-6xl mx-auto pointer-events-auto transition-all duration-300 animate-in fade-in slide-in-from-top-4">
-          <div className="bg-white/95 backdrop-blur-md rounded-full border border-neutral-200/90 shadow-xl shadow-black/10 py-2 sm:py-2.5 px-4 sm:px-6 flex items-center justify-between text-neutral-900">
+        <div className="fixed top-3 sm:top-4 inset-x-0 z-50 px-4 sm:px-8 lg:px-12 max-w-7xl mx-auto pointer-events-auto transition-all duration-300 animate-in fade-in slide-in-from-top-3 w-full">
+          <div className="bg-white/90 backdrop-blur-md rounded-2xl lg:rounded-full border border-neutral-200/80 shadow-md py-2.5 sm:py-3 px-5 sm:px-8 flex items-center justify-between text-neutral-900">
             
             {/* Left: Brand Monogram & Wordmark */}
             <div
@@ -319,18 +319,17 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               role="link"
               tabIndex={0}
               aria-label="veriFy Home"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+              }}
             >
               <InfoTrustLogo size="sm" showWordmark={true} inverted={false} />
             </div>
 
             {/* Center Navigation Links: Smooth Scroll */}
-            <nav aria-label="Floating Navigation" className="hidden md:flex items-center gap-6 lg:gap-8 text-xs sm:text-sm font-semibold">
-              <button
-                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                className="text-emerald-700 hover:text-emerald-800 transition-colors cursor-pointer font-bold"
-              >
-                Home
-              </button>
+            <nav aria-label="Floating Navigation" className="hidden lg:flex items-center gap-7 text-xs font-semibold tracking-wide uppercase">
               <button
                 onClick={() => scrollToSection('why-us')}
                 className="text-neutral-600 hover:text-neutral-950 transition-colors cursor-pointer"
@@ -363,39 +362,44 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               </button>
             </nav>
 
-            {/* Right Action Icons (Matching Reference Design) */}
-            <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
-              {/* Theme / Contrast Switcher Pill */}
+            {/* Right Action Buttons (Matching Normal Header) */}
+            <div className="flex items-center gap-3 text-xs flex-shrink-0">
+              {/* Accessibility Launcher */}
+              {onOpenA11y && (
+                <button
+                  onClick={onOpenA11y}
+                  className="p-2 rounded-full hover:bg-neutral-100 text-neutral-600 hover:text-neutral-900 transition-colors cursor-pointer"
+                  title="Accessibility Preferences"
+                  aria-label="Accessibility preferences"
+                >
+                  <Eye className="w-4 h-4" />
+                </button>
+              )}
+
+              {/* Submit Claim Button */}
               <button
-                onClick={toggleHighContrast}
-                className="flex items-center gap-1 bg-neutral-100 hover:bg-neutral-200 p-0.5 sm:p-1 rounded-full border border-neutral-200/90 transition-colors cursor-pointer"
-                title={highContrast ? 'Switch to Light Theme' : 'Switch to High-Contrast / Dark Theme'}
-                aria-label="Toggle theme mode"
+                onClick={handleActionSubmit}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-neutral-300 hover:bg-neutral-100 text-neutral-800 font-semibold transition-all cursor-pointer"
               >
-                <div className={`p-1 rounded-full transition-all ${!highContrast ? 'bg-white shadow-xs text-amber-500' : 'text-neutral-400'}`}>
-                  <Sun className="w-3.5 h-3.5" />
-                </div>
-                <div className={`p-1 rounded-full transition-all ${highContrast ? 'bg-neutral-900 shadow-xs text-white' : 'text-neutral-400'}`}>
-                  <Moon className="w-3.5 h-3.5" />
-                </div>
+                <Plus className="w-3.5 h-3.5" />
+                <span>Submit Claim</span>
               </button>
 
-              {/* User / Profile Icon */}
+              {/* Sign In / User Profile */}
               {currentUser.subject === 'anonymous' ? (
                 <button
                   onClick={() => onOpenAuth('general')}
-                  className="p-1.5 sm:p-2 rounded-full hover:bg-neutral-100 text-neutral-700 hover:text-neutral-950 transition-colors cursor-pointer border border-neutral-200/80"
-                  title="Sign In / Register"
-                  aria-label="Sign In or Register"
+                  className="px-5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs uppercase tracking-wider transition-all shadow-xs cursor-pointer"
                 >
-                  <User className="w-4 h-4" />
+                  Sign In
                 </button>
               ) : (
                 <div className="relative">
                   <button
                     onClick={() => setUserMenuOpen(!userMenuOpen)}
-                    className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-emerald-700 text-white text-xs font-bold flex items-center justify-center shadow-xs cursor-pointer hover:ring-2 hover:ring-emerald-300 transition-all"
+                    className="w-8 h-8 rounded-full bg-emerald-700 text-white text-xs font-bold flex items-center justify-center shadow-xs cursor-pointer hover:ring-2 hover:ring-emerald-300 transition-all"
                     aria-label={`User profile for ${currentUser.subject}`}
+                    aria-expanded={userMenuOpen}
                   >
                     {currentUser.subject.charAt(0).toUpperCase()}
                   </button>
@@ -449,7 +453,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               {/* Mobile Hamburger menu */}
               <button
                 onClick={() => setMobileMenuOpen(true)}
-                className="md:hidden p-1.5 rounded-lg text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer"
+                className="lg:hidden p-1.5 rounded-lg text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer"
                 aria-label="Open mobile navigation"
               >
                 <Menu className="w-5 h-5" />
