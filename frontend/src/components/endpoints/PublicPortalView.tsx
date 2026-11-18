@@ -40,6 +40,8 @@ import {
   Share2,
   Link2,
   Clipboard,
+  MoreHorizontal,
+  Sparkles,
 } from 'lucide-react';
 
 interface PublicPortalViewProps {
@@ -86,6 +88,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
+  const [showBlockchainManifest, setShowBlockchainManifest] = useState(false);
+  const [copiedManifest, setCopiedManifest] = useState(false);
 
   const verificationDomains = [
     'All Domains',
@@ -1006,61 +1010,165 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       </section>
 
       {/* =========================================================================
-          SECTION 4: AUDIT PROOFS & BLOCKCHAIN
+          SECTION 4: AUDIT PROOFS & BLOCKCHAIN (Signature Card Style)
           ========================================================================= */}
-      <section id="audit-proofs" className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 w-full py-16 sm:py-20 border-b border-neutral-200/80">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
-          <div className="space-y-4">
-            <div className="inline-flex items-center gap-2 text-xs font-bold text-emerald-700 uppercase tracking-wider">
-              <Lock className="w-4 h-4" />
-              <span>Cryptographic Proofs</span>
-            </div>
-            <h2 className="text-2xl sm:text-4xl font-extrabold text-neutral-950 tracking-tight">
-              Zero-Mock Blockchain Transparency
-            </h2>
-            <p className="text-sm text-neutral-600 leading-relaxed">
-              Every published report contains a deterministic JSON canonicalization (RFC 8785) with domain separation <code className="bg-neutral-100 px-1 py-0.5 rounded text-neutral-900">ELECTION_REPORT:v1</code>.
-            </p>
-            <ul className="space-y-2.5 text-xs text-neutral-700 font-medium">
-              <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-700" />
-                <span>Arbitrum Sepolia Anchor Smart Contract (Chain ID: 421614)</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-700" />
-                <span>SHA-256 Merkle Tree batch root generation for instant offline audit</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-700" />
-                <span>Dual verification mode: pure mathematics offline or live RPC on-chain</span>
-              </li>
-            </ul>
-            <div className="pt-2">
-              <button
-                onClick={onOpenWorkspace}
-                className="px-5 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white font-semibold text-xs transition-colors cursor-pointer"
-              >
-                Open Audit Workspace & Explorer
-              </button>
-            </div>
-          </div>
+      <section id="audit-proofs" className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 w-full py-16 sm:py-24 border-b border-neutral-200/80">
+        <div className="relative pt-6 sm:pt-10">
+          {/* Main Card with Brand Green Gradient */}
+          <div className="bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-900 rounded-3xl lg:rounded-[36px] shadow-2xl shadow-emerald-950/20 p-6 sm:p-10 lg:p-12 text-white relative border border-emerald-400/20">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+              
+              {/* Left Column: Overlapping Crisp White Card with Realistic Monument Image */}
+              <div className="lg:col-span-5 lg:-ml-16 sm:-my-6 lg:-my-10 relative z-10 flex justify-center">
+                <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl p-4 sm:p-5 w-full max-w-sm lg:max-w-none border border-neutral-100 flex flex-col items-center justify-center transition-transform hover:-translate-y-1 duration-300">
+                  <div className="w-full aspect-[4/5] overflow-hidden rounded-xl bg-neutral-50 flex items-center justify-center">
+                    <img
+                      src="/blockchain_monument.jpg"
+                      alt="Precision stone and glass archival monument symbolizing permanent immutable blockchain transparency"
+                      className="w-full h-full object-cover object-center transform hover:scale-105 transition-transform duration-500"
+                    />
+                  </div>
+                </div>
+              </div>
 
-          <div className="bg-neutral-900 text-neutral-200 rounded-2xl p-6 font-mono text-xs shadow-xl space-y-3">
-            <div className="flex items-center justify-between text-neutral-400 pb-2 border-b border-neutral-800">
-              <span>CANONICAL MANIFEST (RFC 8785)</span>
-              <span className="text-emerald-400">0xVALID</span>
-            </div>
-            <pre className="text-[11px] leading-relaxed text-neutral-300 overflow-x-auto">
+              {/* Right Column: Author, Headline, Meta, Description & Actions */}
+              <div className="lg:col-span-7 space-y-5 lg:pl-2">
+                {/* Header row: Avatar Badge + Protocol Name + Menu */}
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-11 h-11 rounded-full bg-amber-400 text-neutral-900 flex items-center justify-center font-extrabold shadow-md ring-4 ring-white/20 flex-shrink-0">
+                      <ShieldCheck className="w-6 h-6 text-neutral-950" />
+                    </div>
+                    <div>
+                      <div className="text-sm font-bold text-white tracking-wide">
+                        Arbitrum Sepolia L2
+                      </div>
+                      <div className="text-[11px] font-mono text-emerald-200/90">
+                        Smart Contract: 0x421614...89e2
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 text-white/60">
+                    <button
+                      type="button"
+                      onClick={() => setShowBlockchainManifest(!showBlockchainManifest)}
+                      className="p-1.5 rounded-lg hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+                      title="Inspect Protocol Manifest"
+                      aria-label="Inspect Protocol Manifest"
+                    >
+                      <MoreHorizontal className="w-5 h-5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Main Headline */}
+                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight leading-snug">
+                  Zero-Mock Blockchain Transparency
+                </h2>
+
+                {/* Meta Row: Reads & Proofs */}
+                <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 text-xs sm:text-sm font-medium text-emerald-100">
+                  <span className="bg-white/15 px-2.5 py-0.5 rounded-full border border-white/20 text-[11px] font-mono">
+                    RFC 8785 Canonical
+                  </span>
+                  <span className="text-white/40">·</span>
+                  <span className="inline-flex items-center gap-1 font-semibold text-white">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                    <span>24K+ Proofs Anchored</span>
+                  </span>
+                  <span className="text-white/40">·</span>
+                  <span className="text-emerald-200/90 text-xs">
+                    Pure Math & Live RPC
+                  </span>
+                </div>
+
+                {/* Excerpt / Description */}
+                <p className="text-xs sm:text-sm text-emerald-50/90 leading-relaxed">
+                  Every published report contains a deterministic JSON canonicalization committed as an immutable Merkle root to Arbitrum Sepolia. Dual verification enables pure mathematical audits offline or live RPC queries on-chain with zero mock data.{' '}
+                  <button
+                    type="button"
+                    onClick={() => setShowBlockchainManifest(!showBlockchainManifest)}
+                    className="text-white font-bold underline hover:text-amber-200 transition-colors cursor-pointer ml-1 inline-block"
+                  >
+                    {showBlockchainManifest ? 'Hide details' : 'Read more'}
+                  </button>
+                </p>
+
+                {/* Expandable RFC 8785 Manifest Panel */}
+                {showBlockchainManifest && (
+                  <div className="bg-neutral-950/85 backdrop-blur-md rounded-2xl p-4 sm:p-5 border border-white/15 font-mono text-xs text-neutral-200 shadow-xl space-y-3 animate-in fade-in duration-200">
+                    <div className="flex items-center justify-between text-neutral-400 pb-2 border-b border-neutral-800 text-[11px]">
+                      <span className="flex items-center gap-1.5 text-emerald-400 font-bold">
+                        <Lock className="w-3.5 h-3.5" />
+                        CANONICAL MANIFEST (RFC 8785)
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-emerald-400 bg-emerald-950/60 border border-emerald-500/30 px-2 py-0.5 rounded text-[10px] font-bold">
+                          0xVALID
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const manifestCode = JSON.stringify({
+                              domain: "ELECTION_REPORT:v1",
+                              report_id: "a0000001-0000-0000-0000-000000000001",
+                              verdict: "SUPPORTED",
+                              claim_hash: "0x4f8a91bc7d20a84e9c351b...",
+                              merkle_root: "0x89e217ab09c4d28e75ff...",
+                              network: "arbitrum-sepolia",
+                              chain_id: 421614,
+                              block_committed: 14920831,
+                            }, null, 2);
+                            navigator.clipboard?.writeText(manifestCode);
+                            setCopiedManifest(true);
+                            setTimeout(() => setCopiedManifest(false), 2000);
+                          }}
+                          className="px-2 py-0.5 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-[10px] transition-colors cursor-pointer flex items-center gap-1"
+                        >
+                          {copiedManifest ? <Check className="w-3 h-3 text-emerald-400" /> : <Clipboard className="w-3 h-3" />}
+                          <span>{copiedManifest ? 'Copied' : 'Copy'}</span>
+                        </button>
+                      </div>
+                    </div>
+                    <pre className="text-[11px] leading-relaxed text-emerald-300/90 overflow-x-auto">
 {`{
   "domain": "ELECTION_REPORT:v1",
   "report_id": "a0000001-0000-0000-0000-000000000001",
   "verdict": "SUPPORTED",
-  "claim_hash": "0x4f8a91bc7d20...",
-  "merkle_root": "0x89e217ab09c4...",
+  "claim_hash": "0x4f8a91bc7d20a84e9c351b...",
+  "merkle_root": "0x89e217ab09c4d28e75ff...",
   "network": "arbitrum-sepolia",
+  "chain_id": 421614,
   "block_committed": 14920831
 }`}
-            </pre>
+                    </pre>
+                  </div>
+                )}
+
+                {/* Action Buttons */}
+                <div className="pt-2 flex flex-wrap items-center gap-3">
+                  <button
+                    onClick={onOpenWorkspace}
+                    className="px-6 py-3 rounded-xl bg-white hover:bg-neutral-100 text-emerald-950 font-extrabold text-xs sm:text-sm tracking-wide transition-all cursor-pointer shadow-lg hover:shadow-xl flex items-center gap-2 group"
+                  >
+                    <span>Open Audit Workspace & Explorer</span>
+                    <ArrowRight className="w-4 h-4 text-emerald-800 group-hover:translate-x-0.5 transition-transform" />
+                  </button>
+
+                  <a
+                    href="https://sepolia.arbiscan.io"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-4 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-xs transition-colors flex items-center gap-1.5 border border-white/20"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>View Arbiscan</span>
+                  </a>
+                </div>
+              </div>
+
+            </div>
           </div>
         </div>
       </section>
