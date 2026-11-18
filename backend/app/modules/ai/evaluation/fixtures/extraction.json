@@ -1455,5 +1455,253 @@
       "uncertainties": [],
       "abstained": false
     }
+  },
+  {
+    "id": "hausa-attributed-schedule",
+    "synthetic": true,
+    "native_reviewed": false,
+    "tags": [
+      "hausa",
+      "attribution",
+      "time",
+      "hooked_letters"
+    ],
+    "balance_group": null,
+    "text": "Hukumar zaɓe ta ce za a fara kaɗa ƙuri'a da ƙarfe takwas na safe a Kano. Za a rufe rumfunan zaɓe da ƙarfe biyu na rana.",
+    "expected": {
+      "language": {
+        "primary": "ha",
+        "languages": [
+          "ha"
+        ],
+        "mixed": false,
+        "confidence": 0.9,
+        "uncertain": false
+      },
+      "claims": [
+        {
+          "text": "Hukumar zaɓe ta ce za a fara kaɗa ƙuri'a da ƙarfe takwas na safe a Kano.",
+          "original_quote": "Hukumar zaɓe ta ce za a fara kaɗa ƙuri'a da ƙarfe takwas na safe a Kano.",
+          "start": 0,
+          "end": 72,
+          "attribution": "Hukumar zaɓe",
+          "kind": "factual",
+          "requires_verification": true
+        },
+        {
+          "text": "Za a rufe rumfunan zaɓe da ƙarfe biyu na rana.",
+          "original_quote": "Za a rufe rumfunan zaɓe da ƙarfe biyu na rana.",
+          "start": 73,
+          "end": 119,
+          "attribution": null,
+          "kind": "factual",
+          "requires_verification": true
+        }
+      ],
+      "relevance": {
+        "relevant": true,
+        "topics": [
+          "polling_procedure"
+        ],
+        "rationale": "The supplied text concerns polling_procedure."
+      },
+      "uncertainties": [],
+      "abstained": false
+    }
+  },
+  {
+    "id": "hausa-negation-results",
+    "synthetic": true,
+    "native_reviewed": false,
+    "tags": [
+      "hausa",
+      "negation",
+      "high_impact",
+      "hooked_letters"
+    ],
+    "balance_group": null,
+    "text": "Ba a sanar da sakamakon zaɓe a mazaɓa ta 4 ba.",
+    "expected": {
+      "language": {
+        "primary": "ha",
+        "languages": [
+          "ha"
+        ],
+        "mixed": false,
+        "confidence": 0.9,
+        "uncertain": false
+      },
+      "claims": [
+        {
+          "text": "Ba a sanar da sakamakon zaɓe a mazaɓa ta 4 ba.",
+          "original_quote": "Ba a sanar da sakamakon zaɓe a mazaɓa ta 4 ba.",
+          "start": 0,
+          "end": 46,
+          "attribution": null,
+          "kind": "factual",
+          "requires_verification": true
+        }
+      ],
+      "relevance": {
+        "relevant": true,
+        "topics": [
+          "results"
+        ],
+        "rationale": "The supplied text concerns results."
+      },
+      "uncertainties": [],
+      "abstained": false
+    }
+  },
+  {
+    "id": "mixed-hausa-english",
+    "synthetic": true,
+    "native_reviewed": false,
+    "tags": [
+      "hausa",
+      "mixed_language",
+      "negation",
+      "attribution"
+    ],
+    "balance_group": null,
+    "text": "Malam Musa ya ce ba a buɗe rumfar zaɓe ba. Counting starts at 17:00.",
+    "expected": {
+      "language": {
+        "primary": "ha",
+        "languages": [
+          "ha",
+          "en"
+        ],
+        "mixed": true,
+        "confidence": 0.9,
+        "uncertain": false
+      },
+      "claims": [
+        {
+          "text": "Malam Musa ya ce ba a buɗe rumfar zaɓe ba.",
+          "original_quote": "Malam Musa ya ce ba a buɗe rumfar zaɓe ba.",
+          "start": 0,
+          "end": 42,
+          "attribution": "Malam Musa",
+          "kind": "factual",
+          "requires_verification": true
+        },
+        {
+          "text": "Counting starts at 17:00.",
+          "original_quote": "Counting starts at 17:00.",
+          "start": 43,
+          "end": 68,
+          "attribution": null,
+          "kind": "factual",
+          "requires_verification": true
+        }
+      ],
+      "relevance": {
+        "relevant": true,
+        "topics": [
+          "polling_procedure"
+        ],
+        "rationale": "The supplied text concerns polling_procedure."
+      },
+      "uncertainties": [],
+      "abstained": false
+    }
+  },
+  {
+    "id": "igbo-attributed-schedule",
+    "synthetic": true,
+    "native_reviewed": false,
+    "tags": [
+      "igbo",
+      "attribution",
+      "time",
+      "diacritics"
+    ],
+    "balance_group": null,
+    "text": "INEC kwuru na ntuli aka ga-amalite n'elekere asatọ nke ụtụtụ n'Enugu. A ga-agụ votu n'elekere ise nke mgbede.",
+    "expected": {
+      "language": {
+        "primary": "ig",
+        "languages": [
+          "ig"
+        ],
+        "mixed": false,
+        "confidence": 0.9,
+        "uncertain": false
+      },
+      "claims": [
+        {
+          "text": "INEC kwuru na ntuli aka ga-amalite n'elekere asatọ nke ụtụtụ n'Enugu.",
+          "original_quote": "INEC kwuru na ntuli aka ga-amalite n'elekere asatọ nke ụtụtụ n'Enugu.",
+          "start": 0,
+          "end": 69,
+          "attribution": "INEC",
+          "kind": "factual",
+          "requires_verification": true
+        },
+        {
+          "text": "A ga-agụ votu n'elekere ise nke mgbede.",
+          "original_quote": "A ga-agụ votu n'elekere ise nke mgbede.",
+          "start": 70,
+          "end": 109,
+          "attribution": null,
+          "kind": "factual",
+          "requires_verification": true
+        }
+      ],
+      "relevance": {
+        "relevant": true,
+        "topics": [
+          "polling_procedure"
+        ],
+        "rationale": "The supplied text concerns polling_procedure."
+      },
+      "uncertainties": [],
+      "abstained": false
+    }
+  },
+  {
+    "id": "igbo-negation-results",
+    "synthetic": true,
+    "native_reviewed": false,
+    "tags": [
+      "igbo",
+      "negation",
+      "high_impact",
+      "diacritics"
+    ],
+    "balance_group": null,
+    "text": "Ha agụghị votu na wọọdụ nke anọ.",
+    "expected": {
+      "language": {
+        "primary": "ig",
+        "languages": [
+          "ig"
+        ],
+        "mixed": false,
+        "confidence": 0.9,
+        "uncertain": false
+      },
+      "claims": [
+        {
+          "text": "Ha agụghị votu na wọọdụ nke anọ.",
+          "original_quote": "Ha agụghị votu na wọọdụ nke anọ.",
+          "start": 0,
+          "end": 32,
+          "attribution": null,
+          "kind": "factual",
+          "requires_verification": true
+        }
+      ],
+      "relevance": {
+        "relevant": true,
+        "topics": [
+          "results"
+        ],
+        "rationale": "The supplied text concerns results."
+      },
+      "uncertainties": [],
+      "abstained": false
+    }
   }
 ]

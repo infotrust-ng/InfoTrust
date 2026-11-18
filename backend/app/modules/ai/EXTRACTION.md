@@ -202,7 +202,7 @@ Changed files (relative to backend/app/modules/ai/):
 | claim_validation.py | grounding, context and relevance checks |
 | orchestrator.py | strict shared validation and abstention routing |
 | evaluation/extraction_metrics.py | extraction/span/attribution/relevance metrics |
-| evaluation/fixtures/extraction.json | 33 unreviewed synthetic cases |
+| evaluation/fixtures/extraction.json | 38 unreviewed synthetic cases (33 original; 5 Hausa/Igbo added 2026-11-18) |
 | evaluation/EXTRACTION.md | reproducibility, metrics and separate native-review plan |
 | tests/test_extraction.py | positive, adversarial and compatibility behavior |
 | tests/test_extraction_metrics.py | denominator and failure-sensitive metric checks |
