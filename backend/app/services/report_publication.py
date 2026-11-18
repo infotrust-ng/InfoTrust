@@ -12,8 +12,9 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from app.core.security import Principal
-from app.db.models import Assessment, AuditEvent, Claim, Document, EvidenceItem, OutboxEvent, Report, ReportVersion, Source, User
+from app.db.models import Assessment, AuditEvent, Claim, Document, EvidenceItem, OutboxEvent, Report, ReportVersion, Source, Submission, User
 from app.schemas.reports import ReviewDecision
+from app.schemas.submissions import SubmissionStatus
 from app.schemas.common import VerificationLabel
 from app.services.integrity import anchor_hash, build_manifest, canonical_hash, utc_ts
 
@@ -48,6 +49,47 @@ def review_queue(db: Session, limit: int = 20) -> list[dict]:
     ).order_by(Assessment.created_at, Assessment.id).limit(limit)).all()
     return [{"assessment_id": str(a.id), "claim_id": str(a.claim_id), "label": a.label,
              "status": a.status, "created_at": a.created_at.isoformat()} for a in assessments]
+
+
+def unextracted_submission_queue(db: Session, limit: int = 20) -> list[dict]:
+    """List submissions awaiting human review that have no extracted claims."""
+    if not 1 <= limit <= 50:
+        raise ValueError("limit must be between 1 and 50")
+    submissions = db.scalars(
+        select(Submission)
+        .where(
+            Submission.status == SubmissionStatus.AWAITING_REVIEW.value,
+            ~select(Claim.id).where(Claim.submission_id == Submission.id).exists(),
+        )
+        .order_by(Submission.updated_at.desc(), Submission.id)
+        .limit(limit)
+    ).all()
+    queue = []
+    for s in submissions:
+        doc = db.scalar(select(Document).where(Document.submission_id == s.id).limit(1))
+        escalation_event = None
+        if db.bind.dialect.name == "postgresql":
+            escalation_event = db.scalar(
+                select(AuditEvent)
+                .where(
+                    AuditEvent.entity_type == "submission",
+                    AuditEvent.entity_id == s.id,
+                    AuditEvent.event_type == "submission.escalated",
+                )
+                .order_by(AuditEvent.created_at.desc(), AuditEvent.id)
+                .limit(1)
+            )
+        queue.append({
+            "submission_id": str(s.id),
+            "submission_type": s.submission_type,
+            "status": s.status,
+            "text": s.text_input,
+            "url": s.original_url,
+            "language": doc.language if doc else None,
+            "escalation": escalation_event.event_payload_json if escalation_event else None,
+            "updated_at": s.updated_at.isoformat() if s.updated_at else None,
+        })
+    return queue
 
 
 def claim_detail(db: Session, claim_id: uuid.UUID) -> dict:

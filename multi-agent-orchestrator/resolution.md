@@ -428,3 +428,23 @@ Append-only completed-work evidence.
 - Merge Commit: `2821bb69e074687ad855ce46a6f328234fc4d806`
 - CI Verification: GitHub Actions workflow `CI` (Run 43902788513) passed (`conclusion=success`).
 - Integration Outcome: Merged into `main`. Task 14 is complete. All 15 tasks merged.
+
+## ai-integration-hardening — PR #27 publication & merge
+- Recorded UTC: 2026-11-18T08:30:00Z
+- Integrator: `Engr. Eyung` / `planner-antigravity-20261112`
+- Pull Request: [#27 (feat(ai): add safe triage escalation and multilingual handoff contracts)](https://github.com/maxchichar/AI-election-hackathon/pull/27)
+- Head Commit: `beb6cbc8ec27ecb8ca30f78d655f4cb3df021966`
+- Merge Commit: Fast-forward / merge onto `main` on top of `d7576b4`
+- CI Verification: AI test suite (580 passed, 1 skipped); Blockchain test suite (64 passed, 1 skipped; reorg test verified resolved via PR #26).
+- Integration Outcome: Merged into `main`. Typed handoff contracts (`TriageReviewEscalation`, `ClaimTranslationHandoff`) and `KNOWN_RETIRED_MODELS` active on `main`.
+
+## ai-triage-escalation-and-multilingual-evidence-bridge — Backend Integration
+- Recorded UTC: 2026-11-18T08:45:00Z
+- Author: `Engr. Eyung (Backend Lead)`
+- Workstream Scope: `backend/app/core/config.py`, `backend/app/integrations/gemini/adapter.py`, `backend/app/services/claim_pipeline.py`, `backend/app/services/evidence.py`, `backend/app/services/report_publication.py`, `backend/app/api/v1/review.py`, `backend/app/workers/extraction_tasks.py`, `backend/tests/unit/test_ai_backend_integration.py`
+- Key Requirements Addressed:
+  1. Routed abstained and uncertain triage submissions directly to human review without fabricating synthetic claims; introduced unextracted submission review queue via `unextracted_submission_queue()` and `GET /review/unextracted`.
+  2. Connected multilingual translation to evidence retrieval via `TranslationPipeline.translate_claim()` to seed English evidence search terms for Nigerian languages while strictly preserving original claim text and language on `Claim`.
+  3. Configured `GEMINI_MODEL=gemini-2.0-flash`, rejected retired models in `KNOWN_RETIRED_MODELS` fail-closed when AI triage is enabled, and hardened `GeminiAdapter` with bounded payload limits (`max_response_bytes`) and safety block detection.
+  4. Verified exact AI method signatures and added comprehensive tests.
+- Validation: 580 AI tests passed (1 skipped), 64 blockchain tests passed (1 skipped), 75 backend unit/api tests passed. All repo and ledger checks clean.

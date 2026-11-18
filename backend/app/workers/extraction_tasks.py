@@ -7,9 +7,10 @@ import uuid
 from sqlalchemy import select
 
 from app.core.config import get_settings
-from app.modules.ai import TextPipeline
+from app.modules.ai import TextPipeline, TranslationPipeline
 from app.modules.ai.config import GeminiConfig
 from app.modules.ai.providers.gemini import GeminiProvider
+from app.modules.ai.providers.translation import GeminiTranslationProvider
 from app.db.models import Assessment, Claim, Submission
 from app.db.session import SessionLocal
 from app.schemas.submissions import SubmissionStatus
@@ -38,6 +39,15 @@ def _triage_pipeline() -> TextPipeline | None:
     if not settings.ai_text_triage_enabled or not settings.gemini_api_key.strip():
         return None
     return TextPipeline(GeminiProvider(GeminiConfig(
+        api_key=settings.gemini_api_key, model=settings.gemini_model,
+    )))
+
+
+def _translation_pipeline() -> TranslationPipeline | None:
+    settings = get_settings()
+    if not settings.ai_text_triage_enabled or not settings.gemini_api_key.strip():
+        return None
+    return TranslationPipeline(GeminiTranslationProvider(GeminiConfig(
         api_key=settings.gemini_api_key, model=settings.gemini_model,
     )))
 
@@ -87,8 +97,9 @@ def extract_submission(self, submission_id: str) -> dict[str, object]:
 
             created = ingest_submission(db, identifier, pipeline=_triage_pipeline())
             claims = db.scalars(select(Claim).where(Claim.submission_id == identifier)).all()
+            translation_pipe = _translation_pipeline()
             for claim in claims:
-                search_and_record_evidence(db, claim.id)
+                search_and_record_evidence(db, claim.id, translation_pipeline=translation_pipe)
                 assessed = db.scalar(select(Assessment.id).where(Assessment.claim_id == claim.id).limit(1))
                 if assessed is None:
                     assess_claim_task.delay(str(claim.id))

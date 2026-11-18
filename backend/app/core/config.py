@@ -1,7 +1,10 @@
 from functools import lru_cache
+import warnings
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from app.modules.ai.config import KNOWN_RETIRED_MODELS
 
 
 class Settings(BaseSettings):
@@ -23,7 +26,7 @@ class Settings(BaseSettings):
     private_upload_retention_days: int = Field(default=30, gt=0)
     ai_text_triage_enabled: bool = False
     gemini_api_key: str = ""
-    gemini_model: str = Field(default="gemini-1.5-pro", pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+    gemini_model: str = Field(default="gemini-2.0-flash", pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
     blockchain_rpc_url: str = "https://sepolia-rollup.arbitrum.io/rpc"
     blockchain_chain_id: int = 421614
     blockchain_contract_address: str = "0x244353C23f4922D174E6D95995021dc103ff7F5a"
@@ -40,6 +43,16 @@ class Settings(BaseSettings):
             raise ValueError("JWT_ISSUER is required with JWT_JWKS_URL")
         if self.ai_text_triage_enabled and not self.gemini_api_key.strip():
             raise ValueError("GEMINI_API_KEY is required when AI text triage is enabled")
+        if self.gemini_model in KNOWN_RETIRED_MODELS:
+            if self.ai_text_triage_enabled:
+                raise ValueError(
+                    f"Configured GEMINI_MODEL '{self.gemini_model}' was shut down by Google and cannot be used when AI triage is enabled"
+                )
+            warnings.warn(
+                f"Configured GEMINI_MODEL '{self.gemini_model}' was shut down by Google. Update to a supported model family.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
         return self
 
 
