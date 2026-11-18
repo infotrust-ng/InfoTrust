@@ -44,6 +44,9 @@ import {
   Sparkles,
   ChevronRight,
   UserCheck,
+  User,
+  Sun,
+  Moon,
 } from 'lucide-react';
 
 interface PublicPortalViewProps {
@@ -73,7 +76,20 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
     startListening,
     stopListening,
     plainLanguage,
+    highContrast,
+    toggleHighContrast,
   } = useAccessibility();
+
+  // Scroll detection for floating pill header
+  const [isScrolled, setIsScrolled] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setIsScrolled(window.scrollY > 50);
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState('');
@@ -286,6 +302,163 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           ? `${filteredReports.length} reports found.`
           : ''}
       </div>
+
+      {/* =========================================================================
+          FLOATING PILL HEADER ON SCROLL (Exact Style from Reference Image)
+          ========================================================================= */}
+      {isScrolled && (
+        <div className="fixed top-3 sm:top-4 inset-x-0 z-50 px-3 sm:px-6 max-w-5xl lg:max-w-6xl mx-auto pointer-events-auto transition-all duration-300 animate-in fade-in slide-in-from-top-4">
+          <div className="bg-white/95 backdrop-blur-md rounded-full border border-neutral-200/90 shadow-xl shadow-black/10 py-2 sm:py-2.5 px-4 sm:px-6 flex items-center justify-between text-neutral-900">
+            
+            {/* Left: Brand Monogram & Wordmark */}
+            <div
+              onClick={() => {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="flex items-center gap-2 cursor-pointer group flex-shrink-0"
+              role="link"
+              tabIndex={0}
+              aria-label="veriFy Home"
+            >
+              <InfoTrustLogo size="sm" showWordmark={true} inverted={false} />
+            </div>
+
+            {/* Center Navigation Links: Smooth Scroll */}
+            <nav aria-label="Floating Navigation" className="hidden md:flex items-center gap-6 lg:gap-8 text-xs sm:text-sm font-semibold">
+              <button
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                className="text-emerald-700 hover:text-emerald-800 transition-colors cursor-pointer font-bold"
+              >
+                Home
+              </button>
+              <button
+                onClick={() => scrollToSection('why-us')}
+                className="text-neutral-600 hover:text-neutral-950 transition-colors cursor-pointer"
+              >
+                Why Us
+              </button>
+              <button
+                onClick={() => scrollToSection('services')}
+                className="text-neutral-600 hover:text-neutral-950 transition-colors cursor-pointer"
+              >
+                Services
+              </button>
+              <button
+                onClick={() => scrollToSection('how-it-works')}
+                className="text-neutral-600 hover:text-neutral-950 transition-colors cursor-pointer"
+              >
+                How It Works
+              </button>
+              <button
+                onClick={() => scrollToSection('audit-proofs')}
+                className="text-neutral-600 hover:text-neutral-950 transition-colors cursor-pointer"
+              >
+                Audit Proofs
+              </button>
+              <button
+                onClick={() => scrollToSection('transparency')}
+                className="text-neutral-600 hover:text-neutral-950 transition-colors cursor-pointer"
+              >
+                Transparency
+              </button>
+            </nav>
+
+            {/* Right Action Icons (Matching Reference Design) */}
+            <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
+              {/* Theme / Contrast Switcher Pill */}
+              <button
+                onClick={toggleHighContrast}
+                className="flex items-center gap-1 bg-neutral-100 hover:bg-neutral-200 p-0.5 sm:p-1 rounded-full border border-neutral-200/90 transition-colors cursor-pointer"
+                title={highContrast ? 'Switch to Light Theme' : 'Switch to High-Contrast / Dark Theme'}
+                aria-label="Toggle theme mode"
+              >
+                <div className={`p-1 rounded-full transition-all ${!highContrast ? 'bg-white shadow-xs text-amber-500' : 'text-neutral-400'}`}>
+                  <Sun className="w-3.5 h-3.5" />
+                </div>
+                <div className={`p-1 rounded-full transition-all ${highContrast ? 'bg-neutral-900 shadow-xs text-white' : 'text-neutral-400'}`}>
+                  <Moon className="w-3.5 h-3.5" />
+                </div>
+              </button>
+
+              {/* User / Profile Icon */}
+              {currentUser.subject === 'anonymous' ? (
+                <button
+                  onClick={() => onOpenAuth('general')}
+                  className="p-1.5 sm:p-2 rounded-full hover:bg-neutral-100 text-neutral-700 hover:text-neutral-950 transition-colors cursor-pointer border border-neutral-200/80"
+                  title="Sign In / Register"
+                  aria-label="Sign In or Register"
+                >
+                  <User className="w-4 h-4" />
+                </button>
+              ) : (
+                <div className="relative">
+                  <button
+                    onClick={() => setUserMenuOpen(!userMenuOpen)}
+                    className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-emerald-700 text-white text-xs font-bold flex items-center justify-center shadow-xs cursor-pointer hover:ring-2 hover:ring-emerald-300 transition-all"
+                    aria-label={`User profile for ${currentUser.subject}`}
+                  >
+                    {currentUser.subject.charAt(0).toUpperCase()}
+                  </button>
+
+                  {userMenuOpen && (
+                    <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-white text-neutral-900 shadow-2xl border border-neutral-200 py-2.5 z-50 text-xs animate-in fade-in zoom-in-95 duration-100">
+                      <div className="px-4 py-2 border-b border-neutral-100">
+                        <div className="font-semibold text-neutral-900 truncate">{currentUser.subject}</div>
+                        <div className="text-[11px] text-emerald-700 font-mono uppercase mt-0.5">
+                          {currentUser.role.replace('_', ' ')}
+                        </div>
+                      </div>
+                      <div className="py-1">
+                        <button
+                          onClick={() => {
+                            setUserMenuOpen(false);
+                            handleActionSubmit();
+                          }}
+                          className="w-full text-left px-4 py-2 hover:bg-neutral-50 font-medium text-neutral-800 flex items-center gap-2 cursor-pointer"
+                        >
+                          <Plus className="w-4 h-4 text-emerald-700" />
+                          <span>Submit Claim</span>
+                        </button>
+                        <button
+                          onClick={() => {
+                            setUserMenuOpen(false);
+                            onOpenWorkspace();
+                          }}
+                          className="w-full text-left px-4 py-2 hover:bg-neutral-50 font-medium text-neutral-800 flex items-center gap-2 cursor-pointer"
+                        >
+                          <LayoutGrid className="w-4 h-4 text-neutral-400" />
+                          <span>Workspace Desk</span>
+                        </button>
+                      </div>
+                      <div className="border-t border-neutral-100 pt-1">
+                        <button
+                          onClick={() => {
+                            setUserMenuOpen(false);
+                            logout();
+                          }}
+                          className="w-full text-left px-4 py-2 text-rose-600 hover:bg-rose-50 font-medium cursor-pointer"
+                        >
+                          Sign Out
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Mobile Hamburger menu */}
+              <button
+                onClick={() => setMobileMenuOpen(true)}
+                className="md:hidden p-1.5 rounded-lg text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer"
+                aria-label="Open mobile navigation"
+              >
+                <Menu className="w-5 h-5" />
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
 
       {/* =========================================================================
           HERO & MEDIA CAROUSEL WRAPPER: Both fit inside the same initial 100vh fold
