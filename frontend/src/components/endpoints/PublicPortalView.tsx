@@ -1231,7 +1231,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           </p>
         </div>
 
-        {/* Interactive Showcase: Green for the Big Active Card (Much Taller & Popped), Normal White on Others (Shorter Track) */}
+        {/* Interactive Showcase: Green for the Big Active Card (Hover-activated, brief content, circular icon badge), Normal White on Others */}
         <div className="flex flex-col lg:flex-row gap-5 lg:gap-6 lg:items-center items-stretch py-8">
           {servicesList.map((svc, idx) => {
             const isActive = activeServiceIdx === idx;
@@ -1241,23 +1241,24 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               return (
                 <div
                   key={svc.id}
-                  className="w-full lg:flex-[1.6] xl:flex-[1.7] bg-gradient-to-br from-emerald-800 via-emerald-900 to-emerald-950 text-white rounded-3xl p-7 sm:p-9 shadow-2xl shadow-emerald-950/35 border border-emerald-500/30 relative overflow-hidden flex flex-col justify-between transition-all duration-500 ease-out z-20 group min-h-[480px] lg:h-[480px]"
+                  onMouseEnter={() => setActiveServiceIdx(idx)}
+                  className="w-full lg:flex-[1.6] xl:flex-[1.7] bg-gradient-to-br from-emerald-800 via-emerald-900 to-emerald-950 text-white rounded-3xl p-7 sm:p-8 shadow-2xl shadow-emerald-950/35 border border-emerald-500/30 relative overflow-hidden flex flex-col justify-between transition-all duration-500 ease-out z-20 group min-h-[420px] lg:h-[420px]"
                 >
                   {/* Subtle Background Glow Graphic */}
-                  <div className="absolute -right-12 -bottom-12 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
+                  <div className="absolute -right-10 -bottom-10 w-56 h-56 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
                   <div className="absolute right-6 top-6 opacity-10 text-white pointer-events-none">
-                    <IconComponent className="w-40 h-40" />
+                    <IconComponent className="w-32 h-32" />
                   </div>
 
                   <div>
-                    {/* Top Row: Brand Monogram Badge (Salomon-style Box) & Tag Pill */}
+                    {/* Top Row: Perfect Circle Brand Badge & Tag Pill */}
                     <div className="flex items-center justify-between gap-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-11 h-11 rounded-xl bg-white text-emerald-950 flex items-center justify-center font-black shadow-lg">
-                          <IconComponent className="w-6 h-6 text-emerald-900" />
+                        <div className="w-11 h-11 rounded-full bg-white text-emerald-950 flex items-center justify-center font-black shadow-lg flex-shrink-0">
+                          <IconComponent className="w-5 h-5 text-emerald-900" />
                         </div>
                         <span className="text-xs font-mono font-bold tracking-wider text-emerald-300">
-                          {svc.num} / VERIFIED SERVICE
+                          {svc.num} / VERIFIED
                         </span>
                       </div>
                       <span className="text-[10px] font-mono uppercase tracking-wider font-bold bg-emerald-800/80 border border-emerald-500/40 text-emerald-200 px-3 py-1 rounded-full shadow-xs">
@@ -1265,7 +1266,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       </span>
                     </div>
 
-                    {/* Service Title & Subtitle */}
+                    {/* Brief & Punchy Service Content (Concise in Brief) */}
                     <div className="mt-6 sm:mt-7">
                       <h3 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-tight">
                         {svc.title}
@@ -1273,19 +1274,9 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       <p className="text-sm font-semibold text-emerald-200 mt-1">
                         {svc.subtitle}
                       </p>
-                      <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed mt-2.5 max-w-lg">
+                      <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed mt-3 max-w-sm">
                         {svc.description}
                       </p>
-                    </div>
-
-                    {/* Bullet Highlights */}
-                    <div className="mt-5 pt-4 border-t border-emerald-700/50 space-y-1.5 text-xs sm:text-sm text-emerald-100">
-                      {svc.bullets.map((bullet, bIdx) => (
-                        <div key={bIdx} className="flex items-center gap-2.5">
-                          <Check className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-                          <span>{bullet}</span>
-                        </div>
-                      ))}
                     </div>
                   </div>
 
@@ -1295,7 +1286,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       <div className="text-xl sm:text-2xl font-black font-mono text-white tracking-tight">
                         {svc.stat}
                       </div>
-                      <div className="text-[11px] font-mono text-emerald-300 uppercase tracking-wider">
+                      <div className="text-[10px] font-mono text-emerald-300 uppercase tracking-wider">
                         {svc.statLabel}
                       </div>
                     </div>
@@ -1308,22 +1299,23 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                           inputEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
                         }
                       }}
-                      className="px-5 py-2.5 rounded-xl bg-white hover:bg-neutral-100 text-emerald-950 font-bold text-xs uppercase tracking-wider transition-all shadow-lg flex items-center gap-2 cursor-pointer"
+                      className="px-4 sm:px-5 py-2 rounded-full bg-white hover:bg-neutral-100 text-emerald-950 font-bold text-xs uppercase tracking-wider transition-all shadow-lg flex items-center gap-1.5 cursor-pointer"
                     >
                       <span>{svc.actionLabel}</span>
-                      <ArrowRight className="w-4 h-4 text-emerald-900" />
+                      <ArrowRight className="w-3.5 h-3.5 text-emerald-900" />
                     </button>
                   </div>
                 </div>
               );
             }
 
-            // Normal White Card for Inactive Services (Noticeably Shorter, Forming Lower Track)
+            // Normal White Card for Inactive Services (Hover-activated, Circular Icon Bg, Shorter Track)
             return (
               <div
                 key={svc.id}
+                onMouseEnter={() => setActiveServiceIdx(idx)}
                 onClick={() => setActiveServiceIdx(idx)}
-                className="w-full lg:flex-1 bg-white text-neutral-900 rounded-3xl p-5 sm:p-6 border border-neutral-200/90 shadow-sm hover:shadow-xl hover:border-emerald-300 transition-all duration-500 ease-out cursor-pointer flex flex-col justify-between group relative z-10 hover:-translate-y-1 h-auto lg:h-[340px]"
+                className="w-full lg:flex-1 bg-white text-neutral-900 rounded-3xl p-5 sm:p-6 border border-neutral-200/90 shadow-sm hover:shadow-xl hover:border-emerald-300 transition-all duration-500 ease-out cursor-pointer flex flex-col justify-between group relative z-10 hover:-translate-y-1 h-auto lg:h-[300px]"
                 role="button"
                 tabIndex={0}
                 aria-label={`Activate ${svc.title}`}
@@ -1338,7 +1330,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     <span className="text-xs font-mono font-bold text-neutral-400 group-hover:text-emerald-700 transition-colors">
                       {svc.num}
                     </span>
-                    <div className="w-8 h-8 rounded-xl bg-neutral-100 group-hover:bg-emerald-50 text-neutral-700 group-hover:text-emerald-700 flex items-center justify-center transition-colors">
+                    <div className="w-9 h-9 rounded-full bg-neutral-100 group-hover:bg-emerald-50 text-neutral-700 group-hover:text-emerald-700 flex items-center justify-center transition-colors">
                       <IconComponent className="w-4 h-4" />
                     </div>
                   </div>
