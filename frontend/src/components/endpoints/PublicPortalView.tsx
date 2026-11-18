@@ -43,6 +43,7 @@ import {
   MoreHorizontal,
   Sparkles,
   ChevronRight,
+  ChevronLeft,
   UserCheck,
   User,
   Sun,
@@ -108,6 +109,86 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
   const [showBlockchainManifest, setShowBlockchainManifest] = useState(false);
   const [copiedManifest, setCopiedManifest] = useState(false);
+  const [activeServiceIdx, setActiveServiceIdx] = useState(1);
+
+  const servicesList = [
+    {
+      id: 'statement',
+      num: '01',
+      title: 'Statement Fact-Check',
+      subtitle: 'Public Claims & Archival Cross-Reference',
+      description:
+        'Cross-references public statements, speeches, and viral claims against official gazettes, Hansard transcripts, and accredited historical public records.',
+      bullets: [
+        'RFC 8785 deterministic canonicalization',
+        'Primary government document grounding',
+        'Nonpartisan double-blind auditing',
+      ],
+      icon: FileSearch,
+      tag: 'TEXT & SPEECHES',
+      stat: '< 2.4s',
+      statLabel: 'Avg. Ingestion & Retrieval Speed',
+      actionLabel: 'Verify Statement',
+      actionType: 'text' as VerificationType,
+    },
+    {
+      id: 'forensics',
+      num: '02',
+      title: 'Media Forensics',
+      subtitle: 'Deepfake & Synthetic Manipulation Detection',
+      description:
+        'Examines uploaded images, screenshots, and viral videos for AI generation, cloned voices, spliced frames, and EXIF/metadata tampering.',
+      bullets: [
+        'C2PA cryptographic provenance analysis',
+        'Frame-level synthetic artifact heatmaps',
+        'Reverse multimodal forensic matching',
+      ],
+      icon: ImageIcon,
+      tag: 'VISION & MULTIMODAL',
+      stat: '99.4%',
+      statLabel: 'Synthetic Artifact Accuracy',
+      actionLabel: 'Analyze Media',
+      actionType: 'media' as VerificationType,
+    },
+    {
+      id: 'audio',
+      num: '03',
+      title: 'Audio & Voice Notes',
+      subtitle: 'Regional Multilingual Speech Transcription',
+      description:
+        'Transcribes regional audio recordings and WhatsApp voice notes across Hausa, Yoruba, Igbo, and Nigerian Pidgin to isolate verifiable claims.',
+      bullets: [
+        'Multilingual whisper ASR pipelines',
+        'WhatsApp voice note parsing & isolation',
+        'Acoustic clone & pitch analysis',
+      ],
+      icon: Radio,
+      tag: 'AUDIO & VOICE',
+      stat: '4 Languages',
+      statLabel: 'Native Dialect Verification',
+      actionLabel: 'Verify Voice Note',
+      actionType: 'audio' as VerificationType,
+    },
+    {
+      id: 'api',
+      num: '04',
+      title: 'Developer API & SDK',
+      subtitle: 'Institutional Truth & Verification Infrastructure',
+      description:
+        'High-throughput RESTful endpoints and webhooks for newsrooms, civic monitors, and platforms to run automated batch fact-checks with zero latency.',
+      bullets: [
+        'Arbitrum Sepolia Merkle queries',
+        'Sub-200ms verdict resolution SLA',
+        'Cryptographic proof payload webhooks',
+      ],
+      icon: Share2,
+      tag: 'DEVELOPER INFRASTRUCTURE',
+      stat: '100% On-Chain',
+      statLabel: 'Deterministic Merkle Proofs',
+      actionLabel: 'View API Reference',
+      actionType: 'link' as VerificationType,
+    },
+  ];
 
   const verificationDomains = [
     'All Domains',
@@ -1134,7 +1215,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       </section>
 
       {/* =========================================================================
-          SECTION 2: SERVICES (Platform Capabilities)
+          SECTION 2: SERVICES (Platform Capabilities - Interactive Popped Showcase)
           ========================================================================= */}
       <section id="services" className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 w-full py-16 sm:py-20 border-b border-neutral-200/80">
         <div className="max-w-3xl mb-12 space-y-2">
@@ -1150,37 +1231,199 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-          <div className="bg-white rounded-2xl border border-neutral-200 p-5 space-y-2.5">
-            <FileSearch className="w-6 h-6 text-emerald-700" />
-            <h4 className="font-bold text-sm text-neutral-900">Statement Fact-Check</h4>
-            <p className="text-xs text-neutral-500 leading-relaxed">
-              Cross-references public statements, speeches, and viral claims against official registries and archival sources.
-            </p>
+        {/* Interactive Showcase: Green for the Big Active Card, Normal White on Others */}
+        <div className="flex flex-col lg:flex-row gap-5 lg:gap-6 items-stretch">
+          {servicesList.map((svc, idx) => {
+            const isActive = activeServiceIdx === idx;
+            const IconComponent = svc.icon;
+
+            if (isActive) {
+              return (
+                <div
+                  key={svc.id}
+                  className="w-full lg:flex-[1.5] xl:flex-[1.6] bg-gradient-to-br from-emerald-800 via-emerald-900 to-emerald-950 text-white rounded-3xl p-7 sm:p-9 shadow-2xl shadow-emerald-950/25 border border-emerald-500/30 relative overflow-hidden flex flex-col justify-between transition-all duration-500 ease-out z-20 group min-h-[440px]"
+                >
+                  {/* Subtle Background Glow Graphic */}
+                  <div className="absolute -right-12 -bottom-12 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
+                  <div className="absolute right-6 top-6 opacity-10 text-white pointer-events-none">
+                    <IconComponent className="w-36 h-36" />
+                  </div>
+
+                  <div>
+                    {/* Top Row: Brand Monogram Badge (Salomon-style Box) & Tag Pill */}
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white text-emerald-950 flex items-center justify-center font-black shadow-lg">
+                          <IconComponent className="w-5 h-5 sm:w-6 sm:h-6 text-emerald-900" />
+                        </div>
+                        <span className="text-xs font-mono font-bold tracking-wider text-emerald-300">
+                          {svc.num} / VERIFIED SERVICE
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-mono uppercase tracking-wider font-bold bg-emerald-800/80 border border-emerald-500/40 text-emerald-200 px-3 py-1 rounded-full shadow-xs">
+                        {svc.tag}
+                      </span>
+                    </div>
+
+                    {/* Service Title & Subtitle */}
+                    <div className="mt-6 sm:mt-8">
+                      <h3 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-tight">
+                        {svc.title}
+                      </h3>
+                      <p className="text-sm font-semibold text-emerald-200 mt-1">
+                        {svc.subtitle}
+                      </p>
+                      <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed mt-3 max-w-lg">
+                        {svc.description}
+                      </p>
+                    </div>
+
+                    {/* Bullet Highlights */}
+                    <div className="mt-6 pt-5 border-t border-emerald-700/50 space-y-2 text-xs sm:text-sm text-emerald-100">
+                      {svc.bullets.map((bullet, bIdx) => (
+                        <div key={bIdx} className="flex items-center gap-2.5">
+                          <Check className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+                          <span>{bullet}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Bottom Row: Stat Metric & Interactive CTA */}
+                  <div className="mt-8 pt-6 border-t border-emerald-700/50 flex flex-wrap items-center justify-between gap-4 relative z-10">
+                    <div>
+                      <div className="text-xl sm:text-2xl font-black font-mono text-white tracking-tight">
+                        {svc.stat}
+                      </div>
+                      <div className="text-[11px] font-mono text-emerald-300 uppercase tracking-wider">
+                        {svc.statLabel}
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => {
+                        setVerificationType(svc.actionType);
+                        const inputEl = document.getElementById('search-input');
+                        if (inputEl) {
+                          inputEl.focus();
+                          inputEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }
+                      }}
+                      className="px-5 py-2.5 rounded-xl bg-white hover:bg-neutral-100 text-emerald-950 font-bold text-xs uppercase tracking-wider transition-all shadow-lg flex items-center gap-2 cursor-pointer"
+                    >
+                      <span>{svc.actionLabel}</span>
+                      <ArrowRight className="w-4 h-4 text-emerald-900" />
+                    </button>
+                  </div>
+                </div>
+              );
+            }
+
+            // Normal White Card for Inactive Services
+            return (
+              <div
+                key={svc.id}
+                onClick={() => setActiveServiceIdx(idx)}
+                className="w-full lg:flex-1 bg-white text-neutral-900 rounded-3xl p-6 sm:p-7 border border-neutral-200/90 shadow-sm hover:shadow-xl hover:border-emerald-300 transition-all duration-300 cursor-pointer flex flex-col justify-between group relative z-10 hover:-translate-y-1 min-h-[380px]"
+                role="button"
+                tabIndex={0}
+                aria-label={`Activate ${svc.title}`}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    setActiveServiceIdx(idx);
+                  }
+                }}
+              >
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-mono font-bold text-neutral-400 group-hover:text-emerald-700 transition-colors">
+                      {svc.num}
+                    </span>
+                    <div className="w-9 h-9 rounded-xl bg-neutral-100 group-hover:bg-emerald-50 text-neutral-700 group-hover:text-emerald-700 flex items-center justify-center transition-colors">
+                      <IconComponent className="w-4 h-4" />
+                    </div>
+                  </div>
+
+                  <div className="mt-5">
+                    <h4 className="font-extrabold text-base sm:text-lg text-neutral-900 group-hover:text-emerald-900 transition-colors">
+                      {svc.title}
+                    </h4>
+                    <p className="text-xs font-semibold text-neutral-500 mt-0.5 line-clamp-1">
+                      {svc.subtitle}
+                    </p>
+                    <p className="text-xs text-neutral-600 leading-relaxed mt-3 line-clamp-3">
+                      {svc.description}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-6 pt-4 border-t border-neutral-100 flex items-center justify-between text-xs">
+                  <span className="font-mono text-neutral-400 text-[11px] font-semibold">
+                    {svc.stat}
+                  </span>
+                  <span className="font-bold text-emerald-700 flex items-center gap-1 group-hover:translate-x-1 transition-transform">
+                    <span>Explore</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Bottom Pagination & Progress Line (Matching Reference Design) */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-6 pt-8 mt-8 border-t border-neutral-200/70">
+          <div className="text-xs text-neutral-500 flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
+            <span>Select any card or number to inspect verified service capabilities</span>
           </div>
 
-          <div className="bg-white rounded-2xl border border-neutral-200 p-5 space-y-2.5">
-            <ImageIcon className="w-6 h-6 text-emerald-700" />
-            <h4 className="font-bold text-sm text-neutral-900">Media Forensics</h4>
-            <p className="text-xs text-neutral-500 leading-relaxed">
-              Examines uploaded images and screenshots for synthetic generation, metadata tampering, and misleading context.
-            </p>
-          </div>
+          <div className="flex items-center gap-6 sm:gap-8">
+            {/* Prev / Next Arrows */}
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => setActiveServiceIdx((prev) => (prev > 0 ? prev - 1 : servicesList.length - 1))}
+                className="p-2 rounded-full border border-neutral-200 hover:bg-neutral-100 text-neutral-600 hover:text-neutral-950 transition-colors cursor-pointer"
+                title="Previous Service"
+                aria-label="Previous service"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => setActiveServiceIdx((prev) => (prev < servicesList.length - 1 ? prev + 1 : 0))}
+                className="p-2 rounded-full border border-neutral-200 hover:bg-neutral-100 text-neutral-600 hover:text-neutral-950 transition-colors cursor-pointer"
+                title="Next Service"
+                aria-label="Next service"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
 
-          <div className="bg-white rounded-2xl border border-neutral-200 p-5 space-y-2.5">
-            <Radio className="w-6 h-6 text-emerald-700" />
-            <h4 className="font-bold text-sm text-neutral-900">Audio & Voice Notes</h4>
-            <p className="text-xs text-neutral-500 leading-relaxed">
-              Transcribes regional audio recordings and WhatsApp voice notes, identifying the primary claim with high fidelity.
-            </p>
-          </div>
+            {/* Progress Bar (Matching Reference Red Line in Emerald) */}
+            <div className="w-28 sm:w-44 h-1 bg-neutral-200 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-emerald-600 transition-all duration-500 ease-out"
+                style={{ width: `${((activeServiceIdx + 1) / servicesList.length) * 100}%` }}
+              />
+            </div>
 
-          <div className="bg-white rounded-2xl border border-neutral-200 p-5 space-y-2.5">
-            <Share2 className="w-6 h-6 text-emerald-700" />
-            <h4 className="font-bold text-sm text-neutral-900">Developer API</h4>
-            <p className="text-xs text-neutral-500 leading-relaxed">
-              RESTful endpoints for newsrooms, civil society, and platforms to integrate automated claim queries and proofs.
-            </p>
+            {/* Number Indicators: 1  2  3  4 (Matching Reference Typography) */}
+            <div className="flex items-baseline gap-4 sm:gap-6 font-mono select-none">
+              {servicesList.map((svc, idx) => (
+                <button
+                  key={svc.id}
+                  onClick={() => setActiveServiceIdx(idx)}
+                  className={`transition-all duration-300 cursor-pointer ${
+                    activeServiceIdx === idx
+                      ? 'text-3xl sm:text-4xl font-extrabold text-neutral-950 scale-110'
+                      : 'text-sm sm:text-base font-bold text-neutral-300 hover:text-neutral-600'
+                  }`}
+                  aria-label={`Select service ${idx + 1}: ${svc.title}`}
+                  aria-current={activeServiceIdx === idx ? 'true' : undefined}
+                >
+                  {idx + 1}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </section>
