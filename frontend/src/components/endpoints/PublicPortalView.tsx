@@ -876,145 +876,83 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           </p>
         </div>
 
-        {/* 4 Portrait Feature Cards (Inspired by Reference Design) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 pt-4">
-          
-          {/* Card 1: Tamper-Proof Proofs */}
-          <div className="group h-[380px] sm:h-[420px] rounded-3xl overflow-hidden relative flex flex-col justify-between p-6 shadow-xl transition-all duration-300 hover:-translate-y-2 cursor-pointer bg-gradient-to-b from-emerald-950 via-neutral-900 to-neutral-950 border border-emerald-900/40">
-            {/* Background Ambient Glow & Graphic */}
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-600/30 via-transparent to-transparent opacity-80 group-hover:opacity-100 transition-opacity" />
-            <div className="absolute top-6 right-6 w-12 h-12 rounded-2xl bg-white/10 backdrop-blur-md border border-white/10 flex items-center justify-center text-emerald-300 group-hover:scale-110 transition-transform">
-              <ShieldCheck className="w-6 h-6" />
-            </div>
-
-            {/* Top Tag */}
-            <div className="relative z-10">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                01 · Cryptography
-              </span>
-            </div>
-
-            {/* Bottom Content & Pill Button */}
-            <div className="relative z-10 space-y-3">
-              <div>
-                <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                  <span>Tamper-Proof</span>
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 inline-block animate-pulse" />
+        {/* 4-Column Showcase (Video Style with Decreased Opacity Green) */}
+        <div className="bg-emerald-950/20 backdrop-blur-xl border border-emerald-500/20 rounded-3xl sm:rounded-[36px] shadow-2xl overflow-hidden mt-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 divide-y md:divide-y-0 lg:divide-x divide-emerald-500/15">
+            
+            {/* Column 01: TAMPER-PROOF ANCHORING */}
+            <div className="p-7 sm:p-9 flex flex-col justify-between group hover:bg-emerald-900/15 transition-all duration-300">
+              <div className="space-y-4">
+                <div className="text-3xl sm:text-4xl font-extrabold text-emerald-400/35 tracking-tight font-mono group-hover:text-emerald-300/60 transition-colors">
+                  01
+                </div>
+                <h3 className="text-sm sm:text-base font-extrabold text-white tracking-wider uppercase leading-snug">
+                  Tamper-Proof Anchoring
                 </h3>
-                <p className="text-xs text-neutral-400 mt-1">
-                  RFC 8785 · Arbitrum L2 · 100% Math
+                <p className="text-xs sm:text-sm text-emerald-100/75 leading-relaxed font-normal">
+                  Every fact-check is canonicalized via RFC 8785 and committed into Merkle trees on Arbitrum Sepolia. Anyone can mathematically verify verdicts offline.
                 </p>
               </div>
-
-              <div className="bg-white/10 hover:bg-white/20 backdrop-blur-md rounded-full px-4 py-2.5 text-xs font-semibold text-white flex items-center justify-between border border-white/20 transition-all">
-                <span>Explore Proofs</span>
-                <ChevronRight className="w-4 h-4 text-emerald-300 group-hover:translate-x-1 transition-transform" />
+              <div className="pt-6">
+                <div className="w-8 h-0.5 bg-emerald-400/40 rounded-full group-hover:w-12 group-hover:bg-emerald-300/80 transition-all duration-300" />
               </div>
             </div>
-          </div>
 
-          {/* Card 2: Multimodal Forensics */}
-          <div className="group h-[380px] sm:h-[420px] rounded-3xl overflow-hidden relative flex flex-col justify-between p-6 shadow-xl transition-all duration-300 hover:-translate-y-2 cursor-pointer bg-gradient-to-b from-teal-950 via-neutral-900 to-neutral-950 border border-teal-900/40">
-            {/* Background Ambient Glow & Graphic */}
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-teal-600/30 via-transparent to-transparent opacity-80 group-hover:opacity-100 transition-opacity" />
-            <div className="absolute top-6 right-6 w-12 h-12 rounded-2xl bg-white/10 backdrop-blur-md border border-white/10 flex items-center justify-center text-teal-300 group-hover:scale-110 transition-transform">
-              <Cpu className="w-6 h-6" />
-            </div>
-
-            {/* Top Tag */}
-            <div className="relative z-10">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-teal-500/20 text-teal-300 border border-teal-400/30">
-                02 · AI Forensics
-              </span>
-            </div>
-
-            {/* Bottom Content & Pill Button */}
-            <div className="relative z-10 space-y-3">
-              <div>
-                <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                  <span>Multimodal AI</span>
-                  <span className="w-2 h-2 rounded-full bg-teal-400 inline-block" />
+            {/* Column 02: MULTIMODAL FORENSICS */}
+            <div className="p-7 sm:p-9 flex flex-col justify-between group hover:bg-emerald-900/15 transition-all duration-300">
+              <div className="space-y-4">
+                <div className="text-3xl sm:text-4xl font-extrabold text-emerald-400/35 tracking-tight font-mono group-hover:text-emerald-300/60 transition-colors">
+                  02
+                </div>
+                <h3 className="text-sm sm:text-base font-extrabold text-white tracking-wider uppercase leading-snug">
+                  Multimodal Forensics
                 </h3>
-                <p className="text-xs text-neutral-400 mt-1">
-                  Vision · Audio · Deepfake Detection
+                <p className="text-xs sm:text-sm text-emerald-100/75 leading-relaxed font-normal">
+                  Accepts text statements, manipulated imagery, audio voice notes, and viral video. Evidence retrieval prevents hallucinations and abstains when unverified.
                 </p>
               </div>
-
-              <div className="bg-white/10 hover:bg-white/20 backdrop-blur-md rounded-full px-4 py-2.5 text-xs font-semibold text-white flex items-center justify-between border border-white/20 transition-all">
-                <span>Explore Forensics</span>
-                <ChevronRight className="w-4 h-4 text-teal-300 group-hover:translate-x-1 transition-transform" />
+              <div className="pt-6">
+                <div className="w-8 h-0.5 bg-emerald-400/40 rounded-full group-hover:w-12 group-hover:bg-emerald-300/80 transition-all duration-300" />
               </div>
             </div>
-          </div>
 
-          {/* Card 3: Human Editorial Rigor (Elevated -translate-y-4 just like Dubai in reference) */}
-          <div className="group h-[380px] sm:h-[420px] rounded-3xl overflow-hidden relative flex flex-col justify-between p-6 shadow-2xl transition-all duration-300 lg:-translate-y-4 hover:-translate-y-6 cursor-pointer bg-gradient-to-b from-emerald-800 via-emerald-950 to-neutral-950 border border-emerald-400/40 ring-2 ring-emerald-500/20">
-            {/* Background Ambient Glow & Graphic */}
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-400/40 via-transparent to-transparent opacity-90 group-hover:opacity-100 transition-opacity" />
-            <div className="absolute top-6 right-6 w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center text-white group-hover:scale-110 transition-transform">
-              <UserCheck className="w-6 h-6 text-emerald-200" />
-            </div>
-
-            {/* Top Tag: Featured / Rigor */}
-            <div className="relative z-10">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-400/30 text-emerald-100 border border-emerald-300/40">
-                03 · Editorial Rigor
-              </span>
-            </div>
-
-            {/* Bottom Content & Pill Button */}
-            <div className="relative z-10 space-y-3">
-              <div>
-                <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                  <span>Human Sign-off</span>
-                  <span className="w-2 h-2 rounded-full bg-emerald-300 inline-block animate-pulse" />
+            {/* Column 03: HUMAN EDITORIAL RIGOR */}
+            <div className="p-7 sm:p-9 flex flex-col justify-between group hover:bg-emerald-900/15 transition-all duration-300">
+              <div className="space-y-4">
+                <div className="text-3xl sm:text-4xl font-extrabold text-emerald-400/35 tracking-tight font-mono group-hover:text-emerald-300/60 transition-colors">
+                  03
+                </div>
+                <h3 className="text-sm sm:text-base font-extrabold text-white tracking-wider uppercase leading-snug">
+                  Human Editorial Rigor
                 </h3>
-                <p className="text-xs text-emerald-200/90 mt-1">
-                  IFCN Principles · Double-Blind Review
+                <p className="text-xs sm:text-sm text-emerald-100/75 leading-relaxed font-normal">
+                  Independent fact-checkers verify evidence, audit claims, and set definitive final verdicts adhering to strict nonpartisan double-blind guidelines.
                 </p>
               </div>
-
-              <div className="bg-emerald-500/30 hover:bg-emerald-500/40 backdrop-blur-md rounded-full px-4 py-2.5 text-xs font-bold text-white flex items-center justify-between border border-emerald-300/40 transition-all shadow-md">
-                <span>Explore Rigor</span>
-                <ChevronRight className="w-4 h-4 text-emerald-100 group-hover:translate-x-1 transition-transform" />
+              <div className="pt-6">
+                <div className="w-8 h-0.5 bg-emerald-400/40 rounded-full group-hover:w-12 group-hover:bg-emerald-300/80 transition-all duration-300" />
               </div>
             </div>
-          </div>
 
-          {/* Card 4: Universal & Multilingual */}
-          <div className="group h-[380px] sm:h-[420px] rounded-3xl overflow-hidden relative flex flex-col justify-between p-6 shadow-xl transition-all duration-300 hover:-translate-y-2 cursor-pointer bg-gradient-to-b from-teal-900 via-neutral-900 to-neutral-950 border border-teal-900/40">
-            {/* Background Ambient Glow & Graphic */}
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-teal-600/30 via-transparent to-transparent opacity-80 group-hover:opacity-100 transition-opacity" />
-            <div className="absolute top-6 right-6 w-12 h-12 rounded-2xl bg-white/10 backdrop-blur-md border border-white/10 flex items-center justify-center text-teal-300 group-hover:scale-110 transition-transform">
-              <Globe className="w-6 h-6" />
-            </div>
-
-            {/* Top Tag */}
-            <div className="relative z-10">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-teal-500/20 text-teal-300 border border-teal-400/30">
-                04 · Linguistics
-              </span>
-            </div>
-
-            {/* Bottom Content & Pill Button */}
-            <div className="relative z-10 space-y-3">
-              <div>
-                <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                  <span>Multilingual</span>
-                  <span className="w-2 h-2 rounded-full bg-teal-400 inline-block" />
+            {/* Column 04: UNIVERSAL REACH */}
+            <div className="p-7 sm:p-9 flex flex-col justify-between group hover:bg-emerald-900/15 transition-all duration-300">
+              <div className="space-y-4">
+                <div className="text-3xl sm:text-4xl font-extrabold text-emerald-400/35 tracking-tight font-mono group-hover:text-emerald-300/60 transition-colors">
+                  04
+                </div>
+                <h3 className="text-sm sm:text-base font-extrabold text-white tracking-wider uppercase leading-snug">
+                  Universal Reach
                 </h3>
-                <p className="text-xs text-neutral-400 mt-1">
-                  5 Regional Tongues · Native Nuance
+                <p className="text-xs sm:text-sm text-emerald-100/75 leading-relaxed font-normal">
+                  Full native coverage in Hausa, Igbo, Yorùbá, Nigerian Pidgin, and English, preserving cultural nuance and regional context across all claims.
                 </p>
               </div>
-
-              <div className="bg-white/10 hover:bg-white/20 backdrop-blur-md rounded-full px-4 py-2.5 text-xs font-semibold text-white flex items-center justify-between border border-white/20 transition-all">
-                <span>Explore Coverage</span>
-                <ChevronRight className="w-4 h-4 text-teal-300 group-hover:translate-x-1 transition-transform" />
+              <div className="pt-6">
+                <div className="w-8 h-0.5 bg-emerald-400/40 rounded-full group-hover:w-12 group-hover:bg-emerald-300/80 transition-all duration-300" />
               </div>
             </div>
-          </div>
 
+          </div>
         </div>
       </section>
 
