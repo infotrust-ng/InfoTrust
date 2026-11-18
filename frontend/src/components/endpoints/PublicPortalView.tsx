@@ -282,9 +282,9 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       </div>
 
       {/* =========================================================================
-          HERO BANNER: Full-Bleed Realistic Photograph + Signature Green Overlay
+          HERO & MEDIA CAROUSEL WRAPPER: Both fit inside the same initial 100vh fold
           ========================================================================= */}
-      <div className="relative w-full min-h-[580px] sm:min-h-[640px] lg:min-h-[690px] flex flex-col justify-between text-white overflow-hidden shadow-lg">
+      <div className="relative w-full min-h-screen lg:h-screen lg:max-h-screen flex flex-col justify-between text-white overflow-hidden shadow-md">
         {/* Realistic Background Image */}
         <div className="absolute inset-0 z-0">
           <img
@@ -300,7 +300,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         {/* ----------------- Top Navigation Bar (Overlaid on Hero) ----------------- */}
         <header
           role="banner"
-          className="relative z-30 w-full flex items-center justify-between py-4 px-4 sm:px-8 lg:px-12 border-b border-white/15 select-none"
+          className="relative z-30 w-full flex items-center justify-between py-3 sm:py-3.5 px-4 sm:px-8 lg:px-12 border-b border-white/15 select-none flex-shrink-0"
         >
           {/* Left: Brand Monogram & Wordmark */}
           <div
@@ -549,26 +549,24 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           </div>
         )}
 
-        {/* ----------------- Hero Typography ----------------- */}
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 w-full pt-10 sm:pt-14 pb-8 space-y-3">
-          <div className="max-w-3xl space-y-2 select-none">
-            <p className="text-sm sm:text-base text-emerald-200/90 font-medium tracking-wide">
+        {/* ----------------- Hero Typography & Docked Search Card ----------------- */}
+        <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 w-full my-auto py-2 sm:py-3 space-y-3 sm:space-y-4">
+          <div className="max-w-3xl space-y-1 sm:space-y-1.5 select-none">
+            <p className="text-xs sm:text-sm text-emerald-200/90 font-medium tracking-wide">
               Universal truth verification, media forensics & cryptographic integrity
             </p>
-            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-tight uppercase font-sans">
+            <h1 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white leading-tight uppercase font-sans">
               FIND VERIFIED TRUTH. <br />
               <span className="text-white drop-shadow-md">VERIFY ANY CLAIM OR MEDIA</span>
             </h1>
           </div>
-        </div>
 
-        {/* ----------------- Signature Segmented Search Card with Image/Video Upload ----------------- */}
-        <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 w-full pb-8 sm:pb-12">
+          {/* Signature Segmented Search Card with Image/Video Upload */}
           <div className="bg-white rounded-2xl md:rounded-3xl shadow-2xl border border-white/20 text-neutral-900 overflow-hidden">
             <form onSubmit={handleSearchSubmit} role="search">
               <div className="flex flex-col lg:flex-row items-stretch divide-y lg:divide-y-0 lg:divide-x divide-neutral-200">
                 {/* 1. Category Tabs: TEXT CLAIM | LINK / URL | IMAGE / VIDEO | AUDIO NOTE */}
-                <div className="flex items-center justify-around lg:justify-start px-3 py-2 bg-neutral-50/80 lg:w-[420px] flex-shrink-0">
+                <div className="flex items-center justify-around lg:justify-start px-2.5 py-1.5 bg-neutral-50/80 lg:w-[410px] flex-shrink-0">
                   <button
                     type="button"
                     onClick={() => {
@@ -576,13 +574,13 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       setUploadedFile(null);
                       setUploadedPreview(null);
                     }}
-                    className={`flex-1 flex flex-col items-center justify-center py-2 px-2 rounded-xl transition-all cursor-pointer ${
+                    className={`flex-1 flex flex-col items-center justify-center py-1.5 px-2 rounded-xl transition-all cursor-pointer ${
                       verificationType === 'text'
                         ? 'bg-white text-emerald-800 shadow-xs border-b-2 border-emerald-600 font-bold'
                         : 'text-neutral-500 hover:text-neutral-900 font-medium'
                     }`}
                   >
-                    <FileText className="w-4 h-4 mb-1" />
+                    <FileText className="w-4 h-4 mb-0.5" />
                     <span className="text-[10px] uppercase tracking-wider">TEXT</span>
                   </button>
 
@@ -593,13 +591,13 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       setUploadedFile(null);
                       setUploadedPreview(null);
                     }}
-                    className={`flex-1 flex flex-col items-center justify-center py-2 px-2 rounded-xl transition-all cursor-pointer ${
+                    className={`flex-1 flex flex-col items-center justify-center py-1.5 px-2 rounded-xl transition-all cursor-pointer ${
                       verificationType === 'link'
                         ? 'bg-white text-emerald-800 shadow-xs border-b-2 border-emerald-600 font-bold'
                         : 'text-neutral-500 hover:text-neutral-900 font-medium'
                     }`}
                   >
-                    <Link2 className="w-4 h-4 mb-1" />
+                    <Link2 className="w-4 h-4 mb-0.5" />
                     <span className="text-[10px] uppercase tracking-wider">LINK / URL</span>
                   </button>
 
@@ -609,13 +607,13 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       setVerificationType('media');
                       fileInputRef.current?.click();
                     }}
-                    className={`flex-1 flex flex-col items-center justify-center py-2 px-2 rounded-xl transition-all cursor-pointer ${
+                    className={`flex-1 flex flex-col items-center justify-center py-1.5 px-2 rounded-xl transition-all cursor-pointer ${
                       verificationType === 'media'
                         ? 'bg-white text-emerald-800 shadow-xs border-b-2 border-emerald-600 font-bold'
                         : 'text-neutral-500 hover:text-neutral-900 font-medium'
                     }`}
                   >
-                    <ImageIcon className="w-4 h-4 mb-1" />
+                    <ImageIcon className="w-4 h-4 mb-0.5" />
                     <span className="text-[10px] uppercase tracking-wider">MEDIA</span>
                   </button>
 
@@ -625,13 +623,13 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       setVerificationType('audio');
                       handleMicClick();
                     }}
-                    className={`flex-1 flex flex-col items-center justify-center py-2 px-2 rounded-xl transition-all cursor-pointer ${
+                    className={`flex-1 flex flex-col items-center justify-center py-1.5 px-2 rounded-xl transition-all cursor-pointer ${
                       verificationType === 'audio'
                         ? 'bg-white text-emerald-800 shadow-xs border-b-2 border-emerald-600 font-bold'
                         : 'text-neutral-500 hover:text-neutral-900 font-medium'
                     }`}
                   >
-                    <Radio className="w-4 h-4 mb-1" />
+                    <Radio className="w-4 h-4 mb-0.5" />
                     <span className="text-[10px] uppercase tracking-wider">AUDIO</span>
                   </button>
 
@@ -646,8 +644,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 </div>
 
                 {/* 2. Middle Input Segment: Statement / Claim, Link URL, or Upload Attachment */}
-                <div className="flex-1 px-5 py-3 flex flex-col justify-center">
-                  <div className="flex items-center justify-between mb-1">
+                <div className="flex-1 px-4 py-2 sm:py-2.5 flex flex-col justify-center">
+                  <div className="flex items-center justify-between mb-0.5">
                     <div className="flex items-center gap-2">
                       <label htmlFor="search-input" className="text-[10px] uppercase font-bold text-neutral-400 tracking-wider block">
                         {verificationType === 'link'
@@ -774,8 +772,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 </div>
 
                 {/* 3. Middle Segment: Verification Domain Selector */}
-                <div className="px-5 py-3 lg:w-64 flex flex-col justify-center bg-white">
-                  <label htmlFor="domain-select" className="text-[10px] uppercase font-bold text-neutral-400 tracking-wider mb-1 block">
+                <div className="px-4 py-2 sm:py-2.5 lg:w-60 flex flex-col justify-center bg-white">
+                  <label htmlFor="domain-select" className="text-[10px] uppercase font-bold text-neutral-400 tracking-wider mb-0.5 block">
                     Domain / Category
                   </label>
                   <div className="flex items-center gap-2">
@@ -802,7 +800,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 <div className="flex items-stretch">
                   <button
                     type="submit"
-                    className="w-full lg:w-44 py-4 px-6 bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs sm:text-sm uppercase tracking-wider transition-colors cursor-pointer flex items-center justify-center gap-2 shadow-xs"
+                    className="w-full lg:w-40 py-3 sm:py-3.5 px-5 bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs sm:text-sm uppercase tracking-wider transition-colors cursor-pointer flex items-center justify-center gap-2 shadow-xs"
                   >
                     <span>CHECK CLAIM</span>
                     <Search className="w-4 h-4" />
@@ -815,7 +813,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           {/* Voice Feedback Banner */}
           {voiceNotice && (
             <div
-              className="mt-3 text-xs bg-emerald-50 text-emerald-900 border border-emerald-200 rounded-xl px-4 py-2 flex items-center justify-between"
+              className="mt-2 text-xs bg-emerald-50 text-emerald-900 border border-emerald-200 rounded-xl px-4 py-1.5 flex items-center justify-between"
               role="status"
             >
               <div className="flex items-center gap-2">
@@ -832,12 +830,12 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             </div>
           )}
         </div>
-      </div>
 
-      {/* =========================================================================
-          MEDIA LOGOS CAROUSEL: Continuous Scroller with Hover Pause & Brand Color
-          ========================================================================= */}
-      <MediaLogosCarousel onSelectPlatform={handleSelectPlatform} />
+        {/* ----------------- Media Logos Carousel: Docked in the same 100vh ----------------- */}
+        <div className="relative z-30 w-full flex-shrink-0">
+          <MediaLogosCarousel onSelectPlatform={handleSelectPlatform} />
+        </div>
+      </div>
 
       {/* =========================================================================
           DYNAMIC SEARCH RESULTS SECTION (Only visible when user actively searches)
