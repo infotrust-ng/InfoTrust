@@ -563,252 +563,126 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             </h1>
           </div>
 
-          {/* Signature Segmented Search Card with Image/Video Upload */}
+          {/* Universal Simplified Verification & Claim Ingestion Bar */}
           <div className="bg-white rounded-2xl md:rounded-3xl shadow-2xl border border-white/20 text-neutral-900 overflow-hidden">
-            <form onSubmit={handleSearchSubmit} role="search">
-              <div className="flex flex-col lg:flex-row items-stretch divide-y lg:divide-y-0 lg:divide-x divide-neutral-200">
-                {/* 1. Category Tabs: TEXT CLAIM | LINK / URL | IMAGE / VIDEO | AUDIO NOTE */}
-                <div className="flex items-center justify-around lg:justify-start px-2.5 py-1.5 bg-neutral-50/80 lg:w-[410px] flex-shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setVerificationType('text');
-                      setUploadedFile(null);
-                      setUploadedPreview(null);
-                    }}
-                    className={`flex-1 flex flex-col items-center justify-center py-1.5 px-2 rounded-xl transition-all cursor-pointer ${
-                      verificationType === 'text'
-                        ? 'bg-white text-emerald-800 shadow-xs border-b-2 border-emerald-600 font-bold'
-                        : 'text-neutral-500 hover:text-neutral-900 font-medium'
-                    }`}
-                  >
-                    <FileText className="w-4 h-4 mb-0.5" />
-                    <span className="text-[10px] uppercase tracking-wider">TEXT</span>
-                  </button>
+            <form onSubmit={handleSearchSubmit} role="search" className="flex items-center p-2 sm:p-2.5 gap-2 sm:gap-3">
+              {/* Hidden file input for multi-media upload in many formats */}
+              <input
+                type="file"
+                ref={fileInputRef}
+                onChange={handleFileChange}
+                accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt"
+                className="hidden"
+                id="universal-media-upload"
+              />
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setVerificationType('link');
-                      setUploadedFile(null);
-                      setUploadedPreview(null);
-                    }}
-                    className={`flex-1 flex flex-col items-center justify-center py-1.5 px-2 rounded-xl transition-all cursor-pointer ${
-                      verificationType === 'link'
-                        ? 'bg-white text-emerald-800 shadow-xs border-b-2 border-emerald-600 font-bold'
-                        : 'text-neutral-500 hover:text-neutral-900 font-medium'
-                    }`}
-                  >
-                    <Link2 className="w-4 h-4 mb-0.5" />
-                    <span className="text-[10px] uppercase tracking-wider">LINK / URL</span>
-                  </button>
+              {/* Upload Multi-Media Button (+ Icon) */}
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-neutral-100 hover:bg-emerald-50 text-neutral-600 hover:text-emerald-800 transition-all cursor-pointer flex-shrink-0 group"
+                title="Upload media (Image, Video, Audio note, Document)"
+                aria-label="Upload any media (image, video, audio, document)"
+              >
+                <Plus className="w-5 h-5 group-hover:rotate-90 group-hover:scale-110 transition-transform text-neutral-700" />
+              </button>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setVerificationType('media');
-                      fileInputRef.current?.click();
-                    }}
-                    className={`flex-1 flex flex-col items-center justify-center py-1.5 px-2 rounded-xl transition-all cursor-pointer ${
-                      verificationType === 'media'
-                        ? 'bg-white text-emerald-800 shadow-xs border-b-2 border-emerald-600 font-bold'
-                        : 'text-neutral-500 hover:text-neutral-900 font-medium'
-                    }`}
-                  >
-                    <ImageIcon className="w-4 h-4 mb-0.5" />
-                    <span className="text-[10px] uppercase tracking-wider">MEDIA</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setVerificationType('audio');
-                      handleMicClick();
-                    }}
-                    className={`flex-1 flex flex-col items-center justify-center py-1.5 px-2 rounded-xl transition-all cursor-pointer ${
-                      verificationType === 'audio'
-                        ? 'bg-white text-emerald-800 shadow-xs border-b-2 border-emerald-600 font-bold'
-                        : 'text-neutral-500 hover:text-neutral-900 font-medium'
-                    }`}
-                  >
-                    <Radio className="w-4 h-4 mb-0.5" />
-                    <span className="text-[10px] uppercase tracking-wider">AUDIO</span>
-                  </button>
-
-                  {/* Hidden file input for image/video upload */}
-                  <input
-                    type="file"
-                    ref={fileInputRef}
-                    onChange={handleFileChange}
-                    accept="image/*,video/*"
-                    className="hidden"
-                  />
-                </div>
-
-                {/* 2. Middle Input Segment: Statement / Claim, Link URL, or Upload Attachment */}
-                <div className="flex-1 px-4 py-2 sm:py-2.5 flex flex-col justify-center">
-                  <div className="flex items-center justify-between mb-0.5">
-                    <div className="flex items-center gap-2">
-                      <label htmlFor="search-input" className="text-[10px] uppercase font-bold text-neutral-400 tracking-wider block">
-                        {verificationType === 'link'
-                          ? 'Public Post, Video, or Article URL'
-                          : verificationType === 'media'
-                          ? 'Attached Media Evidence / Context'
-                          : verificationType === 'audio'
-                          ? 'Voice Note Transcript or Audio Rumor'
-                          : 'Statement, Claim, or Rumor Text'}
-                      </label>
-
-                      {/* Detected Platform Tag */}
-                      {detectedPlatform && (
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${detectedPlatform.color} animate-in fade-in`}>
-                          {detectedPlatform.name}
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Direct Action: Upload File OR Paste from Clipboard */}
-                    {verificationType === 'link' ? (
-                      <button
-                        type="button"
-                        onClick={handlePasteLink}
-                        className="text-[10px] text-emerald-700 hover:underline flex items-center gap-1 font-semibold cursor-pointer"
-                      >
-                        <Clipboard className="w-3 h-3" />
-                        <span>Paste from Clipboard</span>
-                      </button>
+              {/* Input Area (Text, Pasted Link, or Media Context) */}
+              <div className="flex-1 flex items-center gap-2 min-w-0">
+                {/* Uploaded File Chip */}
+                {uploadedFile && (
+                  <div className="flex items-center gap-1.5 bg-emerald-50 text-emerald-900 border border-emerald-200 px-2.5 py-1 rounded-xl text-xs font-medium flex-shrink-0 animate-in fade-in">
+                    {uploadedFile.type.startsWith('image/') ? (
+                      uploadedPreview ? (
+                        <img src={uploadedPreview} alt="Preview" className="w-4 h-4 rounded object-cover" />
+                      ) : (
+                        <ImageIcon className="w-3.5 h-3.5 text-emerald-700" />
+                      )
+                    ) : uploadedFile.type.startsWith('video/') ? (
+                      <Video className="w-3.5 h-3.5 text-emerald-700" />
+                    ) : uploadedFile.type.startsWith('audio/') ? (
+                      <Radio className="w-3.5 h-3.5 text-emerald-700" />
                     ) : (
-                      <button
-                        type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        className="text-[10px] text-emerald-700 hover:underline flex items-center gap-1 font-semibold cursor-pointer"
-                      >
-                        <Upload className="w-3 h-3" />
-                        <span>{uploadedFile ? 'Change File' : 'Upload Image / Video'}</span>
-                      </button>
+                      <FileText className="w-3.5 h-3.5 text-emerald-700" />
                     )}
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    {/* Uploaded File Chip */}
-                    {uploadedFile && (
-                      <div className="flex items-center gap-1.5 bg-emerald-50 text-emerald-900 border border-emerald-200 px-2 py-0.5 rounded-lg text-xs font-medium flex-shrink-0">
-                        {uploadedPreview ? (
-                          <img src={uploadedPreview} alt="Preview" className="w-4 h-4 rounded object-cover" />
-                        ) : (
-                          <Video className="w-3.5 h-3.5 text-emerald-700" />
-                        )}
-                        <span className="max-w-[120px] truncate">{uploadedFile.name}</span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setUploadedFile(null);
-                            setUploadedPreview(null);
-                          }}
-                          className="text-emerald-700 hover:text-emerald-950 p-0.5"
-                          aria-label="Remove uploaded file"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </div>
-                    )}
-
-                    {verificationType === 'link' && (
-                      <Link2 className="w-4 h-4 text-emerald-700 flex-shrink-0" />
-                    )}
-
-                    <input
-                      id="search-input"
-                      type="text"
-                      value={searchQuery}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setSearchQuery(val);
-                        if (val.trim().length > 0) setHasSearched(true);
-                        // Auto-switch to link tab if a URL is pasted
-                        if (
-                          verificationType !== 'link' &&
-                          (val.startsWith('http://') || val.startsWith('https://') || val.includes('youtube.com') || val.includes('x.com'))
-                        ) {
-                          setVerificationType('link');
-                        }
-                      }}
-                      placeholder={
-                        verificationType === 'link'
-                          ? 'Paste YouTube, X/Twitter, WhatsApp, TikTok, Reuters, or BBC link...'
-                          : verificationType === 'media'
-                          ? 'Add caption or context for uploaded image/video...'
-                          : 'Search public statements, viral claims, policy facts...'
-                      }
-                      className="w-full text-xs sm:text-sm font-semibold text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-0 border-0 ring-0 shadow-none bg-transparent"
-                    />
-
-                    {searchQuery && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSearchQuery('');
-                          setHasSearched(false);
-                        }}
-                        className="p-1 rounded-full text-neutral-400 hover:text-neutral-700 transition-colors cursor-pointer"
-                        aria-label="Clear query"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    )}
-
+                    <span className="max-w-[120px] sm:max-w-[200px] truncate">{uploadedFile.name}</span>
                     <button
                       type="button"
-                      onClick={handleMicClick}
-                      className={`p-1.5 rounded-full cursor-pointer transition-colors ${
-                        isListening
-                          ? 'bg-rose-100 text-rose-600 animate-pulse'
-                          : 'hover:bg-neutral-100 text-neutral-400 hover:text-neutral-700'
-                      }`}
-                      title="Voice Input"
-                      aria-label="Voice search input"
+                      onClick={() => {
+                        setUploadedFile(null);
+                        setUploadedPreview(null);
+                      }}
+                      className="text-emerald-700 hover:text-emerald-950 p-0.5 cursor-pointer"
+                      aria-label="Remove attached file"
                     >
-                      <Mic className="w-4 h-4" />
+                      <X className="w-3 h-3" />
                     </button>
                   </div>
-                </div>
+                )}
 
-                {/* 3. Middle Segment: Verification Domain Selector */}
-                <div className="px-4 py-2 sm:py-2.5 lg:w-60 flex flex-col justify-center bg-white">
-                  <label htmlFor="domain-select" className="text-[10px] uppercase font-bold text-neutral-400 tracking-wider mb-0.5 block">
-                    Domain / Category
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <Layers className="w-4 h-4 text-emerald-700 flex-shrink-0" />
-                    <select
-                      id="domain-select"
-                      value={selectedDomain}
-                      onChange={(e) => {
-                        setSelectedDomain(e.target.value);
-                        setHasSearched(true);
-                      }}
-                      className="w-full text-xs sm:text-sm font-semibold text-neutral-900 bg-transparent focus:outline-none focus:ring-0 border-0 ring-0 shadow-none cursor-pointer"
-                    >
-                      {verificationDomains.map((dom) => (
-                        <option key={dom} value={dom}>
-                          {dom}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
+                {/* Auto-detected platform badge if link is detected */}
+                {detectedPlatform && !uploadedFile && (
+                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${detectedPlatform.color} hidden sm:inline-flex items-center flex-shrink-0 animate-in fade-in`}>
+                    {detectedPlatform.name}
+                  </span>
+                )}
 
-                {/* 4. Action CTA Button (Changed from Orange to OUR GREEN) */}
-                <div className="flex items-stretch">
+                <input
+                  id="search-input"
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSearchQuery(val);
+                    if (val.trim().length > 0) setHasSearched(true);
+                  }}
+                  placeholder={
+                    uploadedFile
+                      ? 'Add claim text or context for this file...'
+                      : 'Add text or paste a link from YouTube, X, WhatsApp, TikTok...'
+                  }
+                  className="w-full text-xs sm:text-sm font-semibold text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-0 border-0 ring-0 shadow-none bg-transparent"
+                />
+
+                {/* Clear input button */}
+                {searchQuery && (
                   <button
-                    type="submit"
-                    className="w-full lg:w-40 py-3 sm:py-3.5 px-5 bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs sm:text-sm uppercase tracking-wider transition-colors cursor-pointer flex items-center justify-center gap-2 shadow-xs"
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setHasSearched(false);
+                    }}
+                    className="p-1 rounded-full text-neutral-400 hover:text-neutral-700 transition-colors cursor-pointer flex-shrink-0"
+                    aria-label="Clear query"
                   >
-                    <span>CHECK CLAIM</span>
-                    <Search className="w-4 h-4" />
+                    <X className="w-4 h-4" />
                   </button>
-                </div>
+                )}
+
+                {/* Speech mic button */}
+                <button
+                  type="button"
+                  onClick={handleMicClick}
+                  className={`p-1.5 sm:p-2 rounded-full cursor-pointer transition-colors flex-shrink-0 ${
+                    isListening
+                      ? 'bg-rose-100 text-rose-600 animate-pulse'
+                      : 'hover:bg-neutral-100 text-neutral-400 hover:text-neutral-700'
+                  }`}
+                  title="Voice speech input"
+                  aria-label="Voice search input"
+                >
+                  <Mic className="w-4 h-4" />
+                </button>
               </div>
+
+              {/* Action CTA Button */}
+              <button
+                type="submit"
+                className="py-2.5 sm:py-3 px-5 sm:px-6 bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs sm:text-sm uppercase tracking-wider rounded-xl sm:rounded-2xl transition-all cursor-pointer flex items-center justify-center gap-2 shadow-xs flex-shrink-0"
+              >
+                <span>CHECK CLAIM</span>
+                <Search className="w-4 h-4" />
+              </button>
             </form>
           </div>
 

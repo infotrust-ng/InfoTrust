@@ -18,12 +18,15 @@ import { LiveDemoView } from './components/endpoints/LiveDemoView';
 import { ApiExplorerView } from './components/endpoints/ApiExplorerView';
 import { PublicPortalView } from './components/endpoints/PublicPortalView';
 import { AuthPageView } from './components/endpoints/AuthPageView';
+import { AuthModal } from './components/common/AuthModal';
 import { X, ArrowLeft } from 'lucide-react';
 
 const AppContent: React.FC = () => {
   const { currentUser } = useApi();
   const [viewMode, setViewMode] = useState<'portal' | 'auth' | 'submissions' | 'report' | 'expert'>('portal');
   const [authIntent, setAuthIntent] = useState<'submit' | 'general'>('general');
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [pendingActionAfterAuth, setPendingActionAfterAuth] = useState<(() => void) | null>(null);
   const [publicReportId, setPublicReportId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<NavTab>('feed');
   const [selectedReportId, setSelectedReportId] = useState<string>(
@@ -31,6 +34,16 @@ const AppContent: React.FC = () => {
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [a11yOpen, setA11yOpen] = useState(false);
+
+  const handleAuthSuccess = () => {
+    setAuthModalOpen(false);
+    if (authIntent === 'submit') {
+      setViewMode('submissions');
+    } else if (pendingActionAfterAuth) {
+      pendingActionAfterAuth();
+      setPendingActionAfterAuth(null);
+    }
+  };
 
   const handleSelectReport = (reportId: string) => {
     if (viewMode === 'portal' || viewMode === 'report') {
@@ -55,7 +68,8 @@ const AppContent: React.FC = () => {
     if (tab === 'submissions') {
       if (currentUser.subject === 'anonymous') {
         setAuthIntent('submit');
-        setViewMode('auth');
+        setPendingActionAfterAuth(() => () => setViewMode('submissions'));
+        setAuthModalOpen(true);
         return;
       }
       setViewMode('submissions');
@@ -66,7 +80,11 @@ const AppContent: React.FC = () => {
     if (tab === 'notifications') {
       if (currentUser.subject === 'anonymous') {
         setAuthIntent('general');
-        setViewMode('auth');
+        setPendingActionAfterAuth(() => () => {
+          setActiveTab('notifications');
+          setViewMode('expert');
+        });
+        setAuthModalOpen(true);
         return;
       }
       setActiveTab('notifications');
@@ -78,7 +96,11 @@ const AppContent: React.FC = () => {
     if (tab === 'review') {
       if (currentUser.role !== 'reviewer' && currentUser.role !== 'admin') {
         setAuthIntent('general');
-        setViewMode('auth');
+        setPendingActionAfterAuth(() => () => {
+          setActiveTab('review');
+          setViewMode('expert');
+        });
+        setAuthModalOpen(true);
         return;
       }
       setActiveTab('review');
@@ -87,7 +109,8 @@ const AppContent: React.FC = () => {
     }
 
     if (tab === 'auth') {
-      setViewMode('auth');
+      setAuthIntent('general');
+      setAuthModalOpen(true);
       return;
     }
 
@@ -105,12 +128,13 @@ const AppContent: React.FC = () => {
           onOpenA11y={() => setA11yOpen(true)}
           onOpenAuth={(intent = 'general') => {
             setAuthIntent(intent);
-            setViewMode('auth');
+            setAuthModalOpen(true);
           }}
           onSubmitClaim={() => {
             if (currentUser.subject === 'anonymous') {
               setAuthIntent('submit');
-              setViewMode('auth');
+              setPendingActionAfterAuth(() => () => setViewMode('submissions'));
+              setAuthModalOpen(true);
             } else {
               setViewMode('submissions');
             }
@@ -308,6 +332,14 @@ const AppContent: React.FC = () => {
 
       {/* Accessibility Preferences Modal */}
       <AccessibilityToolbar isOpen={a11yOpen} onClose={() => setA11yOpen(false)} />
+
+      {/* Lightweight Quick Auth & Registration Popup Modal */}
+      <AuthModal
+        isOpen={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onSuccess={handleAuthSuccess}
+        intent={authIntent}
+      />
     </div>
   );
 };
