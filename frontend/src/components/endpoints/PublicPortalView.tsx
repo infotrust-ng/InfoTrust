@@ -1049,79 +1049,79 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           </p>
         </div>
 
-        {/* 4-Column Showcase (Video Style with Decreased Opacity Green) */}
-        <div className="bg-emerald-950/20 backdrop-blur-xl border border-emerald-500/20 rounded-3xl sm:rounded-[36px] shadow-2xl overflow-hidden mt-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 divide-y md:divide-y-0 lg:divide-x divide-emerald-500/15">
+        {/* 4-Column Showcase (High-Contrast Frosted Glass Card with Brand Emerald Accents) */}
+        <div className="bg-white/95 backdrop-blur-md border border-emerald-200/90 rounded-3xl sm:rounded-[36px] shadow-xl shadow-emerald-950/5 overflow-hidden mt-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 divide-y md:divide-y-0 lg:divide-x divide-emerald-100">
             
             {/* Column 01: TAMPER-PROOF ANCHORING */}
-            <div className="p-7 sm:p-9 flex flex-col justify-between group hover:bg-emerald-900/15 transition-all duration-300">
+            <div className="p-7 sm:p-9 flex flex-col justify-between group hover:bg-emerald-50/50 transition-all duration-300">
               <div className="space-y-4">
-                <div className="text-3xl sm:text-4xl font-extrabold text-emerald-400/35 tracking-tight font-mono group-hover:text-emerald-300/60 transition-colors">
+                <div className="text-4xl sm:text-5xl font-extrabold text-emerald-700/25 tracking-tight font-mono group-hover:text-emerald-700/50 transition-colors select-none">
                   01
                 </div>
-                <h3 className="text-sm sm:text-base font-extrabold text-white tracking-wider uppercase leading-snug">
+                <h3 className="text-sm sm:text-base font-extrabold text-neutral-950 tracking-wider uppercase leading-snug group-hover:text-emerald-900 transition-colors">
                   Tamper-Proof Anchoring
                 </h3>
-                <p className="text-xs sm:text-sm text-emerald-100/75 leading-relaxed font-normal">
+                <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed font-normal">
                   Every fact-check is canonicalized via RFC 8785 and committed into Merkle trees on Arbitrum Sepolia. Anyone can mathematically verify verdicts offline.
                 </p>
               </div>
               <div className="pt-6">
-                <div className="w-8 h-0.5 bg-emerald-400/40 rounded-full group-hover:w-12 group-hover:bg-emerald-300/80 transition-all duration-300" />
+                <div className="w-8 h-1 bg-emerald-600 rounded-full group-hover:w-14 group-hover:bg-emerald-500 transition-all duration-300" />
               </div>
             </div>
 
             {/* Column 02: MULTIMODAL FORENSICS */}
-            <div className="p-7 sm:p-9 flex flex-col justify-between group hover:bg-emerald-900/15 transition-all duration-300">
+            <div className="p-7 sm:p-9 flex flex-col justify-between group hover:bg-emerald-50/50 transition-all duration-300">
               <div className="space-y-4">
-                <div className="text-3xl sm:text-4xl font-extrabold text-emerald-400/35 tracking-tight font-mono group-hover:text-emerald-300/60 transition-colors">
+                <div className="text-4xl sm:text-5xl font-extrabold text-emerald-700/25 tracking-tight font-mono group-hover:text-emerald-700/50 transition-colors select-none">
                   02
                 </div>
-                <h3 className="text-sm sm:text-base font-extrabold text-white tracking-wider uppercase leading-snug">
+                <h3 className="text-sm sm:text-base font-extrabold text-neutral-950 tracking-wider uppercase leading-snug group-hover:text-emerald-900 transition-colors">
                   Multimodal Forensics
                 </h3>
-                <p className="text-xs sm:text-sm text-emerald-100/75 leading-relaxed font-normal">
+                <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed font-normal">
                   Accepts text statements, manipulated imagery, audio voice notes, and viral video. Evidence retrieval prevents hallucinations and abstains when unverified.
                 </p>
               </div>
               <div className="pt-6">
-                <div className="w-8 h-0.5 bg-emerald-400/40 rounded-full group-hover:w-12 group-hover:bg-emerald-300/80 transition-all duration-300" />
+                <div className="w-8 h-1 bg-emerald-600 rounded-full group-hover:w-14 group-hover:bg-emerald-500 transition-all duration-300" />
               </div>
             </div>
 
             {/* Column 03: HUMAN EDITORIAL RIGOR */}
-            <div className="p-7 sm:p-9 flex flex-col justify-between group hover:bg-emerald-900/15 transition-all duration-300">
+            <div className="p-7 sm:p-9 flex flex-col justify-between group hover:bg-emerald-50/50 transition-all duration-300">
               <div className="space-y-4">
-                <div className="text-3xl sm:text-4xl font-extrabold text-emerald-400/35 tracking-tight font-mono group-hover:text-emerald-300/60 transition-colors">
+                <div className="text-4xl sm:text-5xl font-extrabold text-emerald-700/25 tracking-tight font-mono group-hover:text-emerald-700/50 transition-colors select-none">
                   03
                 </div>
-                <h3 className="text-sm sm:text-base font-extrabold text-white tracking-wider uppercase leading-snug">
+                <h3 className="text-sm sm:text-base font-extrabold text-neutral-950 tracking-wider uppercase leading-snug group-hover:text-emerald-900 transition-colors">
                   Human Editorial Rigor
                 </h3>
-                <p className="text-xs sm:text-sm text-emerald-100/75 leading-relaxed font-normal">
+                <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed font-normal">
                   Independent fact-checkers verify evidence, audit claims, and set definitive final verdicts adhering to strict nonpartisan double-blind guidelines.
                 </p>
               </div>
               <div className="pt-6">
-                <div className="w-8 h-0.5 bg-emerald-400/40 rounded-full group-hover:w-12 group-hover:bg-emerald-300/80 transition-all duration-300" />
+                <div className="w-8 h-1 bg-emerald-600 rounded-full group-hover:w-14 group-hover:bg-emerald-500 transition-all duration-300" />
               </div>
             </div>
 
             {/* Column 04: UNIVERSAL REACH */}
-            <div className="p-7 sm:p-9 flex flex-col justify-between group hover:bg-emerald-900/15 transition-all duration-300">
+            <div className="p-7 sm:p-9 flex flex-col justify-between group hover:bg-emerald-50/50 transition-all duration-300">
               <div className="space-y-4">
-                <div className="text-3xl sm:text-4xl font-extrabold text-emerald-400/35 tracking-tight font-mono group-hover:text-emerald-300/60 transition-colors">
+                <div className="text-4xl sm:text-5xl font-extrabold text-emerald-700/25 tracking-tight font-mono group-hover:text-emerald-700/50 transition-colors select-none">
                   04
                 </div>
-                <h3 className="text-sm sm:text-base font-extrabold text-white tracking-wider uppercase leading-snug">
+                <h3 className="text-sm sm:text-base font-extrabold text-neutral-950 tracking-wider uppercase leading-snug group-hover:text-emerald-900 transition-colors">
                   Universal Reach
                 </h3>
-                <p className="text-xs sm:text-sm text-emerald-100/75 leading-relaxed font-normal">
+                <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed font-normal">
                   Full native coverage in Hausa, Igbo, Yorùbá, Nigerian Pidgin, and English, preserving cultural nuance and regional context across all claims.
                 </p>
               </div>
               <div className="pt-6">
-                <div className="w-8 h-0.5 bg-emerald-400/40 rounded-full group-hover:w-12 group-hover:bg-emerald-300/80 transition-all duration-300" />
+                <div className="w-8 h-1 bg-emerald-600 rounded-full group-hover:w-14 group-hover:bg-emerald-500 transition-all duration-300" />
               </div>
             </div>
 
