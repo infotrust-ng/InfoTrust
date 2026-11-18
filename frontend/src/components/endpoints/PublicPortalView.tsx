@@ -1308,59 +1308,138 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           </p>
         </div>
 
-        {/* Interactive Showcase: Green for the Big Active Card (Highly animated spring transitions, brief content, circular badge), Normal White on Others */}
+        {/* Interactive Showcase: Unified Card Component with Smooth Spring Transitions (Cross-fading layers, no unmounts) */}
         <div className="flex flex-col lg:flex-row gap-5 lg:gap-6 lg:items-center items-stretch py-8">
           {servicesList.map((svc, idx) => {
             const isActive = activeServiceIdx === idx;
             const IconComponent = svc.icon;
 
-            if (isActive) {
-              return (
+            return (
+              <div
+                key={svc.id}
+                onMouseEnter={() => setActiveServiceIdx(idx)}
+                onClick={() => setActiveServiceIdx(idx)}
+                className={`w-full relative rounded-3xl cursor-pointer overflow-hidden transform-gpu transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] flex flex-col justify-between group ${
+                  isActive
+                    ? 'lg:flex-[2.1] xl:flex-[2.2] lg:h-[460px] min-h-[460px] -translate-y-2 lg:-translate-y-3 scale-[1.02] z-20 shadow-[0_25px_60px_-15px_rgba(6,78,59,0.35)]'
+                    : 'lg:flex-1 lg:h-[350px] min-h-[350px] scale-[0.98] opacity-85 hover:opacity-100 hover:scale-[1.01] hover:-translate-y-1 z-10 shadow-xs hover:shadow-xl'
+                }`}
+                role="button"
+                tabIndex={0}
+                aria-label={`Activate ${svc.title}`}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    setActiveServiceIdx(idx);
+                  }
+                }}
+              >
+                {/* Layer 1: Inactive White Background with Subtle Border (Fades smoothly out on active) */}
                 <div
-                  key={svc.id}
-                  onMouseEnter={() => setActiveServiceIdx(idx)}
-                  className="w-full lg:flex-[1.8] xl:flex-[1.9] bg-gradient-to-br from-emerald-800 via-emerald-900 to-emerald-950 text-white rounded-3xl p-7 sm:p-8 shadow-[0_25px_60px_-15px_rgba(6,78,59,0.4)] border border-emerald-400/40 ring-4 ring-emerald-500/20 relative overflow-hidden flex flex-col justify-between transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] transform-gpu -translate-y-3 lg:-translate-y-4 scale-[1.02] lg:scale-[1.03] z-20 group min-h-[460px] lg:h-[460px]"
+                  className={`absolute inset-0 bg-white rounded-3xl border border-neutral-200/90 transition-opacity duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                    isActive ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                  }`}
+                />
+
+                {/* Layer 2: Active Emerald Gradient Background (Fades smoothly in on active, zero popping) */}
+                <div
+                  className={`absolute inset-0 bg-gradient-to-br from-emerald-800 via-emerald-900 to-emerald-950 rounded-3xl border border-emerald-400/40 ring-4 ring-emerald-500/20 shadow-2xl transition-opacity duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                    isActive ? 'opacity-100' : 'opacity-0 pointer-events-none'
+                  }`}
                 >
-                  {/* Highly Animated Ambient Glow & Light Rays */}
+                  {/* Ambient Glow & Watermark Icon */}
                   <div className="absolute -inset-1 bg-gradient-to-tr from-emerald-600/30 via-teal-500/20 to-emerald-400/10 rounded-3xl blur-2xl pointer-events-none animate-pulse" />
                   <div className="absolute -right-10 -bottom-10 w-60 h-60 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none transition-transform duration-700 group-hover:scale-125" />
-                  <div className="absolute right-6 top-6 opacity-10 text-white pointer-events-none transition-transform duration-700 group-hover:scale-110 group-hover:rotate-6">
-                    <IconComponent className="w-36 h-36" />
+                  <div className="absolute right-5 top-5 opacity-10 text-white pointer-events-none transition-transform duration-700 group-hover:scale-110 group-hover:rotate-6">
+                    <IconComponent className="w-32 h-32" />
                   </div>
+                </div>
 
-                  <div className="relative z-10 flex-1 flex flex-col justify-between">
-                    {/* Top Row: Perfect Circle Brand Badge & Tag Pill */}
-                    <div>
-                      <div className="flex items-center justify-between gap-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-12 h-12 rounded-full bg-white text-emerald-950 flex items-center justify-center font-black shadow-xl flex-shrink-0 transform transition-transform duration-500 ease-out group-hover:scale-110 group-hover:rotate-6">
-                            <IconComponent className="w-6 h-6 text-emerald-900" />
-                          </div>
-                          <span className="text-xs font-mono font-bold tracking-wider text-emerald-300">
-                            {svc.num} / VERIFIED
-                          </span>
+                {/* Card Content (Always mounted, smoothly transitions colors, typography, and controls) */}
+                <div className="relative z-10 flex-1 flex flex-col justify-between p-6 sm:p-7">
+                  {/* Top Row: Circular Icon Badge & Step / Tag */}
+                  <div>
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5">
+                        {/* Perfect Circle Icon Badge (morphs smoothly between sizes and colors) */}
+                        <div
+                          className={`rounded-full flex items-center justify-center font-black flex-shrink-0 transition-all duration-500 ease-out ${
+                            isActive
+                              ? 'w-12 h-12 bg-white text-emerald-950 shadow-xl scale-105'
+                              : 'w-9 h-9 bg-neutral-100 text-neutral-700 shadow-xs'
+                          }`}
+                        >
+                          <IconComponent
+                            className={`transition-all duration-500 ${
+                              isActive ? 'w-6 h-6 text-emerald-900' : 'w-4 h-4 text-neutral-700'
+                            }`}
+                          />
                         </div>
-                        <span className="text-[10px] font-mono uppercase tracking-wider font-bold bg-emerald-800/80 border border-emerald-500/40 text-emerald-200 px-3 py-1 rounded-full shadow-xs">
-                          {svc.tag}
+                        <span
+                          className={`text-xs font-mono font-bold tracking-wider transition-colors duration-500 ${
+                            isActive ? 'text-emerald-300' : 'text-neutral-400 group-hover:text-emerald-700'
+                          }`}
+                        >
+                          {svc.num} {isActive ? '/ VERIFIED' : ''}
                         </span>
                       </div>
 
-                      {/* Brief & Punchy Service Content with Staggered Transition */}
-                      <div className="mt-5 sm:mt-6 transition-all duration-500">
-                        <h3 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-tight">
-                          {svc.title}
-                        </h3>
-                        <p className="text-sm font-semibold text-emerald-200 mt-1">
-                          {svc.subtitle}
-                        </p>
-                        <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed mt-2.5 max-w-sm line-clamp-3">
-                          {svc.description}
-                        </p>
-                      </div>
+                      {/* Tag Pill (smooth slide-in and opacity fade) */}
+                      <span
+                        className={`text-[10px] font-mono uppercase tracking-wider font-bold px-2.5 py-0.5 rounded-full shadow-xs transition-all duration-500 ${
+                          isActive
+                            ? 'opacity-100 translate-x-0 bg-emerald-800/80 border border-emerald-500/40 text-emerald-200'
+                            : 'opacity-0 translate-x-2 pointer-events-none'
+                        }`}
+                      >
+                        {svc.tag}
+                      </span>
                     </div>
 
-                    {/* Bottom Row: Stat Metric & Interactive CTA */}
-                    <div className="mt-6 pt-5 border-t border-emerald-700/50 flex flex-wrap items-center justify-between gap-4">
+                    {/* Title, Subtitle & Description with smooth typographic morph */}
+                    <div className="mt-5 transition-all duration-500">
+                      <h3
+                        className={`font-extrabold tracking-tight leading-tight transition-all duration-500 ${
+                          isActive
+                            ? 'text-2xl sm:text-3xl text-white'
+                            : 'text-base sm:text-lg text-neutral-900 group-hover:text-emerald-950'
+                        }`}
+                      >
+                        {svc.title}
+                      </h3>
+                      <p
+                        className={`text-xs sm:text-sm font-semibold mt-1 transition-colors duration-500 ${
+                          isActive ? 'text-emerald-200' : 'text-neutral-500 line-clamp-1'
+                        }`}
+                      >
+                        {svc.subtitle}
+                      </p>
+                      <p
+                        className={`text-xs sm:text-sm leading-relaxed mt-2.5 transition-all duration-500 ${
+                          isActive
+                            ? 'text-emerald-100/90 max-w-sm line-clamp-3'
+                            : 'text-neutral-600 line-clamp-2'
+                        }`}
+                      >
+                        {svc.description}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Bottom Row: Cross-fading Active Metric/CTA vs Inactive Explore */}
+                  <div
+                    className="mt-6 pt-4 border-t transition-colors duration-500 relative min-h-[54px] flex items-center"
+                    style={{
+                      borderColor: isActive ? 'rgba(4, 120, 87, 0.4)' : 'rgba(243, 244, 246, 1)',
+                    }}
+                  >
+                    {/* Active Bottom Content: Stat + Action Button */}
+                    <div
+                      className={`w-full flex items-center justify-between gap-4 transition-all duration-500 ${
+                        isActive
+                          ? 'opacity-100 translate-y-0 pointer-events-auto'
+                          : 'opacity-0 translate-y-3 pointer-events-none absolute inset-x-0 bottom-0'
+                      }`}
+                    >
                       <div>
                         <div className="text-xl sm:text-2xl font-black font-mono text-white tracking-tight">
                           {svc.stat}
@@ -1370,7 +1449,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         </div>
                       </div>
                       <button
-                        onClick={() => {
+                        onClick={(e) => {
+                          e.stopPropagation();
                           setVerificationType(svc.actionType);
                           const inputEl = document.getElementById('search-input');
                           if (inputEl) {
@@ -1384,58 +1464,24 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         <ArrowRight className="w-3.5 h-3.5 text-emerald-900 transform group-hover/btn:translate-x-1 transition-transform duration-300" />
                       </button>
                     </div>
-                  </div>
-                </div>
-              );
-            }
 
-            // Normal White Card for Inactive Services (Smooth morph, subtle scale, spring transition)
-            return (
-              <div
-                key={svc.id}
-                onMouseEnter={() => setActiveServiceIdx(idx)}
-                onClick={() => setActiveServiceIdx(idx)}
-                className="w-full lg:flex-1 bg-white text-neutral-900 rounded-3xl p-5 sm:p-6 border border-neutral-200/90 shadow-sm hover:shadow-2xl hover:border-emerald-300 transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] transform-gpu cursor-pointer flex flex-col justify-between group relative z-10 scale-[0.98] opacity-80 hover:opacity-100 hover:scale-[1.01] hover:-translate-y-1.5 h-auto lg:h-[340px]"
-                role="button"
-                tabIndex={0}
-                aria-label={`Activate ${svc.title}`}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    setActiveServiceIdx(idx);
-                  }
-                }}
-              >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-mono font-bold text-neutral-400 group-hover:text-emerald-700 transition-colors">
-                      {svc.num}
-                    </span>
-                    <div className="w-9 h-9 rounded-full bg-neutral-100 group-hover:bg-emerald-100 text-neutral-700 group-hover:text-emerald-800 flex items-center justify-center transition-all duration-300 transform group-hover:scale-110">
-                      <IconComponent className="w-4 h-4" />
+                    {/* Inactive Bottom Content: Compact Stat + Explore Link */}
+                    <div
+                      className={`w-full flex items-center justify-between text-xs transition-all duration-500 ${
+                        !isActive
+                          ? 'opacity-100 translate-y-0 pointer-events-auto'
+                          : 'opacity-0 -translate-y-3 pointer-events-none absolute inset-x-0 bottom-0'
+                      }`}
+                    >
+                      <span className="font-mono text-neutral-400 text-[11px] font-semibold">
+                        {svc.stat}
+                      </span>
+                      <span className="font-bold text-emerald-700 flex items-center gap-1 group-hover:translate-x-1.5 transition-transform duration-300">
+                        <span>Explore</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </span>
                     </div>
                   </div>
-
-                  <div className="mt-4">
-                    <h4 className="font-extrabold text-base text-neutral-900 group-hover:text-emerald-900 transition-colors">
-                      {svc.title}
-                    </h4>
-                    <p className="text-xs font-semibold text-neutral-500 mt-0.5 line-clamp-1">
-                      {svc.subtitle}
-                    </p>
-                    <p className="text-xs text-neutral-600 leading-relaxed mt-2 line-clamp-2">
-                      {svc.description}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-auto pt-3 border-t border-neutral-100 flex items-center justify-between text-xs">
-                  <span className="font-mono text-neutral-400 text-[11px] font-semibold">
-                    {svc.stat}
-                  </span>
-                  <span className="font-bold text-emerald-700 flex items-center gap-1 group-hover:translate-x-1.5 transition-transform duration-300">
-                    <span>Explore</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </span>
                 </div>
               </div>
             );
