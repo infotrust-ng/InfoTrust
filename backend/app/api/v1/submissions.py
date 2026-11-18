@@ -4,15 +4,18 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable
+from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import current_principal, get_db
 from app.core.config import get_settings
 from app.core.security import Principal
+from app.db.models import Assessment, Claim, Document, Report, ReportVersion
 from app.schemas.common import DataEnvelope
 from app.schemas.submissions import (
     SubmissionAccepted,
@@ -144,15 +147,110 @@ def get_submission_result(
     principal: Annotated[Principal, Depends(current_principal)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """Get the user-visible pipeline result without exposing reviewer internals."""
+    """Get the user-visible pipeline result including real assessment and published report verdicts."""
     try:
         submission = get_submission_for_principal(db, submission_id, principal)
     except SubmissionNotFound as exc:
         raise _not_found() from exc
-    # Assessment/report payloads are attached by the extraction, assessment and
-    # publication features. Until then this endpoint is a stable polling
-    # contract and reports the current state with a null result.
+
+    # Find candidate claims associated with this submission directly or via Document
+    claims = []
+    try:
+        claims = db.scalars(
+            select(Claim).where(Claim.submission_id == submission.id).order_by(Claim.created_at, Claim.id)
+        ).all()
+        if not claims:
+            doc = db.scalar(select(Document).where(Document.submission_id == submission.id).limit(1))
+            if doc is not None:
+                claims = db.scalars(
+                    select(Claim).where(Claim.document_id == doc.id).order_by(Claim.created_at, Claim.id)
+                ).all()
+    except Exception:
+        claims = []
+
+    verdict_payload: dict[str, object] | None = None
+    current_status = SubmissionStatus(submission.status)
+
+    if claims:
+        claim_items: list[dict[str, object]] = []
+        primary_verdict: str | None = None
+        primary_summary: str | None = None
+        primary_report_id: str | None = None
+        has_published_report = False
+
+        for claim in claims:
+            assessment = db.scalar(
+                select(Assessment)
+                .where(Assessment.claim_id == claim.id)
+                .order_by(Assessment.version.desc())
+                .limit(1)
+            )
+            report = db.scalar(
+                select(Report)
+                .where(Report.claim_id == claim.id)
+                .order_by(Report.created_at.desc())
+                .limit(1)
+            )
+            report_version = None
+            if report is not None and report.publication_status == "published":
+                has_published_report = True
+                report_version = db.scalar(
+                    select(ReportVersion)
+                    .where(ReportVersion.report_id == report.id)
+                    .order_by(ReportVersion.version_number.desc())
+                    .limit(1)
+                )
+
+            c_verdict: str | None = None
+            c_summary: str | None = None
+            c_status: str = "pending"
+            rep_id: str | None = None
+
+            if report_version is not None:
+                payload = report_version.public_payload_json or {}
+                c_verdict = payload.get("label") or (assessment.label if assessment else None)
+                c_summary = payload.get("summary") or (assessment.summary if assessment else None)
+                c_status = "published"
+                rep_id = str(report.id)
+            elif assessment is not None:
+                c_verdict = assessment.label
+                c_summary = assessment.summary
+                c_status = assessment.status
+                if report is not None:
+                    rep_id = str(report.id)
+
+            if primary_verdict is None and c_verdict is not None:
+                primary_verdict = c_verdict
+                primary_summary = c_summary
+                primary_report_id = rep_id
+
+            claim_items.append({
+                "claim_id": str(claim.id),
+                "claim_text": claim.claim_text,
+                "verdict": c_verdict,
+                "summary": c_summary,
+                "status": c_status,
+                "report_id": rep_id,
+            })
+
+        if primary_verdict is not None:
+            # Auto-complete submission if a report has been published
+            if has_published_report and current_status == SubmissionStatus.AWAITING_REVIEW:
+                submission.status = SubmissionStatus.COMPLETED.value
+                submission.completed_at = datetime.now(timezone.utc)
+                db.commit()
+                current_status = SubmissionStatus.COMPLETED
+
+            verdict_payload = {
+                "verdict": primary_verdict,
+                "label": primary_verdict,
+                "summary": primary_summary,
+                "report_id": primary_report_id,
+                "report_url": f"/api/v1/reports/{primary_report_id}" if primary_report_id else None,
+                "claims": claim_items,
+            }
+
     result = SubmissionResult(
-        id=str(submission.id), status=SubmissionStatus(submission.status), result=None
+        id=str(submission.id), status=current_status, result=verdict_payload
     )
     return {"data": result, "request_id": request.state.request_id}

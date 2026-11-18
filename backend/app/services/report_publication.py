@@ -110,7 +110,8 @@ def claim_detail(db: Session, claim_id: uuid.UUID) -> dict:
 
 
 def decide(db: Session, assessment_id: uuid.UUID, decision: ReviewDecision,
-           principal: Principal, request_id: str, reason: str | None = None) -> dict:
+           principal: Principal, request_id: str, reason: str | None = None,
+           final_label: VerificationLabel | None = None) -> dict:
     try:
         assessment = db.scalar(select(Assessment).where(Assessment.id == assessment_id).with_for_update())
         if assessment is None:
@@ -124,7 +125,11 @@ def decide(db: Session, assessment_id: uuid.UUID, decision: ReviewDecision,
         if decision != ReviewDecision.APPROVE and not reason:
             raise PublicationError("A reason is required for rejection or requested changes")
         if decision == ReviewDecision.APPROVE and assessment.label == "REVIEW_REQUIRED":
-            raise PublicationError("A REVIEW_REQUIRED assessment needs a new final assessment")
+            if not final_label or final_label == VerificationLabel.REVIEW_REQUIRED:
+                raise PublicationError("A final_label (e.g. SUPPORTED, CONTRADICTED) is required when approving a REVIEW_REQUIRED assessment")
+            assessment.label = final_label.value
+        elif decision == ReviewDecision.APPROVE and final_label is not None:
+            assessment.label = final_label.value
         user = _reviewer(db, principal)
         assessment.status = {ReviewDecision.APPROVE: "approved", ReviewDecision.REJECT: "rejected",
                              ReviewDecision.REQUEST_CHANGES: "changes_requested"}[decision]
@@ -139,10 +144,10 @@ def decide(db: Session, assessment_id: uuid.UUID, decision: ReviewDecision,
             db.add(report)
             db.flush()
         _audit(db, user, f"assessment.{assessment.status}", "assessment", assessment.id,
-               {"decision": decision.value, "reason": reason}, request_id)
+               {"decision": decision.value, "reason": reason, "final_label": final_label.value if final_label else None}, request_id)
         db.commit()
         return {"assessment_id": str(assessment.id), "status": assessment.status,
-                "report_id": str(report.id) if report else None}
+                "label": assessment.label, "report_id": str(report.id) if report else None}
     except Exception:
         db.rollback()
         raise

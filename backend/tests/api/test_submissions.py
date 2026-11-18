@@ -1,8 +1,10 @@
 import base64
+import uuid
+from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -10,10 +12,21 @@ from app.api.dependencies import current_principal, get_db
 from app.api.v1.submissions import get_submission_enqueue, get_submission_storage
 from app.core.security import Principal, Role
 from app.db.base import Base
-from app.db.models import Claim, ClaimCluster, Document, Submission, User
+from app.db.models import Assessment, Claim, ClaimCluster, Document, Report, ReportVersion, Submission, User
 from app.main import app
 from app.services.storage import InMemoryObjectStorage
 from app.workers import extraction_tasks
+
+TABLES = [
+    User.__table__,
+    Submission.__table__,
+    Document.__table__,
+    Claim.__table__,
+    ClaimCluster.__table__,
+    Assessment.__table__,
+    Report.__table__,
+    ReportVersion.__table__,
+]
 
 
 @pytest.fixture
@@ -23,7 +36,7 @@ def api():
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
-    Base.metadata.create_all(engine, tables=[User.__table__, Submission.__table__])
+    Base.metadata.create_all(engine, tables=TABLES)
     sessions = sessionmaker(bind=engine, expire_on_commit=False)
     storage = InMemoryObjectStorage()
     queued: list[str] = []
@@ -42,7 +55,7 @@ def api():
             yield client, storage, queued, principal
     finally:
         app.dependency_overrides.clear()
-        Base.metadata.drop_all(engine, tables=[Submission.__table__, User.__table__])
+        Base.metadata.drop_all(engine, tables=list(reversed(TABLES)))
         engine.dispose()
 
 
@@ -170,3 +183,99 @@ def test_async_extraction_task_advances_submission_idempotently(monkeypatch):
         assert db.get(Submission, submission.id).status == "awaiting_review"
         assert db.query(Document).filter_by(submission_id=submission.id).count() == 1
     engine.dispose()
+
+
+def test_submission_result_returns_real_verdict(api):
+    client, _, _, principal = api
+    db = next(app.dependency_overrides[get_db]())
+    headers = {"Idempotency-Key": "verdict-sub-001"}
+    response = client.post("/api/v1/submissions", headers=headers, json={"type": "text", "text": "Voting starts at 8am"})
+    assert response.status_code == 202
+    sub_id = response.json()["data"]["id"]
+    sub_uuid = uuid.UUID(sub_id)
+
+    # Initially, queued with result=None
+    res_queued = client.get(f"/api/v1/submissions/{sub_id}/result").json()["data"]
+    assert res_queued["status"] == "queued"
+    assert res_queued["result"] is None
+
+    # Attach claim and assessment
+    document = Document(
+        submission_id=sub_uuid,
+        canonical_url=None,
+        retrieved_at=datetime.now(timezone.utc),
+        content_hash="mock-doc-hash",
+        normalisation_version="v1",
+        is_public=False,
+    )
+    db.add(document)
+    db.flush()
+
+    claim = Claim(
+        document_id=document.id,
+        submission_id=sub_uuid,
+        claim_text="Voting starts at 8am",
+        normalised_claim="voting starts at 8am",
+        claim_hash="hash-8am-123",
+        topic="polling_procedure",
+        extraction_method="test",
+    )
+    db.add(claim)
+    db.flush()
+
+    assessment = Assessment(
+        claim_id=claim.id,
+        version=1,
+        label="SUPPORTED",
+        summary="Official INEC election timetable confirms 8am opening.",
+        status="assessed",
+        model_provider="ai",
+        model_name="gemini-2.0-flash",
+        prompt_version="v1",
+    )
+    db.add(assessment)
+    submission = db.get(Submission, sub_uuid)
+    submission.status = "awaiting_review"
+    db.commit()
+
+    # Once assessed, returns real verdict payload
+    res_assessed = client.get(f"/api/v1/submissions/{sub_id}/result").json()["data"]
+    assert res_assessed["status"] == "awaiting_review"
+    assert res_assessed["result"]["verdict"] == "SUPPORTED"
+    assert res_assessed["result"]["label"] == "SUPPORTED"
+    assert "confirms 8am opening" in res_assessed["result"]["summary"]
+    assert res_assessed["result"]["claims"][0]["claim_text"] == "Voting starts at 8am"
+    assert res_assessed["result"]["claims"][0]["verdict"] == "SUPPORTED"
+
+    # When report is published, status completes and report_url is populated
+    report = Report(
+        claim_id=claim.id,
+        current_assessment_id=assessment.id,
+        visibility="public",
+        publication_status="published",
+        published_at=datetime.now(timezone.utc),
+    )
+    db.add(report)
+    db.flush()
+
+    version = ReportVersion(
+        report_id=report.id,
+        version_number=1,
+        assessment_id=assessment.id,
+        public_payload_json={
+            "report_id": str(report.id),
+            "label": "SUPPORTED",
+            "summary": "Official INEC election timetable confirms 8am opening.",
+        },
+        canonical_hash="canonical-report-hash",
+        published_by=submission.user_id,
+        published_at=datetime.now(timezone.utc),
+    )
+    db.add(version)
+    db.commit()
+
+    res_published = client.get(f"/api/v1/submissions/{sub_id}/result").json()["data"]
+    assert res_published["status"] == "completed"
+    assert res_published["result"]["verdict"] == "SUPPORTED"
+    assert res_published["result"]["report_id"] == str(report.id)
+    assert res_published["result"]["report_url"] == f"/api/v1/reports/{report.id}"

@@ -1,5 +1,6 @@
 """Approved source registry and deterministic fetch persistence."""
 
+import logging
 import re
 import time
 import uuid
@@ -13,7 +14,10 @@ from sqlalchemy.orm import Session
 from app.core.security import Principal
 from app.db.models import Document, Source, SourceFetch, User
 from app.schemas.sources import SourceCreate, SourcePatch
+from app.services.claim_pipeline import ingest_document
 from app.services.fetcher import USER_AGENT, FetchError, FetchResult, canonicalize_url, fetch_url
+
+logger = logging.getLogger(__name__)
 
 
 NORMALISATION_VERSION = "source-v1"
@@ -209,7 +213,15 @@ def fetch_and_record(db: Session, source: Source, url: str, *, fetch=fetch_url, 
                     retrieved_at=now, content_type=result.content_type, text_content=_plain_text(result.body, result.content_type),
                     content_hash=result.content_hash, normalisation_version=NORMALISATION_VERSION, is_public=True,
                 )
+                if document.id is None:
+                    document.id = uuid.uuid4()
                 db.add(document)
+                if hasattr(db, "flush"):
+                    db.flush()
+                try:
+                    ingest_document(db, document.id)
+                except Exception as exc:
+                    logger.warning("auto-extraction failed for document %s: %s", document.id, exc)
         source.last_success_at = now
         source.last_error_code = None
         db.commit()

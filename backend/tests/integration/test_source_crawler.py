@@ -4,12 +4,15 @@ from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import sessionmaker
 
 from app.api.dependencies import get_db
 from app.api.v1 import sources as sources_api
 from app.core.config import get_settings
 from app.core.security import Role, create_dev_token
-from app.db.models import Document, Source, SourceFetch
+from app.db.base import Base
+from app.db.models import Claim, ClaimCluster, Document, Source, SourceFetch, User
 from app.main import app
 from app.services.fetcher import FetchError, FetchResult
 from app.services.source_registry import STARTER_SOURCES, RobotsPolicy, crawl_source, fetch_and_record
@@ -153,3 +156,33 @@ def test_admin_auth_and_crawl_trigger(monkeypatch):
             assert client.get(f"/api/v1/admin/sources/{item.id}", headers=headers).json()["data"]["id"] == str(item.id)
     finally:
         app.dependency_overrides.clear()
+
+
+def test_crawl_auto_extracts_candidate_claims():
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(engine, tables=[
+        Source.__table__, SourceFetch.__table__, Document.__table__, Claim.__table__, ClaimCluster.__table__, User.__table__,
+    ])
+    sessions = sessionmaker(bind=engine, expire_on_commit=False)
+    with sessions() as db:
+        src = source()
+        db.add(src)
+        db.commit()
+
+        body = b"INEC announced a new voting schedule for all registered polling units across Lagos state."
+
+        def fetch(url, **kwargs):
+            return FetchResult(url, url, 200, "text/plain", None, None, body, hashlib.sha256(body).hexdigest(), 15)
+
+        summary = crawl_source(db, src.id, fetch=fetch, pace=lambda _: None)
+        assert summary["status"] == "changed"
+        assert summary["changed"] == 1
+
+        doc = db.scalar(select(Document).where(Document.source_id == src.id))
+        assert doc is not None
+
+        # Auto-extraction should have populated claims table!
+        claims = db.scalars(select(Claim).where(Claim.document_id == doc.id)).all()
+        assert len(claims) >= 1
+        assert "INEC announced" in claims[0].claim_text
+    engine.dispose()
