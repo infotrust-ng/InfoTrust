@@ -93,9 +93,9 @@
 .continuous-gradient-border {
   background:
     linear-gradient(#ffffff, #ffffff) padding-box,
-    conic-gradient(from var(--border-angle), #4285F4 0%, #34A853 25%, #FBBC05 50%, #EA4335 75%, #4285F4 100%) border-box;
+    conic-gradient(from var(--border-angle), #059669 0%, #10b981 25%, #06b6d4 50%, #14b8a6 75%, #059669 100%) border-box;
   border: 1.5px solid transparent;
-  animation: rotate-border 4s linear infinite;
+  animation: rotate-border 5s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
