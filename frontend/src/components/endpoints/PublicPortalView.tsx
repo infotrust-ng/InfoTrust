@@ -81,14 +81,37 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
     toggleHighContrast,
   } = useAccessibility();
 
-  // Scroll detection for floating pill header
+  // Scroll detection for floating pill header & pipeline reveal
   const [isScrolled, setIsScrolled] = useState(false);
+  const [pipelineRevealed, setPipelineRevealed] = useState(false);
+  const [activePipelineStep, setActivePipelineStep] = useState(0);
+  const pipelineRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 50);
+
+      if (pipelineRef.current) {
+        const rect = pipelineRef.current.getBoundingClientRect();
+        const windowHeight = window.innerHeight;
+        // Trigger reveal when top enters 85% of viewport
+        if (rect.top < windowHeight * 0.85) {
+          setPipelineRevealed(true);
+        }
+        // Calculate active step as user scrolls through section
+        if (rect.top < windowHeight * 0.7 && rect.bottom > 0) {
+          const sectionScrolled = windowHeight * 0.7 - rect.top;
+          const sectionHeight = rect.height;
+          const stepIndex = Math.min(
+            Math.max(Math.floor((sectionScrolled / sectionHeight) * 5), 0),
+            4
+          );
+          setActivePipelineStep(stepIndex);
+        }
+      }
     };
     window.addEventListener('scroll', handleScroll, { passive: true });
+    handleScroll();
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
@@ -187,6 +210,59 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       statLabel: 'Deterministic Merkle Proofs',
       actionLabel: 'View API Reference',
       actionType: 'link' as VerificationType,
+    },
+  ];
+
+  const pipelineSteps = [
+    {
+      num: '01',
+      phase: 'INGESTION',
+      title: 'Omnichannel Ingestion',
+      subtitle: 'Citizens, Web & API Submissions',
+      description:
+        'Citizens, newsrooms, and civil observers submit statements, voice notes, viral images, or video clips across Web, API, and WhatsApp.',
+      tag: 'SHA-256 Ingest Hashing',
+      icon: Upload,
+    },
+    {
+      num: '02',
+      phase: 'TRIAGE',
+      title: 'Atomic Claim Extraction',
+      subtitle: 'Multimodal Disaggregation',
+      description:
+        'Extracts verifiable factual claims from rhetorical noise. Safely abstains if ambiguous or purely subjective opinion.',
+      tag: 'Hallucination Guardrail',
+      icon: Cpu,
+    },
+    {
+      num: '03',
+      phase: 'RETRIEVAL',
+      title: 'Evidentiary Retrieval',
+      subtitle: 'Official Repositories & Archives',
+      description:
+        'Retrieves primary source documentation from official state gazettes, Hansard transcripts, and accredited historical registries.',
+      tag: 'Deterministic Citation Tree',
+      icon: FileSearch,
+    },
+    {
+      num: '04',
+      phase: 'REVIEW',
+      title: 'Human Editorial Rigor',
+      subtitle: 'Accredited Double-Blind Sign-Off',
+      description:
+        'Independent fact-checkers verify evidence match, audit corroboration chains, and set definitive nonpartisan final verdicts.',
+      tag: 'Double-Blind Audit Sign-off',
+      icon: UserCheck,
+    },
+    {
+      num: '05',
+      phase: 'ANCHOR',
+      title: 'On-Chain Merkle Proof',
+      subtitle: 'Arbitrum Sepolia Commitment',
+      description:
+        'Verdict, evidence citations, and canonical RFC 8785 JSON committed to Arbitrum Sepolia contract as an immutable Merkle root.',
+      tag: 'Arbitrum Sepolia · RFC 8785',
+      icon: Lock,
     },
   ];
 
@@ -1421,51 +1497,220 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       </section>
 
       {/* =========================================================================
-          SECTION 3: HOW IT WORKS (The 5-Stage Verification Pipeline)
+          SECTION 3: HOW IT WORKS (The 5-Stage Verification Pipeline with Scroll Reveal)
           ========================================================================= */}
-      <section id="how-it-works" className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 w-full py-16 sm:py-20 border-b border-neutral-200/80 bg-neutral-50/50">
-        <div className="max-w-3xl mb-12 space-y-2">
-          <div className="inline-flex items-center gap-2 text-xs font-bold text-emerald-700 uppercase tracking-wider">
-            <Activity className="w-4 h-4" />
-            <span>The Pipeline</span>
+      <section
+        ref={pipelineRef}
+        id="how-it-works"
+        className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 w-full py-20 sm:py-28 border-b border-neutral-200/80 bg-neutral-50/40 relative overflow-hidden"
+      >
+        {/* Section Header */}
+        <div className="max-w-3xl mb-16 space-y-3">
+          <div className="inline-flex items-center gap-2 text-xs font-bold text-emerald-700 uppercase tracking-wider bg-emerald-50 border border-emerald-200/60 px-3 py-1 rounded-full">
+            <Activity className="w-4 h-4 text-emerald-600" />
+            <span>Deterministic Verification Pipeline</span>
           </div>
-          <h2 className="text-2xl sm:text-4xl font-extrabold text-neutral-950 tracking-tight">
+          <h2 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold text-neutral-950 tracking-tight leading-tight">
             How veriFy Verifies Information
           </h2>
-          <p className="text-sm text-neutral-600 leading-relaxed">
-            A deterministic, multi-stage architecture designed to stop false consensus before publication.
+          <p className="text-sm sm:text-base text-neutral-600 leading-relaxed max-w-2xl">
+            A deterministic, multi-stage architecture engineered to stop false consensus before publication with cryptographic audit trails.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-          <div className="bg-white rounded-2xl border border-neutral-200 p-4 space-y-2">
-            <div className="text-[11px] font-mono font-bold text-emerald-700">01 / INGESTION</div>
-            <h4 className="font-bold text-sm text-neutral-900">Omnichannel</h4>
-            <p className="text-xs text-neutral-500">Citizen submits text, audio, image, or video file via web or WhatsApp.</p>
-          </div>
+        {/* ===================== DESKTOP CONNECTING PIPELINE (Horizontal with Scroll Reveal) ===================== */}
+        <div className="relative hidden lg:block">
+          {/* Background Rail Track */}
+          <div className="absolute top-7 left-12 right-12 h-1 bg-neutral-200/80 rounded-full z-0" />
 
-          <div className="bg-white rounded-2xl border border-neutral-200 p-4 space-y-2">
-            <div className="text-[11px] font-mono font-bold text-emerald-700">02 / TRIAGE</div>
-            <h4 className="font-bold text-sm text-neutral-900">AI Extraction</h4>
-            <p className="text-xs text-neutral-500">Extracts atomic verifiable claims. If ungrounded, safely abstains to review.</p>
-          </div>
+          {/* Animated Connecting Progress Line */}
+          <div
+            className="absolute top-7 left-12 h-1 bg-gradient-to-r from-emerald-500 via-emerald-600 to-teal-500 rounded-full transition-all duration-1000 ease-out z-0 shadow-sm shadow-emerald-600/30"
+            style={{
+              width: pipelineRevealed
+                ? `${Math.max(((activePipelineStep + 1) / pipelineSteps.length) * 100, 20)}%`
+                : '0%',
+              maxWidth: 'calc(100% - 6rem)',
+            }}
+          />
 
-          <div className="bg-white rounded-2xl border border-neutral-200 p-4 space-y-2">
-            <div className="text-[11px] font-mono font-bold text-emerald-700">03 / RETRIEVAL</div>
-            <h4 className="font-bold text-sm text-neutral-900">Evidence Match</h4>
-            <p className="text-xs text-neutral-500">Retrieves primary documentation from official and accredited repositories.</p>
-          </div>
+          {/* 5 Pipeline Cards Grid */}
+          <div className="grid grid-cols-5 gap-5 relative z-10">
+            {pipelineSteps.map((step, idx) => {
+              const IconComp = step.icon;
+              const isPassed = idx <= activePipelineStep;
+              const isCurrent = idx === activePipelineStep;
 
-          <div className="bg-white rounded-2xl border border-neutral-200 p-4 space-y-2">
-            <div className="text-[11px] font-mono font-bold text-emerald-700">04 / REVIEW</div>
-            <h4 className="font-bold text-sm text-neutral-900">Human Sign-off</h4>
-            <p className="text-xs text-neutral-500">Accredited fact-checkers verify and set definitive final verdict labels.</p>
-          </div>
+              return (
+                <div
+                  key={step.num}
+                  onMouseEnter={() => setActivePipelineStep(idx)}
+                  onClick={() => setActivePipelineStep(idx)}
+                  className={`flex flex-col transition-all duration-700 ease-out cursor-pointer ${
+                    pipelineRevealed
+                      ? 'opacity-100 translate-y-0'
+                      : 'opacity-0 translate-y-10'
+                  }`}
+                  style={{
+                    transitionDelay: pipelineRevealed ? `${idx * 150}ms` : '0ms',
+                  }}
+                >
+                  {/* Circular Node with Milestone Indicator (Perfect Circle) */}
+                  <div className="flex items-center justify-center mb-6">
+                    <div
+                      className={`w-14 h-14 rounded-full border-2 transition-all duration-500 flex items-center justify-center shadow-lg relative ${
+                        isCurrent
+                          ? 'bg-emerald-700 border-emerald-500 text-white shadow-emerald-900/30 ring-4 ring-emerald-200 scale-110 z-20'
+                          : isPassed
+                          ? 'bg-emerald-600 border-emerald-400 text-white shadow-md z-10'
+                          : 'bg-white border-neutral-300 text-neutral-400 hover:border-emerald-400 hover:text-emerald-700 z-10'
+                      }`}
+                    >
+                      <IconComp className="w-6 h-6" />
+                      {/* Active Pulse Ring */}
+                      {isCurrent && (
+                        <span className="absolute inset-0 rounded-full bg-emerald-500 animate-ping opacity-25" />
+                      )}
+                    </div>
+                  </div>
 
-          <div className="bg-white rounded-2xl border border-neutral-200 p-4 space-y-2">
-            <div className="text-[11px] font-mono font-bold text-emerald-700">05 / ANCHOR</div>
-            <h4 className="font-bold text-sm text-neutral-900">On-Chain Proof</h4>
-            <p className="text-xs text-neutral-500">Committed to Arbitrum Sepolia contract as an immutable Merkle root.</p>
+                  {/* Stage Card */}
+                  <div
+                    className={`bg-white rounded-3xl p-6 border flex flex-col justify-between flex-1 transition-all duration-300 group min-h-[260px] ${
+                      isCurrent
+                        ? 'border-emerald-500/80 ring-2 ring-emerald-500/20 shadow-xl shadow-emerald-950/5 -translate-y-2'
+                        : 'border-neutral-200/90 shadow-sm hover:shadow-lg hover:border-neutral-300'
+                    }`}
+                  >
+                    <div>
+                      {/* Step Number & Phase Badge */}
+                      <div className="flex items-center justify-between mb-3">
+                        <span
+                          className={`text-xs font-mono font-bold tracking-wider ${
+                            isCurrent ? 'text-emerald-700' : 'text-neutral-400'
+                          }`}
+                        >
+                          {step.num} / {step.phase}
+                        </span>
+                        <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-600 font-semibold group-hover:bg-emerald-50 group-hover:text-emerald-800 transition-colors">
+                          {step.tag}
+                        </span>
+                      </div>
+
+                      {/* Title & Subtitle */}
+                      <h4 className="font-extrabold text-base text-neutral-900 group-hover:text-emerald-900 transition-colors leading-snug">
+                        {step.title}
+                      </h4>
+                      <p className="text-xs font-semibold text-neutral-500 mt-0.5">
+                        {step.subtitle}
+                      </p>
+
+                      {/* Description */}
+                      <p className="text-xs text-neutral-600 leading-relaxed mt-3">
+                        {step.description}
+                      </p>
+                    </div>
+
+                    <div className="mt-5 pt-3 border-t border-neutral-100 flex items-center justify-between text-[11px] font-mono text-neutral-400">
+                      <span>STAGE {idx + 1} OF 5</span>
+                      {isCurrent && (
+                        <span className="text-emerald-700 font-bold flex items-center gap-1 animate-pulse">
+                          Active Phase &bull;
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* ===================== MOBILE / TABLET VERTICAL TIMELINE ===================== */}
+        <div className="relative lg:hidden">
+          {/* Vertical Spine Line */}
+          <div className="absolute left-6 top-6 bottom-6 w-1 bg-neutral-200 rounded-full" />
+          <div
+            className="absolute left-6 top-6 w-1 bg-gradient-to-b from-emerald-500 via-emerald-600 to-teal-600 rounded-full transition-all duration-1000 ease-out shadow-sm shadow-emerald-600/30"
+            style={{
+              height: pipelineRevealed
+                ? `${Math.max(((activePipelineStep + 1) / pipelineSteps.length) * 100, 20)}%`
+                : '0%',
+            }}
+          />
+
+          <div className="space-y-6 relative z-10 pl-16">
+            {pipelineSteps.map((step, idx) => {
+              const IconComp = step.icon;
+              const isPassed = idx <= activePipelineStep;
+              const isCurrent = idx === activePipelineStep;
+
+              return (
+                <div
+                  key={step.num}
+                  onClick={() => setActivePipelineStep(idx)}
+                  className={`relative transition-all duration-700 ease-out cursor-pointer ${
+                    pipelineRevealed
+                      ? 'opacity-100 translate-x-0'
+                      : 'opacity-0 translate-x-8'
+                  }`}
+                  style={{
+                    transitionDelay: pipelineRevealed ? `${idx * 120}ms` : '0ms',
+                  }}
+                >
+                  {/* Milestone Node on Vertical Spine (Perfect Circle) */}
+                  <div
+                    className={`absolute -left-16 top-5 w-12 h-12 rounded-full border-2 transition-all duration-500 flex items-center justify-center shadow-md ${
+                      isCurrent
+                        ? 'bg-emerald-700 border-emerald-500 text-white ring-4 ring-emerald-200 scale-105'
+                        : isPassed
+                        ? 'bg-emerald-600 border-emerald-400 text-white'
+                        : 'bg-white border-neutral-300 text-neutral-400'
+                    }`}
+                  >
+                    <IconComp className="w-5 h-5" />
+                  </div>
+
+                  {/* Card Content */}
+                  <div
+                    className={`bg-white rounded-2xl p-5 border transition-all duration-300 ${
+                      isCurrent
+                        ? 'border-emerald-500/80 ring-2 ring-emerald-500/20 shadow-md'
+                        : 'border-neutral-200 shadow-xs'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs font-mono font-bold text-emerald-700">
+                        {step.num} / {step.phase}
+                      </span>
+                      <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-600 font-semibold">
+                        {step.tag}
+                      </span>
+                    </div>
+                    <h4 className="font-extrabold text-base text-neutral-900">
+                      {step.title}
+                    </h4>
+                    <p className="text-xs font-semibold text-neutral-500 mt-0.5">
+                      {step.subtitle}
+                    </p>
+                    <p className="text-xs text-neutral-600 leading-relaxed mt-2">
+                      {step.description}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Bottom Interactive Progress Note */}
+        <div className="mt-12 flex items-center justify-between text-xs text-neutral-500 border-t border-neutral-200/60 pt-6">
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
+            <span>Deterministic 5-stage pipeline committing Merkle roots to Arbitrum Sepolia</span>
+          </div>
+          <div className="font-mono text-neutral-400 hidden sm:block">
+            ACTIVE STAGE: {activePipelineStep + 1} / 5
           </div>
         </div>
       </section>
