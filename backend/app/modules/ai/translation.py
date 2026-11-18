@@ -1,9 +1,12 @@
 """Opt-in translation and conservative review routing; no claim verification."""
 
+from __future__ import annotations
+
 import re
 from collections import Counter
 from time import monotonic
 from typing import get_args
+from uuid import UUID
 
 from pydantic import ValidationError
 
@@ -15,6 +18,8 @@ from .providers.translation import TranslationProvider
 from .schemas import Metadata, TextInput
 from .translation_prompts import VERSION
 from .translation_schemas import (
+    SourceLanguage,
+    TargetLanguage,
     TranslationFailure,
     TranslationProviderResponse,
     TranslationRequest,
@@ -259,4 +264,49 @@ class TranslationPipeline:
             failure=TranslationFailure(code="PRESERVATION_FAILED", stage="translation")
             if failures
             else None,
+        )
+
+    def translate_claim(
+        self,
+        claim_id: UUID,
+        original_text: str,
+        source_language: SourceLanguage,
+        target_language: TargetLanguage = "en",
+        protected_spans: list[str] | None = None,
+    ) -> ClaimTranslationHandoff:
+        """Translate a single candidate claim, preserving provenance and entity checks."""
+        from .handoff import ClaimTranslationHandoff
+
+        valid_spans = [
+            span.strip()
+            for span in (protected_spans or [])
+            if span.strip() and span in original_text
+        ]
+        # Remove duplicates while preserving order
+        unique_spans = list(dict.fromkeys(valid_spans))
+
+        req = TranslationRequest(
+            content_id=claim_id,
+            original_text=original_text,
+            source_language=source_language,
+            target_language=target_language,
+            protected_spans=unique_spans,
+        )
+        res = self.run(req)
+
+        literal_passed = bool(not res.preservation_failures and res.status != "failed")
+        return ClaimTranslationHandoff(
+            claim_id=claim_id,
+            original_text=original_text,
+            source_language=source_language,
+            target_language=target_language,
+            translated_text=res.translated_text or original_text,
+            confidence=res.confidence if res.confidence is not None else 0.0,
+            is_uncertain=bool(res.uncertain or res.status == "failed"),
+            literal_checks_passed=literal_passed,
+            literal_failures=res.preservation_failures,
+            model_preservation_report=res.preservation,
+            ambiguity_flags=[str(f) for f in res.ambiguity_flags],
+            semantic_preservation_guaranteed=False,
+            requires_human_review=True,
         )
