@@ -1,5 +1,7 @@
 """Opt-in translation and conservative review routing; no claim verification."""
 
+from __future__ import annotations
+
 import re
 from collections import Counter
 from time import monotonic
@@ -16,6 +18,8 @@ from .providers.translation import TranslationProvider
 from .schemas import Metadata, TextInput
 from .translation_prompts import VERSION
 from .translation_schemas import (
+    SourceLanguage,
+    TargetLanguage,
     TranslationFailure,
     TranslationProviderResponse,
     TranslationRequest,
