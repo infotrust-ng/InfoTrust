@@ -25,6 +25,13 @@ class Settings(BaseSettings):
     max_upload_bytes: int = Field(default=20 * 1024 * 1024, gt=0)
     private_upload_retention_days: int = Field(default=30, gt=0)
     ai_text_triage_enabled: bool = False
+    ai_mock_mode: bool = False
+    assessment_provider: str = "gemini"
+    jev_enabled: bool = False
+    jev_endpoint: str = ""
+    jev_api_key: str = ""
+    jev_version: str = "jev-system-one-v1"
+    jev_model: str = "jev-system-one-v1"
     gemini_api_key: str = ""
     gemini_model: str = Field(default="gemini-2.0-flash", pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
     blockchain_rpc_url: str = "https://sepolia-rollup.arbitrum.io/rpc"
@@ -53,6 +60,10 @@ class Settings(BaseSettings):
                 DeprecationWarning,
                 stacklevel=2,
             )
+        if self.app_env == "production" and self.ai_mock_mode:
+            raise ValueError("AI_MOCK_MODE cannot be enabled in production; production must fail safely rather than serving mock assessments")
+        if self.assessment_provider.lower() == "jev" and not self.jev_enabled:
+            raise ValueError("ASSESSMENT_PROVIDER cannot be 'jev' when JEV_ENABLED is false; JEV must remain disabled until approved and live-tested")
         return self
 
 

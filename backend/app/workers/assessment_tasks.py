@@ -18,24 +18,36 @@ from app.workers.celery_app import celery_app
 
 
 def build_adapter():
+    app_env = os.getenv("APP_ENV", "development").lower()
     provider = os.getenv("ASSESSMENT_PROVIDER", "gemini").lower()
-    mock = os.getenv("AI_MOCK_MODE", "true").lower() in {"1", "true", "yes"}
+    mock = os.getenv("AI_MOCK_MODE", "false").lower() in {"1", "true", "yes"}
+    jev_enabled = os.getenv("JEV_ENABLED", "false").lower() in {"1", "true", "yes"}
+
+    if app_env == "production" and mock:
+        raise RuntimeError("AI_MOCK_MODE cannot be enabled in production; production must fail safely rather than serving mock assessments")
+
     if provider == "jev":
+        if not jev_enabled:
+            raise RuntimeError("ASSESSMENT_PROVIDER cannot be 'jev' when JEV_ENABLED is false; JEV must remain disabled until approved and live-tested")
+        jev_model = os.getenv("JEV_MODEL", os.getenv("JEV_VERSION", "jev-system-one-v1"))
         return JEVAdapter(
             JEVConfig(
                 endpoint=os.getenv("JEV_ENDPOINT", ""),
                 api_key=os.getenv("JEV_API_KEY", ""),
-                version=os.getenv("JEV_VERSION", "unconfigured"),
+                version=jev_model,
+                model=jev_model,
                 mock_mode=mock,
+                fallback_on_error=True,
             )
         )
     return GeminiAdapter(
         GeminiConfig(
             api_key=os.getenv("GEMINI_API_KEY", ""),
-            model=os.getenv("GEMINI_MODEL", "gemini-unconfigured"),
+            model=os.getenv("GEMINI_MODEL", "gemini-2.0-flash"),
             model_version=os.getenv("GEMINI_MODEL_VERSION"),
             prompt_version=os.getenv("GEMINI_PROMPT_VERSION", "assessment-v1"),
             mock_mode=mock,
+            fallback_on_error=True,
         )
     )
 
@@ -48,10 +60,18 @@ def build_optional_jev_adapter():
     endpoint = os.getenv("JEV_ENDPOINT", "")
     if not endpoint:
         return None
-    mock = os.getenv("AI_MOCK_MODE", "true").lower() in {"1", "true", "yes"}
+    app_env = os.getenv("APP_ENV", "development").lower()
+    mock = os.getenv("AI_MOCK_MODE", "false").lower() in {"1", "true", "yes"}
+    if app_env == "production" and mock:
+        raise RuntimeError("AI_MOCK_MODE cannot be enabled in production; production must fail safely rather than serving mock assessments")
+    jev_model = os.getenv("JEV_MODEL", os.getenv("JEV_VERSION", "jev-system-one-v1"))
     return JEVAdapter(JEVConfig(
-        endpoint=endpoint, api_key=os.getenv("JEV_API_KEY", ""),
-        version=os.getenv("JEV_VERSION", "unconfigured"), mock_mode=mock,
+        endpoint=endpoint,
+        api_key=os.getenv("JEV_API_KEY", ""),
+        version=jev_model,
+        model=jev_model,
+        mock_mode=mock,
+        fallback_on_error=True,
     ))
 
 

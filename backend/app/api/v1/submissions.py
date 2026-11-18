@@ -208,21 +208,19 @@ def get_submission_result(
 
             if report_version is not None:
                 payload = report_version.public_payload_json or {}
-                c_verdict = payload.get("label") or (assessment.label if assessment else None)
-                c_summary = payload.get("summary") or (assessment.summary if assessment else None)
+                c_verdict = payload.get("label")
+                c_summary = payload.get("summary")
                 c_status = "published"
                 rep_id = str(report.id)
-            elif assessment is not None:
-                c_verdict = assessment.label
-                c_summary = assessment.summary
-                c_status = assessment.status
-                if report is not None:
-                    rep_id = str(report.id)
-
-            if primary_verdict is None and c_verdict is not None:
-                primary_verdict = c_verdict
-                primary_summary = c_summary
-                primary_report_id = rep_id
+                if primary_verdict is None and c_verdict is not None:
+                    primary_verdict = c_verdict
+                    primary_summary = c_summary
+                    primary_report_id = rep_id
+            else:
+                # Unreviewed assessments are intermediate; never expose them as final verdicts
+                c_verdict = None
+                c_summary = None
+                c_status = "under_review" if assessment is not None else "pending"
 
             claim_items.append({
                 "claim_id": str(claim.id),
@@ -233,9 +231,9 @@ def get_submission_result(
                 "report_id": rep_id,
             })
 
-        if primary_verdict is not None:
-            # Auto-complete submission if a report has been published
-            if has_published_report and current_status == SubmissionStatus.AWAITING_REVIEW:
+        if has_published_report and primary_verdict is not None:
+            # Auto-complete submission only when a verified human-reviewed report has been published
+            if current_status == SubmissionStatus.AWAITING_REVIEW:
                 submission.status = SubmissionStatus.COMPLETED.value
                 submission.completed_at = datetime.now(timezone.utc)
                 db.commit()

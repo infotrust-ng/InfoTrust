@@ -238,14 +238,10 @@ def test_submission_result_returns_real_verdict(api):
     submission.status = "awaiting_review"
     db.commit()
 
-    # Once assessed, returns real verdict payload
+    # While awaiting review without a published report, result remains None (unreviewed AI verdicts are withheld)
     res_assessed = client.get(f"/api/v1/submissions/{sub_id}/result").json()["data"]
     assert res_assessed["status"] == "awaiting_review"
-    assert res_assessed["result"]["verdict"] == "SUPPORTED"
-    assert res_assessed["result"]["label"] == "SUPPORTED"
-    assert "confirms 8am opening" in res_assessed["result"]["summary"]
-    assert res_assessed["result"]["claims"][0]["claim_text"] == "Voting starts at 8am"
-    assert res_assessed["result"]["claims"][0]["verdict"] == "SUPPORTED"
+    assert res_assessed["result"] is None
 
     # When report is published, status completes and report_url is populated
     report = Report(

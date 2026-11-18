@@ -26,11 +26,12 @@ class JEVError(RuntimeError):
 class JEVConfig:
     endpoint: str = ""
     api_key: str = ""
-    version: str = "unconfigured"
+    version: str = "jev-system-one-v1"
+    model: str = "jev-system-one-v1"
     prompt_version: str = "jev-routing-v1"
     timeout_seconds: float = 5.0
     max_retries: int = 2
-    mock_mode: bool = True
+    mock_mode: bool = False
     fallback_on_error: bool = True
 
 

@@ -49,7 +49,7 @@ class GeminiConfig:
     timeout_seconds: float = 10.0
     max_retries: int = 2
     max_response_bytes: int = 131072
-    mock_mode: bool = True
+    mock_mode: bool = False
     fallback_on_error: bool = True
 
 

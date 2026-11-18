@@ -464,3 +464,19 @@ Append-only completed-work evidence.
   - Blockchain test suite: 64 passed, 1 skipped in 1.07s.
   - AI test suite: 580 passed, 1 skipped in 4.68s.
   - All repo and ledger validation checks passed.
+
+## production-hardening-and-grounded-qa-retrieval — Production Readiness & QA
+- Recorded UTC: 2026-11-18T19:00:00Z
+- Author: `Engr. Eyung (Backend Lead)`
+- Workstream Scope: `backend/app/core/config.py`, `backend/app/integrations/gemini/adapter.py`, `backend/app/integrations/jev/adapter.py`, `backend/app/workers/assessment_tasks.py`, `backend/app/api/v1/submissions.py`, `backend/app/services/qa_retrieval.py`, `backend/app/api/v1/qa.py`, `backend/app/api/router.py`, `backend/tests/unit/test_worker_provider_guards.py`, `backend/tests/unit/test_qa_retrieval.py`, `backend/tests/api/test_qa.py`
+- Key Requirements Addressed:
+  1. AI_MOCK_MODE Default & Production Fail-Safe: Defaulted `AI_MOCK_MODE` to `false` in `config.py`, `.env.example`, `assessment_tasks.py`, `GeminiConfig`, and `JEVConfig`. Enforced fail-safe validator in `Settings` and runtime guard in `build_adapter()` so production refuses to run with mock mode enabled.
+  2. JEV Isolation & Alignment: Guarded `ASSESSMENT_PROVIDER=jev` with fail-closed checks against `JEV_ENABLED=true` in `Settings` and `build_adapter()`. Unified `JEV_MODEL` and `JEV_VERSION` to `jev-system-one-v1`.
+  3. Submission Result Verdict Protection: Updated `GET /api/v1/submissions/{id}/result` to withhold unreviewed assessment verdicts (`result=None`), strictly presenting verdicts only when a human reviewer has published a `ReportVersion`.
+  4. Grounded QA Retrieval Service & API Endpoint: Created `backend/app/services/qa_retrieval.py` (`retrieve_qa_evidence`) querying approved official documents and published reports while withholding unreviewed claim excerpts. Exposed `POST /api/v1/qa/ask` in `backend/app/api/v1/qa.py` registered on the dynamic v1 router.
+- Validation:
+  - Backend unit and api test suites: 83 passed, 1 warning.
+  - Backend integration test suite: 15 passed, 1 skipped.
+  - Blockchain test suite: 64 passed, 1 skipped.
+  - AI module test suite: 1,110 passed, 3 skipped, 2 xfailed.
+  - All repo and ledger validation checks passed.
