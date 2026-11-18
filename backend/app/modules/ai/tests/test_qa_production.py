@@ -1,0 +1,403 @@
+"""Production-readiness tests for question answering: failure injection, limits,
+retries, logging hygiene, mock gating and audit. All network calls are mocked."""
+
+import json
+import logging
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
+import httpx
+import pytest
+from pydantic import ValidationError
+
+from app.modules.ai.config import GeminiConfig
+from app.modules.ai.providers.base import ProviderError
+from app.modules.ai.providers.qa import (
+    GeminiQAProvider,
+    MockQAProvider,
+    ProviderReply,
+    ResilientQAProvider,
+    create_gemini_qa_provider,
+)
+from app.modules.ai.providers.translation import MockTranslationProvider
+from app.modules.ai.qa import MockProviderNotAllowed, QuestionAnsweringPipeline
+from app.modules.ai.qa_schemas import QAEvidence
+from app.modules.ai.tests.qa_fixtures import (
+    EXCERPT,
+    INEC,
+    Q_TIME,
+    STATEMENT,
+    model_answer,
+    official,
+    question,
+    understanding,
+    unreviewed,
+)
+from app.modules.ai.translation import TranslationPipeline
+
+SECRET = "test-secret-do-not-log"
+
+
+def envelope(body):
+    return {
+        "candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": json.dumps(body)}]}}],
+        "modelVersion": "resolved-model-v1",
+        "usageMetadata": {"promptTokenCount": 21, "totalTokenCount": 35},
+    }
+
+
+class Script:
+    """Scripted transport: each item is a status code, a body dict, or an exception."""
+
+    def __init__(self, *steps):
+        self.steps = list(steps)
+        self.requests = []
+
+    def __call__(self, request):
+        self.requests.append(request)
+        step = self.steps.pop(0)
+        if isinstance(step, Exception):
+            raise step
+        if isinstance(step, int):
+            return httpx.Response(step, text="private provider error body")
+        return httpx.Response(200, json=envelope(step))
+
+
+def gemini(script, **limits):
+    sleeps = []
+    limits.setdefault("sleep", sleeps.append)
+    limits.setdefault("jitter", lambda: 1.0)
+    provider = create_gemini_qa_provider(
+        GeminiConfig(api_key=SECRET, model="test-model"), httpx.MockTransport(script), **limits
+    )
+    return QuestionAnsweringPipeline(provider), sleeps
+
+
+def ask(pipeline, evidence=None, **q):
+    plan = pipeline.prepare(question(**q))
+    return pipeline.answer(plan, [official()] if evidence is None else evidence)
+
+
+# --- mocks can never pass as live -------------------------------------------
+
+
+def test_mock_provider_is_refused_without_explicit_opt_in():
+    with pytest.raises(MockProviderNotAllowed):
+        QuestionAnsweringPipeline(MockQAProvider())
+
+
+def test_mock_translation_behind_live_provider_is_also_refused():
+    live = GeminiQAProvider(GeminiConfig(api_key=SECRET, model="test-model"))
+    with pytest.raises(MockProviderNotAllowed):
+        QuestionAnsweringPipeline(
+            live, translation_pipeline=TranslationPipeline(MockTranslationProvider({}))
+        )
+
+
+def test_allowed_mock_is_labelled_everywhere():
+    provider = MockQAProvider({Q_TIME: understanding()}, {Q_TIME: model_answer()})
+    pipeline = QuestionAnsweringPipeline(provider, allow_mock=True)
+    response = ask(pipeline)
+    assert response.diagnostics.mock is True
+    assert response.display[0].role == "headline"
+    assert "test data" in response.display_text
+
+
+def test_factory_fails_fast_without_configuration(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    with pytest.raises(KeyError):
+        create_gemini_qa_provider()
+    with pytest.raises(ValueError, match="retired"):
+        create_gemini_qa_provider(GeminiConfig(api_key=SECRET, model="gemini-1.5-pro"))
+
+
+def test_factory_builds_a_live_resilient_provider(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", SECRET)
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    provider = create_gemini_qa_provider()
+    assert isinstance(provider, ResilientQAProvider) and provider.mock is False
+
+
+# --- bounded retries, deadline and timeouts ---------------------------------
+
+
+@pytest.mark.parametrize("transient", [503, 500, 504, 429, 408])
+def test_transient_errors_are_retried_then_succeed(transient):
+    script = Script(transient, understanding(), model_answer())
+    pipeline, sleeps = gemini(script)
+    response = ask(pipeline)
+    assert response.outcome == "answered" and response.diagnostics.mock is False
+    assert response.diagnostics.provider_attempts == 3  # 2 for understand, 1 for answer
+    assert sleeps == [0.5]
+
+
+@pytest.mark.parametrize("status", [400, 401, 403, 404])
+def test_client_errors_are_not_retried(status):
+    script = Script(status)
+    pipeline, sleeps = gemini(script)
+    response = ask(pipeline)
+    assert response.outcome == "unavailable" and "PROVIDER_REJECTED" in response.diagnostics.codes
+    assert len(script.requests) == 1 and sleeps == []
+
+
+def test_retries_are_bounded_with_exponential_backoff():
+    script = Script(503, 503, 503)
+    pipeline, sleeps = gemini(script, max_attempts=3, base_delay=0.5, max_delay=4.0)
+    response = ask(pipeline)
+    assert response.outcome == "unavailable"
+    assert "PROVIDER_UNAVAILABLE" in response.diagnostics.codes
+    assert len(script.requests) == 3 and sleeps == [0.5, 1.0]
+
+
+def test_network_timeout_is_retried():
+    script = Script(httpx.ReadTimeout("slow"), understanding(), model_answer())
+    pipeline, _ = gemini(script)
+    assert ask(pipeline).outcome == "answered"
+
+
+def test_overall_deadline_stops_retries():
+    now = [0.0]
+
+    def sleep(seconds):
+        now[0] += seconds
+
+    def clock():
+        now[0] += 3.0  # each attempt "takes" three seconds
+        return now[0]
+
+    script = Script(503, 503, 503, 503, 503)
+    pipeline, _ = gemini(script, max_attempts=5, deadline_seconds=5.0, sleep=sleep, clock=clock)
+    response = ask(pipeline)
+    assert response.outcome == "unavailable"
+    assert len(script.requests) < 5
+
+
+def test_jitter_is_applied():
+    pipeline, sleeps = gemini(Script(503, understanding(), model_answer()), jitter=lambda: 0.25)
+    ask(pipeline)
+    assert sleeps == [0.125]
+
+
+def test_retry_limits_are_validated():
+    with pytest.raises(ValueError):
+        ResilientQAProvider(MockQAProvider(), max_attempts=10)
+
+
+# --- payload limits ---------------------------------------------------------
+
+
+def test_oversized_provider_response_is_rejected():
+    big = understanding(search_queries_en=["x" * 300] * 3)
+    script = Script(big)
+    provider = create_gemini_qa_provider(
+        GeminiConfig(api_key=SECRET, model="test-model", max_response_bytes=1024),
+        httpx.MockTransport(script),
+        sleep=lambda _: None,
+    )
+    plan = QuestionAnsweringPipeline(provider).prepare(question())
+    assert plan.status == "unavailable" and "RESPONSE_TOO_LARGE" in plan.codes
+
+
+def test_malformed_provider_json_is_unavailable():
+    def handler(_):
+        return httpx.Response(200, json={"candidates": [{"finishReason": "STOP",
+                              "content": {"parts": [{"text": "{not json"}]}}]})
+
+    provider = create_gemini_qa_provider(
+        GeminiConfig(api_key=SECRET, model="test-model"), httpx.MockTransport(handler)
+    )
+    plan = QuestionAnsweringPipeline(provider).prepare(question())
+    assert plan.status == "unavailable" and "MALFORMED_RESPONSE" in plan.codes
+
+
+def test_evidence_is_bounded_by_character_budget():
+    provider = MockQAProvider({Q_TIME: understanding()}, {Q_TIME: model_answer()})
+    pipeline = QuestionAnsweringPipeline(provider, allow_mock=True, max_evidence_chars=200)
+    filler = [official(INEC.__class__(int=100 + i), excerpt="Background. " * 15) for i in range(3)]
+    response = ask(pipeline, [official(), *filler])
+    sent = provider.answer_requests[0].evidence
+    assert sum(len(e.excerpt) for e in sent) <= 200
+    assert "evidence_truncated" in response.diagnostics.codes
+
+
+def test_single_excerpt_over_budget_is_unavailable_not_silently_cut():
+    provider = MockQAProvider({Q_TIME: understanding()}, {Q_TIME: model_answer()})
+    pipeline = QuestionAnsweringPipeline(provider, allow_mock=True, max_evidence_chars=10)
+    response = ask(pipeline)
+    assert response.outcome == "unavailable"
+    assert "evidence_over_budget" in response.diagnostics.codes
+    assert provider.answer_requests == []
+
+
+# --- concurrency ------------------------------------------------------------
+
+
+class Blocking:
+    provider, model, mock = "test", "test", False
+
+    def __init__(self):
+        self.entered, self.release = threading.Event(), threading.Event()
+
+    def understand(self, request):
+        self.entered.set()
+        self.release.wait(5)
+        raise ProviderError("PROVIDER_UNAVAILABLE", retryable=False)
+
+    def answer(self, request):  # pragma: no cover
+        raise AssertionError
+
+
+def test_concurrency_limit_rejects_instead_of_queueing_forever():
+    inner = Blocking()
+    provider = ResilientQAProvider(inner, max_concurrency=1, acquire_timeout=0.05)
+    pipeline = QuestionAnsweringPipeline(provider)
+    with ThreadPoolExecutor(1) as pool:
+        first = pool.submit(pipeline.prepare, question())
+        assert inner.entered.wait(2)
+        second = pipeline.prepare(question())
+        inner.release.set()
+        first.result()
+    assert second.status == "unavailable" and "CONCURRENCY_LIMIT" in second.codes
+
+
+def test_parallel_requests_do_not_share_state():
+    provider = MockQAProvider({Q_TIME: understanding()}, {Q_TIME: model_answer()})
+    pipeline = QuestionAnsweringPipeline(provider, allow_mock=True)
+    with ThreadPoolExecutor(8) as pool:
+        responses = list(pool.map(lambda i: ask(pipeline, question_id=INEC.__class__(int=1000 + i)),
+                                  range(32)))
+    assert {r.question_id.int for r in responses} == set(range(1000, 1032))
+    assert all(r.outcome == "answered" for r in responses)
+
+
+# --- safe error handling ----------------------------------------------------
+
+
+class Exploding:
+    provider, model, mock = "test", "test", False
+
+    def understand(self, request):
+        raise RuntimeError(f"boom with private detail {request.question}")
+
+    def answer(self, request):  # pragma: no cover
+        raise AssertionError
+
+
+def test_unexpected_exception_is_unavailable_and_not_leaked(caplog):
+    caplog.set_level(logging.DEBUG, logger="app.modules.ai.qa")
+    plan = QuestionAnsweringPipeline(Exploding()).prepare(question())
+    assert plan.status == "unavailable" and "INTERNAL_ERROR" in plan.codes
+    blob = " ".join(f"{r.getMessage()} {getattr(r, 'qa', '')}" for r in caplog.records)
+    assert "RuntimeError" in blob and "private detail" not in blob and Q_TIME not in blob
+
+
+class BrokenTranslator:
+    provider = type("P", (), {"mock": False})()
+
+    def run(self, request):
+        raise RuntimeError("translator down")
+
+
+def test_translation_crash_falls_back_to_english():
+    script = Script(understanding(), model_answer())
+    provider = create_gemini_qa_provider(
+        GeminiConfig(api_key=SECRET, model="test-model"), httpx.MockTransport(script)
+    )
+    pipeline = QuestionAnsweringPipeline(provider, translation_pipeline=BrokenTranslator())
+    response = ask(pipeline, selected_language="ha")
+    assert response.outcome == "answered"
+    assert response.statements[0].translation is None
+    assert "translation_unavailable" in [c.key for c in response.caveats]
+
+
+# --- logging, correlation, secrets ------------------------------------------
+
+
+def test_logs_are_structured_correlated_and_redacted(caplog):
+    caplog.set_level(logging.DEBUG)
+    script = Script(503, understanding(), model_answer())
+    pipeline, _ = gemini(script)
+    response = ask(pipeline, correlation_id="req-42")
+    assert response.diagnostics.correlation_id == "req-42"
+    records = [r for r in caplog.records if r.name == "app.modules.ai.qa"]
+    events = [r.getMessage() for r in records]
+    assert "qa.prepare" in events and "qa.answer" in events and "qa.provider.retry" in events
+    answer = next(r for r in records if r.getMessage() == "qa.answer")
+    assert answer.qa["correlation_id"] == "req-42" and answer.qa["status"] == "answered"
+    everything = " ".join(
+        f"{r.getMessage()} {r.args} {getattr(r, 'qa', '')}" for r in caplog.records
+    )
+    for private in (SECRET, Q_TIME, EXCERPT, STATEMENT, "private provider error body"):
+        assert private not in everything
+    # The secret never travels anywhere but the auth header.
+    assert all(SECRET not in r.content.decode() for r in script.requests)
+    assert all(r.headers["x-goog-api-key"] == SECRET for r in script.requests)
+
+
+def test_correlation_id_is_validated():
+    with pytest.raises(ValidationError):
+        question(correlation_id="bad id with spaces\n")
+
+
+# --- audit trail ------------------------------------------------------------
+
+
+def test_diagnostics_record_full_provenance():
+    script = Script(understanding(), model_answer())
+    pipeline, _ = gemini(script)
+    response = ask(pipeline, evidence=[unreviewed(), official()])
+    d = response.diagnostics
+    assert d.model_versions == ["resolved-model-v1"]
+    assert d.total_tokens == 70 and d.provider_attempts == 2
+    assert d.understand_prompt_version == "qa-understand-v1"
+    assert d.answer_prompt_version == "qa-answer-v1"
+    assert d.evidence_supplied == [unreviewed().evidence_id, INEC]
+    assert d.evidence_sent_to_model == [INEC]
+    assert d.evidence_withheld_unreviewed == [unreviewed().evidence_id]
+    sent = json.loads(script.requests[1].content)["contents"][0]["parts"][0]["text"]
+    assert "Model draft" not in sent
+
+
+# --- hostile evidence and output --------------------------------------------
+
+
+@pytest.mark.parametrize("url", ["javascript:alert(1)", "data:text/html,x", "ftp://x/y", "https://"])
+def test_unsafe_source_urls_are_rejected(url):
+    with pytest.raises(ValidationError):
+        official(url=url)
+
+
+def test_control_characters_in_evidence_are_rejected():
+    with pytest.raises(ValidationError):
+        official(excerpt="Polling\x00 opens.")
+
+
+def test_markup_in_generated_text_is_rejected():
+    script = Script(
+        understanding(),
+        model_answer(statements=[{"text": "<script>x</script> Polling units in Kano open at 8:30.",
+                                  "source_ids": ["S1"]}]),
+    )
+    pipeline, _ = gemini(script)
+    response = ask(pipeline)
+    assert response.outcome == "unavailable" and "UNSAFE_TEXT" in response.diagnostics.codes
+
+
+def test_uncertain_answer_is_worded_for_users():
+    pipeline, _ = gemini(Script(understanding(), model_answer(uncertain=True)))
+    response = ask(pipeline)
+    assert "may not fully answer this" in response.display_text
+    assert response.display_recommendation == "show_with_caveats"
+
+
+def test_provider_reply_metadata_is_optional():
+    reply = ProviderReply(value=1)
+    assert reply.attempts == 1 and reply.usage is None
+
+
+def test_evidence_contract_is_frozen():
+    item = official()
+    with pytest.raises(ValidationError):
+        item.excerpt = "changed"
+    assert isinstance(item, QAEvidence)

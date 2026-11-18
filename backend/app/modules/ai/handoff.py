@@ -96,6 +96,9 @@ class TriageReviewEscalation(Contract):
     factual_claims_count: int
     has_high_impact_topic: bool
     unextracted_submission_review: bool
+    # Reviewer-only diagnostic English: it can contain language codes, topic
+    # slugs and confidence values. Citizen-facing text comes from
+    # accessibility.citizen_messages(), never from this field.
     escalation_summary: str = Field(min_length=1, max_length=2000)
 
 
@@ -197,7 +200,9 @@ def evaluate_triage_escalation(result: TriageResult) -> TriageReviewEscalation:
     if is_relevance_uncertain:
         summary_parts.append("Electoral relevance could not be definitively determined.")
     if high_impact:
-        topics_str = ", ".join(HIGH_IMPACT_TOPICS.intersection(relevance.topics))
+        # Sorted so the same input always yields the same sentence: frozenset
+        # iteration order depends on PYTHONHASHSEED. Content is unchanged.
+        topics_str = ", ".join(sorted(HIGH_IMPACT_TOPICS.intersection(relevance.topics)))
         summary_parts.append(f"Content touches sensitive electoral topic(s): {topics_str}.")
     if is_relevant and factual_claims_count == 0 and not is_abstained:
         summary_parts.append("Content is electoral-relevant but yielded no verifiable factual claims.")
