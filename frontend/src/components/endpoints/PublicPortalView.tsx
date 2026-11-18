@@ -4,6 +4,7 @@ import { useAccessibility } from '../../context/AccessibilityContext';
 import { ReportPayload } from '../../types/api';
 import { LabelBadge } from '../common/LabelBadge';
 import { InfoTrustLogo } from '../common/InfoTrustLogo';
+import { MediaLogosCarousel } from '../common/MediaLogosCarousel';
 import {
   Search,
   Mic,
@@ -37,6 +38,8 @@ import {
   Activity,
   FileSearch,
   Share2,
+  Link2,
+  Clipboard,
 } from 'lucide-react';
 
 interface PublicPortalViewProps {
@@ -47,7 +50,7 @@ interface PublicPortalViewProps {
   onOpenA11y?: () => void;
 }
 
-type VerificationType = 'text' | 'media' | 'audio';
+type VerificationType = 'text' | 'link' | 'media' | 'audio';
 
 export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   onSelectReport,
@@ -163,6 +166,77 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
     }
   };
 
+  // Helper to detect platform from entered URL or claim text
+  const detectPlatform = (val: string) => {
+    const lower = val.toLowerCase();
+    if (lower.includes('youtube.com') || lower.includes('youtu.be')) {
+      return { name: 'YouTube', color: 'bg-red-50 text-red-700 border-red-200' };
+    }
+    if (lower.includes('twitter.com') || lower.includes('x.com')) {
+      return { name: 'X / Twitter', color: 'bg-neutral-100 text-neutral-900 border-neutral-300' };
+    }
+    if (lower.includes('facebook.com') || lower.includes('fb.watch')) {
+      return { name: 'Facebook', color: 'bg-blue-50 text-blue-700 border-blue-200' };
+    }
+    if (lower.includes('instagram.com')) {
+      return { name: 'Instagram', color: 'bg-pink-50 text-pink-700 border-pink-200' };
+    }
+    if (lower.includes('whatsapp.com') || lower.includes('wa.me')) {
+      return { name: 'WhatsApp', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+    }
+    if (lower.includes('tiktok.com')) {
+      return { name: 'TikTok', color: 'bg-neutral-900 text-white border-neutral-800' };
+    }
+    if (lower.includes('t.me') || lower.includes('telegram.org')) {
+      return { name: 'Telegram', color: 'bg-sky-50 text-sky-700 border-sky-200' };
+    }
+    if (lower.includes('reddit.com')) {
+      return { name: 'Reddit', color: 'bg-orange-50 text-orange-700 border-orange-200' };
+    }
+    if (lower.includes('linkedin.com')) {
+      return { name: 'LinkedIn', color: 'bg-blue-50 text-blue-800 border-blue-200' };
+    }
+    if (lower.includes('reuters.com')) {
+      return { name: 'Reuters', color: 'bg-amber-50 text-amber-800 border-amber-200' };
+    }
+    if (lower.includes('bbc.com') || lower.includes('bbc.co.uk')) {
+      return { name: 'BBC News', color: 'bg-red-50 text-red-900 border-red-200' };
+    }
+    if (lower.startsWith('http://') || lower.startsWith('https://')) {
+      return { name: 'Web Source', color: 'bg-emerald-50 text-emerald-800 border-emerald-200' };
+    }
+    return null;
+  };
+
+  const detectedPlatform = detectPlatform(searchQuery);
+
+  const handleSelectPlatform = (platformName: string) => {
+    setVerificationType('link');
+    setUploadedFile(null);
+    setUploadedPreview(null);
+    setSearchQuery('');
+    const inputEl = document.getElementById('search-input');
+    if (inputEl) {
+      inputEl.focus();
+      inputEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
+
+  const handlePasteLink = async () => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        const text = await navigator.clipboard.readText();
+        if (text) {
+          setVerificationType('link');
+          setSearchQuery(text);
+          setHasSearched(true);
+        }
+      }
+    } catch {
+      // Clipboard permission or fallback
+    }
+  };
+
   const scrollToSection = (id: string) => {
     setMobileMenuOpen(false);
     const element = document.getElementById(id);
@@ -215,7 +289,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         <div className="absolute inset-0 z-0">
           <img
             src="/hero_bg.jpg"
-            alt="Authentic civic community gathering in peaceful participation"
+            alt="Universal investigative newsroom, data monitors, and media forensics center"
             className="w-full h-full object-cover object-center filter brightness-95"
           />
           {/* Authentic Emerald / Forest Green Tint Overlay */}
@@ -493,8 +567,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           <div className="bg-white rounded-2xl md:rounded-3xl shadow-2xl border border-white/20 text-neutral-900 overflow-hidden">
             <form onSubmit={handleSearchSubmit} role="search">
               <div className="flex flex-col lg:flex-row items-stretch divide-y lg:divide-y-0 lg:divide-x divide-neutral-200">
-                {/* 1. Category Tabs: TEXT CLAIM | IMAGE / VIDEO | AUDIO NOTE */}
-                <div className="flex items-center justify-around lg:justify-start px-3 py-2 bg-neutral-50/80 lg:w-80 flex-shrink-0">
+                {/* 1. Category Tabs: TEXT CLAIM | LINK / URL | IMAGE / VIDEO | AUDIO NOTE */}
+                <div className="flex items-center justify-around lg:justify-start px-3 py-2 bg-neutral-50/80 lg:w-[420px] flex-shrink-0">
                   <button
                     type="button"
                     onClick={() => {
@@ -502,14 +576,31 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       setUploadedFile(null);
                       setUploadedPreview(null);
                     }}
-                    className={`flex-1 flex flex-col items-center justify-center py-2 px-3 rounded-xl transition-all cursor-pointer ${
+                    className={`flex-1 flex flex-col items-center justify-center py-2 px-2 rounded-xl transition-all cursor-pointer ${
                       verificationType === 'text'
                         ? 'bg-white text-emerald-800 shadow-xs border-b-2 border-emerald-600 font-bold'
                         : 'text-neutral-500 hover:text-neutral-900 font-medium'
                     }`}
                   >
-                    <FileText className="w-5 h-5 mb-1" />
-                    <span className="text-[10px] uppercase tracking-wider">TEXT CLAIM</span>
+                    <FileText className="w-4 h-4 mb-1" />
+                    <span className="text-[10px] uppercase tracking-wider">TEXT</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setVerificationType('link');
+                      setUploadedFile(null);
+                      setUploadedPreview(null);
+                    }}
+                    className={`flex-1 flex flex-col items-center justify-center py-2 px-2 rounded-xl transition-all cursor-pointer ${
+                      verificationType === 'link'
+                        ? 'bg-white text-emerald-800 shadow-xs border-b-2 border-emerald-600 font-bold'
+                        : 'text-neutral-500 hover:text-neutral-900 font-medium'
+                    }`}
+                  >
+                    <Link2 className="w-4 h-4 mb-1" />
+                    <span className="text-[10px] uppercase tracking-wider">LINK / URL</span>
                   </button>
 
                   <button
@@ -518,14 +609,14 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       setVerificationType('media');
                       fileInputRef.current?.click();
                     }}
-                    className={`flex-1 flex flex-col items-center justify-center py-2 px-3 rounded-xl transition-all cursor-pointer ${
+                    className={`flex-1 flex flex-col items-center justify-center py-2 px-2 rounded-xl transition-all cursor-pointer ${
                       verificationType === 'media'
                         ? 'bg-white text-emerald-800 shadow-xs border-b-2 border-emerald-600 font-bold'
                         : 'text-neutral-500 hover:text-neutral-900 font-medium'
                     }`}
                   >
-                    <ImageIcon className="w-5 h-5 mb-1" />
-                    <span className="text-[10px] uppercase tracking-wider">IMAGE / VIDEO</span>
+                    <ImageIcon className="w-4 h-4 mb-1" />
+                    <span className="text-[10px] uppercase tracking-wider">MEDIA</span>
                   </button>
 
                   <button
@@ -534,14 +625,14 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       setVerificationType('audio');
                       handleMicClick();
                     }}
-                    className={`flex-1 flex flex-col items-center justify-center py-2 px-3 rounded-xl transition-all cursor-pointer ${
+                    className={`flex-1 flex flex-col items-center justify-center py-2 px-2 rounded-xl transition-all cursor-pointer ${
                       verificationType === 'audio'
                         ? 'bg-white text-emerald-800 shadow-xs border-b-2 border-emerald-600 font-bold'
                         : 'text-neutral-500 hover:text-neutral-900 font-medium'
                     }`}
                   >
-                    <Radio className="w-5 h-5 mb-1" />
-                    <span className="text-[10px] uppercase tracking-wider">AUDIO NOTE</span>
+                    <Radio className="w-4 h-4 mb-1" />
+                    <span className="text-[10px] uppercase tracking-wider">AUDIO</span>
                   </button>
 
                   {/* Hidden file input for image/video upload */}
@@ -554,26 +645,48 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   />
                 </div>
 
-                {/* 2. Middle Input Segment: Statement / Claim or Upload Attachment */}
+                {/* 2. Middle Input Segment: Statement / Claim, Link URL, or Upload Attachment */}
                 <div className="flex-1 px-5 py-3 flex flex-col justify-center">
                   <div className="flex items-center justify-between mb-1">
-                    <label htmlFor="search-input" className="text-[10px] uppercase font-bold text-neutral-400 tracking-wider block">
-                      {verificationType === 'media'
-                        ? 'Attached Media Evidence / Context'
-                        : verificationType === 'audio'
-                        ? 'Voice Note Transcript or Audio Rumor'
-                        : 'Statement, Claim, or Rumor Text'}
-                    </label>
+                    <div className="flex items-center gap-2">
+                      <label htmlFor="search-input" className="text-[10px] uppercase font-bold text-neutral-400 tracking-wider block">
+                        {verificationType === 'link'
+                          ? 'Public Post, Video, or Article URL'
+                          : verificationType === 'media'
+                          ? 'Attached Media Evidence / Context'
+                          : verificationType === 'audio'
+                          ? 'Voice Note Transcript or Audio Rumor'
+                          : 'Statement, Claim, or Rumor Text'}
+                      </label>
 
-                    {/* Direct Upload button */}
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="text-[10px] text-emerald-700 hover:underline flex items-center gap-1 font-semibold cursor-pointer"
-                    >
-                      <Upload className="w-3 h-3" />
-                      <span>{uploadedFile ? 'Change File' : 'Upload Image / Video'}</span>
-                    </button>
+                      {/* Detected Platform Tag */}
+                      {detectedPlatform && (
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${detectedPlatform.color} animate-in fade-in`}>
+                          {detectedPlatform.name}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Direct Action: Upload File OR Paste from Clipboard */}
+                    {verificationType === 'link' ? (
+                      <button
+                        type="button"
+                        onClick={handlePasteLink}
+                        className="text-[10px] text-emerald-700 hover:underline flex items-center gap-1 font-semibold cursor-pointer"
+                      >
+                        <Clipboard className="w-3 h-3" />
+                        <span>Paste from Clipboard</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="text-[10px] text-emerald-700 hover:underline flex items-center gap-1 font-semibold cursor-pointer"
+                      >
+                        <Upload className="w-3 h-3" />
+                        <span>{uploadedFile ? 'Change File' : 'Upload Image / Video'}</span>
+                      </button>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -600,16 +713,30 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       </div>
                     )}
 
+                    {verificationType === 'link' && (
+                      <Link2 className="w-4 h-4 text-emerald-700 flex-shrink-0" />
+                    )}
+
                     <input
                       id="search-input"
                       type="text"
                       value={searchQuery}
                       onChange={(e) => {
-                        setSearchQuery(e.target.value);
-                        if (e.target.value.trim().length > 0) setHasSearched(true);
+                        const val = e.target.value;
+                        setSearchQuery(val);
+                        if (val.trim().length > 0) setHasSearched(true);
+                        // Auto-switch to link tab if a URL is pasted
+                        if (
+                          verificationType !== 'link' &&
+                          (val.startsWith('http://') || val.startsWith('https://') || val.includes('youtube.com') || val.includes('x.com'))
+                        ) {
+                          setVerificationType('link');
+                        }
                       }}
                       placeholder={
-                        verificationType === 'media'
+                        verificationType === 'link'
+                          ? 'Paste YouTube, X/Twitter, WhatsApp, TikTok, Reuters, or BBC link...'
+                          : verificationType === 'media'
                           ? 'Add caption or context for uploaded image/video...'
                           : 'Search public statements, viral claims, policy facts...'
                       }
@@ -706,6 +833,11 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           )}
         </div>
       </div>
+
+      {/* =========================================================================
+          MEDIA LOGOS CAROUSEL: Continuous Scroller with Hover Pause & Brand Color
+          ========================================================================= */}
+      <MediaLogosCarousel onSelectPlatform={handleSelectPlatform} />
 
       {/* =========================================================================
           DYNAMIC SEARCH RESULTS SECTION (Only visible when user actively searches)

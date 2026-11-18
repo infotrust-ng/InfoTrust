@@ -167,3 +167,26 @@ html.reduced-motion ::after {
 ::-webkit-scrollbar-thumb:hover {
   background: #a3a3a3;
 }
+
+/* =========================================================================
+   MEDIA LOGOS MARQUEE CAROUSEL
+   ========================================================================= */
+@keyframes marquee-scroll {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  animation: marquee-scroll 32s linear infinite;
+  will-change: transform;
+}
+
+.animate-marquee:hover,
+.group:hover .animate-marquee {
+  animation-play-state: paused !important;
+}
+
