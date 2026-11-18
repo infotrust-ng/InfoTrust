@@ -321,9 +321,6 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               }}
             >
               <InfoTrustLogo size="sm" showWordmark={true} inverted={true} />
-              <span className="hidden sm:inline-block text-[10px] font-semibold text-emerald-100 bg-white/15 border border-white/20 px-2 py-0.5 rounded-full uppercase tracking-wider ml-1">
-                Truth Engine
-              </span>
             </div>
 
             {/* Center Navigation Links: Smooth Scroll Anchor Links */}
