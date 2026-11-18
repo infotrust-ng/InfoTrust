@@ -1307,7 +1307,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           </p>
         </div>
 
-        {/* Interactive Showcase: Green for the Big Active Card (Hover-activated, brief content, circular icon badge), Normal White on Others */}
+        {/* Interactive Showcase: Green for the Big Active Card (Highly animated spring transitions, brief content, circular badge), Normal White on Others */}
         <div className="flex flex-col lg:flex-row gap-5 lg:gap-6 lg:items-center items-stretch py-8">
           {servicesList.map((svc, idx) => {
             const isActive = activeServiceIdx === idx;
@@ -1318,80 +1318,83 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 <div
                   key={svc.id}
                   onMouseEnter={() => setActiveServiceIdx(idx)}
-                  className="w-full lg:flex-[1.6] xl:flex-[1.7] bg-gradient-to-br from-emerald-800 via-emerald-900 to-emerald-950 text-white rounded-3xl p-7 sm:p-8 shadow-2xl shadow-emerald-950/35 border border-emerald-500/30 relative overflow-hidden flex flex-col justify-between transition-all duration-500 ease-out z-20 group min-h-[420px] lg:h-[420px]"
+                  className="w-full lg:flex-[1.8] xl:flex-[1.9] bg-gradient-to-br from-emerald-800 via-emerald-900 to-emerald-950 text-white rounded-3xl p-7 sm:p-8 shadow-[0_25px_60px_-15px_rgba(6,78,59,0.4)] border border-emerald-400/40 ring-4 ring-emerald-500/20 relative overflow-hidden flex flex-col justify-between transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] transform-gpu -translate-y-3 lg:-translate-y-4 scale-[1.02] lg:scale-[1.03] z-20 group min-h-[460px] lg:h-[460px]"
                 >
-                  {/* Subtle Background Glow Graphic */}
-                  <div className="absolute -right-10 -bottom-10 w-56 h-56 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-                  <div className="absolute right-6 top-6 opacity-10 text-white pointer-events-none">
-                    <IconComponent className="w-32 h-32" />
+                  {/* Highly Animated Ambient Glow & Light Rays */}
+                  <div className="absolute -inset-1 bg-gradient-to-tr from-emerald-600/30 via-teal-500/20 to-emerald-400/10 rounded-3xl blur-2xl pointer-events-none animate-pulse" />
+                  <div className="absolute -right-10 -bottom-10 w-60 h-60 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none transition-transform duration-700 group-hover:scale-125" />
+                  <div className="absolute right-6 top-6 opacity-10 text-white pointer-events-none transition-transform duration-700 group-hover:scale-110 group-hover:rotate-6">
+                    <IconComponent className="w-36 h-36" />
                   </div>
 
-                  <div>
+                  <div className="relative z-10 flex-1 flex flex-col justify-between">
                     {/* Top Row: Perfect Circle Brand Badge & Tag Pill */}
-                    <div className="flex items-center justify-between gap-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-11 h-11 rounded-full bg-white text-emerald-950 flex items-center justify-center font-black shadow-lg flex-shrink-0">
-                          <IconComponent className="w-5 h-5 text-emerald-900" />
+                    <div>
+                      <div className="flex items-center justify-between gap-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-12 h-12 rounded-full bg-white text-emerald-950 flex items-center justify-center font-black shadow-xl flex-shrink-0 transform transition-transform duration-500 ease-out group-hover:scale-110 group-hover:rotate-6">
+                            <IconComponent className="w-6 h-6 text-emerald-900" />
+                          </div>
+                          <span className="text-xs font-mono font-bold tracking-wider text-emerald-300">
+                            {svc.num} / VERIFIED
+                          </span>
                         </div>
-                        <span className="text-xs font-mono font-bold tracking-wider text-emerald-300">
-                          {svc.num} / VERIFIED
+                        <span className="text-[10px] font-mono uppercase tracking-wider font-bold bg-emerald-800/80 border border-emerald-500/40 text-emerald-200 px-3 py-1 rounded-full shadow-xs">
+                          {svc.tag}
                         </span>
                       </div>
-                      <span className="text-[10px] font-mono uppercase tracking-wider font-bold bg-emerald-800/80 border border-emerald-500/40 text-emerald-200 px-3 py-1 rounded-full shadow-xs">
-                        {svc.tag}
-                      </span>
-                    </div>
 
-                    {/* Brief & Punchy Service Content (Concise in Brief) */}
-                    <div className="mt-6 sm:mt-7">
-                      <h3 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-tight">
-                        {svc.title}
-                      </h3>
-                      <p className="text-sm font-semibold text-emerald-200 mt-1">
-                        {svc.subtitle}
-                      </p>
-                      <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed mt-3 max-w-sm">
-                        {svc.description}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Bottom Row: Stat Metric & Interactive CTA */}
-                  <div className="mt-6 pt-5 border-t border-emerald-700/50 flex flex-wrap items-center justify-between gap-4 relative z-10">
-                    <div>
-                      <div className="text-xl sm:text-2xl font-black font-mono text-white tracking-tight">
-                        {svc.stat}
-                      </div>
-                      <div className="text-[10px] font-mono text-emerald-300 uppercase tracking-wider">
-                        {svc.statLabel}
+                      {/* Brief & Punchy Service Content with Staggered Transition */}
+                      <div className="mt-5 sm:mt-6 transition-all duration-500">
+                        <h3 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-tight">
+                          {svc.title}
+                        </h3>
+                        <p className="text-sm font-semibold text-emerald-200 mt-1">
+                          {svc.subtitle}
+                        </p>
+                        <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed mt-2.5 max-w-sm line-clamp-3">
+                          {svc.description}
+                        </p>
                       </div>
                     </div>
-                    <button
-                      onClick={() => {
-                        setVerificationType(svc.actionType);
-                        const inputEl = document.getElementById('search-input');
-                        if (inputEl) {
-                          inputEl.focus();
-                          inputEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                        }
-                      }}
-                      className="px-4 sm:px-5 py-2 rounded-full bg-white hover:bg-neutral-100 text-emerald-950 font-bold text-xs uppercase tracking-wider transition-all shadow-lg flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <span>{svc.actionLabel}</span>
-                      <ArrowRight className="w-3.5 h-3.5 text-emerald-900" />
-                    </button>
+
+                    {/* Bottom Row: Stat Metric & Interactive CTA */}
+                    <div className="mt-6 pt-5 border-t border-emerald-700/50 flex flex-wrap items-center justify-between gap-4">
+                      <div>
+                        <div className="text-xl sm:text-2xl font-black font-mono text-white tracking-tight">
+                          {svc.stat}
+                        </div>
+                        <div className="text-[10px] font-mono text-emerald-300 uppercase tracking-wider">
+                          {svc.statLabel}
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => {
+                          setVerificationType(svc.actionType);
+                          const inputEl = document.getElementById('search-input');
+                          if (inputEl) {
+                            inputEl.focus();
+                            inputEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                          }
+                        }}
+                        className="px-4 sm:px-5 py-2.5 rounded-full bg-white hover:bg-neutral-100 text-emerald-950 font-bold text-xs uppercase tracking-wider transition-all duration-300 shadow-xl flex items-center gap-1.5 cursor-pointer transform hover:scale-105 active:scale-95 group/btn"
+                      >
+                        <span>{svc.actionLabel}</span>
+                        <ArrowRight className="w-3.5 h-3.5 text-emerald-900 transform group-hover/btn:translate-x-1 transition-transform duration-300" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
             }
 
-            // Normal White Card for Inactive Services (Hover-activated, Circular Icon Bg, Shorter Track)
+            // Normal White Card for Inactive Services (Smooth morph, subtle scale, spring transition)
             return (
               <div
                 key={svc.id}
                 onMouseEnter={() => setActiveServiceIdx(idx)}
                 onClick={() => setActiveServiceIdx(idx)}
-                className="w-full lg:flex-1 bg-white text-neutral-900 rounded-3xl p-5 sm:p-6 border border-neutral-200/90 shadow-sm hover:shadow-xl hover:border-emerald-300 transition-all duration-500 ease-out cursor-pointer flex flex-col justify-between group relative z-10 hover:-translate-y-1 h-auto lg:h-[300px]"
+                className="w-full lg:flex-1 bg-white text-neutral-900 rounded-3xl p-5 sm:p-6 border border-neutral-200/90 shadow-sm hover:shadow-2xl hover:border-emerald-300 transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] transform-gpu cursor-pointer flex flex-col justify-between group relative z-10 scale-[0.98] opacity-80 hover:opacity-100 hover:scale-[1.01] hover:-translate-y-1.5 h-auto lg:h-[340px]"
                 role="button"
                 tabIndex={0}
                 aria-label={`Activate ${svc.title}`}
@@ -1406,7 +1409,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     <span className="text-xs font-mono font-bold text-neutral-400 group-hover:text-emerald-700 transition-colors">
                       {svc.num}
                     </span>
-                    <div className="w-9 h-9 rounded-full bg-neutral-100 group-hover:bg-emerald-50 text-neutral-700 group-hover:text-emerald-700 flex items-center justify-center transition-colors">
+                    <div className="w-9 h-9 rounded-full bg-neutral-100 group-hover:bg-emerald-100 text-neutral-700 group-hover:text-emerald-800 flex items-center justify-center transition-all duration-300 transform group-hover:scale-110">
                       <IconComponent className="w-4 h-4" />
                     </div>
                   </div>
@@ -1424,11 +1427,11 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   </div>
                 </div>
 
-                <div className="mt-4 pt-3 border-t border-neutral-100 flex items-center justify-between text-xs">
+                <div className="mt-auto pt-3 border-t border-neutral-100 flex items-center justify-between text-xs">
                   <span className="font-mono text-neutral-400 text-[11px] font-semibold">
                     {svc.stat}
                   </span>
-                  <span className="font-bold text-emerald-700 flex items-center gap-1 group-hover:translate-x-1 transition-transform">
+                  <span className="font-bold text-emerald-700 flex items-center gap-1 group-hover:translate-x-1.5 transition-transform duration-300">
                     <span>Explore</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </span>
