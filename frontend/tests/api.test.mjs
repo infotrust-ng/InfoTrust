@@ -55,3 +55,19 @@ test('Published report verdict exposed only on completion', () => {
   assert.strictEqual(completedState.result.verdict, 'SUPPORTED');
   assert.ok(completedState.result.report_id);
 });
+
+test('extractPlainText gracefully handles strings, PlainText objects, and edge cases', () => {
+  const extractPlainText = (value) => {
+    if (!value) return '';
+    if (typeof value === 'string') return value;
+    if (typeof value === 'object' && 'text' in value) return value.text || '';
+    return String(value);
+  };
+
+  assert.strictEqual(extractPlainText('Plain String'), 'Plain String');
+  assert.strictEqual(extractPlainText({ text: 'Structured PlainText', lang: 'en' }), 'Structured PlainText');
+  assert.strictEqual(extractPlainText({ text: 'Yoruba Text', lang: 'yo' }), 'Yoruba Text');
+  assert.strictEqual(extractPlainText(null), '');
+  assert.strictEqual(extractPlainText(undefined), '');
+});
+

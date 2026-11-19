@@ -254,6 +254,32 @@ export interface AuthMe {
 // --- Grounded Electoral Question Answering Contracts ---
 export type QALanguage = 'en' | 'pcm' | 'ha' | 'yo' | 'ig';
 
+export interface PlainText {
+  text: string;
+  lang?: string;
+}
+
+export type StringOrPlainText = string | PlainText;
+
+export const extractPlainText = (value: StringOrPlainText | undefined | null): string => {
+  if (!value) return '';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'object' && 'text' in value) return value.text || '';
+  return String(value);
+};
+
+export type QAOutcome =
+  | 'answered'
+  | 'partially_answered'
+  | 'insufficient_evidence'
+  | 'conflicting_evidence'
+  | 'under_review'
+  | 'out_of_scope'
+  | 'needs_clarification'
+  | 'unavailable'
+  | 'abstain_not_electoral'
+  | 'clarification_needed';
+
 export interface AskQaInput {
   text: string;
   selected_language?: QALanguage | null;
@@ -273,20 +299,20 @@ export interface QAAnswerSource {
 }
 
 export interface QAAnswerStatement {
-  text: string;
-  translation?: string | null;
+  text: StringOrPlainText;
+  translation?: StringOrPlainText | null;
   source_ids: string[];
   outdated: boolean;
 }
 
 export interface QACaveat {
   key: string;
-  text: string;
+  text: StringOrPlainText;
 }
 
 export interface QADisplayBlock {
   role: 'headline' | 'clarification' | 'statement' | 'translation' | 'caveat' | 'source';
-  text: string;
+  text: StringOrPlainText;
 }
 
 export interface QAResponse {
@@ -295,9 +321,9 @@ export interface QAResponse {
   original_question: string;
   original_language: string;
   language_source: 'user_selected' | 'detected' | 'unknown';
-  outcome: 'answered' | 'insufficient_evidence' | 'abstain_not_electoral' | 'clarification_needed';
-  headline: string;
-  clarifications?: Array<{ prompt: string; options?: string[] }>;
+  outcome: QAOutcome;
+  headline: StringOrPlainText;
+  clarifications?: Array<{ prompt: StringOrPlainText; options?: string[] }>;
   statements: QAAnswerStatement[];
   sources: QAAnswerSource[];
   caveats: QACaveat[];

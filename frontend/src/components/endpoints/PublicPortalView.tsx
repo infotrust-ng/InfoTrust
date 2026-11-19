@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useApi } from '../../context/ApiContext';
 import { useAccessibility } from '../../context/AccessibilityContext';
-import { QAResponse, ReportPayload } from '../../types/api';
+import { QAResponse, ReportPayload, extractPlainText } from '../../types/api';
 import { LabelBadge } from '../common/LabelBadge';
 import { InfoTrustLogo } from '../common/InfoTrustLogo';
 import { MediaLogosCarousel } from '../common/MediaLogosCarousel';
@@ -1261,7 +1261,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             </div>
           )}
 
-          {qaResponse && qaResponse.outcome === 'answered' && (
+          {qaResponse && (qaResponse.outcome === 'answered' || qaResponse.outcome === 'partially_answered') && (
             <div className="bg-white border-2 border-emerald-600/30 rounded-2xl p-5 sm:p-6 shadow-sm space-y-3.5 animate-in fade-in duration-200">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-neutral-100">
                 <div className="flex items-center gap-2">
@@ -1270,7 +1270,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     Grounded Electoral Intelligence
                   </span>
                   <span className="text-[10px] bg-emerald-100 text-emerald-800 font-semibold px-2 py-0.5 rounded-full border border-emerald-300">
-                    Grounded in Official Records
+                    {qaResponse.outcome === 'partially_answered' ? 'Partially Answered from Records' : 'Grounded in Official Records'}
                   </span>
                 </div>
                 <div className="text-[11px] font-mono text-neutral-500">
@@ -1280,7 +1280,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
               {/* Headline */}
               <div className="text-base sm:text-lg font-extrabold text-neutral-950 tracking-tight">
-                {qaResponse.headline}
+                {extractPlainText(qaResponse.headline)}
               </div>
 
               {/* Statements */}
@@ -1289,10 +1289,10 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   <div key={idx} className="text-xs sm:text-sm text-neutral-800 leading-relaxed bg-neutral-50 p-3 rounded-xl border border-neutral-200/80 flex items-start gap-2">
                     <span className="text-emerald-700 font-bold font-mono text-xs mt-0.5">[{idx + 1}]</span>
                     <div>
-                      <span>{stmt.text}</span>
+                      <span>{extractPlainText(stmt.text)}</span>
                       {stmt.translation && (
                         <p className="text-xs text-neutral-500 mt-1 italic">
-                          Translation: {stmt.translation}
+                          Translation: {extractPlainText(stmt.translation)}
                         </p>
                       )}
                     </div>
@@ -1337,8 +1337,49 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   {qaResponse.caveats.map((c, idx) => (
                     <div key={idx} className="flex items-start gap-1.5">
                       <span className="font-bold uppercase tracking-wider text-[10px] text-amber-800">Notice:</span>
-                      <span>{c.text}</span>
+                      <span>{extractPlainText(c.text)}</span>
                     </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {qaResponse && qaResponse.outcome !== 'answered' && qaResponse.outcome !== 'partially_answered' && (
+            <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-5 shadow-sm space-y-3 animate-in fade-in duration-200">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+                <span className="text-xs font-mono font-bold uppercase tracking-wider text-amber-900">
+                  {qaResponse.outcome === 'needs_clarification' || qaResponse.outcome === 'clarification_needed'
+                    ? 'Clarification Needed'
+                    : qaResponse.outcome === 'under_review'
+                    ? 'Under Review'
+                    : qaResponse.outcome === 'conflicting_evidence'
+                    ? 'Conflicting Evidence'
+                    : qaResponse.outcome === 'out_of_scope' || qaResponse.outcome === 'abstain_not_electoral'
+                    ? 'Out of Electoral Scope'
+                    : 'Insufficient Official Evidence'}
+                </span>
+              </div>
+              <p className="text-sm text-neutral-800 font-medium">
+                {extractPlainText(qaResponse.headline)}
+              </p>
+              {qaResponse.clarifications && qaResponse.clarifications.length > 0 && (
+                <div className="space-y-1.5 pt-2 border-t border-amber-200/60">
+                  {qaResponse.clarifications.map((cl, idx) => (
+                    <p key={idx} className="text-xs text-amber-900 italic">
+                      • {extractPlainText(cl.prompt)}
+                    </p>
+                  ))}
+                </div>
+              )}
+              {qaResponse.caveats.length > 0 && (
+                <div className="space-y-1 pt-2 border-t border-amber-200/60">
+                  {qaResponse.caveats.map((c, idx) => (
+                    <p key={idx} className="text-xs text-amber-950">
+                      <span className="font-bold text-[10px] uppercase text-amber-800">Notice: </span>
+                      {extractPlainText(c.text)}
+                    </p>
                   ))}
                 </div>
               )}
