@@ -49,7 +49,35 @@ import {
   User,
   Sun,
   Moon,
+  Phone,
+  Mail,
 } from 'lucide-react';
+
+const TwitterIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+  </svg>
+);
+
+const FacebookIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+  </svg>
+);
+
+const InstagramIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+    <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+  </svg>
+);
+
+const GithubIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path fillRule="evenodd" clipRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
+  </svg>
+);
 
 interface PublicPortalViewProps {
   onSelectReport: (reportId: string) => void;
@@ -2469,38 +2497,289 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       </section>
 
       {/* =========================================================================
-          BOTTOM FOOTER: Clean & Authoritative
+          SECTION 6: FULLWIDTH LIGHT GREEN CTA & TRANSFORMED FOOTER (Breno Waves)
           ========================================================================= */}
-      <footer role="contentinfo" className="w-full border-t border-neutral-200/80 bg-white text-xs text-neutral-500 select-none">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px]">
-          <div className="flex items-center gap-2 text-neutral-600">
-            <span className="w-2 h-2 rounded-full bg-emerald-600" aria-hidden="true" />
-            <span className="font-bold text-neutral-900 text-xs">veriFy</span>
-            <span>· Universal Information Integrity</span>
+      <section className="w-full bg-gradient-to-b from-emerald-300 via-emerald-200 to-emerald-300 pt-16 sm:pt-24 lg:pt-28 pb-0 relative overflow-hidden">
+        {/* Subtle luminous background ambient glow */}
+        <div
+          className="absolute inset-0 pointer-events-none opacity-40 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-white via-transparent to-transparent"
+          aria-hidden="true"
+        />
+
+        {/* CTA Content Container: Matching Attached Reference Layout */}
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center space-y-6 pb-16 sm:pb-24 relative z-10">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/75 backdrop-blur-sm border border-emerald-400/60 text-xs font-bold text-emerald-950 shadow-xs">
+            <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
+            <span>Next-Generation Verification Infrastructure</span>
           </div>
 
-          <div className="font-mono text-neutral-400">
-            Arbitrum Sepolia: 421614 · RFC 8785 Proofs
-          </div>
+          <h2 className="text-3xl sm:text-5xl lg:text-6xl font-black text-emerald-950 tracking-tight leading-tight sm:leading-none">
+            Your Next Unforgettable Truth Journey Awaits
+          </h2>
 
-          <div className="flex items-center gap-4">
-            {onOpenA11y && (
-              <button
-                onClick={onOpenA11y}
-                className="text-neutral-600 hover:text-neutral-900 font-medium cursor-pointer"
-              >
-                Accessibility
-              </button>
-            )}
-            <button onClick={() => scrollToSection('transparency')} className="hover:text-neutral-900 cursor-pointer">
-              Transparency
-            </button>
-            <button onClick={() => scrollToSection('how-it-works')} className="hover:text-neutral-900 cursor-pointer">
-              Methodology
+          <p className="text-sm sm:text-base lg:text-lg text-emerald-900/85 font-medium max-w-2xl mx-auto leading-relaxed">
+            Don't just consume news—verify its origin, cryptographic lineage, and evidentiary integrity. Experience real-time media forensics and immutable public audits in minutes.
+          </p>
+
+          <div className="pt-2 flex justify-center">
+            <button
+              onClick={onOpenWorkspace}
+              className="px-8 py-3.5 bg-neutral-950 hover:bg-neutral-900 text-white font-bold text-sm tracking-wide rounded-xl shadow-xl hover:shadow-2xl transition-all cursor-pointer transform hover:scale-105 active:scale-95 flex items-center gap-2 group"
+            >
+              <span>Open Verification Workspace</span>
+              <ArrowRight className="w-4 h-4 text-emerald-400 group-hover:translate-x-1 transition-transform" />
             </button>
           </div>
         </div>
-      </footer>
+
+        {/* Transformed Footer: Inset Rounded Sheet with Green Shade BG & Breno Wave Effect */}
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+          <footer
+            role="contentinfo"
+            className="relative bg-gradient-to-b from-white/95 via-emerald-50/90 to-emerald-100/70 backdrop-blur-md rounded-t-3xl sm:rounded-t-[40px] border-t-2 border-x border-emerald-300/80 shadow-[0_-25px_60px_-15px_rgba(6,78,59,0.18)] overflow-hidden text-neutral-600 select-none"
+          >
+            {/* Breno Wave & Water Effect (Bottom third of footer) */}
+            <div
+              className="footer-wave-body absolute inset-x-0 bottom-0 h-48 pointer-events-none z-0"
+              aria-hidden="true"
+            />
+            <div
+              className="footer-wave-surface absolute inset-x-0 bottom-40 h-20 pointer-events-none z-0"
+              aria-hidden="true"
+            />
+
+            {/* Main Footer Content Grid */}
+            <div className="relative z-10 p-7 sm:p-10 lg:p-14">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10 pb-12 border-b border-emerald-200/70">
+                {/* Column 1: Brand Emblem & Bio */}
+                <div className="lg:col-span-4 space-y-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-800 flex items-center justify-center text-white shadow-md shadow-emerald-950/20">
+                      <ShieldCheck className="w-6 h-6 text-emerald-200" />
+                    </div>
+                    <span className="text-2xl font-black text-neutral-950 tracking-tight">
+                      veri<span className="text-emerald-700">F</span>y
+                    </span>
+                  </div>
+
+                  <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed max-w-sm">
+                    Experience the pinnacle of cryptographic verification and multi-agent media forensics with our curated open intelligence platform.
+                  </p>
+
+                  <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/90 border border-emerald-200/90 text-[11px] font-mono text-emerald-900 shadow-xs">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                    <span>Arbitrum L2 Mainnet · Zero-Mock</span>
+                  </div>
+                </div>
+
+                {/* Column 2: Quick Links */}
+                <div className="lg:col-span-2 space-y-3">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-900">
+                    Quick Links
+                  </h4>
+                  <ul className="space-y-2.5 text-xs text-neutral-600 font-medium">
+                    <li>
+                      <button
+                        onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                        className="hover:text-emerald-800 transition-colors cursor-pointer"
+                      >
+                        Home
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        onClick={() => scrollToSection('services')}
+                        className="hover:text-emerald-800 transition-colors cursor-pointer"
+                      >
+                        Our Services
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        onClick={() => scrollToSection('how-it-works')}
+                        className="hover:text-emerald-800 transition-colors cursor-pointer"
+                      >
+                        FAQ & Methodology
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        onClick={() => scrollToSection('audit-proofs')}
+                        className="hover:text-emerald-800 transition-colors cursor-pointer"
+                      >
+                        Audit Proofs
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        onClick={() => scrollToSection('transparency')}
+                        className="hover:text-emerald-800 transition-colors cursor-pointer"
+                      >
+                        Contact Us
+                      </button>
+                    </li>
+                  </ul>
+                </div>
+
+                {/* Column 3: Legal & Policies */}
+                <div className="lg:col-span-3 space-y-3">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-900">
+                    Legal & Policies
+                  </h4>
+                  <ul className="space-y-2.5 text-xs text-neutral-600 font-medium">
+                    <li>
+                      <button
+                        onClick={() => scrollToSection('transparency')}
+                        className="hover:text-emerald-800 transition-colors cursor-pointer text-left"
+                      >
+                        Terms of Service
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        onClick={() => scrollToSection('transparency')}
+                        className="hover:text-emerald-800 transition-colors cursor-pointer text-left"
+                      >
+                        Privacy Policy
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        onClick={() => scrollToSection('transparency')}
+                        className="hover:text-emerald-800 transition-colors cursor-pointer text-left"
+                      >
+                        Editorial Guidelines
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        onClick={() => scrollToSection('audit-proofs')}
+                        className="hover:text-emerald-800 transition-colors cursor-pointer text-left"
+                      >
+                        Cryptographic Assurance
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        onClick={() => scrollToSection('services')}
+                        className="hover:text-emerald-800 transition-colors cursor-pointer text-left"
+                      >
+                        Insurance Information
+                      </button>
+                    </li>
+                  </ul>
+                </div>
+
+                {/* Column 4: Stay Connected & Newsletter */}
+                <div className="lg:col-span-3 space-y-3.5">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-900">
+                    Stay Connected
+                  </h4>
+                  <p className="text-xs text-neutral-600 leading-relaxed">
+                    Subscribe for updates and special offers.
+                  </p>
+
+                  {/* Newsletter Subscription with Send Button */}
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      alert('Thank you for subscribing to veriFy intelligence updates!');
+                    }}
+                    className="flex items-center gap-1.5 bg-white border border-neutral-300 rounded-xl p-1 shadow-xs focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20 transition-all"
+                  >
+                    <input
+                      type="email"
+                      required
+                      placeholder="Enter your email"
+                      className="w-full bg-transparent px-3 py-1.5 text-xs text-neutral-900 placeholder:text-neutral-400 focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      aria-label="Subscribe to updates"
+                      className="p-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition-colors cursor-pointer shadow-xs flex-shrink-0"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                    </button>
+                  </form>
+
+                  {/* Contact Channels */}
+                  <div className="space-y-1.5 text-xs text-neutral-600 font-medium">
+                    <div className="flex items-center gap-2">
+                      <Phone className="w-3.5 h-3.5 text-emerald-700" />
+                      <span>+1 (234) 567-890</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Mail className="w-3.5 h-3.5 text-emerald-700" />
+                      <a href="mailto:support@verify.org" className="hover:text-emerald-800 transition-colors">
+                        support@verify.org
+                      </a>
+                    </div>
+                  </div>
+
+                  {/* Social Media Links */}
+                  <div className="flex items-center gap-2.5 pt-1 text-neutral-500">
+                    <a
+                      href="https://twitter.com"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Twitter"
+                      className="p-2 rounded-lg bg-white/80 hover:bg-white text-neutral-600 hover:text-emerald-700 border border-neutral-200/80 shadow-xs transition-all hover:scale-105"
+                    >
+                      <TwitterIcon className="w-4 h-4" />
+                    </a>
+                    <a
+                      href="https://facebook.com"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Facebook"
+                      className="p-2 rounded-lg bg-white/80 hover:bg-white text-neutral-600 hover:text-emerald-700 border border-neutral-200/80 shadow-xs transition-all hover:scale-105"
+                    >
+                      <FacebookIcon className="w-4 h-4" />
+                    </a>
+                    <a
+                      href="https://instagram.com"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Instagram"
+                      className="p-2 rounded-lg bg-white/80 hover:bg-white text-neutral-600 hover:text-emerald-700 border border-neutral-200/80 shadow-xs transition-all hover:scale-105"
+                    >
+                      <InstagramIcon className="w-4 h-4" />
+                    </a>
+                    <a
+                      href="https://github.com"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="GitHub"
+                      className="p-2 rounded-lg bg-white/80 hover:bg-white text-neutral-600 hover:text-emerald-700 border border-neutral-200/80 shadow-xs transition-all hover:scale-105"
+                    >
+                      <GithubIcon className="w-4 h-4" />
+                    </a>
+                  </div>
+                </div>
+              </div>
+
+              {/* Bottom Copyright & Status Bar */}
+              <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-neutral-500">
+                <p className="text-center sm:text-left">
+                  © 2026 veriFy. All rights reserved.
+                </p>
+                <div className="flex items-center gap-4 text-[11px] font-mono">
+                  {onOpenA11y && (
+                    <button
+                      onClick={onOpenA11y}
+                      className="hover:text-emerald-800 transition-colors cursor-pointer"
+                    >
+                      Accessibility
+                    </button>
+                  )}
+                  <span>Arbitrum Sepolia: 421614</span>
+                  <span>RFC 8785 Proofs</span>
+                </div>
+              </div>
+            </div>
+          </footer>
+        </div>
+      </section>
     </div>
   );
 };

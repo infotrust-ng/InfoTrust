@@ -263,3 +263,58 @@ html.reduced-motion ::after {
   animation: connector-pulse 2s ease-in-out infinite;
 }
 
+/* =========================================================================
+   BRENO FOOTER WAVE & WATER ANIMATIONS (Emerald Brand Scheme)
+   ========================================================================= */
+@keyframes ft-waves {
+  to {
+    background-position: -1200px 0, 900px 0, -600px 0;
+  }
+}
+
+@keyframes ft-swell {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes ft-water {
+  to {
+    background-position: 420px 0, -560px 0, 0 0, 0 0;
+  }
+}
+
+.footer-wave-surface {
+  background-repeat: repeat-x, repeat-x, repeat-x;
+  background-size: 1200px 70px, 900px 70px, 600px 70px;
+  background-position: 0 0, 0 0, 0 0;
+  -webkit-mask-image: linear-gradient(to bottom, black 0, black 35%, transparent 100%);
+  mask-image: linear-gradient(to bottom, black 0, black 35%, transparent 100%);
+  background-image:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1200' height='70' viewBox='0 0 1200 70'><defs><linearGradient id='g'><stop offset='0' stop-color='rgb(16,185,129)' stop-opacity='.32'/><stop offset='.25' stop-color='rgb(52,211,153)' stop-opacity='.28'/><stop offset='.5' stop-color='rgb(20,184,166)' stop-opacity='.32'/><stop offset='.75' stop-color='rgb(110,231,183)' stop-opacity='.28'/><stop offset='1' stop-color='rgb(5,150,105)' stop-opacity='.32'/></linearGradient></defs><path d='M0 34 C150 6 450 6 600 34 S1050 62 1200 34 V70 H0Z' fill='url(%23g)'/></svg>"),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='900' height='70' viewBox='0 0 900 70'><path d='M0 38 C112 14 338 14 450 38 S788 62 900 38 V70 H0Z' fill='rgba(110,231,183,0.35)'/></svg>"),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='70' viewBox='0 0 600 70'><path d='M0 44 C75 28 225 28 300 44 S525 60 600 44 V70 H0Z' fill='rgba(255,255,255,0.45)'/></svg>");
+  animation: ft-waves 12s linear infinite, ft-swell 6s ease-in-out infinite;
+}
+
+.footer-wave-body {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, black 80px);
+  mask-image: linear-gradient(to bottom, transparent 0, black 80px);
+  background:
+    radial-gradient(closest-side, rgba(255, 255, 255, 0.4), transparent) 0 0 / 420px 100%,
+    radial-gradient(closest-side, rgba(167, 243, 208, 0.35), transparent) 0 0 / 560px 100%,
+    linear-gradient(100deg, rgba(16, 185, 129, 0.22), rgba(20, 184, 166, 0.2) 18%, rgba(52, 211, 153, 0.22) 38%, rgba(13, 148, 136, 0.24) 58%, rgba(16, 185, 129, 0.28) 78%, rgba(6, 95, 70, 0.32)),
+    linear-gradient(to bottom, rgba(52, 211, 153, 0.08), rgba(6, 78, 59, 0.22));
+  animation: ft-water 16s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .footer-wave-surface,
+  .footer-wave-body {
+    animation: none !important;
+  }
+}
+
