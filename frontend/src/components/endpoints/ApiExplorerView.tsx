@@ -65,6 +65,24 @@ export const ALL_ENDPOINTS: EndpointSpec[] = [
     description: 'Incremental verified feed.',
   },
 
+  // QA
+  {
+    id: 'qa_ask',
+    group: 'QA',
+    method: 'POST',
+    path: '/api/v1/qa/ask',
+    description: 'Grounded electoral question answering with multi-language and citation statements.',
+    defaultBody: JSON.stringify(
+      {
+        text: 'What is the requirement for voting in off-cycle governorship elections?',
+        selected_language: 'en',
+        entered_by: 'keyboard',
+      },
+      null,
+      2
+    ),
+  },
+
   // Reports
   {
     id: 'reports_get',
@@ -79,6 +97,28 @@ export const ALL_ENDPOINTS: EndpointSpec[] = [
     method: 'GET',
     path: '/api/v1/reports/a0000001-0000-0000-0000-000000000001/versions',
     description: 'Version history timeline.',
+  },
+  {
+    id: 'reports_manifest',
+    group: 'Reports',
+    method: 'GET',
+    path: '/api/v1/reports/a0000001-0000-0000-0000-000000000001/manifest',
+    description: 'Cryptographic report manifest and claim hashes.',
+  },
+  {
+    id: 'reports_verify',
+    group: 'Reports',
+    method: 'POST',
+    path: '/api/v1/reports/a0000001-0000-0000-0000-000000000001/verify',
+    description: 'Verify report integrity against client-provided manifest.',
+    defaultBody: JSON.stringify(
+      {
+        manifest: {},
+        version: 1,
+      },
+      null,
+      2
+    ),
   },
   {
     id: 'reports_publish',
@@ -138,11 +178,66 @@ export const ALL_ENDPOINTS: EndpointSpec[] = [
     description: 'Admin sources registry.',
   },
   {
+    id: 'sources_admin_create',
+    group: 'Sources',
+    method: 'POST',
+    path: '/api/v1/admin/sources',
+    description: 'Create and register a new verified information source.',
+    defaultBody: JSON.stringify(
+      {
+        name: 'INEC Official Portal',
+        base_url: 'https://inecnigeria.org',
+        publisher: 'Independent National Electoral Commission',
+        source_type: 'official',
+        jurisdiction: 'Nigeria',
+        allowed_domains: ['inecnigeria.org'],
+        allowed_paths: ['/news', '/press-releases'],
+        crawl_method: 'rss',
+        rate_limit_per_minute: 30,
+        crawl_interval_seconds: 3600,
+        priority: 1,
+        is_enabled: true,
+      },
+      null,
+      2
+    ),
+  },
+  {
     id: 'sources_seed',
     group: 'Sources',
     method: 'POST',
     path: '/api/v1/admin/sources/seed',
     description: 'Seed starter sources.',
+  },
+  {
+    id: 'sources_admin_get',
+    group: 'Sources',
+    method: 'GET',
+    path: '/api/v1/admin/sources/11111111-1111-4111-8111-111111111111',
+    description: 'Retrieve admin details and crawl health for a source.',
+  },
+  {
+    id: 'sources_admin_patch',
+    group: 'Sources',
+    method: 'PATCH',
+    path: '/api/v1/admin/sources/11111111-1111-4111-8111-111111111111',
+    description: 'Update source configuration, priority, or crawler parameters.',
+    defaultBody: JSON.stringify(
+      {
+        is_enabled: true,
+        priority: 2,
+        rate_limit_per_minute: 60,
+      },
+      null,
+      2
+    ),
+  },
+  {
+    id: 'sources_admin_delete',
+    group: 'Sources',
+    method: 'DELETE',
+    path: '/api/v1/admin/sources/11111111-1111-4111-8111-111111111111',
+    description: 'Deactivate and delete source registry record.',
   },
   {
     id: 'sources_crawl',
@@ -161,11 +256,35 @@ export const ALL_ENDPOINTS: EndpointSpec[] = [
     description: 'Pending review queue.',
   },
   {
+    id: 'review_unextracted',
+    group: 'Review',
+    method: 'GET',
+    path: '/api/v1/review/unextracted?limit=20',
+    description: 'Unextracted submissions requiring manual claim triage.',
+  },
+  {
     id: 'review_claim_detail',
     group: 'Review',
     method: 'GET',
     path: '/api/v1/review/claims/c1111111-0000-0000-0000-000000000001',
     description: 'Claim and evidence detail.',
+  },
+  {
+    id: 'review_claim_corrections',
+    group: 'Review',
+    method: 'POST',
+    path: '/api/v1/review/claims/c1111111-0000-0000-0000-000000000001/corrections',
+    description: 'Submit reviewer correction or amendment on a claim.',
+    defaultBody: JSON.stringify(
+      {
+        label: 'CONTRADICTED',
+        summary: 'Evidence directly refutes the claim according to official gazette.',
+        uncertainty: null,
+        reason: 'Primary documentation confirms election date unchanged.',
+      },
+      null,
+      2
+    ),
   },
   {
     id: 'review_decision',
