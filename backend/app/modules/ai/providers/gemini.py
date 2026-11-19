@@ -62,6 +62,21 @@ class _Content(BaseModel):
     parts: list[_Part]
 
 
+# Every code GeminiProviderError can carry (registry for citizen messages).
+GEMINI_ERROR_CODES: tuple[str, ...] = (
+    "BLOCKED_RESPONSE",
+    "CONFIGURATION_ERROR",
+    "EMPTY_RESPONSE",
+    "INCOMPLETE_RESPONSE",
+    "MALFORMED_RESPONSE",
+    "PROVIDER_REJECTED",
+    "PROVIDER_TIMEOUT",
+    "PROVIDER_UNAVAILABLE",
+    "RATE_LIMIT",
+    "RESPONSE_TOO_LARGE",
+    "SCHEMA_VALIDATION_ERROR",
+    "TRUNCATED_RESPONSE",
+)
 _BLOCKED_FINISH_REASONS = frozenset(
     {
         "SAFETY",
@@ -150,6 +165,9 @@ class GeminiProvider:
                 ) as response:
                     if response.status_code == 429:
                         raise GeminiProviderError("RATE_LIMIT", True)
+                    if response.status_code == 408:
+                        # Google's guidance: 408 is transient and retryable.
+                        raise GeminiProviderError("PROVIDER_TIMEOUT", True)
                     if response.status_code >= 500:
                         raise GeminiProviderError("PROVIDER_UNAVAILABLE", True)
                     if not 200 <= response.status_code < 300:

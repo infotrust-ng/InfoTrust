@@ -448,3 +448,47 @@ Append-only completed-work evidence.
   3. Configured `GEMINI_MODEL=gemini-2.0-flash`, rejected retired models in `KNOWN_RETIRED_MODELS` fail-closed when AI triage is enabled, and hardened `GeminiAdapter` with bounded payload limits (`max_response_bytes`) and safety block detection.
   4. Verified exact AI method signatures and added comprehensive tests.
 - Validation: 580 AI tests passed (1 skipped), 64 blockchain tests passed (1 skipped), 75 backend unit/api tests passed. All repo and ledger checks clean.
+
+## reviewer-approval-crawl-verdict-hardening — Backend Alignment
+- Recorded UTC: 2026-11-18T11:15:00Z
+- Author: `Engr. Eyung (Backend Lead)`
+- Workstream Scope: `backend/app/schemas/reports.py`, `backend/app/services/report_publication.py`, `backend/app/api/v1/review.py`, `backend/app/services/source_registry.py`, `backend/app/api/v1/submissions.py`, `backend/tests/api/test_review_publication.py`, `backend/tests/integration/test_source_crawler.py`, `backend/tests/api/test_submissions.py`
+- Key Requirements Addressed:
+  1. Reviewer Approval Dead-End: Added `final_label: VerificationLabel | None = None` to `DecisionInput` schema; updated `report_publication.decide()` to require `final_label` when approving a `REVIEW_REQUIRED` assessment and assign `assessment.label = final_label.value` prior to report and version generation, raising 409 `PublicationError` if omitted or if `final_label == REVIEW_REQUIRED`.
+  2. Crawl → Claims: Wired `ingest_document(db, document.id)` into `source_registry.py` `fetch_and_record()` so new documents crawled from approved sources immediately trigger candidate claim extraction and cluster deduplication.
+  3. Submitter Result: Updated `GET /api/v1/submissions/{id}/result` in `submissions.py` to query linked claims, assessments, and published reports, returning real verdict details (`verdict`, `label`, `summary`, `report_id`, `report_url`, and claim items) and automatically transitioning `submission.status` to `completed` with a `completed_at` timestamp when a linked report is published.
+- Validation:
+  - `backend/tests/unit` & `backend/tests/api`: 77 passed in 4.12s.
+  - `backend/tests/integration/test_source_crawler.py`: 7 passed in 3.01s.
+  - Full non-postgres integration tests: 28 passed, 1 skipped in 6.60s.
+  - Blockchain test suite: 64 passed, 1 skipped in 1.07s.
+  - AI test suite: 580 passed, 1 skipped in 4.68s.
+  - All repo and ledger validation checks passed.
+
+## production-hardening-and-grounded-qa-retrieval — Production Readiness & QA
+- Recorded UTC: 2026-11-18T19:00:00Z
+- Author: `Engr. Eyung (Backend Lead)`
+- Workstream Scope: `backend/app/core/config.py`, `backend/app/integrations/gemini/adapter.py`, `backend/app/integrations/jev/adapter.py`, `backend/app/workers/assessment_tasks.py`, `backend/app/api/v1/submissions.py`, `backend/app/services/qa_retrieval.py`, `backend/app/api/v1/qa.py`, `backend/app/api/router.py`, `backend/tests/unit/test_worker_provider_guards.py`, `backend/tests/unit/test_qa_retrieval.py`, `backend/tests/api/test_qa.py`
+- Key Requirements Addressed:
+  1. AI_MOCK_MODE Default & Production Fail-Safe: Defaulted `AI_MOCK_MODE` to `false` in `config.py`, `.env.example`, `assessment_tasks.py`, `GeminiConfig`, and `JEVConfig`. Enforced fail-safe validator in `Settings` and runtime guard in `build_adapter()` so production refuses to run with mock mode enabled.
+  2. JEV Isolation & Alignment: Guarded `ASSESSMENT_PROVIDER=jev` with fail-closed checks against `JEV_ENABLED=true` in `Settings` and `build_adapter()`. Unified `JEV_MODEL` and `JEV_VERSION` to `jev-system-one-v1`.
+  3. Submission Result Verdict Protection: Updated `GET /api/v1/submissions/{id}/result` to withhold unreviewed assessment verdicts (`result=None`), strictly presenting verdicts only when a human reviewer has published a `ReportVersion`.
+  4. Grounded QA Retrieval Service & API Endpoint: Created `backend/app/services/qa_retrieval.py` (`retrieve_qa_evidence`) querying approved official documents and published reports while withholding unreviewed claim excerpts. Exposed `POST /api/v1/qa/ask` in `backend/app/api/v1/qa.py` registered on the dynamic v1 router.
+- Validation:
+  - Backend unit and api test suites: 83 passed, 1 warning.
+  - Backend integration test suite: 15 passed, 1 skipped.
+  - Blockchain test suite: 64 passed, 1 skipped.
+  - AI module test suite: 1,110 passed, 3 skipped, 2 xfailed.
+  - All repo and ledger validation checks passed.
+
+## ci-pytest-collision-and-blockchain-reorg-fix — CI Defect Resolution
+- Recorded UTC: 2026-11-18T19:30:00Z
+- Author: `Engr. Eyung (Backend Lead)`
+- Workstream Scope: `backend/tests/api/test_qa_api.py`, `backend/tests/unit/test_qa_retrieval_service.py`, `blockchain/tests/test_anchor_e2e.py`
+- Key Requirements Addressed:
+  1. Backend Services CI: Fixed pytest collection error `import file mismatch: imported module 'test_qa'` caused by identical module basename between `tests/api/test_qa.py` and `app/modules/ai/tests/test_qa.py` by renaming to `test_qa_api.py` and `test_qa_retrieval_service.py`. Verified full test discovery passes (1,227 tests collected and passing).
+  2. Blockchain CI: Fixed intermittent race failure in `test_anchor_e2e.py::test_reorg_detected` where `client.check()` was called immediately after `client.submit()` before Anvil mined the receipt, returning `SUBMITTED` with `confirmations=0`. Added `w3.eth.wait_for_transaction_receipt(res.transaction_hash, timeout=5)` to guarantee receipt availability before the initial confirmation assertion.
+- Validation:
+  - Full backend and AI pytest suite (`pytest tests app/modules/ai/tests`): 1,227 passed, 5 skipped, 2 xfailed in 16.25s.
+  - Blockchain test suite (`pytest blockchain/tests`): 64 passed, 1 skipped in 0.34s.
+  - All repository and ledger validation checks passed.

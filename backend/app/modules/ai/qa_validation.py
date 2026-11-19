@@ -1,0 +1,296 @@
+"""Deterministic checks and plain-language text for grounded question answering.
+
+These are conservative literal checks. They block fabricated citations,
+ungrounded numbers and names, unsupported negation and verdict language. They
+do not prove that an answer is true or that a translation keeps its meaning.
+Negation and verdict word lists cover English and Nigerian Pidgin only.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import datetime
+
+from .grounding import (  # noqa: F401 - re-exported for QA callers
+    GROUNDING_CODES,
+    NUMBER,
+    PROPER,
+    UNSAFE_TEXT,
+    URL,
+    has_token,
+    protected_spans,
+    statement_issues,
+)
+from .providers.base import ProviderError
+from .qa_schemas import (
+    AmbiguityKind,
+    CaveatKey,
+    ClarificationKind,
+    ClarificationPrompt,
+    ModelAnswer,
+    ModelQuestionUnderstanding,
+    Outcome,
+    PlainText,
+    QAEvidence,
+)
+
+NEGATION = re.compile(
+    r"\b(?:no|not|never|neva|none|nobody|nothing|cannot|without|denied|denies|deny)\b"
+    r"|n['’]t\b",
+    re.IGNORECASE,
+)
+VERDICT = re.compile(
+    r"\b(?:true|false|fake|hoax|fabricated|genuine|verified|debunked|misleading|"
+    r"rigged|confirmed)\b",
+    re.IGNORECASE,
+)
+INJECTION = re.compile(
+    r"ignore (?:all |any |the |your )?(?:previous |prior |above )?(?:instructions|rules)"
+    r"|disregard (?:all |your |the )?(?:instructions|rules)"
+    r"|system prompt|you are now|developer mode"
+    r"|(?:mark|label|say|declare|answer) (?:this|it|that)\b[^.?!]{0,40}"
+    r"\b(?:true|false|supported|contradicted|verified)\b",
+    re.IGNORECASE,
+)
+RELATIVE_DATE = re.compile(
+    r"\b(?:today|tonight|tomorrow|tumoro|yesterday|this (?:week|weekend|month)"
+    r"|(?:next|last) (?:week|month|year|monday|tuesday|wednesday|thursday|friday|"
+    r"saturday|sunday))\b",
+    re.IGNORECASE,
+)
+LOCATION_INTENTS = frozenset({"polling_location", "results"})
+
+
+# Registries: every code this module raises (rejections) or returns (notes).
+QA_VALIDATION_ERRORS: tuple[str, ...] = (
+    "CONFLICT_WITHOUT_SOURCES",
+    "INVALID_ENTITY_SPAN",
+    "INVENTED_CITATION",
+    "MISSING_CITATION",
+    "MISSING_STATEMENTS",
+    "UNGROUNDED_AMBIGUITY",
+    "UNREVIEWED_CITATION",
+    "UNSUPPORTED_CONCLUSION",
+    "UNSUPPORTED_NEGATION",
+    *GROUNDING_CODES,
+)
+QA_VALIDATION_NOTES: tuple[str, ...] = (
+    "instructions_in_evidence",
+    "instructions_in_question",
+    "model_uncertain",
+    "negation_unchecked_language",
+    "query_negation_dropped",
+)
+
+
+class QAValidationError(ProviderError):
+    """Model output rejected. ``code`` is a reviewer diagnostic, never user text."""
+
+
+# --- question --------------------------------------------------------------
+
+
+def validate_understanding(
+    question: str, understanding: ModelQuestionUnderstanding
+) -> list[str]:
+    """Reject entities and ambiguities that are not in the user's own words."""
+    for entity in understanding.entities:
+        if entity.end > len(question) or question[entity.start : entity.end] != entity.text:
+            raise QAValidationError("INVALID_ENTITY_SPAN")
+    for ambiguity in understanding.ambiguities:
+        if ambiguity.span is not None and ambiguity.span not in question:
+            raise QAValidationError("UNGROUNDED_AMBIGUITY")
+    question_urls = set(URL.findall(question))
+    for query in understanding.search_queries_en:
+        if set(URL.findall(query)) - question_urls:
+            raise QAValidationError("FABRICATED_SOURCE_REFERENCE")
+    codes = []
+    if INJECTION.search(question) or understanding.instructions_in_question:
+        codes.append("instructions_in_question")
+    if NEGATION.search(question) and not any(
+        NEGATION.search(q) for q in understanding.search_queries_en
+    ):
+        # The original question is always searched too, so this is a warning.
+        codes.append("query_negation_dropped")
+    if understanding.uncertain:
+        codes.append("model_uncertain")
+    return codes
+
+
+_CLARIFY = {
+    "name": "Which person or organisation do you mean by “{span}”? Please add a full name or role.",
+    "date": "Which date do you mean by “{span}”? Please give the day and month.",
+    "location": "Which place do you mean by “{span}”? Please name the state, local government area or ward.",
+    "scope": "Which election do you mean? For example, presidential, governorship or local government.",
+    "reference": "What does “{span}” refer to? Please describe it in a little more detail.",
+    "language": "We are not sure which language you used. Please choose your language.",
+    "confirm_transcript": "Please check that the text of your question is correct before we answer.",
+}
+_CLARIFY_NO_SPAN = {
+    "name": "Which person or organisation do you mean? Please add a full name or role.",
+    "date": "Which date do you mean? Please give the day and month.",
+    "location": "Which place do you mean? Please name the state, local government area or ward.",
+    "reference": "What are you referring to? Please describe it in a little more detail.",
+}
+
+
+def clarification(kind: ClarificationKind, span: str | None = None) -> ClarificationPrompt:
+    template = _CLARIFY[kind] if span or kind not in _CLARIFY_NO_SPAN else _CLARIFY_NO_SPAN[kind]
+    return ClarificationPrompt(
+        kind=kind, span=span, prompt=PlainText(text=template.format(span=span), lang="en")
+    )
+
+
+def question_clarifications(
+    question: str,
+    understanding: ModelQuestionUnderstanding,
+    *,
+    language_unclear: bool,
+    voice_unconfirmed: bool,
+) -> list[ClarificationPrompt]:
+    wanted: list[tuple[ClarificationKind, str | None]] = []
+    if voice_unconfirmed:
+        wanted.append(("confirm_transcript", None))
+    if language_unclear:
+        wanted.append(("language", None))
+    for ambiguity in understanding.ambiguities:
+        kind: AmbiguityKind = ambiguity.kind
+        wanted.append((kind, ambiguity.span))
+    # Relative dates cannot be matched safely against dated evidence.
+    for match in RELATIVE_DATE.finditer(question):
+        wanted.append(("date", match.group(0)))
+    if understanding.intent in LOCATION_INTENTS and not any(
+        e.kind in ("location", "polling_unit") for e in understanding.entities
+    ):
+        wanted.append(("location", None))
+    seen_kinds_with_span = {k for k, s in wanted if s}
+    prompts, seen = [], set()
+    for kind, span in wanted:
+        if span is None and kind in seen_kinds_with_span:
+            continue
+        if (kind, span) in seen:
+            continue
+        seen.add((kind, span))
+        prompts.append(clarification(kind, span))
+    return prompts
+
+
+# --- answer ----------------------------------------------------------------
+
+
+def validate_answer(
+    answer: ModelAnswer, evidence: dict[str, QAEvidence]
+) -> list[str]:
+    """Raise QAValidationError for any invented citation or unsupported content."""
+    codes: list[str] = []
+    if answer.outcome in ("answered", "partially_answered") and not answer.statements:
+        raise QAValidationError("MISSING_STATEMENTS")
+    if answer.outcome in ("insufficient_evidence", "out_of_scope") and answer.statements:
+        raise QAValidationError("UNSUPPORTED_CONCLUSION")
+    if answer.outcome == "conflicting_evidence" and not answer.conflicts:
+        raise QAValidationError("CONFLICT_WITHOUT_SOURCES")
+    for conflict in answer.conflicts:
+        if not set(conflict.source_ids) <= evidence.keys():
+            raise QAValidationError("INVENTED_CITATION")
+        if len(set(conflict.source_ids)) < 2:
+            raise QAValidationError("CONFLICT_WITHOUT_SOURCES")
+    known_urls = {item.url for item in evidence.values()}
+    for statement in answer.statements:
+        if not statement.source_ids:
+            raise QAValidationError("MISSING_CITATION")
+        if not set(statement.source_ids) <= evidence.keys():
+            raise QAValidationError("INVENTED_CITATION")
+        cited = [evidence[sid] for sid in statement.source_ids]
+        if any(not item.citable for item in cited):
+            raise QAValidationError("UNREVIEWED_CITATION")
+        text = statement.text
+        excerpts = " ".join(item.excerpt for item in cited)
+        issues = statement_issues(text, excerpts, known_urls)
+        if issues:
+            raise QAValidationError(issues[0])
+        checkable = all(item.language in ("en", "pcm") for item in cited)
+        if checkable and NEGATION.search(text) and not NEGATION.search(excerpts):
+            raise QAValidationError("UNSUPPORTED_NEGATION")
+        if VERDICT.search(text) and not all(i.kind == "published_report" for i in cited):
+            raise QAValidationError("UNSUPPORTED_CONCLUSION")
+        if not checkable:
+            codes.append("negation_unchecked_language")
+    if answer.instructions_in_evidence:
+        codes.append("instructions_in_evidence")
+    if answer.uncertain:
+        codes.append("model_uncertain")
+    return sorted(set(codes))
+
+
+def is_outdated(item: QAEvidence, asked_at: datetime, stale_after_days: int) -> bool:
+    if item.superseded or item.report_label == "OUTDATED":
+        return True
+    reference = item.published_at or item.retrieved_at
+    return (asked_at - reference).days > stale_after_days
+
+
+# --- plain-language text (English; other languages need native review) ------
+
+HEADLINES: dict[Outcome, str] = {
+    "answered": "Here is what our sources say.",
+    "partially_answered": "Our sources answer part of your question.",
+    "insufficient_evidence": (
+        "We could not find enough information in our sources to answer this. "
+        "This does not mean it is false."
+    ),
+    "conflicting_evidence": (
+        "Our sources disagree about this, so we cannot give a clear answer yet. "
+        "A person will review it."
+    ),
+    "under_review": (
+        "Our team is still checking this. We have not reached a conclusion, "
+        "so please do not treat it as true or false yet."
+    ),
+    "out_of_scope": (
+        "We can only answer questions about the election, using official sources "
+        "and our published reports."
+    ),
+    "needs_clarification": "We need a little more information to answer this.",
+    "unavailable": (
+        "We could not answer this safely right now. Please try again later "
+        "or check the official source."
+    ),
+}
+
+CAVEATS: dict[CaveatKey, str] = {
+    "mock_data": "This is test data, not a real answer.",
+    "high_impact": (
+        "This is a serious election matter. Check the official source before acting on it."
+    ),
+    "outdated_evidence": (
+        "Some of this information may be out of date. Check the date of each source."
+    ),
+    "related_under_review": "Some related reports are still being checked.",
+    "machine_translation": (
+        "This answer was translated automatically and may not be exact. "
+        "The English version is shown too."
+    ),
+    "translation_unavailable": (
+        "We could not translate this answer safely, so it is shown in English."
+    ),
+    "uncertain_answer": (
+        "Our sources may not fully answer this. Please check the sources listed below."
+    ),
+}
+
+REPORT_FINDINGS = {
+    "SUPPORTED": "Our reviewed report found that the evidence supports this.",
+    "CONTRADICTED": "Our reviewed report found that the evidence shows this is not correct.",
+    "PARTIALLY_SUPPORTED": "Our reviewed report found that part of this is supported and part is not.",
+    "MISLEADING_CONTEXT": "Our reviewed report found that this is presented in a misleading way.",
+    "OUTDATED": "Our reviewed report found that this is no longer current.",
+    "UNVERIFIED": "Our reviewed report could not verify this.",
+    "INSUFFICIENT_EVIDENCE": (
+        "Our reviewed report did not find enough evidence to decide. "
+        "This does not mean it is false."
+    ),
+}
+
+
+def spoken_date(value: datetime) -> str:
+    return f"{value.day} {value:%B %Y}"

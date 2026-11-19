@@ -276,26 +276,45 @@ def test_outbox_insert_failure_rolls_back_publication(api):
         assert db.scalars(select(OutboxEvent)).all() == []
 
 
-def test_review_required_approval_requires_final_label(api):
+def test_review_required_assessment_approval_with_final_label(api):
     client, sessions, _, ids = api
     with sessions() as db:
-        assessment = db.get(Assessment, uuid.UUID(ids["assessment"]))
-        assessment.label = "REVIEW_REQUIRED"
+        claim_id = uuid.UUID(ids["claim"])
+        assessment_rr = Assessment(
+            claim_id=claim_id, version=2, label="REVIEW_REQUIRED",
+            summary="Conflicting evidence requires human determination.",
+            model_provider="ai", model_name="gemini-2.0-flash", prompt_version="v1",
+            status="awaiting_review"
+        )
+        db.add(assessment_rr)
         db.commit()
+        rr_id = str(assessment_rr.id)
 
-    conflict = client.post(
-        f"/api/v1/review/assessments/{ids['assessment']}/decision",
-        json={"decision": "approve"},
+    # 1. Approval without final_label raises 409 Conflict
+    resp = client.post(f"/api/v1/review/assessments/{rr_id}/decision", json={"decision": "approve"})
+    assert resp.status_code == 409
+    assert "A final_label (e.g. SUPPORTED, CONTRADICTED) is required" in resp.text
+
+    # 2. Approval with final_label="REVIEW_REQUIRED" raises 409 Conflict
+    resp_same = client.post(
+        f"/api/v1/review/assessments/{rr_id}/decision",
+        json={"decision": "approve", "final_label": "REVIEW_REQUIRED"}
     )
-    assert conflict.status_code == 409
-    assert "final_label" in conflict.json()["detail"]
+    assert resp_same.status_code == 409
+    assert "A final_label (e.g. SUPPORTED, CONTRADICTED) is required" in resp_same.text
 
+    # 3. Approval with final_label="SUPPORTED" succeeds, updates label to SUPPORTED and status to approved
     approved = client.post(
-        f"/api/v1/review/assessments/{ids['assessment']}/decision",
-        json={"decision": "approve", "final_label": "SUPPORTED", "reason": "Verified against official INEC timetable"},
+        f"/api/v1/review/assessments/{rr_id}/decision",
+        json={"decision": "approve", "final_label": "SUPPORTED"}
     )
     assert approved.status_code == 200
-    with sessions() as db:
-        updated = db.get(Assessment, uuid.UUID(ids["assessment"]))
-        assert updated.label == "SUPPORTED"
-        assert updated.status == "approved"
+    data = approved.json()["data"]
+    assert data["status"] == "approved"
+    assert data["label"] == "SUPPORTED"
+    report_id = data["report_id"]
+
+    # 4. Report can now be published with the reviewer-supplied final_label
+    pub = client.post(f"/api/v1/reports/{report_id}/publish", json={})
+    assert pub.status_code == 200
+    assert pub.json()["data"]["label"] == "SUPPORTED"

@@ -15,6 +15,20 @@ from .providers.base import ProviderError
 from .providers.language import LanguageProvider
 from .schemas import Metadata, TextInput
 
+# Every review reason LanguagePipeline can emit (registry for citizen messages).
+LANGUAGE_REVIEW_REASONS: tuple[str, ...] = (
+    "language_quality_unvalidated",
+    "no_linguistic_content",
+    "short_input",
+    "unknown_language",
+    "low_language_confidence",
+    "mixed_language",
+    "language_hint_conflict",
+    "uncertain_language",
+    "mock_output",
+)
+LANGUAGE_ERROR_CODES: tuple[str, ...] = ("SCHEMA_VALIDATION_ERROR",)
+
 
 class LanguagePipeline:
     def __init__(self, provider: LanguageProvider):
