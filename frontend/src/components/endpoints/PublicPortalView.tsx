@@ -462,13 +462,13 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       </div>
 
       {/* =========================================================================
-          FLOATING HEADER ON SCROLL (Glassy background, shadow-md, matching normal width)
+          FLOATING HEADER ON SCROLL (Glassy brand emerald background, high-contrast links)
           ========================================================================= */}
       {isScrolled && (
         <div className="fixed top-3 sm:top-4 inset-x-0 z-50 px-4 sm:px-8 lg:px-12 max-w-7xl mx-auto pointer-events-auto transition-all duration-300 animate-in fade-in slide-in-from-top-3 w-full">
-          <div className="bg-white/90 backdrop-blur-md rounded-2xl lg:rounded-full border border-neutral-200/80 shadow-md py-2.5 sm:py-3 px-5 sm:px-8 flex items-center justify-between text-neutral-900">
+          <div className="bg-emerald-950/95 backdrop-blur-md rounded-2xl lg:rounded-full border border-emerald-500/30 shadow-2xl py-2.5 sm:py-3 px-5 sm:px-8 flex items-center justify-between text-white">
             
-            {/* Left: Brand Monogram & Wordmark */}
+            {/* Left: Brand Monogram & Wordmark (Inverted for emerald background) */}
             <div
               onClick={() => {
                 window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -483,50 +483,50 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 }
               }}
             >
-              <InfoTrustLogo size="sm" showWordmark={true} inverted={false} />
+              <InfoTrustLogo size="sm" showWordmark={true} inverted={true} />
             </div>
 
             {/* Center Navigation Links: Smooth Scroll */}
             <nav aria-label="Floating Navigation" className="hidden lg:flex items-center gap-7 text-xs font-semibold tracking-wide uppercase">
               <button
                 onClick={() => scrollToSection('why-us')}
-                className="text-neutral-600 hover:text-neutral-950 transition-colors cursor-pointer"
+                className="text-emerald-100/90 hover:text-white transition-colors cursor-pointer"
               >
                 Why Us
               </button>
               <button
                 onClick={() => scrollToSection('services')}
-                className="text-neutral-600 hover:text-neutral-950 transition-colors cursor-pointer"
+                className="text-emerald-100/90 hover:text-white transition-colors cursor-pointer"
               >
                 Services
               </button>
               <button
                 onClick={() => scrollToSection('how-it-works')}
-                className="text-neutral-600 hover:text-neutral-950 transition-colors cursor-pointer"
+                className="text-emerald-100/90 hover:text-white transition-colors cursor-pointer"
               >
                 How It Works
               </button>
               <button
                 onClick={() => scrollToSection('audit-proofs')}
-                className="text-neutral-600 hover:text-neutral-950 transition-colors cursor-pointer"
+                className="text-emerald-100/90 hover:text-white transition-colors cursor-pointer"
               >
                 Audit Proofs
               </button>
               <button
                 onClick={() => scrollToSection('transparency')}
-                className="text-neutral-600 hover:text-neutral-950 transition-colors cursor-pointer"
+                className="text-emerald-100/90 hover:text-white transition-colors cursor-pointer"
               >
                 Transparency
               </button>
             </nav>
 
-            {/* Right Action Buttons (Matching Normal Header) */}
+            {/* Right Action Buttons */}
             <div className="flex items-center gap-3 text-xs flex-shrink-0">
               {/* Accessibility Launcher */}
               {onOpenA11y && (
                 <button
                   onClick={onOpenA11y}
-                  className="p-2 rounded-full hover:bg-neutral-100 text-neutral-600 hover:text-neutral-900 transition-colors cursor-pointer"
+                  className="p-2 rounded-full hover:bg-emerald-900/60 text-emerald-200 hover:text-white transition-colors cursor-pointer"
                   title="Accessibility Preferences"
                   aria-label="Accessibility preferences"
                 >
@@ -537,7 +537,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               {/* Submit Claim Button */}
               <button
                 onClick={handleActionSubmit}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-neutral-300 hover:bg-neutral-100 text-neutral-800 font-semibold transition-all cursor-pointer"
+                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-emerald-500/40 hover:bg-emerald-900/60 text-white font-semibold transition-all cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Submit Claim</span>
@@ -547,7 +547,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               {currentUser.subject === 'anonymous' ? (
                 <button
                   onClick={() => onOpenAuth('general')}
-                  className="px-5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs uppercase tracking-wider transition-all shadow-xs cursor-pointer"
+                  className="px-5 py-2 rounded-lg bg-white hover:bg-neutral-100 text-emerald-950 font-bold text-xs uppercase tracking-wider transition-all shadow-md cursor-pointer"
                 >
                   Sign In
                 </button>
@@ -555,7 +555,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 <div className="relative">
                   <button
                     onClick={() => setUserMenuOpen(!userMenuOpen)}
-                    className="w-8 h-8 rounded-full bg-emerald-700 text-white text-xs font-bold flex items-center justify-center shadow-xs cursor-pointer hover:ring-2 hover:ring-emerald-300 transition-all"
+                    className="w-8 h-8 rounded-full bg-emerald-500 text-emerald-950 text-xs font-bold flex items-center justify-center shadow-xs cursor-pointer hover:ring-2 hover:ring-white transition-all"
                     aria-label={`User profile for ${currentUser.subject}`}
                     aria-expanded={userMenuOpen}
                   >
@@ -611,7 +611,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               {/* Mobile Hamburger menu */}
               <button
                 onClick={() => setMobileMenuOpen(true)}
-                className="lg:hidden p-1.5 rounded-lg text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer"
+                className="lg:hidden p-1.5 rounded-lg text-emerald-200 hover:text-white hover:bg-emerald-900/60 cursor-pointer"
                 aria-label="Open mobile navigation"
               >
                 <Menu className="w-5 h-5" />
@@ -2131,48 +2131,48 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           ========================================================================= */}
       <section id="audit-proofs" className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 w-full py-16 sm:py-24 border-b border-neutral-200/80">
         <div className="relative pt-6 sm:pt-10">
-          {/* Main Card with Brand Green Gradient */}
-          <div className="bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-900 rounded-3xl lg:rounded-[36px] shadow-2xl shadow-emerald-950/20 p-6 sm:p-10 lg:p-12 text-white relative border border-emerald-400/20">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+          
+          {/* Main Card with Brand Green Gradient (Offset from left on desktop so total width matches content width) */}
+          <div className="w-full lg:w-[calc(100%-8.5rem)] lg:ml-auto bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-900 rounded-3xl lg:rounded-[36px] shadow-2xl shadow-emerald-950/20 px-6 sm:px-10 py-14 sm:py-16 lg:py-20 lg:pl-64 lg:pr-14 text-white relative border border-emerald-400/20">
+            <div className="max-w-2xl space-y-4">
               
-              {/* Left Column: 1/3 Width (lg:col-span-4) - Meaningful Archival Monument Photograph */}
-              <div className="lg:col-span-4 lg:-ml-16 sm:-my-6 lg:-my-10 relative z-10 flex justify-center">
-                <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl p-3.5 sm:p-4.5 w-full max-w-sm lg:max-w-none transition-transform hover:-translate-y-1 duration-300">
-                  <div className="w-full aspect-[3/4] sm:aspect-[4/5] overflow-hidden rounded-xl sm:rounded-2xl bg-neutral-100 flex items-center justify-center">
-                    <img
-                      src="/blockchain_monument.jpg"
-                      alt="Archival stone and glass monument symbolizing immutable cryptographic truth and zero-mock transparency"
-                      className="w-full h-full object-cover object-center transform hover:scale-105 transition-transform duration-500"
-                    />
-                  </div>
-                </div>
-              </div>
+              {/* Shortened, Punchy Title */}
+              <h2 className="text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-extrabold text-white tracking-tight leading-tight">
+                Zero-Mock Transparency
+              </h2>
 
-              {/* Right Column: 2/3 Width (lg:col-span-8) - Short Title & Punchy Description */}
-              <div className="lg:col-span-8 space-y-4 lg:pl-6">
-                {/* Shortened, Punchy Title */}
-                <h2 className="text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-extrabold text-white tracking-tight leading-tight">
-                  Zero-Mock Transparency
-                </h2>
+              {/* Shortened, Meaningful Description */}
+              <p className="text-sm sm:text-base lg:text-lg text-emerald-50/95 leading-relaxed font-normal">
+                Every verdict is anchored to Arbitrum Sepolia as a deterministic Merkle root (RFC 8785). With zero simulated data, anyone can independently verify any claim mathematically offline or live on-chain.
+              </p>
 
-                {/* Shortened, Meaningful Description */}
-                <p className="text-sm sm:text-base lg:text-lg text-emerald-50/95 leading-relaxed font-normal">
-                  Every verdict is anchored to Arbitrum Sepolia as a deterministic Merkle root (RFC 8785). With zero simulated data, anyone can independently verify any claim mathematically offline or live on-chain.
-                </p>
-
-                <div className="pt-2">
-                  <button
-                    onClick={onOpenWorkspace}
-                    className="px-5 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white font-semibold text-xs transition-colors flex items-center gap-2 border border-white/20 cursor-pointer"
-                  >
-                    <span>Open Audit Explorer</span>
-                    <ChevronRight className="w-4 h-4 text-emerald-300" />
-                  </button>
-                </div>
+              {/* Increased spacing before action button */}
+              <div className="pt-8 sm:pt-10">
+                <button
+                  onClick={onOpenWorkspace}
+                  className="px-6 py-3 rounded-full bg-white hover:bg-neutral-100 text-emerald-950 font-bold text-xs uppercase tracking-wider transition-all shadow-xl flex items-center gap-2 border border-white/20 cursor-pointer transform hover:scale-105 active:scale-95 group"
+                >
+                  <span>Open Audit Explorer</span>
+                  <ChevronRight className="w-4 h-4 text-emerald-800 transform group-hover:translate-x-1 transition-transform" />
+                </button>
               </div>
 
             </div>
           </div>
+
+          {/* Floating Archival Monument Card (Overhanging outside green div on left, border only on left & radius, combined width <= content width) */}
+          <div className="mt-8 lg:mt-0 lg:absolute lg:left-0 lg:top-1/2 lg:-translate-y-1/2 z-20 w-72 sm:w-80 lg:w-84 max-w-sm mx-auto lg:mx-0">
+            <div className="bg-white rounded-2xl sm:rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.15)] p-3.5 sm:p-4.5 border-l-2 border-t border-b border-r-0 border-neutral-200/90 transition-transform hover:-translate-y-1 duration-300">
+              <div className="w-full aspect-[3/4] sm:aspect-[4/5] overflow-hidden rounded-xl sm:rounded-2xl bg-neutral-100 flex items-center justify-center">
+                <img
+                  src="/blockchain_monument.jpg"
+                  alt="Archival stone and glass monument symbolizing immutable cryptographic truth and zero-mock transparency"
+                  className="w-full h-full object-cover object-center transform hover:scale-105 transition-transform duration-500"
+                />
+              </div>
+            </div>
+          </div>
+
         </div>
       </section>
 
