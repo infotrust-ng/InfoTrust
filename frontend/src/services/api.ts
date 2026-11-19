@@ -14,6 +14,7 @@ import {
   SubmissionAccepted,
   SubmissionDetail,
   SubmissionResult,
+  UnextractedSubmissionItem,
   UserRole,
   VerificationLabel,
 } from '../types/api';
@@ -349,6 +350,13 @@ export class ApiClient {
     });
   }
 
+  async getUnextractedQueue(limit: number = 20, options?: RequestOptions) {
+    return this.request<UnextractedSubmissionItem[]>(`/api/v1/review/unextracted?limit=${limit}`, {
+      method: 'GET',
+      ...options,
+    });
+  }
+
   async getClaimDetail(claimId: string, options?: RequestOptions) {
     return this.request<ClaimDetailResponse>(`/api/v1/review/claims/${claimId}`, {
       method: 'GET',
@@ -360,13 +368,18 @@ export class ApiClient {
     assessmentId: string,
     decision: ReviewDecision,
     reason?: string,
+    finalLabel?: VerificationLabel | null,
     options?: RequestOptions
   ) {
+    const body: Record<string, any> = { decision, reason: reason || null };
+    if (finalLabel) {
+      body.final_label = finalLabel;
+    }
     return this.request<{ assessment_id: string; status: string; report_id?: string | null }>(
       `/api/v1/review/assessments/${assessmentId}/decision`,
       {
         method: 'POST',
-        body: JSON.stringify({ decision, reason: reason || null }),
+        body: JSON.stringify(body),
         ...options,
       }
     );
