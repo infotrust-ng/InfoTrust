@@ -1,11 +1,13 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import {
+  AskQaInput,
   AuthMe,
   ClaimDetailResponse,
   FeedResponse,
   NotificationHistoryItem,
   NotificationPreference,
   NotificationPreferenceInput,
+  QAResponse,
   ReportPayload,
   ReviewDecision,
   ReviewQueueItem,
@@ -19,7 +21,7 @@ import {
   UserRole,
   VerificationLabel,
 } from '../types/api';
-import { ApiClient } from '../services/api';
+import { ApiClient, ReportManifest, ReportVerificationResult } from '../services/api';
 import { createLocalDevJwt } from '../services/crypto';
 
 interface ApiContextType {
@@ -38,8 +40,15 @@ interface ApiContextType {
 
   // Live Endpoints
   fetchFeed: (params?: { topic?: string; location?: string; cursor?: string; limit?: number }) => Promise<FeedResponse>;
+  askQaAction: (body: AskQaInput) => Promise<QAResponse>;
   fetchReport: (reportId: string) => Promise<ReportPayload>;
   fetchReportVersions: (reportId: string) => Promise<ReportPayload[]>;
+  fetchReportManifest: (reportId: string, version?: number) => Promise<ReportManifest>;
+  verifyReportManifestAction: (
+    reportId: string,
+    manifest: ReportManifest,
+    version?: number
+  ) => Promise<ReportVerificationResult>;
   publishReportAction: (reportId: string, changeReason?: string) => Promise<ReportPayload>;
   createSubmissionAction: (
     payload: {
@@ -56,6 +65,7 @@ interface ApiContextType {
   fetchSubmission: (id: string) => Promise<SubmissionDetail>;
   fetchSubmissionResult: (id: string) => Promise<SubmissionResult>;
   fetchSources: (adminView?: boolean) => Promise<SourceRead[]>;
+  fetchAdminSource: (sourceId: string) => Promise<SourceRead>;
   createSourceAction: (payload: SourceCreate) => Promise<SourceRead>;
   seedSourcesAction: () => Promise<SourceRead[]>;
   patchSourceAction: (id: string, payload: SourcePatch) => Promise<SourceRead>;
@@ -237,6 +247,11 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return res.data;
   };
 
+  const askQaAction = async (body: AskQaInput): Promise<QAResponse> => {
+    const res = await apiClient.askQa(body, { token });
+    return res.data;
+  };
+
   const fetchReport = async (reportId: string): Promise<ReportPayload> => {
     const res = await apiClient.getReport(reportId, { token });
     return res.data;
@@ -244,6 +259,20 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const fetchReportVersions = async (reportId: string): Promise<ReportPayload[]> => {
     const res = await apiClient.getReportVersions(reportId, { token });
+    return res.data;
+  };
+
+  const fetchReportManifest = async (reportId: string, version?: number): Promise<ReportManifest> => {
+    const res = await apiClient.getReportManifest(reportId, version, { token });
+    return res.data;
+  };
+
+  const verifyReportManifestAction = async (
+    reportId: string,
+    manifest: ReportManifest,
+    version?: number
+  ): Promise<ReportVerificationResult> => {
+    const res = await apiClient.verifyReportManifest(reportId, manifest, version, { token });
     return res.data;
   };
 
@@ -282,6 +311,11 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const res = adminView
       ? await apiClient.getAdminSources({ token })
       : await apiClient.getPublicSources({ token });
+    return res.data;
+  };
+
+  const fetchAdminSource = async (sourceId: string): Promise<SourceRead> => {
+    const res = await apiClient.getAdminSource(sourceId, { token });
     return res.data;
   };
 
@@ -374,13 +408,17 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         switchPersona,
 
         fetchFeed,
+        askQaAction,
         fetchReport,
         fetchReportVersions,
+        fetchReportManifest,
+        verifyReportManifestAction,
         publishReportAction,
         createSubmissionAction,
         fetchSubmission,
         fetchSubmissionResult,
         fetchSources,
+        fetchAdminSource,
         createSourceAction,
         seedSourcesAction,
         patchSourceAction,

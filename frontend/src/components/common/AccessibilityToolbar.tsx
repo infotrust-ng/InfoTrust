@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useRef } from 'react';
 import { useAccessibility, FontSizeOption } from '../../context/AccessibilityContext';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import {
   Eye,
   Type,
@@ -39,25 +40,8 @@ export const AccessibilityToolbar: React.FC<AccessibilityToolbarProps> = ({ isOp
   const modalRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
-  // Close on Escape key & focus management
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        onClose();
-      }
-    };
-
-    if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown);
-      closeButtonRef.current?.focus();
-      document.body.style.overflow = 'hidden';
-    }
-
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'unset';
-    };
-  }, [isOpen, onClose]);
+  // WCAG 2.2 Focus Trap and Escape key listener
+  useFocusTrap(modalRef, isOpen, onClose);
 
   if (!isOpen) return null;
 

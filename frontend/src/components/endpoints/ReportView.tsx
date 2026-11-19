@@ -7,7 +7,7 @@ import { EndpointPill } from '../common/EndpointPill';
 import { CodeBlock } from '../common/CodeBlock';
 import { BlockchainIntegrityBadge, IntegrityStatus, MerkleProofPackage } from '../common/BlockchainIntegrityBadge';
 import { calculateCanonicalHash, calculateReportHash } from '../../services/crypto';
-import { defaultApiClient, ReportManifest, ReportVerificationResult } from '../../services/api';
+import { ReportManifest, ReportVerificationResult } from '../../services/api';
 import {
   ArrowLeft,
   ShieldCheck,
@@ -25,7 +25,7 @@ interface ReportViewProps {
 }
 
 export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
-  const { fetchReport, fetchReportVersions } = useApi();
+  const { fetchReport, fetchReportVersions, fetchReportManifest, verifyReportManifestAction } = useApi();
   const { isSpeaking, currentlySpeakingText, speak, stopSpeaking, plainLanguage, togglePlainLanguage } = useAccessibility();
   const [report, setReport] = useState<ReportPayload | null>(null);
   const [versions, setVersions] = useState<ReportPayload[]>([]);
@@ -47,15 +47,15 @@ export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
     setLoading(true);
     setError(null);
     try {
-      const [r, vers, manifestResponse] = await Promise.all([
+      const [r, vers, manifestData] = await Promise.all([
         fetchReport(reportId),
         fetchReportVersions(reportId),
-        defaultApiClient.getReportManifest(reportId),
+        fetchReportManifest(reportId),
       ]);
       setReport(r);
       setVersions(vers);
-      setManifest(manifestResponse.data);
-      setReportHash(await calculateReportHash(manifestResponse.data));
+      setManifest(manifestData);
+      setReportHash(await calculateReportHash(manifestData));
       setVerification(null);
       setVerificationError(null);
       setTamperedPayload(JSON.parse(JSON.stringify(r)));
@@ -114,15 +114,15 @@ export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
     try {
       const localHash = await calculateReportHash(manifest);
       setReportHash(localHash);
-      const response = await defaultApiClient.verifyReportManifest(
+      const response = await verifyReportManifestAction(
         report.report_id,
         manifest,
         report.version,
       );
-      if (response.data.computed_report_hash !== localHash) {
+      if (response.computed_report_hash !== localHash) {
         setVerificationError('Browser and API manifest hashes differ.');
       }
-      setVerification(response.data);
+      setVerification(response);
     } catch (err: any) {
       setVerificationError(err.message || 'Report verification failed');
     } finally {

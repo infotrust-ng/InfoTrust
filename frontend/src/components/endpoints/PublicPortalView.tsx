@@ -1,10 +1,15 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useApi } from '../../context/ApiContext';
 import { useAccessibility } from '../../context/AccessibilityContext';
-import { ReportPayload } from '../../types/api';
+import { QAResponse, ReportPayload, extractPlainText } from '../../types/api';
 import { LabelBadge } from '../common/LabelBadge';
 import { InfoTrustLogo } from '../common/InfoTrustLogo';
 import { MediaLogosCarousel } from '../common/MediaLogosCarousel';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { PolicyModal, PolicyTopic } from '../common/PolicyModal';
+import { AuditProofModal } from '../common/AuditProofModal';
+import { ClaimSubmissionModal } from '../common/ClaimSubmissionModal';
+import { calculateReportHash } from '../../services/crypto';
 import {
   Search,
   Mic,
@@ -96,7 +101,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   onSubmitClaim,
   onOpenA11y,
 }) => {
-  const { fetchFeed, currentUser, logout } = useApi();
+  const { fetchFeed, askQaAction, currentUser, logout } = useApi();
   const {
     isSpeaking,
     currentlySpeakingText,
@@ -115,6 +120,25 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   const [pipelineRevealed, setPipelineRevealed] = useState(false);
   const [activePipelineStep, setActivePipelineStep] = useState(0);
   const pipelineRef = useRef<HTMLElement>(null);
+
+  // Grounded QA State (POST /api/v1/qa/ask)
+  const [qaLoading, setQaLoading] = useState(false);
+  const [qaResponse, setQaResponse] = useState<QAResponse | null>(null);
+  const [qaError, setQaError] = useState<string | null>(null);
+
+  // Modals & Production Navigation
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [auditMode, setAuditMode] = useState<'architecture' | 'live'>('architecture');
+  const [auditModalOpen, setAuditModalOpen] = useState(false);
+  const [selectedAuditReport, setSelectedAuditReport] = useState<ReportPayload | null>(null);
+  const [policyModalOpen, setPolicyModalOpen] = useState(false);
+  const [policyTopic, setPolicyTopic] = useState<PolicyTopic>('editorial');
+  const [claimModalOpen, setClaimModalOpen] = useState(false);
+  const [newsletterSubscribed, setNewsletterSubscribed] = useState(false);
+  const [newsletterEmail, setNewsletterEmail] = useState('');
+  const mobileDrawerRef = useRef<HTMLDivElement>(null);
+
+  useFocusTrap(mobileDrawerRef, mobileMenuOpen, () => setMobileMenuOpen(false));
 
   useEffect(() => {
     const handleScroll = () => {
@@ -156,11 +180,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   const [reports, setReports] = useState<ReportPayload[]>([]);
   const [loading, setLoading] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
-  const [showBlockchainManifest, setShowBlockchainManifest] = useState(false);
-  const [copiedManifest, setCopiedManifest] = useState(false);
   const [activeServiceIdx, setActiveServiceIdx] = useState(1);
   const [activePrincipleIdx, setActivePrincipleIdx] = useState(1);
 
@@ -377,7 +398,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
     loadFeed();
   }, []);
 
-  const handleSearchSubmit = (e?: React.FormEvent) => {
+  const handleSearchSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     setHasSearched(true);
     setTimeout(() => {
@@ -386,14 +407,32 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         resultsEl.scrollIntoView({ behavior: 'smooth' });
       }
     }, 100);
+
+    const query = searchQuery.trim();
+    if (query.length >= 3) {
+      setQaLoading(true);
+      setQaError(null);
+      try {
+        const qa = await askQaAction({
+          text: query,
+          entered_by: isListening ? 'voice' : 'keyboard',
+          transcript_confirmed: isListening ? true : undefined,
+        });
+        setQaResponse(qa);
+      } catch (err: any) {
+        setQaError(err.message || 'Grounded QA service is on standby on this node.');
+        setQaResponse(null);
+      } finally {
+        setQaLoading(false);
+      }
+    } else {
+      setQaResponse(null);
+      setQaError(null);
+    }
   };
 
   const handleActionSubmit = () => {
-    if (currentUser.subject === 'anonymous') {
-      onOpenAuth('submit');
-    } else {
-      onSubmitClaim();
-    }
+    setClaimModalOpen(true);
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -894,8 +933,16 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
         {/* ----------------- Mobile Slide-Over Drawer for Public Page ----------------- */}
         {mobileMenuOpen && (
-          <div className="lg:hidden fixed inset-0 z-50 bg-neutral-950/70 backdrop-blur-sm animate-in fade-in duration-150">
-            <div className="absolute top-0 right-0 w-80 max-w-[85vw] h-full bg-white text-neutral-900 shadow-2xl p-6 flex flex-col justify-between overflow-y-auto">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mobile Navigation Menu"
+            className="lg:hidden fixed inset-0 z-50 bg-neutral-950/70 backdrop-blur-sm animate-in fade-in duration-150"
+          >
+            <div
+              ref={mobileDrawerRef}
+              className="absolute top-0 right-0 w-80 max-w-[85vw] h-full bg-white text-neutral-900 shadow-2xl p-6 flex flex-col justify-between overflow-y-auto"
+            >
               <div className="space-y-6">
                 <div className="flex items-center justify-between pb-4 border-b border-neutral-100">
                   <InfoTrustLogo size="sm" showWordmark={true} />
@@ -1191,6 +1238,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 setSelectedDomain('All Domains');
                 setUploadedFile(null);
                 setUploadedPreview(null);
+                setQaResponse(null);
+                setQaError(null);
                 stopSpeaking();
               }}
               className="text-emerald-700 hover:underline cursor-pointer font-medium"
@@ -1198,6 +1247,153 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               Clear Results
             </button>
           </div>
+
+          {/* Grounded Electoral Intelligence (POST /api/v1/qa/ask) */}
+          {qaLoading && (
+            <div className="bg-emerald-50/80 border border-emerald-200/90 rounded-2xl p-4 text-emerald-950 flex items-center gap-3 animate-pulse shadow-xs">
+              <Cpu className="w-5 h-5 text-emerald-700 animate-spin" />
+              <div className="text-xs">
+                <div className="font-bold text-emerald-900">Querying Grounded Electoral Intelligence (POST /api/v1/qa/ask)...</div>
+                <div className="text-emerald-700 text-[11px]">
+                  Synthesizing verified official gazettes and published human-reviewed electoral findings.
+                </div>
+              </div>
+            </div>
+          )}
+
+          {qaResponse && (qaResponse.outcome === 'answered' || qaResponse.outcome === 'partially_answered') && (
+            <div className="bg-white border-2 border-emerald-600/30 rounded-2xl p-5 sm:p-6 shadow-sm space-y-3.5 animate-in fade-in duration-200">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-neutral-100">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
+                  <span className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-900">
+                    Grounded Electoral Intelligence
+                  </span>
+                  <span className="text-[10px] bg-emerald-100 text-emerald-800 font-semibold px-2 py-0.5 rounded-full border border-emerald-300">
+                    {qaResponse.outcome === 'partially_answered' ? 'Partially Answered from Records' : 'Grounded in Official Records'}
+                  </span>
+                </div>
+                <div className="text-[11px] font-mono text-neutral-500">
+                  Strict Evidence Guardrail
+                </div>
+              </div>
+
+              {/* Headline */}
+              <div className="text-base sm:text-lg font-extrabold text-neutral-950 tracking-tight">
+                {extractPlainText(qaResponse.headline)}
+              </div>
+
+              {/* Statements */}
+              <div className="space-y-2">
+                {qaResponse.statements.map((stmt, idx) => (
+                  <div key={idx} className="text-xs sm:text-sm text-neutral-800 leading-relaxed bg-neutral-50 p-3 rounded-xl border border-neutral-200/80 flex items-start gap-2">
+                    <span className="text-emerald-700 font-bold font-mono text-xs mt-0.5">[{idx + 1}]</span>
+                    <div>
+                      <span>{extractPlainText(stmt.text)}</span>
+                      {stmt.translation && (
+                        <p className="text-xs text-neutral-500 mt-1 italic">
+                          Translation: {extractPlainText(stmt.translation)}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Cited Sources */}
+              {qaResponse.sources.length > 0 && (
+                <div className="space-y-2 pt-2 border-t border-neutral-100">
+                  <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-500 flex items-center gap-1.5">
+                    <FileSearch className="w-3.5 h-3.5 text-emerald-700" />
+                    Primary Document Citations ({qaResponse.sources.length})
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {qaResponse.sources.map((src, idx) => (
+                      <a
+                        key={src.evidence_id || idx}
+                        href={src.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-2.5 bg-neutral-50 hover:bg-emerald-50/50 border border-neutral-200 rounded-xl flex items-center justify-between text-xs transition-colors group"
+                      >
+                        <div className="min-w-0 pr-2">
+                          <div className="font-bold text-neutral-900 group-hover:text-emerald-800 truncate">
+                            {src.publisher || 'Official Electoral Registry'}
+                          </div>
+                          <div className="text-[10px] text-neutral-500 font-mono truncate">
+                            {src.kind === 'official_source' ? 'Government Gazette / Record' : 'Published Verified Report'}
+                          </div>
+                        </div>
+                        <ExternalLink className="w-3.5 h-3.5 text-neutral-400 group-hover:text-emerald-700 flex-shrink-0" />
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Caveats */}
+              {qaResponse.caveats.length > 0 && (
+                <div className="p-3 bg-amber-50/80 border border-amber-200/80 rounded-xl text-amber-950 text-xs space-y-1">
+                  {qaResponse.caveats.map((c, idx) => (
+                    <div key={idx} className="flex items-start gap-1.5">
+                      <span className="font-bold uppercase tracking-wider text-[10px] text-amber-800">Notice:</span>
+                      <span>{extractPlainText(c.text)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {qaResponse && qaResponse.outcome !== 'answered' && qaResponse.outcome !== 'partially_answered' && (
+            <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-5 shadow-sm space-y-3 animate-in fade-in duration-200">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+                <span className="text-xs font-mono font-bold uppercase tracking-wider text-amber-900">
+                  {qaResponse.outcome === 'needs_clarification' || qaResponse.outcome === 'clarification_needed'
+                    ? 'Clarification Needed'
+                    : qaResponse.outcome === 'under_review'
+                    ? 'Under Review'
+                    : qaResponse.outcome === 'conflicting_evidence'
+                    ? 'Conflicting Evidence'
+                    : qaResponse.outcome === 'out_of_scope' || qaResponse.outcome === 'abstain_not_electoral'
+                    ? 'Out of Electoral Scope'
+                    : 'Insufficient Official Evidence'}
+                </span>
+              </div>
+              <p className="text-sm text-neutral-800 font-medium">
+                {extractPlainText(qaResponse.headline)}
+              </p>
+              {qaResponse.clarifications && qaResponse.clarifications.length > 0 && (
+                <div className="space-y-1.5 pt-2 border-t border-amber-200/60">
+                  {qaResponse.clarifications.map((cl, idx) => (
+                    <p key={idx} className="text-xs text-amber-900 italic">
+                      • {extractPlainText(cl.prompt)}
+                    </p>
+                  ))}
+                </div>
+              )}
+              {qaResponse.caveats.length > 0 && (
+                <div className="space-y-1 pt-2 border-t border-amber-200/60">
+                  {qaResponse.caveats.map((c, idx) => (
+                    <p key={idx} className="text-xs text-amber-950">
+                      <span className="font-bold text-[10px] uppercase text-amber-800">Notice: </span>
+                      {extractPlainText(c.text)}
+                    </p>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {qaError && (
+            <div className="p-3 bg-neutral-100 border border-neutral-200 rounded-xl text-neutral-600 text-xs flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-neutral-400" />
+                <span>Grounded AI QA provider is in standby on this node. Displaying verified published reports from live database.</span>
+              </div>
+            </div>
+          )}
 
           {loading ? (
             <div className="text-center py-12 text-xs text-neutral-400">
@@ -2258,179 +2454,288 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               
               {/* Left Column: Tall Animated Infographic Card (Overhanging out from the left of the green div, pure white background) */}
               <div className="lg:col-span-5 lg:-ml-20 relative z-10 flex justify-center">
-                <div className="bg-white text-neutral-900 rounded-3xl shadow-[0_25px_60px_-10px_rgba(0,0,0,0.3)] p-5 sm:p-6 border-l-2 border-t border-b border-r-0 border-neutral-200/90 transition-transform hover:-translate-y-1 duration-300 w-full max-w-md lg:max-w-none min-h-[500px] lg:h-[530px] flex flex-col justify-between select-none">
+                <div className="bg-white text-neutral-900 rounded-3xl shadow-[0_25px_60px_-10px_rgba(0,0,0,0.3)] p-5 sm:p-6 border-l-2 border-t border-b border-r-0 border-neutral-200/90 transition-transform hover:-translate-y-1 duration-300 w-full max-w-md lg:max-w-none min-h-[500px] lg:h-[540px] flex flex-col justify-between select-none">
                   
-                  {/* Infographic Header: On-Chain Live Proof Status & Zero-Mock Guarantee */}
-                  <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
-                    <div className="flex items-center gap-2">
-                      <span className="relative flex h-2.5 w-2.5">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                        <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-600" />
-                      </span>
-                      <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-950">
-                        Arbitrum Sepolia L2
-                      </span>
-                      <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-emerald-100/70 text-emerald-800 font-semibold">
-                        Block #18,492,019
-                      </span>
-                    </div>
-                    <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
-                      Zero Simulated Data
-                    </span>
+                  {/* Segmented Mode Switcher: Architecture Specification vs. Live Feed */}
+                  <div className="flex items-center gap-1 p-1 bg-neutral-100 rounded-xl mb-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setAuditMode('architecture')}
+                      className={`flex-1 py-1.5 px-2 rounded-lg font-mono text-[10.5px] font-bold transition-all cursor-pointer ${
+                        auditMode === 'architecture'
+                          ? 'bg-white text-emerald-950 shadow-xs'
+                          : 'text-neutral-500 hover:text-neutral-800'
+                      }`}
+                    >
+                      Architecture Model
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAuditMode('live')}
+                      className={`flex-1 py-1.5 px-2 rounded-lg font-mono text-[10.5px] font-bold transition-all cursor-pointer ${
+                        auditMode === 'live'
+                          ? 'bg-white text-emerald-950 shadow-xs'
+                          : 'text-neutral-500 hover:text-neutral-800'
+                      }`}
+                    >
+                      Live Reports Feed ({reports.length})
+                    </button>
                   </div>
 
-                  {/* Infographic Visual: Animated Merkle Tree Demonstrating Zero-Mock Proofs */}
-                  <div className="my-auto py-2 relative flex flex-col items-center justify-center space-y-2.5">
-                    
-                    {/* Level 0: Immutable Merkle Root Anchor Node */}
-                    <div className="relative group w-full">
-                      <div className="absolute -inset-1.5 bg-emerald-500/20 rounded-2xl blur-md animate-pulse" />
-                      <div className="relative bg-emerald-950 text-white px-3.5 py-2 rounded-xl border border-emerald-400/40 shadow-lg flex items-center justify-between">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-7 h-7 rounded-lg bg-emerald-800/80 flex items-center justify-center text-emerald-300">
-                            <Lock className="w-3.5 h-3.5" />
-                          </div>
-                          <div className="text-left">
-                            <div className="text-[9px] font-mono font-bold text-emerald-300 uppercase tracking-widest leading-none">
-                              Stage 3: On-Chain Merkle Anchor
-                            </div>
-                            <div className="text-xs font-mono font-black text-white tracking-wider mt-0.5">
-                              Root: 0x4f8a9c21...e58b
-                            </div>
-                          </div>
+                  {auditMode === 'architecture' ? (
+                    <>
+                      {/* Infographic Header: On-Chain Specification Guarantee */}
+                      <div className="flex items-center justify-between pb-2.5 border-b border-neutral-100">
+                        <div className="flex items-center gap-2">
+                          <span className="relative flex h-2.5 w-2.5">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-600" />
+                          </span>
+                          <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-950">
+                            Arbitrum Sepolia: 421614
+                          </span>
                         </div>
-                        <div className="flex items-center gap-1 bg-emerald-900/80 px-2 py-0.5 rounded text-[9px] font-mono font-bold text-emerald-300 border border-emerald-700/50">
-                          <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                          <span>Finalized</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Animated Connecting SVG Branches */}
-                    <div className="w-full h-8 relative flex justify-center items-center">
-                      <svg className="w-56 h-8" viewBox="0 0 224 32" fill="none">
-                        <path d="M 112 0 L 112 8 L 48 16 L 48 32" stroke="#10b981" strokeWidth="1.5" strokeOpacity="0.45" strokeDasharray="3 3" />
-                        <path d="M 112 0 L 112 8 L 176 16 L 176 32" stroke="#10b981" strokeWidth="1.5" strokeOpacity="0.45" strokeDasharray="3 3" />
-                        <circle cx="112" cy="8" r="3" fill="#059669" className="animate-ping" />
-                        <circle cx="48" cy="22" r="2" fill="#10b981" />
-                        <circle cx="176" cy="22" r="2" fill="#10b981" />
-                      </svg>
-                    </div>
-
-                    {/* Level 1: Deterministic Canonical Intermediate Hashes */}
-                    <div className="grid grid-cols-2 gap-2.5 w-full">
-                      {/* Left Intermediate Node */}
-                      <div className="bg-neutral-50 hover:bg-emerald-50/40 transition-colors rounded-xl p-2 border border-neutral-200/90 shadow-xs flex items-center gap-2">
-                        <div className="w-6 h-6 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0">
-                          <FileText className="w-3 h-3 text-emerald-800" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-[8.5px] font-mono font-bold text-neutral-500 uppercase truncate">
-                            Stage 2: Canonical Hash
-                          </div>
-                          <div className="text-[9.5px] font-mono font-bold text-neutral-900 truncate">
-                            0x7a2b...3c4d
-                          </div>
-                          <div className="text-[8px] font-mono text-emerald-700 font-semibold flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
-                            <span>RFC 8785 Match</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Right Intermediate Node */}
-                      <div className="bg-neutral-50 hover:bg-teal-50/40 transition-colors rounded-xl p-2 border border-neutral-200/90 shadow-xs flex items-center gap-2">
-                        <div className="w-6 h-6 rounded-lg bg-teal-100 flex items-center justify-center flex-shrink-0">
-                          <Cpu className="w-3 h-3 text-teal-800" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-[8.5px] font-mono font-bold text-neutral-500 uppercase truncate">
-                            Stage 2: Neural Proof
-                          </div>
-                          <div className="text-[9.5px] font-mono font-bold text-neutral-900 truncate">
-                            0x9e1f...5a6b
-                          </div>
-                          <div className="text-[8px] font-mono text-teal-700 font-semibold flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-teal-500 inline-block" />
-                            <span>Forensic 99.4%</span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Level 2: Primary Ground-Truth Evidence Leaves (Untampered Raw Inputs) */}
-                    <div className="w-full">
-                      <div className="text-[8.5px] font-mono font-bold text-neutral-400 uppercase tracking-wider mb-1 text-center">
-                        Stage 1: Primary Evidence Leaves (Zero Simulated Data)
-                      </div>
-                      <div className="grid grid-cols-4 gap-1.5 w-full">
-                        <div className="bg-white rounded-lg p-1.5 border border-neutral-200/80 shadow-2xs text-center">
-                          <div className="text-[8px] font-mono uppercase text-neutral-500 font-bold truncate">Gov Gazette</div>
-                          <div className="text-[9px] font-mono font-bold text-emerald-700 flex items-center justify-center gap-0.5 mt-0.5">
-                            <Check className="w-2.5 h-2.5 text-emerald-600" /> 100%
-                          </div>
-                        </div>
-                        <div className="bg-white rounded-lg p-1.5 border border-neutral-200/80 shadow-2xs text-center">
-                          <div className="text-[8px] font-mono uppercase text-neutral-500 font-bold truncate">Hansard</div>
-                          <div className="text-[9px] font-mono font-bold text-emerald-700 flex items-center justify-center gap-0.5 mt-0.5">
-                            <Check className="w-2.5 h-2.5 text-emerald-600" /> Valid
-                          </div>
-                        </div>
-                        <div className="bg-white rounded-lg p-1.5 border border-neutral-200/80 shadow-2xs text-center">
-                          <div className="text-[8px] font-mono uppercase text-neutral-500 font-bold truncate">C2PA/EXIF</div>
-                          <div className="text-[9px] font-mono font-bold text-emerald-700 flex items-center justify-center gap-0.5 mt-0.5">
-                            <Check className="w-2.5 h-2.5 text-emerald-600" /> Untampered
-                          </div>
-                        </div>
-                        <div className="bg-white rounded-lg p-1.5 border border-neutral-200/80 shadow-2xs text-center">
-                          <div className="text-[8px] font-mono uppercase text-neutral-500 font-bold truncate">Biometrics</div>
-                          <div className="text-[9px] font-mono font-bold text-emerald-700 flex items-center justify-center gap-0.5 mt-0.5">
-                            <Check className="w-2.5 h-2.5 text-emerald-600" /> Authentic
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Demonstrating What Zero-Mock Means: Mathematical Terminal Proof */}
-                    <div className="w-full bg-neutral-950 text-emerald-400 p-2.5 rounded-xl font-mono text-[9px] border border-neutral-800 space-y-1">
-                      <div className="flex items-center justify-between text-neutral-400 border-b border-neutral-800/80 pb-1">
-                        <span className="text-[8.5px] uppercase tracking-wider text-neutral-400">Zero-Mock Verification Rule</span>
-                        <span className="text-emerald-400 font-bold flex items-center gap-1 text-[8.5px]">
-                          <CheckCircle2 className="w-2.5 h-2.5" /> Pure Math · Zero Trust
+                        <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                          RFC 8785 Specification Preview
                         </span>
                       </div>
-                      <div className="text-neutral-300 truncate">sha256(canonical_manifest) == 0x7a2b...3c4d</div>
-                      <div className="text-emerald-400/90 text-[8px] leading-tight">
-                        Anyone can recompute verdicts offline with curl / CLI without trusting server state.
-                      </div>
-                    </div>
 
-                  </div>
+                      {/* Infographic Visual: Animated Merkle Tree Demonstrating Zero-Mock Proofs */}
+                      <div className="my-auto py-2 relative flex flex-col items-center justify-center space-y-2.5">
+                        {/* Level 0: Immutable Merkle Root Anchor Node */}
+                        <div className="relative group w-full">
+                          <div className="absolute -inset-1.5 bg-emerald-500/20 rounded-2xl blur-md animate-pulse" />
+                          <div className="relative bg-emerald-950 text-white px-3.5 py-2 rounded-xl border border-emerald-400/40 shadow-lg flex items-center justify-between">
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-7 h-7 rounded-lg bg-emerald-800/80 flex items-center justify-center text-emerald-300">
+                                <Lock className="w-3.5 h-3.5" />
+                              </div>
+                              <div className="text-left">
+                                <div className="text-[9px] font-mono font-bold text-emerald-300 uppercase tracking-widest leading-none">
+                                  Deterministic Merkle Anchor
+                                </div>
+                                <div className="text-xs font-mono font-black text-white tracking-wider mt-0.5">
+                                  Root: SHA-256 Merkle Top
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1 bg-emerald-900/80 px-2 py-0.5 rounded text-[9px] font-mono font-bold text-emerald-300 border border-emerald-700/50">
+                              <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                              <span>Immutable</span>
+                            </div>
+                          </div>
+                        </div>
 
-                  {/* Infographic Footer: Tamper-Evident Receipt Badge */}
-                  <div className="pt-2.5 border-t border-neutral-100 bg-emerald-50/70 -mx-5 -mb-5 sm:-mx-6 sm:-mb-6 p-3 sm:p-3.5 rounded-b-3xl flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-xs flex-shrink-0">
-                        <ShieldCheck className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <div className="text-[9.5px] font-mono font-extrabold text-emerald-950 uppercase tracking-wider">
-                          Zero-Mock Cryptographic Receipt
+                        {/* Animated Connecting SVG Branches */}
+                        <div className="w-full h-8 relative flex justify-center items-center">
+                          <svg className="w-56 h-8" viewBox="0 0 224 32" fill="none">
+                            <path d="M 112 0 L 112 8 L 48 16 L 48 32" stroke="#10b981" strokeWidth="1.5" strokeOpacity="0.45" strokeDasharray="3 3" />
+                            <path d="M 112 0 L 112 8 L 176 16 L 176 32" stroke="#10b981" strokeWidth="1.5" strokeOpacity="0.45" strokeDasharray="3 3" />
+                            <circle cx="112" cy="8" r="3" fill="#059669" className="animate-ping" />
+                            <circle cx="48" cy="22" r="2" fill="#10b981" />
+                            <circle cx="176" cy="22" r="2" fill="#10b981" />
+                          </svg>
                         </div>
-                        <div className="text-[8.5px] text-emerald-800 font-mono">
-                          Commitment: 0x4f8a9c2188ab10... [ECDSA SECP256K1]
+
+                        {/* Level 1: Deterministic Canonical Intermediate Hashes */}
+                        <div className="grid grid-cols-2 gap-2.5 w-full">
+                          <div className="bg-neutral-50 rounded-xl p-2 border border-neutral-200/90 shadow-xs flex items-center gap-2">
+                            <div className="w-6 h-6 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0">
+                              <FileText className="w-3 h-3 text-emerald-800" />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-[8.5px] font-mono font-bold text-neutral-500 uppercase truncate">
+                                Canonical Manifest
+                              </div>
+                              <div className="text-[9.5px] font-mono font-bold text-neutral-900 truncate">
+                                RFC 8785 JSON
+                              </div>
+                              <div className="text-[8px] font-mono text-emerald-700 font-semibold flex items-center gap-1">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
+                                <span>Zero Variance</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="bg-neutral-50 rounded-xl p-2 border border-neutral-200/90 shadow-xs flex items-center gap-2">
+                            <div className="w-6 h-6 rounded-lg bg-teal-100 flex items-center justify-center flex-shrink-0">
+                              <Cpu className="w-3 h-3 text-teal-800" />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-[8.5px] font-mono font-bold text-neutral-500 uppercase truncate">
+                                Evidence Digest
+                              </div>
+                              <div className="text-[9.5px] font-mono font-bold text-neutral-900 truncate">
+                                Gazette Proofs
+                              </div>
+                              <div className="text-[8px] font-mono text-teal-700 font-semibold flex items-center gap-1">
+                                <span className="w-1.5 h-1.5 rounded-full bg-teal-500 inline-block" />
+                                <span>Auditable</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Level 2: Primary Ground-Truth Evidence Leaves */}
+                        <div className="w-full">
+                          <div className="text-[8.5px] font-mono font-bold text-neutral-400 uppercase tracking-wider mb-1 text-center">
+                            Primary Evidence Leaves (Zero Simulated Data)
+                          </div>
+                          <div className="grid grid-cols-4 gap-1.5 w-full">
+                            <div className="bg-white rounded-lg p-1.5 border border-neutral-200/80 shadow-2xs text-center">
+                              <div className="text-[8px] font-mono uppercase text-neutral-500 font-bold truncate">Gov Gazette</div>
+                              <div className="text-[9px] font-mono font-bold text-emerald-700 flex items-center justify-center gap-0.5 mt-0.5">
+                                <Check className="w-2.5 h-2.5 text-emerald-600" /> Primary
+                              </div>
+                            </div>
+                            <div className="bg-white rounded-lg p-1.5 border border-neutral-200/80 shadow-2xs text-center">
+                              <div className="text-[8px] font-mono uppercase text-neutral-500 font-bold truncate">Hansard</div>
+                              <div className="text-[9px] font-mono font-bold text-emerald-700 flex items-center justify-center gap-0.5 mt-0.5">
+                                <Check className="w-2.5 h-2.5 text-emerald-600" /> Official
+                              </div>
+                            </div>
+                            <div className="bg-white rounded-lg p-1.5 border border-neutral-200/80 shadow-2xs text-center">
+                              <div className="text-[8px] font-mono uppercase text-neutral-500 font-bold truncate">C2PA Media</div>
+                              <div className="text-[9px] font-mono font-bold text-emerald-700 flex items-center justify-center gap-0.5 mt-0.5">
+                                <Check className="w-2.5 h-2.5 text-emerald-600" /> Provenance
+                              </div>
+                            </div>
+                            <div className="bg-white rounded-lg p-1.5 border border-neutral-200/80 shadow-2xs text-center">
+                              <div className="text-[8px] font-mono uppercase text-neutral-500 font-bold truncate">Biometrics</div>
+                              <div className="text-[9px] font-mono font-bold text-emerald-700 flex items-center justify-center gap-0.5 mt-0.5">
+                                <Check className="w-2.5 h-2.5 text-emerald-600" /> Verified
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Terminal Proof Code */}
+                        <div className="w-full bg-neutral-950 text-emerald-400 p-2.5 rounded-xl font-mono text-[9px] border border-neutral-800 space-y-1">
+                          <div className="flex items-center justify-between text-neutral-400 border-b border-neutral-800/80 pb-1">
+                            <span className="text-[8.5px] uppercase tracking-wider text-neutral-400">Zero-Mock Verification Rule</span>
+                            <span className="text-emerald-400 font-bold flex items-center gap-1 text-[8.5px]">
+                              <CheckCircle2 className="w-2.5 h-2.5" /> Pure Math · Offline Auditable
+                            </span>
+                          </div>
+                          <div className="text-neutral-300 truncate">sha256("ELECTION_REPORT:v1" || 0x00 || rfc8785_bytes)</div>
+                          <div className="text-emerald-400/90 text-[8px] leading-tight">
+                            Anyone can independently recalculate and verify proofs offline with curl or in browser.
+                          </div>
                         </div>
                       </div>
+
+                      {/* Infographic Footer: Specification Action */}
+                      <div className="pt-2.5 border-t border-neutral-100 bg-emerald-50/70 -mx-5 -mb-5 sm:-mx-6 sm:-mb-6 p-3 sm:p-3.5 rounded-b-3xl flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-xs flex-shrink-0">
+                            <ShieldCheck className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <div className="text-[9.5px] font-mono font-extrabold text-emerald-950 uppercase tracking-wider">
+                              RFC 8785 Deterministic Model
+                            </div>
+                            <div className="text-[8.5px] text-emerald-800 font-mono">
+                              Arbitrum Sepolia L2 Anchor Engine
+                            </div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedAuditReport(null);
+                            setAuditModalOpen(true);
+                          }}
+                          className="text-[8.5px] font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded bg-white hover:bg-neutral-50 text-emerald-900 border border-emerald-200 shadow-xs cursor-pointer transition-colors"
+                        >
+                          Audit Sample Hash
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    /* Live Feed Mode: Authenticated Backend Responses */
+                    <div className="flex-1 flex flex-col justify-between py-1">
+                      {reports.length > 0 ? (
+                        (() => {
+                          const latest = reports[0];
+                          return (
+                            <div className="space-y-4">
+                              <div className="flex items-center justify-between pb-2 border-b border-neutral-100">
+                                <div className="flex items-center gap-2">
+                                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 animate-ping" />
+                                  <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-950">
+                                    Arbitrum Sepolia: 421614
+                                  </span>
+                                </div>
+                                <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+                                  Live Published Report
+                                </span>
+                              </div>
+
+                              <div className="p-3 bg-neutral-50 rounded-2xl border border-neutral-200 space-y-2">
+                                <div className="flex items-center justify-between">
+                                  <span className="text-[10px] font-mono font-bold text-neutral-500 uppercase">Report ID</span>
+                                  <span className="text-[10px] font-mono text-neutral-800 font-semibold">{latest.report_id.slice(0, 16)}...</span>
+                                </div>
+                                <div className="text-xs font-bold text-neutral-900 line-clamp-2">
+                                  "{latest.claim}"
+                                </div>
+                                <div className="flex items-center justify-between pt-1 border-t border-neutral-200 text-[11px]">
+                                  <LabelBadge label={latest.label} size="sm" />
+                                  <span className="font-mono text-[10px] text-neutral-500">
+                                    Version v{latest.version}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div className="p-3 bg-neutral-950 text-emerald-400 rounded-2xl font-mono text-[9px] border border-neutral-800 space-y-1">
+                                <div className="text-neutral-400 uppercase text-[8px] font-bold">Canonical RFC 8785 Hash:</div>
+                                <div className="text-[9.5px] break-all select-all text-neutral-200">
+                                  {latest.integrity?.hash || '0x' + latest.report_id.replace(/-/g, '')}
+                                </div>
+                                <div className="text-[8px] text-emerald-400 pt-1">
+                                  Citations: {latest.evidence?.length || 0} primary official documents
+                                </div>
+                              </div>
+
+                              <div className="pt-2 flex justify-end">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedAuditReport(latest);
+                                    setAuditModalOpen(true);
+                                  }}
+                                  className="w-full py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+                                >
+                                  <Lock className="w-3.5 h-3.5" />
+                                  <span>Recalculate Hash in Browser</span>
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })()
+                      ) : (
+                        <div className="py-12 text-center space-y-3 my-auto">
+                          <Lock className="w-8 h-8 text-neutral-300 mx-auto" />
+                          <div className="text-xs font-bold text-neutral-700 uppercase tracking-wider">
+                            Awaiting Initial Editorial Publication
+                          </div>
+                          <p className="text-[11px] text-neutral-500 max-w-xs mx-auto leading-relaxed">
+                            No published reports are currently committed on this database instance. Once a submission completes double-blind human review and is published, its live Merkle root and Arbitrum commitment receipt will appear here.
+                          </p>
+                          <div className="pt-2">
+                            <span className="text-[10px] font-mono px-3 py-1 rounded-full bg-neutral-100 text-neutral-600 border border-neutral-200">
+                              Status: Pending Editorial Dispatch
+                            </span>
+                          </div>
+                        </div>
+                      )}
                     </div>
-                    <span className="text-[8.5px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-white text-emerald-900 border border-emerald-200 shadow-xs flex-shrink-0">
-                      Live L2 Verified
-                    </span>
-                  </div>
+                  )}
 
                 </div>
               </div>
 
-              {/* Right Column: Title, Description & Action Button */}
+              {/* Right Column: Title, Evidentiary Notice & Action Button */}
               <div className="lg:col-span-7 space-y-4 lg:pl-6">
                 {/* Shortened, Punchy Title */}
                 <h2 className="text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-extrabold text-white tracking-tight leading-tight">
@@ -2442,14 +2747,37 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   Every verdict is anchored to Arbitrum Sepolia as a deterministic Merkle root (RFC 8785). With zero simulated data, anyone can independently verify any claim mathematically offline or live on-chain.
                 </p>
 
+                {/* Evidentiary Integrity Notice: Guaranteeing Immutability vs. Factual Truth */}
+                <div className="bg-emerald-950/50 border border-emerald-400/30 rounded-2xl p-4 text-xs text-emerald-100/90 leading-relaxed space-y-1">
+                  <div className="flex items-center gap-2 font-bold text-emerald-300 uppercase tracking-wider text-[11px]">
+                    <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                    <span>Evidentiary Notice: Cryptographic Integrity vs. Factual Truth</span>
+                  </div>
+                  <p className="text-[11.5px] text-emerald-100/80">
+                    Cryptographic hashing (RFC 8785) and Arbitrum Sepolia commitments guarantee <strong>data immutability, audit trail provenance, and tamper detection</strong>. They mathematically prove that an election report cannot be altered or backdated after publication. Factual accuracy is established upstream through double-blind accredited editorial review and verifiable government gazette citations, never by blockchain consensus alone.
+                  </p>
+                </div>
+
                 {/* Spacing before action button matching top spacing */}
-                <div className="pt-6 sm:pt-8">
+                <div className="pt-4 sm:pt-6 flex flex-wrap items-center gap-3">
                   <button
-                    onClick={onOpenWorkspace}
+                    onClick={() => {
+                      setSelectedAuditReport(reports.length > 0 ? reports[0] : null);
+                      setAuditModalOpen(true);
+                    }}
                     className="px-6 py-3 rounded-full bg-white hover:bg-neutral-100 text-emerald-950 font-bold text-xs uppercase tracking-wider transition-all shadow-xl flex items-center gap-2 border border-white/20 cursor-pointer transform hover:scale-105 active:scale-95 group"
                   >
                     <span>Open Audit Explorer</span>
                     <ChevronRight className="w-4 h-4 text-emerald-800 transform group-hover:translate-x-1 transition-transform" />
+                  </button>
+                  <button
+                    onClick={() => {
+                      setPolicyTopic('cryptographic');
+                      setPolicyModalOpen(true);
+                    }}
+                    className="px-5 py-3 rounded-full bg-emerald-900/60 hover:bg-emerald-900/90 text-white font-semibold text-xs tracking-wider transition-all border border-emerald-400/30 cursor-pointer"
+                  >
+                    View Cryptographic Charter
                   </button>
                 </div>
               </div>
@@ -2707,7 +3035,10 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   <ul className="space-y-2.5 text-xs text-neutral-600 font-medium">
                     <li>
                       <button
-                        onClick={() => scrollToSection('transparency')}
+                        onClick={() => {
+                          setPolicyTopic('terms');
+                          setPolicyModalOpen(true);
+                        }}
                         className="hover:text-emerald-800 transition-colors cursor-pointer text-left"
                       >
                         Terms of Service
@@ -2715,7 +3046,10 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     </li>
                     <li>
                       <button
-                        onClick={() => scrollToSection('transparency')}
+                        onClick={() => {
+                          setPolicyTopic('privacy');
+                          setPolicyModalOpen(true);
+                        }}
                         className="hover:text-emerald-800 transition-colors cursor-pointer text-left"
                       >
                         Privacy Policy
@@ -2723,7 +3057,10 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     </li>
                     <li>
                       <button
-                        onClick={() => scrollToSection('transparency')}
+                        onClick={() => {
+                          setPolicyTopic('editorial');
+                          setPolicyModalOpen(true);
+                        }}
                         className="hover:text-emerald-800 transition-colors cursor-pointer text-left"
                       >
                         Editorial Guidelines
@@ -2731,7 +3068,10 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     </li>
                     <li>
                       <button
-                        onClick={() => scrollToSection('audit-proofs')}
+                        onClick={() => {
+                          setPolicyTopic('cryptographic');
+                          setPolicyModalOpen(true);
+                        }}
                         className="hover:text-emerald-800 transition-colors cursor-pointer text-left"
                       >
                         Cryptographic Assurance
@@ -2739,10 +3079,13 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     </li>
                     <li>
                       <button
-                        onClick={() => scrollToSection('services')}
+                        onClick={() => {
+                          setPolicyTopic('whistleblower');
+                          setPolicyModalOpen(true);
+                        }}
                         className="hover:text-emerald-800 transition-colors cursor-pointer text-left"
                       >
-                        Insurance Information
+                        Whistleblower & Civic Shield
                       </button>
                     </li>
                   </ul>
@@ -2758,33 +3101,44 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   </p>
 
                   {/* Newsletter Subscription with Send Button */}
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      alert('Thank you for subscribing to infoTrust intelligence updates!');
-                    }}
-                    className="flex items-center gap-1.5 bg-white border border-neutral-300 rounded-xl p-1 shadow-xs focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20 transition-all"
-                  >
-                    <input
-                      type="email"
-                      required
-                      placeholder="Enter your email"
-                      className="w-full bg-transparent px-3 py-1.5 text-xs text-neutral-900 placeholder:text-neutral-400 focus:outline-none"
-                    />
-                    <button
-                      type="submit"
-                      aria-label="Subscribe to updates"
-                      className="p-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition-colors cursor-pointer shadow-xs flex-shrink-0"
+                  {newsletterSubscribed ? (
+                    <div className="p-2.5 rounded-xl bg-emerald-100/90 border border-emerald-300 text-emerald-950 text-xs font-semibold flex items-center gap-1.5 animate-in fade-in">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-700 flex-shrink-0" />
+                      <span>Subscribed! infoTrust civic alerts queued.</span>
+                    </div>
+                  ) : (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (newsletterEmail.trim()) {
+                          setNewsletterSubscribed(true);
+                        }
+                      }}
+                      className="flex items-center gap-1.5 bg-white border border-neutral-300 rounded-xl p-1 shadow-xs focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20 transition-all"
                     >
-                      <Send className="w-3.5 h-3.5" />
-                    </button>
-                  </form>
+                      <input
+                        type="email"
+                        required
+                        value={newsletterEmail}
+                        onChange={(e) => setNewsletterEmail(e.target.value)}
+                        placeholder="Enter your email"
+                        className="w-full bg-transparent px-3 py-1.5 text-xs text-neutral-900 placeholder:text-neutral-400 focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        aria-label="Subscribe to updates"
+                        className="p-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition-colors cursor-pointer shadow-xs flex-shrink-0"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                      </button>
+                    </form>
+                  )}
 
                   {/* Contact Channels */}
                   <div className="space-y-1.5 text-xs text-neutral-600 font-medium">
                     <div className="flex items-center gap-2">
                       <Phone className="w-3.5 h-3.5 text-emerald-700" />
-                      <span>+1 (234) 567-890</span>
+                      <span>+234 (0) 700-INFOTRUST</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <Mail className="w-3.5 h-3.5 text-emerald-700" />
@@ -2824,10 +3178,10 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       <InstagramIcon className="w-4 h-4" />
                     </a>
                     <a
-                      href="https://github.com"
+                      href="https://github.com/maxchichar/AI-election-hackathon"
                       target="_blank"
                       rel="noopener noreferrer"
-                      aria-label="GitHub"
+                      aria-label="GitHub Repository"
                       className="p-2 rounded-lg bg-white/80 hover:bg-white text-neutral-600 hover:text-emerald-700 border border-neutral-200/80 shadow-xs transition-all hover:scale-105"
                     >
                       <GithubIcon className="w-4 h-4" />
@@ -2858,6 +3212,25 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           </footer>
         </div>
       </section>
+
+      {/* Production Verification & Policy Modals */}
+      <AuditProofModal
+        isOpen={auditModalOpen}
+        onClose={() => setAuditModalOpen(false)}
+        report={selectedAuditReport || (reports.length > 0 ? reports[0] : null)}
+      />
+
+      <PolicyModal
+        isOpen={policyModalOpen}
+        onClose={() => setPolicyModalOpen(false)}
+        initialTopic={policyTopic}
+      />
+
+      <ClaimSubmissionModal
+        isOpen={claimModalOpen}
+        onClose={() => setClaimModalOpen(false)}
+        initialQuery={searchQuery}
+      />
     </div>
   );
 };

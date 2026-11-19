@@ -250,3 +250,83 @@ export interface AuthMe {
   subject: string;
   role: UserRole;
 }
+
+// --- Grounded Electoral Question Answering Contracts ---
+export type QALanguage = 'en' | 'pcm' | 'ha' | 'yo' | 'ig';
+
+export interface PlainText {
+  text: string;
+  lang?: string;
+}
+
+export type StringOrPlainText = string | PlainText;
+
+export const extractPlainText = (value: StringOrPlainText | undefined | null): string => {
+  if (!value) return '';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'object' && 'text' in value) return value.text || '';
+  return String(value);
+};
+
+export type QAOutcome =
+  | 'answered'
+  | 'partially_answered'
+  | 'insufficient_evidence'
+  | 'conflicting_evidence'
+  | 'under_review'
+  | 'out_of_scope'
+  | 'needs_clarification'
+  | 'unavailable'
+  | 'abstain_not_electoral'
+  | 'clarification_needed';
+
+export interface AskQaInput {
+  text: string;
+  selected_language?: QALanguage | null;
+  entered_by?: 'keyboard' | 'voice';
+  transcript_confirmed?: boolean | null;
+}
+
+export interface QAAnswerSource {
+  evidence_id: string;
+  kind: 'official_source' | 'published_report';
+  publisher: string;
+  url: string;
+  published_at?: string | null;
+  retrieved_at: string;
+  superseded: boolean;
+  report_finding?: string | null;
+}
+
+export interface QAAnswerStatement {
+  text: StringOrPlainText;
+  translation?: StringOrPlainText | null;
+  source_ids: string[];
+  outdated: boolean;
+}
+
+export interface QACaveat {
+  key: string;
+  text: StringOrPlainText;
+}
+
+export interface QADisplayBlock {
+  role: 'headline' | 'clarification' | 'statement' | 'translation' | 'caveat' | 'source';
+  text: StringOrPlainText;
+}
+
+export interface QAResponse {
+  schema_version: string;
+  question_id: string;
+  original_question: string;
+  original_language: string;
+  language_source: 'user_selected' | 'detected' | 'unknown';
+  outcome: QAOutcome;
+  headline: StringOrPlainText;
+  clarifications?: Array<{ prompt: StringOrPlainText; options?: string[] }>;
+  statements: QAAnswerStatement[];
+  sources: QAAnswerSource[];
+  caveats: QACaveat[];
+  display: QADisplayBlock[];
+}
+
