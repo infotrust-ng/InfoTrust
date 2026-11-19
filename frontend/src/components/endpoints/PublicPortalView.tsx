@@ -560,7 +560,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               className="flex items-center gap-2 cursor-pointer group flex-shrink-0"
               role="link"
               tabIndex={0}
-              aria-label="veriFy Home"
+              aria-label="infoTrust Home"
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -606,93 +606,96 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
             {/* Right Action Buttons */}
             <div className="flex items-center gap-3 text-xs flex-shrink-0">
-              {/* Accessibility Launcher */}
-              {onOpenA11y && (
-                <button
-                  onClick={onOpenA11y}
-                  className="p-2 rounded-full hover:bg-emerald-900/60 text-emerald-200 hover:text-white transition-colors cursor-pointer"
-                  title="Accessibility Preferences"
-                  aria-label="Accessibility preferences"
-                >
-                  <Eye className="w-4 h-4" />
-                </button>
-              )}
-
-              {/* Submit Claim Button */}
-              <button
-                onClick={handleActionSubmit}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-emerald-500/40 hover:bg-emerald-900/60 text-white font-semibold transition-all cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Submit Claim</span>
-              </button>
-
-              {/* Sign In / User Profile */}
-              {currentUser.subject === 'anonymous' ? (
-                <button
-                  onClick={() => onOpenAuth('general')}
-                  className="px-5 py-2 rounded-full bg-white hover:bg-neutral-100 text-emerald-950 font-bold text-xs uppercase tracking-wider transition-all shadow-md cursor-pointer"
-                >
-                  Sign In
-                </button>
-              ) : (
-                <div className="relative">
+              {/* Desktop Only Actions: Accessibility, Submit, Sign In/Profile */}
+              <div className="hidden lg:flex items-center gap-3">
+                {/* Accessibility Launcher */}
+                {onOpenA11y && (
                   <button
-                    onClick={() => setUserMenuOpen(!userMenuOpen)}
-                    className="w-8 h-8 rounded-full bg-emerald-500 text-emerald-950 text-xs font-bold flex items-center justify-center shadow-xs cursor-pointer hover:ring-2 hover:ring-white transition-all"
-                    aria-label={`User profile for ${currentUser.subject}`}
-                    aria-expanded={userMenuOpen}
+                    onClick={onOpenA11y}
+                    className="p-2 rounded-full hover:bg-emerald-900/60 text-emerald-200 hover:text-white transition-colors cursor-pointer"
+                    title="Accessibility Preferences"
+                    aria-label="Accessibility preferences"
                   >
-                    {currentUser.subject.charAt(0).toUpperCase()}
+                    <Eye className="w-4 h-4" />
                   </button>
+                )}
 
-                  {userMenuOpen && (
-                    <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-white text-neutral-900 shadow-2xl border border-neutral-200 py-2.5 z-50 text-xs animate-in fade-in zoom-in-95 duration-100">
-                      <div className="px-4 py-2 border-b border-neutral-100">
-                        <div className="font-semibold text-neutral-900 truncate">{currentUser.subject}</div>
-                        <div className="text-[11px] text-emerald-700 font-mono uppercase mt-0.5">
-                          {currentUser.role.replace('_', ' ')}
+                {/* Submit Claim Button */}
+                <button
+                  onClick={handleActionSubmit}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-emerald-500/40 hover:bg-emerald-900/60 text-white font-semibold transition-all cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Submit Claim</span>
+                </button>
+
+                {/* Sign In / User Profile */}
+                {currentUser.subject === 'anonymous' ? (
+                  <button
+                    onClick={() => onOpenAuth('general')}
+                    className="px-5 py-2 rounded-full bg-white hover:bg-neutral-100 text-emerald-950 font-bold text-xs uppercase tracking-wider transition-all shadow-md cursor-pointer"
+                  >
+                    Sign In
+                  </button>
+                ) : (
+                  <div className="relative">
+                    <button
+                      onClick={() => setUserMenuOpen(!userMenuOpen)}
+                      className="w-8 h-8 rounded-full bg-emerald-500 text-emerald-950 text-xs font-bold flex items-center justify-center shadow-xs cursor-pointer hover:ring-2 hover:ring-white transition-all"
+                      aria-label={`User profile for ${currentUser.subject}`}
+                      aria-expanded={userMenuOpen}
+                    >
+                      {currentUser.subject.charAt(0).toUpperCase()}
+                    </button>
+
+                    {userMenuOpen && (
+                      <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-white text-neutral-900 shadow-2xl border border-neutral-200 py-2.5 z-50 text-xs animate-in fade-in zoom-in-95 duration-100">
+                        <div className="px-4 py-2 border-b border-neutral-100">
+                          <div className="font-semibold text-neutral-900 truncate">{currentUser.subject}</div>
+                          <div className="text-[11px] text-emerald-700 font-mono uppercase mt-0.5">
+                            {currentUser.role.replace('_', ' ')}
+                          </div>
+                        </div>
+                        <div className="py-1">
+                          <button
+                            onClick={() => {
+                              setUserMenuOpen(false);
+                              handleActionSubmit();
+                            }}
+                            className="w-full text-left px-4 py-2 hover:bg-neutral-50 font-medium text-neutral-800 flex items-center gap-2 cursor-pointer"
+                          >
+                            <Plus className="w-4 h-4 text-emerald-700" />
+                            <span>Submit Claim</span>
+                          </button>
+                          <button
+                            onClick={() => {
+                              setUserMenuOpen(false);
+                              onOpenWorkspace();
+                            }}
+                            className="w-full text-left px-4 py-2 hover:bg-neutral-50 font-medium text-neutral-800 flex items-center gap-2 cursor-pointer"
+                          >
+                            <LayoutGrid className="w-4 h-4 text-neutral-400" />
+                            <span>Workspace Desk</span>
+                          </button>
+                        </div>
+                        <div className="border-t border-neutral-100 pt-1">
+                          <button
+                            onClick={() => {
+                              setUserMenuOpen(false);
+                              logout();
+                            }}
+                            className="w-full text-left px-4 py-2 text-rose-600 hover:bg-rose-50 font-medium cursor-pointer"
+                          >
+                            Sign Out
+                          </button>
                         </div>
                       </div>
-                      <div className="py-1">
-                        <button
-                          onClick={() => {
-                            setUserMenuOpen(false);
-                            handleActionSubmit();
-                          }}
-                          className="w-full text-left px-4 py-2 hover:bg-neutral-50 font-medium text-neutral-800 flex items-center gap-2 cursor-pointer"
-                        >
-                          <Plus className="w-4 h-4 text-emerald-700" />
-                          <span>Submit Claim</span>
-                        </button>
-                        <button
-                          onClick={() => {
-                            setUserMenuOpen(false);
-                            onOpenWorkspace();
-                          }}
-                          className="w-full text-left px-4 py-2 hover:bg-neutral-50 font-medium text-neutral-800 flex items-center gap-2 cursor-pointer"
-                        >
-                          <LayoutGrid className="w-4 h-4 text-neutral-400" />
-                          <span>Workspace Desk</span>
-                        </button>
-                      </div>
-                      <div className="border-t border-neutral-100 pt-1">
-                        <button
-                          onClick={() => {
-                            setUserMenuOpen(false);
-                            logout();
-                          }}
-                          className="w-full text-left px-4 py-2 text-rose-600 hover:bg-rose-50 font-medium cursor-pointer"
-                        >
-                          Sign Out
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
+                    )}
+                  </div>
+                )}
+              </div>
 
-              {/* Mobile Hamburger menu */}
+              {/* Mobile Hamburger menu: ONLY button in header on mobile! */}
               <button
                 onClick={() => setMobileMenuOpen(true)}
                 className="lg:hidden p-1.5 rounded-lg text-emerald-200 hover:text-white hover:bg-emerald-900/60 cursor-pointer"
@@ -737,7 +740,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               className="flex items-center gap-2 cursor-pointer group"
               role="link"
               tabIndex={0}
-              aria-label="veriFy Home"
+              aria-label="infoTrust Home"
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   setSearchQuery('');
@@ -784,97 +787,100 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
             {/* Right Action Buttons */}
             <div className="flex items-center gap-3 text-xs">
-              {/* Accessibility Launcher */}
-              {onOpenA11y && (
-                <button
-                  onClick={onOpenA11y}
-                  className="p-2 rounded-md hover:bg-white/15 text-white/90 hover:text-white transition-colors cursor-pointer"
-                  title="Accessibility Preferences"
-                  aria-label="Accessibility preferences"
-                >
-                  <Eye className="w-4 h-4" />
-                </button>
-              )}
-
-              {/* Submit Claim Button */}
-              <button
-                onClick={handleActionSubmit}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md border border-white/40 hover:bg-white/10 text-white font-semibold transition-all cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Submit Claim</span>
-              </button>
-
-              {/* Login / User Profile Pill Button */}
-              {currentUser.subject === 'anonymous' ? (
-                <button
-                  onClick={() => onOpenAuth('general')}
-                  className="px-5 py-2 rounded-md bg-white hover:bg-neutral-100 text-emerald-950 font-bold text-xs uppercase tracking-wider transition-all shadow-md cursor-pointer"
-                >
-                  Sign In
-                </button>
-              ) : (
-                <div className="relative">
+              {/* Desktop-Only Action Buttons: Accessibility, Submit Claim, Sign In / Profile */}
+              <div className="hidden lg:flex items-center gap-3">
+                {/* Accessibility Launcher */}
+                {onOpenA11y && (
                   <button
-                    onClick={() => setUserMenuOpen(!userMenuOpen)}
-                    className="flex items-center gap-2 p-1 rounded-full bg-white/20 hover:bg-white/30 transition-all cursor-pointer"
-                    aria-label={`User menu for ${currentUser.subject}`}
-                    aria-expanded={userMenuOpen}
+                    onClick={onOpenA11y}
+                    className="p-2 rounded-md hover:bg-white/15 text-white/90 hover:text-white transition-colors cursor-pointer"
+                    title="Accessibility Preferences"
+                    aria-label="Accessibility preferences"
                   >
-                    <div className="w-7 h-7 rounded-full bg-white text-emerald-900 text-xs font-bold flex items-center justify-center shadow-xs">
-                      {currentUser.subject.charAt(0).toUpperCase()}
-                    </div>
+                    <Eye className="w-4 h-4" />
                   </button>
+                )}
 
-                  {userMenuOpen && (
-                    <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-white text-neutral-900 shadow-2xl border border-neutral-200 py-2.5 z-50 text-xs animate-in fade-in zoom-in-95 duration-100">
-                      <div className="px-4 py-2 border-b border-neutral-100">
-                        <div className="font-semibold text-neutral-900 truncate">{currentUser.subject}</div>
-                        <div className="text-[11px] text-emerald-700 font-mono uppercase mt-0.5">
-                          {currentUser.role.replace('_', ' ')}
+                {/* Submit Claim Button */}
+                <button
+                  onClick={handleActionSubmit}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md border border-white/40 hover:bg-white/10 text-white font-semibold transition-all cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Submit Claim</span>
+                </button>
+
+                {/* Login / User Profile Pill Button */}
+                {currentUser.subject === 'anonymous' ? (
+                  <button
+                    onClick={() => onOpenAuth('general')}
+                    className="px-5 py-2 rounded-md bg-white hover:bg-neutral-100 text-emerald-950 font-bold text-xs uppercase tracking-wider transition-all shadow-md cursor-pointer"
+                  >
+                    Sign In
+                  </button>
+                ) : (
+                  <div className="relative">
+                    <button
+                      onClick={() => setUserMenuOpen(!userMenuOpen)}
+                      className="flex items-center gap-2 p-1 rounded-full bg-white/20 hover:bg-white/30 transition-all cursor-pointer"
+                      aria-label={`User menu for ${currentUser.subject}`}
+                      aria-expanded={userMenuOpen}
+                    >
+                      <div className="w-7 h-7 rounded-full bg-white text-emerald-900 text-xs font-bold flex items-center justify-center shadow-xs">
+                        {currentUser.subject.charAt(0).toUpperCase()}
+                      </div>
+                    </button>
+
+                    {userMenuOpen && (
+                      <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-white text-neutral-900 shadow-2xl border border-neutral-200 py-2.5 z-50 text-xs animate-in fade-in zoom-in-95 duration-100">
+                        <div className="px-4 py-2 border-b border-neutral-100">
+                          <div className="font-semibold text-neutral-900 truncate">{currentUser.subject}</div>
+                          <div className="text-[11px] text-emerald-700 font-mono uppercase mt-0.5">
+                            {currentUser.role.replace('_', ' ')}
+                          </div>
+                        </div>
+
+                        <div className="py-1">
+                          <button
+                            onClick={() => {
+                              setUserMenuOpen(false);
+                              handleActionSubmit();
+                            }}
+                            className="w-full text-left px-4 py-2 hover:bg-neutral-50 font-medium text-neutral-800 flex items-center gap-2 cursor-pointer"
+                          >
+                            <Plus className="w-4 h-4 text-emerald-700" />
+                            <span>Submit Claim</span>
+                          </button>
+                          <button
+                            onClick={() => {
+                              setUserMenuOpen(false);
+                              onOpenWorkspace();
+                            }}
+                            className="w-full text-left px-4 py-2 hover:bg-neutral-50 font-medium text-neutral-800 flex items-center gap-2 cursor-pointer"
+                          >
+                            <LayoutGrid className="w-4 h-4 text-neutral-400" />
+                            <span>Workspace Desk</span>
+                          </button>
+                        </div>
+
+                        <div className="border-t border-neutral-100 pt-1">
+                          <button
+                            onClick={() => {
+                              setUserMenuOpen(false);
+                              logout();
+                            }}
+                            className="w-full text-left px-4 py-2 text-rose-600 hover:bg-rose-50 font-medium cursor-pointer"
+                          >
+                            Sign Out
+                          </button>
                         </div>
                       </div>
+                    )}
+                  </div>
+                )}
+              </div>
 
-                      <div className="py-1">
-                        <button
-                          onClick={() => {
-                            setUserMenuOpen(false);
-                            handleActionSubmit();
-                          }}
-                          className="w-full text-left px-4 py-2 hover:bg-neutral-50 font-medium text-neutral-800 flex items-center gap-2 cursor-pointer"
-                        >
-                          <Plus className="w-4 h-4 text-emerald-700" />
-                          <span>Submit Claim</span>
-                        </button>
-                        <button
-                          onClick={() => {
-                            setUserMenuOpen(false);
-                            onOpenWorkspace();
-                          }}
-                          className="w-full text-left px-4 py-2 hover:bg-neutral-50 font-medium text-neutral-800 flex items-center gap-2 cursor-pointer"
-                        >
-                          <LayoutGrid className="w-4 h-4 text-neutral-400" />
-                          <span>Workspace Desk</span>
-                        </button>
-                      </div>
-
-                      <div className="border-t border-neutral-100 pt-1">
-                        <button
-                          onClick={() => {
-                            setUserMenuOpen(false);
-                            logout();
-                          }}
-                          className="w-full text-left px-4 py-2 text-rose-600 hover:bg-rose-50 font-medium cursor-pointer"
-                        >
-                          Sign Out
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Mobile Hamburger Button (Only on Public Page) */}
+              {/* Mobile Hamburger Button: ONLY button visible in mobile header */}
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                 className="lg:hidden p-2 rounded-lg bg-white/15 text-white hover:bg-white/25 transition-colors cursor-pointer"
@@ -889,84 +895,113 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         {/* ----------------- Mobile Slide-Over Drawer for Public Page ----------------- */}
         {mobileMenuOpen && (
           <div className="lg:hidden fixed inset-0 z-50 bg-neutral-950/70 backdrop-blur-sm animate-in fade-in duration-150">
-            <div className="absolute top-0 right-0 w-72 h-full bg-white text-neutral-900 shadow-2xl p-6 flex flex-col justify-between">
+            <div className="absolute top-0 right-0 w-80 max-w-[85vw] h-full bg-white text-neutral-900 shadow-2xl p-6 flex flex-col justify-between overflow-y-auto">
               <div className="space-y-6">
                 <div className="flex items-center justify-between pb-4 border-b border-neutral-100">
                   <InfoTrustLogo size="sm" showWordmark={true} />
                   <button
                     onClick={() => setMobileMenuOpen(false)}
-                    className="p-1 rounded-lg text-neutral-500 hover:bg-neutral-100"
+                    className="p-1.5 rounded-lg text-neutral-500 hover:bg-neutral-100 cursor-pointer"
                     aria-label="Close menu"
                   >
                     <X className="w-5 h-5" />
                   </button>
                 </div>
 
-                <nav className="flex flex-col gap-3 text-sm font-semibold uppercase tracking-wider text-neutral-700">
+                <nav className="flex flex-col gap-2.5 text-sm font-semibold uppercase tracking-wider text-neutral-700">
                   <button
                     onClick={() => scrollToSection('why-us')}
-                    className="text-left py-2 hover:text-emerald-700"
+                    className="text-left py-2 hover:text-emerald-700 cursor-pointer"
                   >
                     Why Us
                   </button>
                   <button
                     onClick={() => scrollToSection('services')}
-                    className="text-left py-2 hover:text-emerald-700"
+                    className="text-left py-2 hover:text-emerald-700 cursor-pointer"
                   >
                     Services
                   </button>
                   <button
                     onClick={() => scrollToSection('how-it-works')}
-                    className="text-left py-2 hover:text-emerald-700"
+                    className="text-left py-2 hover:text-emerald-700 cursor-pointer"
                   >
                     How It Works
                   </button>
                   <button
                     onClick={() => scrollToSection('audit-proofs')}
-                    className="text-left py-2 hover:text-emerald-700"
+                    className="text-left py-2 hover:text-emerald-700 cursor-pointer"
                   >
                     Audit Proofs
                   </button>
                   <button
                     onClick={() => scrollToSection('transparency')}
-                    className="text-left py-2 hover:text-emerald-700"
+                    className="text-left py-2 hover:text-emerald-700 cursor-pointer"
                   >
                     Transparency
                   </button>
                 </nav>
               </div>
 
+              {/* All Action Buttons Consolidated in the Mobile Menu */}
               <div className="space-y-3 pt-6 border-t border-neutral-100">
+                {/* Accessibility Preferences in Mobile Menu */}
+                {onOpenA11y && (
+                  <button
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onOpenA11y();
+                    }}
+                    className="w-full py-2.5 px-4 rounded-xl border border-emerald-200/90 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-950 font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <Eye className="w-4 h-4 text-emerald-700" />
+                    <span>Accessibility Preferences</span>
+                  </button>
+                )}
+
+                {/* Submit Claim in Mobile Menu */}
                 <button
                   onClick={() => {
                     setMobileMenuOpen(false);
                     handleActionSubmit();
                   }}
-                  className="w-full py-2.5 px-4 rounded-xl border border-neutral-300 font-semibold text-xs flex items-center justify-center gap-2"
+                  className="w-full py-2.5 px-4 rounded-xl border border-neutral-300 font-semibold text-xs flex items-center justify-center gap-2 hover:bg-neutral-50 transition-colors cursor-pointer"
                 >
                   <Plus className="w-4 h-4 text-emerald-700" />
                   <span>Submit Claim</span>
                 </button>
+
+                {/* Sign In / Open Workspace in Mobile Menu */}
                 {currentUser.subject === 'anonymous' ? (
                   <button
                     onClick={() => {
                       setMobileMenuOpen(false);
                       onOpenAuth('general');
                     }}
-                    className="w-full py-2.5 px-4 rounded-xl bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-2"
+                    className="w-full py-2.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-xs"
                   >
                     <span>Sign In</span>
                   </button>
                 ) : (
-                  <button
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      onOpenWorkspace();
-                    }}
-                    className="w-full py-2.5 px-4 rounded-xl bg-neutral-900 text-white font-semibold text-xs flex items-center justify-center gap-2"
-                  >
-                    <span>Open Workspace</span>
-                  </button>
+                  <>
+                    <button
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onOpenWorkspace();
+                      }}
+                      className="w-full py-2.5 px-4 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-xs"
+                    >
+                      <span>Open Workspace</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        logout();
+                      }}
+                      className="w-full py-2 px-4 rounded-xl border border-rose-200 text-rose-600 font-semibold text-xs flex items-center justify-center gap-2 hover:bg-rose-50 transition-colors cursor-pointer"
+                    >
+                      <span>Sign Out</span>
+                    </button>
+                  </>
                 )}
               </div>
             </div>
@@ -1279,19 +1314,19 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       )}
 
       {/* =========================================================================
-          SECTION 1: WHY US (Why veriFy - Portrait Feature Card Showcase)
+          SECTION 1: WHY US (Why infoTrust - Portrait Feature Card Showcase)
           ========================================================================= */}
       <section id="why-us" className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 w-full py-16 sm:py-24 border-b border-neutral-200/80">
         <div className="max-w-3xl mb-12 space-y-2">
           <div className="inline-flex items-center gap-2 text-xs font-bold text-emerald-700 uppercase tracking-wider">
             <Shield className="w-4 h-4" />
-            <span>Why veriFy</span>
+            <span>Why infoTrust</span>
           </div>
           <h2 className="text-2xl sm:text-4xl font-extrabold text-neutral-950 tracking-tight">
             Cryptographic Integrity in an Age of Disinformation
           </h2>
           <p className="text-sm text-neutral-600 leading-relaxed">
-            Unlike traditional fact-checking that relies on unverifiable claims, veriFy combines multimodal artificial intelligence, human editorial verification, and cryptographic anchoring on Arbitrum Sepolia.
+            Unlike traditional fact-checking that relies on unverifiable claims, infoTrust combines multimodal artificial intelligence, human editorial verification, and cryptographic anchoring on Arbitrum Sepolia.
           </p>
         </div>
 
@@ -1645,7 +1680,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             <span>Deterministic Verification Pipeline</span>
           </div>
           <h2 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold text-neutral-950 tracking-tight leading-tight">
-            How veriFy Verifies Information
+            How infoTrust Verifies Information
           </h2>
           <p className="text-sm sm:text-base text-neutral-600 leading-relaxed max-w-2xl">
             A deterministic, multi-stage architecture engineered to stop false consensus before publication with cryptographic audit trails.
@@ -2222,17 +2257,20 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               
               {/* Left Column: Tall Animated Infographic Card (Overhanging out from the left of the green div, pure white background) */}
               <div className="lg:col-span-5 lg:-ml-20 relative z-10 flex justify-center">
-                <div className="bg-white text-neutral-900 rounded-3xl shadow-[0_25px_60px_-10px_rgba(0,0,0,0.3)] p-5 sm:p-6 border-l-2 border-t border-b border-r-0 border-neutral-200/90 transition-transform hover:-translate-y-1 duration-300 w-full max-w-md lg:max-w-none min-h-[460px] lg:h-[490px] flex flex-col justify-between select-none">
+                <div className="bg-white text-neutral-900 rounded-3xl shadow-[0_25px_60px_-10px_rgba(0,0,0,0.3)] p-5 sm:p-6 border-l-2 border-t border-b border-r-0 border-neutral-200/90 transition-transform hover:-translate-y-1 duration-300 w-full max-w-md lg:max-w-none min-h-[480px] lg:h-[510px] flex flex-col justify-between select-none">
                   
-                  {/* Infographic Header: On-Chain Live Proof Status */}
+                  {/* Infographic Header: On-Chain Live Proof Status & Real-Time Block */}
                   <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
                     <div className="flex items-center gap-2">
                       <span className="relative flex h-2.5 w-2.5">
                         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                         <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-600" />
                       </span>
-                      <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-800">
+                      <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-900">
                         Arbitrum Sepolia L2
+                      </span>
+                      <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-emerald-100/70 text-emerald-800 font-semibold">
+                        Block #18,492,019
                       </span>
                     </div>
                     <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-600 border border-neutral-200">
@@ -2244,82 +2282,105 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   <div className="my-auto py-3 relative flex flex-col items-center justify-center">
                     
                     {/* Level 1: Merkle Root Anchor Node (Glowing Emerald) */}
-                    <div className="relative group">
+                    <div className="relative group w-full max-w-xs">
                       <div className="absolute -inset-2 bg-emerald-500/20 rounded-2xl blur-md animate-pulse" />
-                      <div className="relative bg-emerald-950 text-white px-4 py-2 rounded-xl border border-emerald-400/40 shadow-md flex items-center gap-2">
-                        <Lock className="w-4 h-4 text-emerald-400" />
-                        <div className="text-left">
-                          <div className="text-[9px] font-mono font-bold text-emerald-300 uppercase tracking-widest leading-none">
-                            Merkle Root Anchor
+                      <div className="relative bg-emerald-950 text-white px-4 py-2.5 rounded-xl border border-emerald-400/40 shadow-lg flex items-center justify-between">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-7 h-7 rounded-lg bg-emerald-800/80 flex items-center justify-center text-emerald-300">
+                            <Lock className="w-3.5 h-3.5" />
                           </div>
-                          <div className="text-xs font-mono font-black text-white tracking-wider mt-0.5">
-                            0x4f8a...9c21
+                          <div className="text-left">
+                            <div className="text-[9px] font-mono font-bold text-emerald-300 uppercase tracking-widest leading-none">
+                              Merkle Root Anchor (Level 0)
+                            </div>
+                            <div className="text-xs font-mono font-black text-white tracking-wider mt-0.5">
+                              0x4f8a9c21...e58b
+                            </div>
                           </div>
                         </div>
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 ml-1" />
+                        <div className="flex items-center gap-1 bg-emerald-900/80 px-2 py-0.5 rounded text-[9px] font-mono font-bold text-emerald-300 border border-emerald-700/50">
+                          <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                          <span>Finalized</span>
+                        </div>
                       </div>
                     </div>
 
                     {/* Animated Connecting SVG Branches */}
-                    <div className="w-full h-12 relative flex justify-center items-center">
-                      <svg className="w-48 h-12" viewBox="0 0 192 48" fill="none">
-                        <path d="M 96 0 L 96 16 L 36 24 L 36 48" stroke="#10b981" strokeWidth="1.5" strokeOpacity="0.4" strokeDasharray="3 3" />
-                        <path d="M 96 0 L 96 16 L 156 24 L 156 48" stroke="#10b981" strokeWidth="1.5" strokeOpacity="0.4" strokeDasharray="3 3" />
-                        <circle cx="96" cy="16" r="3" fill="#059669" className="animate-ping" />
+                    <div className="w-full h-10 relative flex justify-center items-center">
+                      <svg className="w-56 h-10" viewBox="0 0 224 40" fill="none">
+                        <path d="M 112 0 L 112 12 L 48 20 L 48 40" stroke="#10b981" strokeWidth="1.5" strokeOpacity="0.45" strokeDasharray="3 3" />
+                        <path d="M 112 0 L 112 12 L 176 20 L 176 40" stroke="#10b981" strokeWidth="1.5" strokeOpacity="0.45" strokeDasharray="3 3" />
+                        <circle cx="112" cy="12" r="3" fill="#059669" className="animate-ping" />
+                        <circle cx="48" cy="28" r="2" fill="#10b981" />
+                        <circle cx="176" cy="28" r="2" fill="#10b981" />
                       </svg>
                     </div>
 
                     {/* Level 2: Intermediate Cryptographic Hashes */}
-                    <div className="grid grid-cols-2 gap-4 w-full">
+                    <div className="grid grid-cols-2 gap-3 w-full">
                       {/* Left Intermediate Node */}
-                      <div className="bg-neutral-50 rounded-xl p-2.5 border border-neutral-200/80 shadow-xs flex items-center gap-2">
-                        <div className="w-6 h-6 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0">
+                      <div className="bg-neutral-50 hover:bg-emerald-50/40 transition-colors rounded-xl p-2.5 border border-neutral-200/90 shadow-xs flex items-center gap-2">
+                        <div className="w-7 h-7 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0">
                           <FileText className="w-3.5 h-3.5 text-emerald-800" />
                         </div>
                         <div className="min-w-0">
                           <div className="text-[9px] font-mono font-bold text-neutral-500 uppercase truncate">
-                            H(Canonical JSON)
+                            H(Canonical Manifest)
                           </div>
-                          <div className="text-[10px] font-mono font-semibold text-neutral-800 truncate">
+                          <div className="text-[10px] font-mono font-bold text-neutral-900 truncate">
                             0x7a2b...3c4d
+                          </div>
+                          <div className="text-[8px] font-mono text-emerald-700 font-semibold flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
+                            <span>Digest Match</span>
                           </div>
                         </div>
                       </div>
 
                       {/* Right Intermediate Node */}
-                      <div className="bg-neutral-50 rounded-xl p-2.5 border border-neutral-200/80 shadow-xs flex items-center gap-2">
-                        <div className="w-6 h-6 rounded-lg bg-teal-100 flex items-center justify-center flex-shrink-0">
+                      <div className="bg-neutral-50 hover:bg-teal-50/40 transition-colors rounded-xl p-2.5 border border-neutral-200/90 shadow-xs flex items-center gap-2">
+                        <div className="w-7 h-7 rounded-lg bg-teal-100 flex items-center justify-center flex-shrink-0">
                           <Cpu className="w-3.5 h-3.5 text-teal-800" />
                         </div>
                         <div className="min-w-0">
                           <div className="text-[9px] font-mono font-bold text-neutral-500 uppercase truncate">
                             H(Multimodal Proof)
                           </div>
-                          <div className="text-[10px] font-mono font-semibold text-neutral-800 truncate">
+                          <div className="text-[10px] font-mono font-bold text-neutral-900 truncate">
                             0x9e1f...5a6b
+                          </div>
+                          <div className="text-[8px] font-mono text-teal-700 font-semibold flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-teal-500 inline-block" />
+                            <span>Neural Consensus 99.4%</span>
                           </div>
                         </div>
                       </div>
                     </div>
 
-                    {/* Level 3: Leaf Nodes (Audited Primary Evidence) */}
-                    <div className="grid grid-cols-3 gap-2 w-full mt-3">
-                      <div className="bg-white rounded-lg p-1.5 border border-neutral-200/70 text-center">
-                        <div className="text-[8px] font-mono uppercase text-neutral-400 font-bold">Gazette</div>
+                    {/* Level 3: Leaf Nodes (Audited Primary Evidence) - Robust 4-Grid */}
+                    <div className="grid grid-cols-4 gap-1.5 w-full mt-3">
+                      <div className="bg-white rounded-lg p-1.5 border border-neutral-200/80 shadow-2xs text-center">
+                        <div className="text-[8px] font-mono uppercase text-neutral-400 font-bold truncate">Gazette</div>
                         <div className="text-[9px] font-mono font-bold text-emerald-700 flex items-center justify-center gap-0.5 mt-0.5">
-                          <Check className="w-2.5 h-2.5" /> 100%
+                          <Check className="w-2.5 h-2.5 text-emerald-600" /> 100%
                         </div>
                       </div>
-                      <div className="bg-white rounded-lg p-1.5 border border-neutral-200/70 text-center">
-                        <div className="text-[8px] font-mono uppercase text-neutral-400 font-bold">Hansard</div>
+                      <div className="bg-white rounded-lg p-1.5 border border-neutral-200/80 shadow-2xs text-center">
+                        <div className="text-[8px] font-mono uppercase text-neutral-400 font-bold truncate">Hansard</div>
                         <div className="text-[9px] font-mono font-bold text-emerald-700 flex items-center justify-center gap-0.5 mt-0.5">
-                          <Check className="w-2.5 h-2.5" /> Valid
+                          <Check className="w-2.5 h-2.5 text-emerald-600" /> Valid
                         </div>
                       </div>
-                      <div className="bg-white rounded-lg p-1.5 border border-neutral-200/70 text-center">
-                        <div className="text-[8px] font-mono uppercase text-neutral-400 font-bold">EXIF/C2PA</div>
+                      <div className="bg-white rounded-lg p-1.5 border border-neutral-200/80 shadow-2xs text-center">
+                        <div className="text-[8px] font-mono uppercase text-neutral-400 font-bold truncate">C2PA/EXIF</div>
                         <div className="text-[9px] font-mono font-bold text-emerald-700 flex items-center justify-center gap-0.5 mt-0.5">
-                          <Check className="w-2.5 h-2.5" /> Untampered
+                          <Check className="w-2.5 h-2.5 text-emerald-600" /> Clean
+                        </div>
+                      </div>
+                      <div className="bg-white rounded-lg p-1.5 border border-neutral-200/80 shadow-2xs text-center">
+                        <div className="text-[8px] font-mono uppercase text-neutral-400 font-bold truncate">Biometrics</div>
+                        <div className="text-[9px] font-mono font-bold text-emerald-700 flex items-center justify-center gap-0.5 mt-0.5">
+                          <Check className="w-2.5 h-2.5 text-emerald-600" /> Match
                         </div>
                       </div>
                     </div>
@@ -2328,19 +2389,21 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
                   {/* Infographic Footer: Tamper-Evident Receipt Badge */}
                   <div className="pt-3 border-t border-neutral-100 bg-emerald-50/70 -mx-5 -mb-5 sm:-mx-6 sm:-mb-6 p-3.5 sm:p-4 rounded-b-3xl flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <ShieldCheck className="w-4 h-4 text-emerald-700" />
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-xs flex-shrink-0">
+                        <ShieldCheck className="w-4 h-4" />
+                      </div>
                       <div>
-                        <div className="text-[10px] font-mono font-extrabold text-emerald-950 uppercase">
+                        <div className="text-[10px] font-mono font-extrabold text-emerald-950 uppercase tracking-wider">
                           Zero-Mock Cryptographic Receipt
                         </div>
-                        <div className="text-[9px] text-emerald-700 font-mono">
-                          Commitment Hash: 0x4f8a9c21... [VERIFIED]
+                        <div className="text-[9px] text-emerald-800 font-mono">
+                          Commitment: 0x4f8a9c2188ab10... [ECDSA SECP256K1]
                         </div>
                       </div>
                     </div>
-                    <span className="text-[9px] font-mono font-bold uppercase tracking-wider px-2 py-1 rounded bg-white text-emerald-900 border border-emerald-200 shadow-xs">
-                      Live L2
+                    <span className="text-[9px] font-mono font-bold uppercase tracking-wider px-2 py-1 rounded bg-white text-emerald-900 border border-emerald-200 shadow-xs flex-shrink-0">
+                      Live L2 Verified
                     </span>
                   </div>
 
@@ -2390,7 +2453,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             Nonpartisan Verification Principles
           </h2>
           <p className="text-sm text-neutral-600 leading-relaxed">
-            veriFy operates under strict nonpartisan evidentiary guidelines:
+            infoTrust operates under strict nonpartisan evidentiary guidelines:
           </p>
         </div>
 
@@ -2558,7 +2621,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       <ShieldCheck className="w-6 h-6 text-emerald-200" />
                     </div>
                     <span className="text-2xl font-black text-neutral-950 tracking-tight">
-                      veri<span className="text-emerald-700">F</span>y
+                      info<span className="text-emerald-700">Trust</span>
                     </span>
                   </div>
 
@@ -2683,7 +2746,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
-                      alert('Thank you for subscribing to veriFy intelligence updates!');
+                      alert('Thank you for subscribing to infoTrust intelligence updates!');
                     }}
                     className="flex items-center gap-1.5 bg-white border border-neutral-300 rounded-xl p-1 shadow-xs focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20 transition-all"
                   >
@@ -2710,8 +2773,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     </div>
                     <div className="flex items-center gap-2">
                       <Mail className="w-3.5 h-3.5 text-emerald-700" />
-                      <a href="mailto:support@verify.org" className="hover:text-emerald-800 transition-colors">
-                        support@verify.org
+                      <a href="mailto:support@infotrust.org" className="hover:text-emerald-800 transition-colors">
+                        support@infotrust.org
                       </a>
                     </div>
                   </div>
@@ -2761,7 +2824,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               {/* Bottom Copyright & Status Bar */}
               <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-neutral-500">
                 <p className="text-center sm:text-left">
-                  © 2026 veriFy. All rights reserved.
+                  © 2026 infoTrust. All rights reserved.
                 </p>
                 <div className="flex items-center gap-4 text-[11px] font-mono">
                   {onOpenA11y && (

@@ -100,7 +100,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setError('Please enter your name');
       return;
     }
-    const email = registerEmail.trim() || `${registerName.trim().toLowerCase().replace(/\s+/g, '.')}@verify.org`;
+    const email = registerEmail.trim() || `${registerName.trim().toLowerCase().replace(/\s+/g, '.')}@infotrust.org`;
     setLoading(true);
     setError(null);
     try {
@@ -331,7 +331,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   disabled={loading || !registerName.trim()}
                   className="w-full py-2.5 px-4 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-bold text-xs rounded-xl transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5"
                 >
-                  <span>{loading ? 'Creating Account...' : 'Create veriFy Account'}</span>
+                  <span>{loading ? 'Creating Account...' : 'Create infoTrust Account'}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>

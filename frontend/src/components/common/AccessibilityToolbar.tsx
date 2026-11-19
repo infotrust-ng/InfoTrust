@@ -72,7 +72,7 @@ export const AccessibilityToolbar: React.FC<AccessibilityToolbarProps> = ({ isOp
       stopSpeaking();
     } else {
       speak(
-        'veriFy accessibility is active. All factual claims, media forensic reports, and cryptographic proofs are verified for everyone.',
+        'infoTrust accessibility is active. All factual claims, media forensic reports, and cryptographic proofs are verified for everyone.',
         'en-NG'
       );
     }

@@ -64,7 +64,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               className="cursor-pointer"
               role="link"
               tabIndex={0}
-              aria-label="veriFy Home"
+              aria-label="infoTrust Home"
             >
               <InfoTrustLogo size="sm" showWordmark={true} />
             </div>

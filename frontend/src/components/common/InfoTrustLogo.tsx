@@ -65,7 +65,7 @@ export const VeriFyLogo: React.FC<InfoTrustLogoProps> = ({
 
       {showWordmark && (
         <span className={`${wordmarkSizes} ${inverted ? 'text-white' : 'text-neutral-950'}`}>
-          veri<span className={inverted ? 'text-emerald-300 font-black' : 'text-emerald-700 font-black'}>Fy</span>
+          info<span className={inverted ? 'text-emerald-300 font-black' : 'text-emerald-700 font-black'}>Trust</span>
         </span>
       )}
     </div>

@@ -100,7 +100,7 @@ export const AuthPageView: React.FC<AuthPageViewProps> = ({
         </button>
 
         <span className="text-[11px] font-mono text-neutral-400">
-          veriFy · Auth
+          infoTrust · Auth
         </span>
       </div>
 
@@ -117,7 +117,7 @@ export const AuthPageView: React.FC<AuthPageViewProps> = ({
               {currentUser.subject !== 'anonymous'
                 ? 'Active Observer Session'
                 : authMode === 'signin'
-                ? 'Sign In to veriFy'
+                ? 'Sign In to infoTrust'
                 : 'Register Observer'}
             </h1>
             <p className="text-xs text-neutral-500">
