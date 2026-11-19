@@ -134,6 +134,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   const [showBlockchainManifest, setShowBlockchainManifest] = useState(false);
   const [copiedManifest, setCopiedManifest] = useState(false);
   const [activeServiceIdx, setActiveServiceIdx] = useState(1);
+  const [activePrincipleIdx, setActivePrincipleIdx] = useState(1);
 
   const servicesList = [
     {
@@ -211,6 +212,61 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       statLabel: 'Deterministic Merkle Proofs',
       actionLabel: 'View API Reference',
       actionType: 'link' as VerificationType,
+    },
+  ];
+
+  const principlesList = [
+    {
+      id: 'evidence',
+      num: '01',
+      tag: 'EVIDENTIARY RIGOR',
+      title: 'Evidence Grounding',
+      subtitle: 'Primary Documents & Archival Records Only',
+      description:
+        'Every conclusion must point to publicly auditable documents, archival video, or official records. No anonymous or uncorroborated sources are ever accepted.',
+      stat: '100% Verified',
+      statLabel: 'Auditable Sources Grounding',
+      icon: ShieldCheck,
+      actionLabel: 'Inspect Standards',
+    },
+    {
+      id: 'correction',
+      num: '02',
+      tag: 'PROCEDURAL FAIRNESS',
+      title: 'Right of Reply & Correction',
+      subtitle: 'Transparent Revision History Trails',
+      description:
+        'Any subject of a fact-check can request a formal review. Updated reports publish append-only cryptographic version histories anchored to Arbitrum Sepolia.',
+      stat: 'Arbitrum L2',
+      statLabel: 'Immutable Version History',
+      icon: CheckCircle2,
+      actionLabel: 'Review Policy',
+    },
+    {
+      id: 'abstention',
+      num: '03',
+      tag: 'INTEGRITY FIRST',
+      title: 'Safe Abstention',
+      subtitle: 'Zero Guesswork or Forced Verdicts',
+      description:
+        'When evidence is insufficient, doctored, or contradictory, the platform labels the claim as INSUFFICIENT_EVIDENCE rather than forcing an ambiguous verdict.',
+      stat: 'Zero Mock',
+      statLabel: 'No Speculative Verdicts',
+      icon: Lock,
+      actionLabel: 'View Criteria',
+    },
+    {
+      id: 'auditing',
+      num: '04',
+      tag: 'OPEN METHODOLOGY',
+      title: 'Deterministic Auditing',
+      subtitle: 'Offline Verification & RFC 8785 JSON',
+      description:
+        'All verdict calculations, Merkle paths, and algorithmic decision trees are open to independent public recalculation offline with zero proprietary obscurity.',
+      stat: 'RFC 8785',
+      statLabel: 'Canonical Hash Standard',
+      icon: FileText,
+      actionLabel: 'Audit Specs',
     },
   ];
 
@@ -547,7 +603,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               {currentUser.subject === 'anonymous' ? (
                 <button
                   onClick={() => onOpenAuth('general')}
-                  className="px-5 py-2 rounded-lg bg-white hover:bg-neutral-100 text-emerald-950 font-bold text-xs uppercase tracking-wider transition-all shadow-md cursor-pointer"
+                  className="px-5 py-2 rounded-full bg-white hover:bg-neutral-100 text-emerald-950 font-bold text-xs uppercase tracking-wider transition-all shadow-md cursor-pointer"
                 >
                   Sign In
                 </button>
@@ -704,7 +760,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               {onOpenA11y && (
                 <button
                   onClick={onOpenA11y}
-                  className="p-2 rounded-full hover:bg-white/15 text-white/90 hover:text-white transition-colors cursor-pointer"
+                  className="p-2 rounded-md hover:bg-white/15 text-white/90 hover:text-white transition-colors cursor-pointer"
                   title="Accessibility Preferences"
                   aria-label="Accessibility preferences"
                 >
@@ -715,7 +771,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               {/* Submit Claim Button */}
               <button
                 onClick={handleActionSubmit}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-white/40 hover:bg-white/10 text-white font-semibold transition-all cursor-pointer"
+                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md border border-white/40 hover:bg-white/10 text-white font-semibold transition-all cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Submit Claim</span>
@@ -725,7 +781,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               {currentUser.subject === 'anonymous' ? (
                 <button
                   onClick={() => onOpenAuth('general')}
-                  className="px-5 py-2 rounded-lg bg-white hover:bg-neutral-100 text-emerald-950 font-bold text-xs uppercase tracking-wider transition-all shadow-md cursor-pointer"
+                  className="px-5 py-2 rounded-md bg-white hover:bg-neutral-100 text-emerald-950 font-bold text-xs uppercase tracking-wider transition-all shadow-md cursor-pointer"
                 >
                   Sign In
                 </button>
@@ -890,19 +946,19 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         )}
 
         {/* ----------------- Hero Typography & Docked Search Card ----------------- */}
-        <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 w-full my-auto py-2 sm:py-3 space-y-3 sm:space-y-4">
-          <div className="max-w-3xl space-y-1 sm:space-y-1.5 select-none">
+        <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 w-full my-auto py-4 sm:py-6 space-y-6 sm:space-y-8 lg:space-y-10">
+          <div className="max-w-3xl space-y-3 sm:space-y-4 select-none">
             <p className="text-xs sm:text-sm text-emerald-200/90 font-medium tracking-wide">
               Universal truth verification, media forensics & cryptographic integrity
             </p>
-            <h1 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white leading-tight uppercase font-sans">
+            <h1 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white leading-tight uppercase font-sans mt-3 sm:mt-4">
               FIND VERIFIED TRUTH. <br />
               <span className="text-white drop-shadow-md">VERIFY ANY CLAIM OR MEDIA</span>
             </h1>
           </div>
 
           {/* Universal Simplified Verification & Claim Ingestion Bar */}
-          <div className="bg-white rounded-2xl md:rounded-3xl shadow-2xl border border-white/20 text-neutral-900 overflow-hidden">
+          <div className="bg-white rounded-2xl md:rounded-3xl shadow-2xl border border-white/20 text-neutral-900 overflow-hidden mt-6 sm:mt-8">
             <form onSubmit={handleSearchSubmit} role="search" className="flex items-center p-2 sm:p-2.5 gap-2 sm:gap-3">
               {/* Hidden file input for multi-media upload in many formats */}
               <input
@@ -1319,10 +1375,10 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 key={svc.id}
                 onMouseEnter={() => setActiveServiceIdx(idx)}
                 onClick={() => setActiveServiceIdx(idx)}
-                className={`w-full relative rounded-3xl cursor-pointer overflow-hidden transform-gpu transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] flex flex-col justify-between group ${
+                className={`w-full relative rounded-3xl cursor-pointer overflow-hidden transform-gpu transition-all duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] flex flex-col justify-between group ${
                   isActive
-                    ? 'lg:flex-[2.1] xl:flex-[2.2] lg:h-[460px] min-h-[460px] -translate-y-2 lg:-translate-y-3 scale-[1.02] z-20 shadow-[0_25px_60px_-15px_rgba(6,78,59,0.35)]'
-                    : 'lg:flex-1 lg:h-[350px] min-h-[350px] scale-[0.98] opacity-85 hover:opacity-100 hover:scale-[1.01] hover:-translate-y-1 z-10 shadow-xs hover:shadow-xl'
+                    ? 'lg:flex-[2.2] xl:flex-[2.3] lg:h-[460px] min-h-[460px] -translate-y-2 z-20 shadow-[0_25px_60px_-15px_rgba(6,78,59,0.35)]'
+                    : 'lg:flex-1 lg:h-[350px] min-h-[350px] translate-y-0 z-10 shadow-xs hover:shadow-xl'
                 }`}
                 role="button"
                 tabIndex={0}
@@ -1335,21 +1391,21 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               >
                 {/* Layer 1: Inactive White Background with Subtle Border (Fades smoothly out on active) */}
                 <div
-                  className={`absolute inset-0 bg-white rounded-3xl border border-neutral-200/90 transition-opacity duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                  className={`absolute inset-0 bg-white rounded-3xl border border-neutral-200/90 transition-opacity duration-500 ease-out ${
                     isActive ? 'opacity-0 pointer-events-none' : 'opacity-100'
                   }`}
                 />
 
                 {/* Layer 2: Active Emerald Gradient Background (Fades smoothly in on active, zero popping) */}
                 <div
-                  className={`absolute inset-0 bg-gradient-to-br from-emerald-800 via-emerald-900 to-emerald-950 rounded-3xl border border-emerald-400/40 ring-4 ring-emerald-500/20 shadow-2xl transition-opacity duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                  className={`absolute inset-0 bg-gradient-to-br from-emerald-800 via-emerald-900 to-emerald-950 rounded-3xl border border-emerald-400/40 ring-4 ring-emerald-500/20 shadow-2xl transition-opacity duration-500 ease-out ${
                     isActive ? 'opacity-100' : 'opacity-0 pointer-events-none'
                   }`}
                 >
                   {/* Ambient Glow & Watermark Icon */}
                   <div className="absolute -inset-1 bg-gradient-to-tr from-emerald-600/30 via-teal-500/20 to-emerald-400/10 rounded-3xl blur-2xl pointer-events-none animate-pulse" />
-                  <div className="absolute -right-10 -bottom-10 w-60 h-60 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none transition-transform duration-700 group-hover:scale-125" />
-                  <div className="absolute right-5 top-5 opacity-10 text-white pointer-events-none transition-transform duration-700 group-hover:scale-110 group-hover:rotate-6">
+                  <div className="absolute -right-10 -bottom-10 w-60 h-60 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none transition-transform duration-500 group-hover:scale-125" />
+                  <div className="absolute right-5 top-5 opacity-10 text-white pointer-events-none transition-transform duration-500 group-hover:scale-110 group-hover:rotate-6">
                     <IconComponent className="w-32 h-32" />
                   </div>
                 </div>
@@ -1360,7 +1416,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   <div>
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-2.5">
-                        {/* Perfect Circle Icon Badge (morphs smoothly between sizes and colors) */}
+                        {/* Perfect Circle Icon Badge */}
                         <div
                           className={`rounded-full flex items-center justify-center font-black flex-shrink-0 transition-all duration-500 ease-out ${
                             isActive
@@ -1383,7 +1439,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         </span>
                       </div>
 
-                      {/* Tag Pill (smooth slide-in and opacity fade) */}
+                      {/* Tag Pill */}
                       <span
                         className={`text-[10px] font-mono uppercase tracking-wider font-bold px-2.5 py-0.5 rounded-full shadow-xs transition-all duration-500 ${
                           isActive
@@ -1398,10 +1454,10 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     {/* Title, Subtitle & Description with smooth typographic morph */}
                     <div className="mt-5 transition-all duration-500">
                       <h3
-                        className={`font-extrabold tracking-tight leading-tight transition-all duration-500 ${
+                        className={`font-extrabold tracking-tight leading-tight text-xl sm:text-2xl transition-colors duration-500 ${
                           isActive
-                            ? 'text-2xl sm:text-3xl text-white'
-                            : 'text-base sm:text-lg text-neutral-900 group-hover:text-emerald-950'
+                            ? 'text-white'
+                            : 'text-neutral-900 group-hover:text-emerald-950'
                         }`}
                       >
                         {svc.title}
@@ -1414,10 +1470,10 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         {svc.subtitle}
                       </p>
                       <p
-                        className={`text-xs sm:text-sm leading-relaxed mt-2.5 transition-all duration-500 ${
+                        className={`text-xs sm:text-sm leading-relaxed mt-2.5 transition-colors duration-500 line-clamp-3 ${
                           isActive
-                            ? 'text-emerald-100/90 max-w-sm line-clamp-3'
-                            : 'text-neutral-600 line-clamp-2'
+                            ? 'text-emerald-100/90'
+                            : 'text-neutral-600'
                         }`}
                       >
                         {svc.description}
@@ -1437,7 +1493,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       className={`w-full flex items-center justify-between gap-4 transition-all duration-500 ${
                         isActive
                           ? 'opacity-100 translate-y-0 pointer-events-auto'
-                          : 'opacity-0 translate-y-3 pointer-events-none absolute inset-x-0 bottom-0'
+                          : 'opacity-0 translate-y-2 pointer-events-none absolute inset-x-0 bottom-0'
                       }`}
                     >
                       <div>
@@ -1470,7 +1526,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       className={`w-full flex items-center justify-between text-xs transition-all duration-500 ${
                         !isActive
                           ? 'opacity-100 translate-y-0 pointer-events-auto'
-                          : 'opacity-0 -translate-y-3 pointer-events-none absolute inset-x-0 bottom-0'
+                          : 'opacity-0 -translate-y-2 pointer-events-none absolute inset-x-0 bottom-0'
                       }`}
                     >
                       <span className="font-mono text-neutral-400 text-[11px] font-semibold">
@@ -2132,44 +2188,161 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       <section id="audit-proofs" className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 w-full py-16 sm:py-24 border-b border-neutral-200/80">
         <div className="relative pt-6 sm:pt-10">
           
-          {/* Main Card with Brand Green Gradient (Offset from left on desktop so total width matches content width) */}
-          <div className="w-full lg:w-[calc(100%-8.5rem)] lg:ml-auto bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-900 rounded-3xl lg:rounded-[36px] shadow-2xl shadow-emerald-950/20 px-6 sm:px-10 py-14 sm:py-16 lg:py-20 lg:pl-64 lg:pr-14 text-white relative border border-emerald-400/20">
-            <div className="max-w-2xl space-y-4">
+          {/* Main Card with Brand Green Gradient (Offset from left on desktop so overhanging card stays within content width) */}
+          <div className="w-full lg:w-[calc(100%-5rem)] lg:ml-auto bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-900 rounded-3xl lg:rounded-[36px] shadow-2xl shadow-emerald-950/20 p-6 sm:p-10 lg:p-12 text-white relative border border-emerald-400/20">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
               
-              {/* Shortened, Punchy Title */}
-              <h2 className="text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-extrabold text-white tracking-tight leading-tight">
-                Zero-Mock Transparency
-              </h2>
+              {/* Left Column: Tall Animated Infographic Card (Overhanging out from the left of the green div, pure white background) */}
+              <div className="lg:col-span-5 lg:-ml-20 relative z-10 flex justify-center">
+                <div className="bg-white text-neutral-900 rounded-3xl shadow-[0_25px_60px_-10px_rgba(0,0,0,0.3)] p-5 sm:p-6 border-l-2 border-t border-b border-r-0 border-neutral-200/90 transition-transform hover:-translate-y-1 duration-300 w-full max-w-md lg:max-w-none min-h-[460px] lg:h-[490px] flex flex-col justify-between select-none">
+                  
+                  {/* Infographic Header: On-Chain Live Proof Status */}
+                  <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
+                    <div className="flex items-center gap-2">
+                      <span className="relative flex h-2.5 w-2.5">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                        <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-600" />
+                      </span>
+                      <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-800">
+                        Arbitrum Sepolia L2
+                      </span>
+                    </div>
+                    <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-600 border border-neutral-200">
+                      RFC 8785 Proof
+                    </span>
+                  </div>
 
-              {/* Shortened, Meaningful Description */}
-              <p className="text-sm sm:text-base lg:text-lg text-emerald-50/95 leading-relaxed font-normal">
-                Every verdict is anchored to Arbitrum Sepolia as a deterministic Merkle root (RFC 8785). With zero simulated data, anyone can independently verify any claim mathematically offline or live on-chain.
-              </p>
+                  {/* Infographic Visual: Animated Merkle Tree Cryptographic Anchor */}
+                  <div className="my-auto py-3 relative flex flex-col items-center justify-center">
+                    
+                    {/* Level 1: Merkle Root Anchor Node (Glowing Emerald) */}
+                    <div className="relative group">
+                      <div className="absolute -inset-2 bg-emerald-500/20 rounded-2xl blur-md animate-pulse" />
+                      <div className="relative bg-emerald-950 text-white px-4 py-2 rounded-xl border border-emerald-400/40 shadow-md flex items-center gap-2">
+                        <Lock className="w-4 h-4 text-emerald-400" />
+                        <div className="text-left">
+                          <div className="text-[9px] font-mono font-bold text-emerald-300 uppercase tracking-widest leading-none">
+                            Merkle Root Anchor
+                          </div>
+                          <div className="text-xs font-mono font-black text-white tracking-wider mt-0.5">
+                            0x4f8a...9c21
+                          </div>
+                        </div>
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 ml-1" />
+                      </div>
+                    </div>
 
-              {/* Increased spacing before action button */}
-              <div className="pt-8 sm:pt-10">
-                <button
-                  onClick={onOpenWorkspace}
-                  className="px-6 py-3 rounded-full bg-white hover:bg-neutral-100 text-emerald-950 font-bold text-xs uppercase tracking-wider transition-all shadow-xl flex items-center gap-2 border border-white/20 cursor-pointer transform hover:scale-105 active:scale-95 group"
-                >
-                  <span>Open Audit Explorer</span>
-                  <ChevronRight className="w-4 h-4 text-emerald-800 transform group-hover:translate-x-1 transition-transform" />
-                </button>
+                    {/* Animated Connecting SVG Branches */}
+                    <div className="w-full h-12 relative flex justify-center items-center">
+                      <svg className="w-48 h-12" viewBox="0 0 192 48" fill="none">
+                        <path d="M 96 0 L 96 16 L 36 24 L 36 48" stroke="#10b981" strokeWidth="1.5" strokeOpacity="0.4" strokeDasharray="3 3" />
+                        <path d="M 96 0 L 96 16 L 156 24 L 156 48" stroke="#10b981" strokeWidth="1.5" strokeOpacity="0.4" strokeDasharray="3 3" />
+                        <circle cx="96" cy="16" r="3" fill="#059669" className="animate-ping" />
+                      </svg>
+                    </div>
+
+                    {/* Level 2: Intermediate Cryptographic Hashes */}
+                    <div className="grid grid-cols-2 gap-4 w-full">
+                      {/* Left Intermediate Node */}
+                      <div className="bg-neutral-50 rounded-xl p-2.5 border border-neutral-200/80 shadow-xs flex items-center gap-2">
+                        <div className="w-6 h-6 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0">
+                          <FileText className="w-3.5 h-3.5 text-emerald-800" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-[9px] font-mono font-bold text-neutral-500 uppercase truncate">
+                            H(Canonical JSON)
+                          </div>
+                          <div className="text-[10px] font-mono font-semibold text-neutral-800 truncate">
+                            0x7a2b...3c4d
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Right Intermediate Node */}
+                      <div className="bg-neutral-50 rounded-xl p-2.5 border border-neutral-200/80 shadow-xs flex items-center gap-2">
+                        <div className="w-6 h-6 rounded-lg bg-teal-100 flex items-center justify-center flex-shrink-0">
+                          <Cpu className="w-3.5 h-3.5 text-teal-800" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-[9px] font-mono font-bold text-neutral-500 uppercase truncate">
+                            H(Multimodal Proof)
+                          </div>
+                          <div className="text-[10px] font-mono font-semibold text-neutral-800 truncate">
+                            0x9e1f...5a6b
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Level 3: Leaf Nodes (Audited Primary Evidence) */}
+                    <div className="grid grid-cols-3 gap-2 w-full mt-3">
+                      <div className="bg-white rounded-lg p-1.5 border border-neutral-200/70 text-center">
+                        <div className="text-[8px] font-mono uppercase text-neutral-400 font-bold">Gazette</div>
+                        <div className="text-[9px] font-mono font-bold text-emerald-700 flex items-center justify-center gap-0.5 mt-0.5">
+                          <Check className="w-2.5 h-2.5" /> 100%
+                        </div>
+                      </div>
+                      <div className="bg-white rounded-lg p-1.5 border border-neutral-200/70 text-center">
+                        <div className="text-[8px] font-mono uppercase text-neutral-400 font-bold">Hansard</div>
+                        <div className="text-[9px] font-mono font-bold text-emerald-700 flex items-center justify-center gap-0.5 mt-0.5">
+                          <Check className="w-2.5 h-2.5" /> Valid
+                        </div>
+                      </div>
+                      <div className="bg-white rounded-lg p-1.5 border border-neutral-200/70 text-center">
+                        <div className="text-[8px] font-mono uppercase text-neutral-400 font-bold">EXIF/C2PA</div>
+                        <div className="text-[9px] font-mono font-bold text-emerald-700 flex items-center justify-center gap-0.5 mt-0.5">
+                          <Check className="w-2.5 h-2.5" /> Untampered
+                        </div>
+                      </div>
+                    </div>
+
+                  </div>
+
+                  {/* Infographic Footer: Tamper-Evident Receipt Badge */}
+                  <div className="pt-3 border-t border-neutral-100 bg-emerald-50/70 -mx-5 -mb-5 sm:-mx-6 sm:-mb-6 p-3.5 sm:p-4 rounded-b-3xl flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <ShieldCheck className="w-4 h-4 text-emerald-700" />
+                      <div>
+                        <div className="text-[10px] font-mono font-extrabold text-emerald-950 uppercase">
+                          Zero-Mock Cryptographic Receipt
+                        </div>
+                        <div className="text-[9px] text-emerald-700 font-mono">
+                          Commitment Hash: 0x4f8a9c21... [VERIFIED]
+                        </div>
+                      </div>
+                    </div>
+                    <span className="text-[9px] font-mono font-bold uppercase tracking-wider px-2 py-1 rounded bg-white text-emerald-900 border border-emerald-200 shadow-xs">
+                      Live L2
+                    </span>
+                  </div>
+
+                </div>
               </div>
 
-            </div>
-          </div>
+              {/* Right Column: Title, Description & Action Button */}
+              <div className="lg:col-span-7 space-y-4 lg:pl-6">
+                {/* Shortened, Punchy Title */}
+                <h2 className="text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-extrabold text-white tracking-tight leading-tight">
+                  Zero-Mock Transparency
+                </h2>
 
-          {/* Floating Archival Monument Card (Overhanging outside green div on left, border only on left & radius, combined width <= content width) */}
-          <div className="mt-8 lg:mt-0 lg:absolute lg:left-0 lg:top-1/2 lg:-translate-y-1/2 z-20 w-72 sm:w-80 lg:w-84 max-w-sm mx-auto lg:mx-0">
-            <div className="bg-white rounded-2xl sm:rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.15)] p-3.5 sm:p-4.5 border-l-2 border-t border-b border-r-0 border-neutral-200/90 transition-transform hover:-translate-y-1 duration-300">
-              <div className="w-full aspect-[3/4] sm:aspect-[4/5] overflow-hidden rounded-xl sm:rounded-2xl bg-neutral-100 flex items-center justify-center">
-                <img
-                  src="/blockchain_monument.jpg"
-                  alt="Archival stone and glass monument symbolizing immutable cryptographic truth and zero-mock transparency"
-                  className="w-full h-full object-cover object-center transform hover:scale-105 transition-transform duration-500"
-                />
+                {/* Shortened, Meaningful Description */}
+                <p className="text-sm sm:text-base lg:text-lg text-emerald-50/95 leading-relaxed font-normal">
+                  Every verdict is anchored to Arbitrum Sepolia as a deterministic Merkle root (RFC 8785). With zero simulated data, anyone can independently verify any claim mathematically offline or live on-chain.
+                </p>
+
+                {/* Spacing before action button matching top spacing */}
+                <div className="pt-6 sm:pt-8">
+                  <button
+                    onClick={onOpenWorkspace}
+                    className="px-6 py-3 rounded-full bg-white hover:bg-neutral-100 text-emerald-950 font-bold text-xs uppercase tracking-wider transition-all shadow-xl flex items-center gap-2 border border-white/20 cursor-pointer transform hover:scale-105 active:scale-95 group"
+                  >
+                    <span>Open Audit Explorer</span>
+                    <ChevronRight className="w-4 h-4 text-emerald-800 transform group-hover:translate-x-1 transition-transform" />
+                  </button>
+                </div>
               </div>
+
             </div>
           </div>
 
@@ -2193,18 +2366,104 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs text-neutral-600">
-          <div className="space-y-2">
-            <h4 className="font-bold text-sm text-neutral-900">1. Evidence Grounding</h4>
-            <p>Every conclusion must point to publicly auditable documents, archival video, or official records. No anonymous or uncorroborated sources.</p>
-          </div>
-          <div className="space-y-2">
-            <h4 className="font-bold text-sm text-neutral-900">2. Right of Reply & Correction</h4>
-            <p>Any subject of a fact-check can request a formal review. Updated reports publish append-only cryptographic version histories.</p>
-          </div>
-          <div className="space-y-2">
-            <h4 className="font-bold text-sm text-neutral-900">3. Safe Abstention</h4>
-            <p>When evidence is insufficient or contradictory, the platform labels the claim as <code className="bg-neutral-100 px-1 py-0.5 rounded">INSUFFICIENT_EVIDENCE</code> rather than forcing an ambiguous verdict.</p>
+        {/* Interactive 3-Card Principles Showcase: Matching Video Segmented Card Design & Section 2 Hover Green Shade */}
+        <div className="bg-white/95 backdrop-blur-md border border-emerald-200/90 rounded-3xl sm:rounded-[36px] shadow-xl shadow-emerald-950/5 p-3 sm:p-4 mt-8">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
+            {principlesList.slice(0, 3).map((item, idx) => {
+              const isActive = activePrincipleIdx === idx;
+              const IconComponent = item.icon;
+
+              return (
+                <div
+                  key={item.id}
+                  onMouseEnter={() => setActivePrincipleIdx(idx)}
+                  onClick={() => setActivePrincipleIdx(idx)}
+                  className={`p-7 sm:p-8 rounded-2xl sm:rounded-3xl flex flex-col justify-between cursor-pointer transition-all duration-300 group ${
+                    isActive
+                      ? 'bg-emerald-50/80 border border-emerald-300/80 shadow-xl shadow-emerald-950/10 -translate-y-1'
+                      : 'hover:bg-emerald-50/30 border border-transparent hover:border-emerald-200/50'
+                  }`}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Activate ${item.title}`}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      setActivePrincipleIdx(idx);
+                    }
+                  }}
+                >
+                  <div className="space-y-4">
+                    {/* Top Row: Large Monospace Step Number & Tag Pill */}
+                    <div className="flex items-center justify-between">
+                      <div
+                        className={`text-4xl sm:text-5xl font-extrabold tracking-tight font-mono select-none transition-colors ${
+                          isActive
+                            ? 'text-emerald-700/60'
+                            : 'text-emerald-700/25 group-hover:text-emerald-700/50'
+                        }`}
+                      >
+                        {item.num}
+                      </div>
+                      <span
+                        className={`text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded-full transition-colors ${
+                          isActive
+                            ? 'bg-white text-emerald-900 border border-emerald-200/80 shadow-xs'
+                            : 'bg-neutral-100/80 text-neutral-500 border border-neutral-200/60'
+                        }`}
+                      >
+                        {item.tag}
+                      </span>
+                    </div>
+
+                    {/* Title & Subtitle */}
+                    <div>
+                      <h3
+                        className={`text-base sm:text-lg font-extrabold tracking-wider uppercase leading-snug transition-colors ${
+                          isActive
+                            ? 'text-emerald-950'
+                            : 'text-neutral-950 group-hover:text-emerald-900'
+                        }`}
+                      >
+                        {item.title}
+                      </h3>
+                      <p
+                        className={`text-xs font-semibold mt-1 transition-colors ${
+                          isActive
+                            ? 'text-emerald-700'
+                            : 'text-neutral-400 group-hover:text-emerald-600'
+                        }`}
+                      >
+                        {item.subtitle}
+                      </p>
+                    </div>
+
+                    {/* Principle Body Description */}
+                    <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed font-normal">
+                      {item.description}
+                    </p>
+                  </div>
+
+                  {/* Bottom Row: Dynamic Brand Accent Bar & Standard Metric Pill */}
+                  <div className="pt-8 flex items-center justify-between">
+                    <div
+                      className={`h-1 rounded-full transition-all duration-300 ${
+                        isActive
+                          ? 'w-14 bg-emerald-600 shadow-xs'
+                          : 'w-8 bg-neutral-200 group-hover:w-12 group-hover:bg-emerald-500'
+                      }`}
+                    />
+                    <span
+                      className={`text-[11px] font-mono font-semibold flex items-center gap-1.5 transition-colors ${
+                        isActive ? 'text-emerald-800' : 'text-neutral-400 group-hover:text-neutral-700'
+                      }`}
+                    >
+                      <IconComponent className="w-3.5 h-3.5" />
+                      <span>{item.stat}</span>
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>
