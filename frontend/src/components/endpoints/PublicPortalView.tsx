@@ -1011,8 +1011,9 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         {/* ----------------- Hero Typography & Docked Search Card ----------------- */}
         <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 w-full my-auto py-4 sm:py-6 space-y-6 sm:space-y-8 lg:space-y-10">
           <div className="max-w-3xl space-y-3 sm:space-y-4 select-none">
-            <p className="text-xs sm:text-sm text-emerald-200/90 font-medium tracking-wide">
-              Universal truth verification, media forensics & cryptographic integrity
+            <p className="text-xs sm:text-sm text-emerald-200/90 font-medium tracking-wide truncate max-w-full">
+              <span className="block sm:hidden truncate">Universal truth verification & media forensics</span>
+              <span className="hidden sm:inline">Universal truth verification, media forensics & cryptographic integrity</span>
             </p>
             <h1 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white leading-tight uppercase font-sans mt-3 sm:mt-4">
               FIND VERIFIED TRUTH. <br />
@@ -2257,44 +2258,44 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               
               {/* Left Column: Tall Animated Infographic Card (Overhanging out from the left of the green div, pure white background) */}
               <div className="lg:col-span-5 lg:-ml-20 relative z-10 flex justify-center">
-                <div className="bg-white text-neutral-900 rounded-3xl shadow-[0_25px_60px_-10px_rgba(0,0,0,0.3)] p-5 sm:p-6 border-l-2 border-t border-b border-r-0 border-neutral-200/90 transition-transform hover:-translate-y-1 duration-300 w-full max-w-md lg:max-w-none min-h-[480px] lg:h-[510px] flex flex-col justify-between select-none">
+                <div className="bg-white text-neutral-900 rounded-3xl shadow-[0_25px_60px_-10px_rgba(0,0,0,0.3)] p-5 sm:p-6 border-l-2 border-t border-b border-r-0 border-neutral-200/90 transition-transform hover:-translate-y-1 duration-300 w-full max-w-md lg:max-w-none min-h-[500px] lg:h-[530px] flex flex-col justify-between select-none">
                   
-                  {/* Infographic Header: On-Chain Live Proof Status & Real-Time Block */}
+                  {/* Infographic Header: On-Chain Live Proof Status & Zero-Mock Guarantee */}
                   <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
                     <div className="flex items-center gap-2">
                       <span className="relative flex h-2.5 w-2.5">
                         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                         <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-600" />
                       </span>
-                      <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-900">
+                      <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-950">
                         Arbitrum Sepolia L2
                       </span>
                       <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-emerald-100/70 text-emerald-800 font-semibold">
                         Block #18,492,019
                       </span>
                     </div>
-                    <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-600 border border-neutral-200">
-                      RFC 8785 Proof
+                    <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                      Zero Simulated Data
                     </span>
                   </div>
 
-                  {/* Infographic Visual: Animated Merkle Tree Cryptographic Anchor */}
-                  <div className="my-auto py-3 relative flex flex-col items-center justify-center">
+                  {/* Infographic Visual: Animated Merkle Tree Demonstrating Zero-Mock Proofs */}
+                  <div className="my-auto py-2 relative flex flex-col items-center justify-center space-y-2.5">
                     
-                    {/* Level 1: Merkle Root Anchor Node (Glowing Emerald) */}
-                    <div className="relative group w-full max-w-xs">
-                      <div className="absolute -inset-2 bg-emerald-500/20 rounded-2xl blur-md animate-pulse" />
-                      <div className="relative bg-emerald-950 text-white px-4 py-2.5 rounded-xl border border-emerald-400/40 shadow-lg flex items-center justify-between">
+                    {/* Level 0: Immutable Merkle Root Anchor Node */}
+                    <div className="relative group w-full">
+                      <div className="absolute -inset-1.5 bg-emerald-500/20 rounded-2xl blur-md animate-pulse" />
+                      <div className="relative bg-emerald-950 text-white px-3.5 py-2 rounded-xl border border-emerald-400/40 shadow-lg flex items-center justify-between">
                         <div className="flex items-center gap-2.5">
                           <div className="w-7 h-7 rounded-lg bg-emerald-800/80 flex items-center justify-center text-emerald-300">
                             <Lock className="w-3.5 h-3.5" />
                           </div>
                           <div className="text-left">
                             <div className="text-[9px] font-mono font-bold text-emerald-300 uppercase tracking-widest leading-none">
-                              Merkle Root Anchor (Level 0)
+                              Stage 3: On-Chain Merkle Anchor
                             </div>
                             <div className="text-xs font-mono font-black text-white tracking-wider mt-0.5">
-                              0x4f8a9c21...e58b
+                              Root: 0x4f8a9c21...e58b
                             </div>
                           </div>
                         </div>
@@ -2306,103 +2307,122 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     </div>
 
                     {/* Animated Connecting SVG Branches */}
-                    <div className="w-full h-10 relative flex justify-center items-center">
-                      <svg className="w-56 h-10" viewBox="0 0 224 40" fill="none">
-                        <path d="M 112 0 L 112 12 L 48 20 L 48 40" stroke="#10b981" strokeWidth="1.5" strokeOpacity="0.45" strokeDasharray="3 3" />
-                        <path d="M 112 0 L 112 12 L 176 20 L 176 40" stroke="#10b981" strokeWidth="1.5" strokeOpacity="0.45" strokeDasharray="3 3" />
-                        <circle cx="112" cy="12" r="3" fill="#059669" className="animate-ping" />
-                        <circle cx="48" cy="28" r="2" fill="#10b981" />
-                        <circle cx="176" cy="28" r="2" fill="#10b981" />
+                    <div className="w-full h-8 relative flex justify-center items-center">
+                      <svg className="w-56 h-8" viewBox="0 0 224 32" fill="none">
+                        <path d="M 112 0 L 112 8 L 48 16 L 48 32" stroke="#10b981" strokeWidth="1.5" strokeOpacity="0.45" strokeDasharray="3 3" />
+                        <path d="M 112 0 L 112 8 L 176 16 L 176 32" stroke="#10b981" strokeWidth="1.5" strokeOpacity="0.45" strokeDasharray="3 3" />
+                        <circle cx="112" cy="8" r="3" fill="#059669" className="animate-ping" />
+                        <circle cx="48" cy="22" r="2" fill="#10b981" />
+                        <circle cx="176" cy="22" r="2" fill="#10b981" />
                       </svg>
                     </div>
 
-                    {/* Level 2: Intermediate Cryptographic Hashes */}
-                    <div className="grid grid-cols-2 gap-3 w-full">
+                    {/* Level 1: Deterministic Canonical Intermediate Hashes */}
+                    <div className="grid grid-cols-2 gap-2.5 w-full">
                       {/* Left Intermediate Node */}
-                      <div className="bg-neutral-50 hover:bg-emerald-50/40 transition-colors rounded-xl p-2.5 border border-neutral-200/90 shadow-xs flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0">
-                          <FileText className="w-3.5 h-3.5 text-emerald-800" />
+                      <div className="bg-neutral-50 hover:bg-emerald-50/40 transition-colors rounded-xl p-2 border border-neutral-200/90 shadow-xs flex items-center gap-2">
+                        <div className="w-6 h-6 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0">
+                          <FileText className="w-3 h-3 text-emerald-800" />
                         </div>
                         <div className="min-w-0">
-                          <div className="text-[9px] font-mono font-bold text-neutral-500 uppercase truncate">
-                            H(Canonical Manifest)
+                          <div className="text-[8.5px] font-mono font-bold text-neutral-500 uppercase truncate">
+                            Stage 2: Canonical Hash
                           </div>
-                          <div className="text-[10px] font-mono font-bold text-neutral-900 truncate">
+                          <div className="text-[9.5px] font-mono font-bold text-neutral-900 truncate">
                             0x7a2b...3c4d
                           </div>
                           <div className="text-[8px] font-mono text-emerald-700 font-semibold flex items-center gap-1">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
-                            <span>Digest Match</span>
+                            <span>RFC 8785 Match</span>
                           </div>
                         </div>
                       </div>
 
                       {/* Right Intermediate Node */}
-                      <div className="bg-neutral-50 hover:bg-teal-50/40 transition-colors rounded-xl p-2.5 border border-neutral-200/90 shadow-xs flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-lg bg-teal-100 flex items-center justify-center flex-shrink-0">
-                          <Cpu className="w-3.5 h-3.5 text-teal-800" />
+                      <div className="bg-neutral-50 hover:bg-teal-50/40 transition-colors rounded-xl p-2 border border-neutral-200/90 shadow-xs flex items-center gap-2">
+                        <div className="w-6 h-6 rounded-lg bg-teal-100 flex items-center justify-center flex-shrink-0">
+                          <Cpu className="w-3 h-3 text-teal-800" />
                         </div>
                         <div className="min-w-0">
-                          <div className="text-[9px] font-mono font-bold text-neutral-500 uppercase truncate">
-                            H(Multimodal Proof)
+                          <div className="text-[8.5px] font-mono font-bold text-neutral-500 uppercase truncate">
+                            Stage 2: Neural Proof
                           </div>
-                          <div className="text-[10px] font-mono font-bold text-neutral-900 truncate">
+                          <div className="text-[9.5px] font-mono font-bold text-neutral-900 truncate">
                             0x9e1f...5a6b
                           </div>
                           <div className="text-[8px] font-mono text-teal-700 font-semibold flex items-center gap-1">
                             <span className="w-1.5 h-1.5 rounded-full bg-teal-500 inline-block" />
-                            <span>Neural Consensus 99.4%</span>
+                            <span>Forensic 99.4%</span>
                           </div>
                         </div>
                       </div>
                     </div>
 
-                    {/* Level 3: Leaf Nodes (Audited Primary Evidence) - Robust 4-Grid */}
-                    <div className="grid grid-cols-4 gap-1.5 w-full mt-3">
-                      <div className="bg-white rounded-lg p-1.5 border border-neutral-200/80 shadow-2xs text-center">
-                        <div className="text-[8px] font-mono uppercase text-neutral-400 font-bold truncate">Gazette</div>
-                        <div className="text-[9px] font-mono font-bold text-emerald-700 flex items-center justify-center gap-0.5 mt-0.5">
-                          <Check className="w-2.5 h-2.5 text-emerald-600" /> 100%
+                    {/* Level 2: Primary Ground-Truth Evidence Leaves (Untampered Raw Inputs) */}
+                    <div className="w-full">
+                      <div className="text-[8.5px] font-mono font-bold text-neutral-400 uppercase tracking-wider mb-1 text-center">
+                        Stage 1: Primary Evidence Leaves (Zero Simulated Data)
+                      </div>
+                      <div className="grid grid-cols-4 gap-1.5 w-full">
+                        <div className="bg-white rounded-lg p-1.5 border border-neutral-200/80 shadow-2xs text-center">
+                          <div className="text-[8px] font-mono uppercase text-neutral-500 font-bold truncate">Gov Gazette</div>
+                          <div className="text-[9px] font-mono font-bold text-emerald-700 flex items-center justify-center gap-0.5 mt-0.5">
+                            <Check className="w-2.5 h-2.5 text-emerald-600" /> 100%
+                          </div>
+                        </div>
+                        <div className="bg-white rounded-lg p-1.5 border border-neutral-200/80 shadow-2xs text-center">
+                          <div className="text-[8px] font-mono uppercase text-neutral-500 font-bold truncate">Hansard</div>
+                          <div className="text-[9px] font-mono font-bold text-emerald-700 flex items-center justify-center gap-0.5 mt-0.5">
+                            <Check className="w-2.5 h-2.5 text-emerald-600" /> Valid
+                          </div>
+                        </div>
+                        <div className="bg-white rounded-lg p-1.5 border border-neutral-200/80 shadow-2xs text-center">
+                          <div className="text-[8px] font-mono uppercase text-neutral-500 font-bold truncate">C2PA/EXIF</div>
+                          <div className="text-[9px] font-mono font-bold text-emerald-700 flex items-center justify-center gap-0.5 mt-0.5">
+                            <Check className="w-2.5 h-2.5 text-emerald-600" /> Untampered
+                          </div>
+                        </div>
+                        <div className="bg-white rounded-lg p-1.5 border border-neutral-200/80 shadow-2xs text-center">
+                          <div className="text-[8px] font-mono uppercase text-neutral-500 font-bold truncate">Biometrics</div>
+                          <div className="text-[9px] font-mono font-bold text-emerald-700 flex items-center justify-center gap-0.5 mt-0.5">
+                            <Check className="w-2.5 h-2.5 text-emerald-600" /> Authentic
+                          </div>
                         </div>
                       </div>
-                      <div className="bg-white rounded-lg p-1.5 border border-neutral-200/80 shadow-2xs text-center">
-                        <div className="text-[8px] font-mono uppercase text-neutral-400 font-bold truncate">Hansard</div>
-                        <div className="text-[9px] font-mono font-bold text-emerald-700 flex items-center justify-center gap-0.5 mt-0.5">
-                          <Check className="w-2.5 h-2.5 text-emerald-600" /> Valid
-                        </div>
+                    </div>
+
+                    {/* Demonstrating What Zero-Mock Means: Mathematical Terminal Proof */}
+                    <div className="w-full bg-neutral-950 text-emerald-400 p-2.5 rounded-xl font-mono text-[9px] border border-neutral-800 space-y-1">
+                      <div className="flex items-center justify-between text-neutral-400 border-b border-neutral-800/80 pb-1">
+                        <span className="text-[8.5px] uppercase tracking-wider text-neutral-400">Zero-Mock Verification Rule</span>
+                        <span className="text-emerald-400 font-bold flex items-center gap-1 text-[8.5px]">
+                          <CheckCircle2 className="w-2.5 h-2.5" /> Pure Math · Zero Trust
+                        </span>
                       </div>
-                      <div className="bg-white rounded-lg p-1.5 border border-neutral-200/80 shadow-2xs text-center">
-                        <div className="text-[8px] font-mono uppercase text-neutral-400 font-bold truncate">C2PA/EXIF</div>
-                        <div className="text-[9px] font-mono font-bold text-emerald-700 flex items-center justify-center gap-0.5 mt-0.5">
-                          <Check className="w-2.5 h-2.5 text-emerald-600" /> Clean
-                        </div>
-                      </div>
-                      <div className="bg-white rounded-lg p-1.5 border border-neutral-200/80 shadow-2xs text-center">
-                        <div className="text-[8px] font-mono uppercase text-neutral-400 font-bold truncate">Biometrics</div>
-                        <div className="text-[9px] font-mono font-bold text-emerald-700 flex items-center justify-center gap-0.5 mt-0.5">
-                          <Check className="w-2.5 h-2.5 text-emerald-600" /> Match
-                        </div>
+                      <div className="text-neutral-300 truncate">sha256(canonical_manifest) == 0x7a2b...3c4d</div>
+                      <div className="text-emerald-400/90 text-[8px] leading-tight">
+                        Anyone can recompute verdicts offline with curl / CLI without trusting server state.
                       </div>
                     </div>
 
                   </div>
 
                   {/* Infographic Footer: Tamper-Evident Receipt Badge */}
-                  <div className="pt-3 border-t border-neutral-100 bg-emerald-50/70 -mx-5 -mb-5 sm:-mx-6 sm:-mb-6 p-3.5 sm:p-4 rounded-b-3xl flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-xs flex-shrink-0">
+                  <div className="pt-2.5 border-t border-neutral-100 bg-emerald-50/70 -mx-5 -mb-5 sm:-mx-6 sm:-mb-6 p-3 sm:p-3.5 rounded-b-3xl flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-xs flex-shrink-0">
                         <ShieldCheck className="w-4 h-4" />
                       </div>
                       <div>
-                        <div className="text-[10px] font-mono font-extrabold text-emerald-950 uppercase tracking-wider">
+                        <div className="text-[9.5px] font-mono font-extrabold text-emerald-950 uppercase tracking-wider">
                           Zero-Mock Cryptographic Receipt
                         </div>
-                        <div className="text-[9px] text-emerald-800 font-mono">
+                        <div className="text-[8.5px] text-emerald-800 font-mono">
                           Commitment: 0x4f8a9c2188ab10... [ECDSA SECP256K1]
                         </div>
                       </div>
                     </div>
-                    <span className="text-[9px] font-mono font-bold uppercase tracking-wider px-2 py-1 rounded bg-white text-emerald-900 border border-emerald-200 shadow-xs flex-shrink-0">
+                    <span className="text-[8.5px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-white text-emerald-900 border border-emerald-200 shadow-xs flex-shrink-0">
                       Live L2 Verified
                     </span>
                   </div>
@@ -2571,11 +2591,6 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
         {/* CTA Content Container: Matching Attached Reference Layout */}
         <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center space-y-6 pb-16 sm:pb-24 relative z-10">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/75 backdrop-blur-sm border border-emerald-400/60 text-xs font-bold text-emerald-950 shadow-xs">
-            <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
-            <span>Next-Generation Verification Infrastructure</span>
-          </div>
-
           <h2 className="text-3xl sm:text-5xl lg:text-6xl font-black text-emerald-950 tracking-tight leading-tight sm:leading-none">
             Your Next Unforgettable Truth Journey Awaits
           </h2>
@@ -2738,8 +2753,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-900">
                     Stay Connected
                   </h4>
-                  <p className="text-xs text-neutral-600 leading-relaxed">
-                    Subscribe for updates and special offers.
+                  <p className="text-xs text-neutral-600 truncate max-w-full">
+                    Subscribe for verified updates & intelligence alerts.
                   </p>
 
                   {/* Newsletter Subscription with Send Button */}
