@@ -1,11 +1,13 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import {
+  AskQaInput,
   AuthMe,
   ClaimDetailResponse,
   FeedResponse,
   NotificationHistoryItem,
   NotificationPreference,
   NotificationPreferenceInput,
+  QAResponse,
   ReportPayload,
   ReviewDecision,
   ReviewQueueItem,
@@ -38,6 +40,7 @@ interface ApiContextType {
 
   // Live Endpoints
   fetchFeed: (params?: { topic?: string; location?: string; cursor?: string; limit?: number }) => Promise<FeedResponse>;
+  askQaAction: (body: AskQaInput) => Promise<QAResponse>;
   fetchReport: (reportId: string) => Promise<ReportPayload>;
   fetchReportVersions: (reportId: string) => Promise<ReportPayload[]>;
   publishReportAction: (reportId: string, changeReason?: string) => Promise<ReportPayload>;
@@ -237,6 +240,11 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return res.data;
   };
 
+  const askQaAction = async (body: AskQaInput): Promise<QAResponse> => {
+    const res = await apiClient.askQa(body, { token });
+    return res.data;
+  };
+
   const fetchReport = async (reportId: string): Promise<ReportPayload> => {
     const res = await apiClient.getReport(reportId, { token });
     return res.data;
@@ -374,6 +382,7 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         switchPersona,
 
         fetchFeed,
+        askQaAction,
         fetchReport,
         fetchReportVersions,
         publishReportAction,

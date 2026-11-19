@@ -250,3 +250,57 @@ export interface AuthMe {
   subject: string;
   role: UserRole;
 }
+
+// --- Grounded Electoral Question Answering Contracts ---
+export type QALanguage = 'en' | 'pcm' | 'ha' | 'yo' | 'ig';
+
+export interface AskQaInput {
+  text: string;
+  selected_language?: QALanguage | null;
+  entered_by?: 'keyboard' | 'voice';
+  transcript_confirmed?: boolean | null;
+}
+
+export interface QAAnswerSource {
+  evidence_id: string;
+  kind: 'official_source' | 'published_report';
+  publisher: string;
+  url: string;
+  published_at?: string | null;
+  retrieved_at: string;
+  superseded: boolean;
+  report_finding?: string | null;
+}
+
+export interface QAAnswerStatement {
+  text: string;
+  translation?: string | null;
+  source_ids: string[];
+  outdated: boolean;
+}
+
+export interface QACaveat {
+  key: string;
+  text: string;
+}
+
+export interface QADisplayBlock {
+  role: 'headline' | 'clarification' | 'statement' | 'translation' | 'caveat' | 'source';
+  text: string;
+}
+
+export interface QAResponse {
+  schema_version: string;
+  question_id: string;
+  original_question: string;
+  original_language: string;
+  language_source: 'user_selected' | 'detected' | 'unknown';
+  outcome: 'answered' | 'insufficient_evidence' | 'abstain_not_electoral' | 'clarification_needed';
+  headline: string;
+  clarifications?: Array<{ prompt: string; options?: string[] }>;
+  statements: QAAnswerStatement[];
+  sources: QAAnswerSource[];
+  caveats: QACaveat[];
+  display: QADisplayBlock[];
+}
+

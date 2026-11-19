@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import { useApi } from '../../context/ApiContext';
 import { UserRole } from '../../types/api';
 import { InfoTrustLogo } from './InfoTrustLogo';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import {
   X,
   LogIn,
@@ -44,22 +45,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   const modalRef = useRef<HTMLDivElement>(null);
 
-  // Close on Escape key
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        onClose();
-      }
-    };
-    if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'hidden';
-    }
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'unset';
-    };
-  }, [isOpen, onClose]);
+  // WCAG 2.2 Focus Trap and Escape listener
+  useFocusTrap(modalRef, isOpen, onClose);
 
   if (!isOpen) return null;
 

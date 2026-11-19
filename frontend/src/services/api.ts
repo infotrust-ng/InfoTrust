@@ -1,10 +1,12 @@
 import {
+  AskQaInput,
   AuthMe,
   ClaimDetailResponse,
   FeedResponse,
   NotificationHistoryItem,
   NotificationPreference,
   NotificationPreferenceInput,
+  QAResponse,
   ReportPayload,
   ReviewDecision,
   ReviewQueueItem,
@@ -403,6 +405,15 @@ export class ApiClient {
         ...options,
       }
     );
+  }
+
+  // --- Grounded Question Answering Endpoints ---
+  async askQa(body: AskQaInput, options?: RequestOptions) {
+    return this.request<QAResponse>('/api/v1/qa/ask', {
+      method: 'POST',
+      body: JSON.stringify(body),
+      ...options,
+    });
   }
 
   // --- Notifications & Preferences Endpoints ---
