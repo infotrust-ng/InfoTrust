@@ -1225,7 +1225,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         <section
           id="search-results-section"
           aria-label="Search Results"
-          className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 w-full py-8 space-y-4"
+          className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 w-full py-8 space-y-4 scroll-mt-24 sm:scroll-mt-28"
         >
           <div className="flex items-center justify-between text-xs text-neutral-500 pb-2 border-b border-neutral-200">
             <span className="font-semibold text-neutral-800">
