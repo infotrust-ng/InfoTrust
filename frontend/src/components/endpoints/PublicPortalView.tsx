@@ -1401,108 +1401,136 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               Searching verified cryptographic registry...
             </div>
           ) : filteredReports.length === 0 ? (
-            <div className="bg-gradient-to-b from-white to-neutral-50/70 rounded-3xl border border-neutral-200/90 p-6 sm:p-10 shadow-sm space-y-8 animate-in fade-in duration-200">
-              {/* Top Status & Context */}
-              <div className="max-w-2xl mx-auto text-center space-y-3">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 border border-amber-200/70 text-amber-900 text-xs font-mono font-semibold">
-                  <FileSearch className="w-3.5 h-3.5 text-amber-700" />
-                  <span>NO PUBLISHED FACT-CHECK FOUND</span>
-                </div>
-                <h3 className="text-xl sm:text-2xl font-extrabold text-neutral-950 tracking-tight">
+            <div className="bg-white/95 backdrop-blur-md border border-emerald-200/90 rounded-3xl sm:rounded-[36px] shadow-xl shadow-emerald-950/5 p-6 sm:p-10 space-y-10 animate-in fade-in duration-300">
+              {/* Top Status & Context: No tag banner, clean confident typography */}
+              <div className="max-w-3xl mx-auto text-center space-y-3">
+                <h3 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-neutral-950 tracking-tight leading-tight">
                   No Verified Finding on Record for “{searchQuery}”
                 </h3>
-                <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed max-w-xl mx-auto">
-                  We cross-referenced our public truth registry, official gazettes, and accredited fact-checks.
-                  There is currently no published finding for this exact statement.
-                  Breaking rumors often spread rapidly on messaging channels before electoral bodies issue formal documentation.
+                <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed max-w-2xl mx-auto font-normal">
+                  We searched our public truth registry, official gazettes, and accredited fact-checks.
+                  There is currently no formal verdict published for this specific statement.
+                  Breaking rumors often spread rapidly on messaging channels before election authorities release an official gazette.
                 </p>
               </div>
 
-              {/* Action Options Grid: 2 Clear Citizen Choices */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-3xl mx-auto">
-                {/* Option A: Request Investigation (Flag Rumor) */}
-                <div className="bg-white rounded-2xl p-5 border border-emerald-600/30 shadow-xs hover:border-emerald-600/60 transition-all flex flex-col justify-between space-y-4">
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2 text-emerald-800 text-xs font-mono font-bold uppercase tracking-wider">
-                      <ShieldCheck className="w-4 h-4 text-emerald-700" />
-                      <span>Request an Investigation</span>
+              {/* Action Options Grid: 2 High-Fidelity Cards Following Brand Design Principles */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto items-stretch">
+                {/* Card 1: Request an Investigation (Flag Rumor) */}
+                <div className="p-[1.5px] rounded-3xl bg-gradient-to-br from-neutral-200/90 via-emerald-100/50 to-emerald-500/20 shadow-xs hover:shadow-xl hover:from-emerald-500/40 hover:via-teal-400/30 hover:to-neutral-200 hover:-translate-y-1.5 transition-all duration-300 flex flex-col group">
+                  <div className="bg-white rounded-[22.5px] p-6 sm:p-8 flex flex-col justify-between h-full space-y-6 relative overflow-hidden">
+                    <div className="absolute -right-8 -bottom-8 w-36 h-36 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none group-hover:scale-125 transition-transform duration-500" />
+                    
+                    <div className="space-y-4 relative z-10">
+                      {/* Top Row: Circular Icon Badge & Step Pill */}
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-800 flex items-center justify-center border border-emerald-200/70 shadow-xs group-hover:scale-105 group-hover:bg-emerald-700 group-hover:text-white transition-all duration-300">
+                          <ShieldCheck className="w-6 h-6" />
+                        </div>
+                        <span className="text-[10px] font-mono uppercase tracking-wider font-bold px-3 py-1 rounded-full bg-neutral-100 text-neutral-700 border border-neutral-200/80 group-hover:bg-emerald-50 group-hover:text-emerald-800 group-hover:border-emerald-200 transition-colors">
+                          EDITORIAL DESK
+                        </span>
+                      </div>
+
+                      <h4 className="text-base sm:text-lg font-extrabold text-neutral-950 group-hover:text-emerald-900 transition-colors tracking-tight leading-snug">
+                        Did you hear this as a viral rumor or forwarded post?
+                      </h4>
+                      <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed font-normal">
+                        Ask our independent editorial desk to investigate. Fact-checkers will cross-reference primary INEC records, audit corroborating evidence, and anchor an immutable public report to the blockchain.
+                      </p>
                     </div>
-                    <div className="text-sm font-bold text-neutral-900">
-                      Did you hear this as a viral rumor or forwarded post?
+
+                    <div className="relative z-10 pt-2 space-y-3">
+                      <button
+                        onClick={handleActionSubmit}
+                        className="w-full inline-flex items-center justify-center gap-2 py-3 px-6 bg-emerald-700 hover:bg-emerald-800 text-white rounded-2xl text-xs font-extrabold tracking-wide shadow-md shadow-emerald-950/10 hover:shadow-lg hover:shadow-emerald-950/20 transition-all cursor-pointer group/btn"
+                      >
+                        <span>Request Fact-Check for This Claim</span>
+                        <ArrowRight className="w-4 h-4 group-hover/btn:translate-x-1 transition-transform" />
+                      </button>
+                      <div className="w-8 h-1 bg-emerald-600 rounded-full group-hover:w-16 group-hover:bg-emerald-500 transition-all duration-300" />
                     </div>
-                    <p className="text-xs text-neutral-600 leading-relaxed">
-                      Ask our independent editorial desk to investigate. Fact-checkers will cross-reference primary INEC records, audit corroborating evidence, and anchor an immutable public report.
-                    </p>
                   </div>
-                  <button
-                    onClick={handleActionSubmit}
-                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer group"
-                  >
-                    <span>Request Fact-Check for This Claim</span>
-                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-                  </button>
                 </div>
 
-                {/* Option B: Direct Official Sources */}
-                <div className="bg-white rounded-2xl p-5 border border-neutral-200/80 shadow-xs hover:border-neutral-300 transition-all flex flex-col justify-between space-y-4">
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2 text-neutral-700 text-xs font-mono font-bold uppercase tracking-wider">
-                      <ExternalLink className="w-4 h-4 text-neutral-600" />
-                      <span>Direct Official Source</span>
+                {/* Card 2: Direct Official Sources */}
+                <div className="p-[1.5px] rounded-3xl bg-gradient-to-br from-neutral-200/90 via-neutral-100 to-emerald-500/10 shadow-xs hover:shadow-xl hover:from-emerald-500/35 hover:via-teal-400/25 hover:to-neutral-200 hover:-translate-y-1.5 transition-all duration-300 flex flex-col group">
+                  <div className="bg-white rounded-[22.5px] p-6 sm:p-8 flex flex-col justify-between h-full space-y-6 relative overflow-hidden">
+                    <div className="absolute -right-8 -bottom-8 w-36 h-36 bg-neutral-200/30 rounded-full blur-2xl pointer-events-none group-hover:scale-125 transition-transform duration-500" />
+                    
+                    <div className="space-y-4 relative z-10">
+                      {/* Top Row: Circular Icon Badge & Step Pill */}
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="w-12 h-12 rounded-2xl bg-neutral-50 text-neutral-800 flex items-center justify-center border border-neutral-200/80 shadow-xs group-hover:scale-105 group-hover:bg-neutral-900 group-hover:text-white transition-all duration-300">
+                          <ExternalLink className="w-6 h-6" />
+                        </div>
+                        <span className="text-[10px] font-mono uppercase tracking-wider font-bold px-3 py-1 rounded-full bg-neutral-100 text-neutral-700 border border-neutral-200/80 group-hover:bg-emerald-50 group-hover:text-emerald-800 group-hover:border-emerald-200 transition-colors">
+                          OFFICIAL INEC
+                        </span>
+                      </div>
+
+                      <h4 className="text-base sm:text-lg font-extrabold text-neutral-950 group-hover:text-emerald-900 transition-colors tracking-tight leading-snug">
+                        Looking for official election timetables or notices?
+                      </h4>
+                      <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed font-normal">
+                        Official election schedules, gazetted guidelines, and voter notices are issued directly by the Independent National Electoral Commission. Verify binding notices on the accredited portal.
+                      </p>
                     </div>
-                    <div className="text-sm font-bold text-neutral-900">
-                      Looking for official election timetables or notices?
+
+                    <div className="relative z-10 pt-2 space-y-3">
+                      <a
+                        href="https://inecnigeria.org"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full inline-flex items-center justify-center gap-2 py-3 px-6 bg-white hover:bg-emerald-50/70 text-emerald-900 border border-emerald-300 rounded-2xl text-xs font-extrabold tracking-wide shadow-xs hover:border-emerald-500 transition-all cursor-pointer group/btn"
+                      >
+                        <span>Visit Official INEC Portal</span>
+                        <ExternalLink className="w-3.5 h-3.5 text-emerald-700 group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5 transition-transform" />
+                      </a>
+                      <div className="w-8 h-1 bg-neutral-300 rounded-full group-hover:w-16 group-hover:bg-emerald-500 transition-all duration-300" />
                     </div>
-                    <p className="text-xs text-neutral-600 leading-relaxed">
-                      Official election schedules, gazetted guidelines, and voter notices are issued directly by the Independent National Electoral Commission.
-                    </p>
                   </div>
-                  <a
-                    href="https://inecnigeria.org"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-neutral-100 hover:bg-neutral-200/80 text-neutral-800 rounded-xl text-xs font-bold transition-colors cursor-pointer"
-                  >
-                    <span>Visit Official INEC Portal</span>
-                    <ExternalLink className="w-3.5 h-3.5 text-neutral-500" />
-                  </a>
                 </div>
               </div>
 
-              {/* Recent Published Fact-Checks Showcase */}
+              {/* Recent Published Fact-Checks Showcase: Elevated Cards */}
               {reports.length > 0 && (
-                <div className="pt-6 border-t border-neutral-200/70 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div className="text-xs font-mono font-bold uppercase tracking-wider text-neutral-500 flex items-center gap-2">
-                      <FileCheck2 className="w-3.5 h-3.5 text-emerald-700" />
-                      <span>Recent Verified Reports in Database</span>
+                <div className="pt-8 border-t border-emerald-100/90 space-y-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-950 flex items-center gap-2">
+                      <FileCheck2 className="w-4 h-4 text-emerald-700" />
+                      <span>Recent Verified Fact-Checks in Registry</span>
                     </div>
-                    <span className="text-[11px] text-neutral-400">Cryptographically Anchored</span>
+                    <span className="text-[11px] font-mono text-neutral-400">
+                      Arbitrum Sepolia Anchored · Merkle Proven
+                    </span>
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                     {reports.slice(0, 3).map((report) => (
                       <div
                         key={report.report_id}
                         onClick={() => onSelectReport(report.report_id)}
-                        className="bg-white p-4 rounded-2xl border border-neutral-200 hover:border-emerald-600/40 hover:shadow-xs transition-all cursor-pointer flex flex-col justify-between space-y-2.5 group"
+                        className="p-[1.5px] rounded-3xl bg-gradient-to-br from-neutral-200/80 via-neutral-100 to-emerald-500/15 shadow-xs hover:shadow-xl hover:from-emerald-500/35 hover:via-teal-400/25 hover:to-neutral-200 hover:-translate-y-1 transition-all duration-300 flex flex-col group cursor-pointer"
                       >
-                        <div className="space-y-1.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <LabelBadge label={report.label} size="sm" />
-                            <span className="text-[10px] font-mono text-neutral-400">
-                              v{report.version}
-                            </span>
+                        <div className="bg-white rounded-[22.5px] p-5 sm:p-6 flex flex-col justify-between h-full space-y-4">
+                          <div className="space-y-2.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <LabelBadge label={report.label} size="sm" />
+                              <span className="text-[10px] font-mono text-neutral-400">
+                                v{report.version}
+                              </span>
+                            </div>
+                            <h4 className="text-sm font-extrabold text-neutral-950 group-hover:text-emerald-900 transition-colors line-clamp-2 leading-snug">
+                              "{report.claim}"
+                            </h4>
+                            <p className="text-xs text-neutral-600 line-clamp-2 leading-relaxed font-normal">
+                              {report.summary}
+                            </p>
                           </div>
-                          <h4 className="text-xs font-bold text-neutral-900 group-hover:text-emerald-800 transition-colors line-clamp-2">
-                            "{report.claim}"
-                          </h4>
-                          <p className="text-[11px] text-neutral-500 line-clamp-2">
-                            {report.summary}
-                          </p>
-                        </div>
-                        <div className="text-[10px] font-mono text-emerald-700 font-semibold flex items-center gap-1 group-hover:underline pt-1">
-                          <span>Inspect Audit Proof</span>
-                          <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
+                          <div className="pt-3 border-t border-neutral-100 flex items-center justify-between text-[11px] font-mono text-emerald-700 font-bold group-hover:text-emerald-900">
+                            <span>Inspect Audit Proof</span>
+                            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                          </div>
                         </div>
                       </div>
                     ))}
