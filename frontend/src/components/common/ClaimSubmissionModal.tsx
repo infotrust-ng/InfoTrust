@@ -159,10 +159,10 @@ export const ClaimSubmissionModal: React.FC<ClaimSubmissionModalProps> = ({
             </div>
             <div>
               <h2 id="submission-modal-title" className="text-sm sm:text-base font-bold text-neutral-900">
-                Submit Claim for Verification
+                Request Fact-Check Investigation
               </h2>
               <p className="text-[11px] text-neutral-500 font-mono">
-                Multimodal Ingestion · RFC 8785 Proof Commitment
+                Submit Unverified Claim · Editorial Review & Cryptographic Proof
               </p>
             </div>
           </div>
@@ -291,7 +291,7 @@ export const ClaimSubmissionModal: React.FC<ClaimSubmissionModalProps> = ({
                   className="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold text-xs flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer disabled:opacity-50"
                 >
                   <Send className={`w-3.5 h-3.5 ${submitting ? 'animate-pulse' : ''}`} />
-                  <span>{submitting ? 'Submitting...' : 'Submit Claim'}</span>
+                  <span>{submitting ? 'Submitting...' : 'Request Investigation'}</span>
                 </button>
               </div>
             </form>
