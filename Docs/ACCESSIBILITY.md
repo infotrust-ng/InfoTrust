@@ -1,4 +1,4 @@
-# ElectoralVerify: Accessibility & Inclusivity Architecture Report
+# Infotrust: Accessibility & Inclusivity Architecture Report
 **Compliance Benchmark:** W3C WCAG 2.2 (Levels A, AA, AAA), Section 508, WAI-ARIA 1.2, and the Nigerian *Discrimination Against Persons with Disabilities (Prohibition) Act 2018*.
 
 ---
