@@ -170,7 +170,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedDomain, setSelectedDomain] = useState('All Domains');
+  const [selectedDomain, setSelectedDomain] = useState('All Election Domains');
   const [verificationType, setVerificationType] = useState<VerificationType>('text');
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [uploadedPreview, setUploadedPreview] = useState<string | null>(null);
@@ -189,13 +189,13 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
     {
       id: 'statement',
       num: '01',
-      title: 'Statement Fact-Check',
-      subtitle: 'Public Claims & Archival Cross-Reference',
+      title: 'Election Statement Fact-Check',
+      subtitle: 'INEC Gazettes & Electoral Record Cross-Reference',
       description:
-        'Cross-references public statements, speeches, and viral claims against official gazettes, Hansard transcripts, and accredited historical public records.',
+        'Cross-references electoral statements, candidate claims, and viral rumors against INEC gazettes, Electoral Act provisions, and official collation records.',
       bullets: [
         'RFC 8785 deterministic canonicalization',
-        'Primary government document grounding',
+        'Primary INEC & legal document grounding',
         'Nonpartisan double-blind auditing',
       ],
       icon: FileSearch,
@@ -208,10 +208,10 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
     {
       id: 'forensics',
       num: '02',
-      title: 'Media Forensics',
-      subtitle: 'Deepfake & Synthetic Manipulation Detection',
+      title: 'Election Media Forensics',
+      subtitle: 'Result Sheet & Synthetic Media Detection',
       description:
-        'Examines uploaded images, screenshots, and viral videos for AI generation, cloned voices, spliced frames, and EXIF/metadata tampering.',
+        'Examines uploaded Form EC8A result sheets, polling unit imagery, and viral election videos for doctored figures, deepfakes, and metadata tampering.',
       bullets: [
         'C2PA cryptographic provenance analysis',
         'Frame-level synthetic artifact heatmaps',
@@ -227,10 +227,10 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
     {
       id: 'audio',
       num: '03',
-      title: 'Audio & Voice Notes',
+      title: 'Election Voice Notes',
       subtitle: 'Regional Multilingual Speech Transcription',
       description:
-        'Transcribes regional audio recordings and WhatsApp voice notes across Hausa, Yoruba, Igbo, and Nigerian Pidgin to isolate verifiable claims.',
+        'Transcribes regional audio recordings and WhatsApp voice notes across Hausa, Yoruba, Igbo, and Nigerian Pidgin to isolate verifiable election claims.',
       bullets: [
         'Multilingual whisper ASR pipelines',
         'WhatsApp voice note parsing & isolation',
@@ -246,10 +246,10 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
     {
       id: 'api',
       num: '04',
-      title: 'Developer API & SDK',
-      subtitle: 'Institutional Truth & Verification Infrastructure',
+      title: 'Observer & Newsroom API',
+      subtitle: 'Institutional Election Verification Infrastructure',
       description:
-        'High-throughput RESTful endpoints and webhooks for newsrooms, civic monitors, and platforms to run automated batch fact-checks with zero latency.',
+        'High-throughput RESTful endpoints and webhooks for election observation desks, newsrooms, and civic platforms to run automated batch fact-checks with zero latency.',
       bullets: [
         'Arbitrum Sepolia Merkle queries',
         'Sub-200ms verdict resolution SLA',
@@ -373,13 +373,12 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   ];
 
   const verificationDomains = [
-    'All Domains',
-    'National Affairs & Politics',
-    'Health & Medicine',
-    'Economy & Markets',
-    'Social Media & Viral Rumors',
-    'Elections & Civic Affairs',
-    'Science & Technology',
+    'All Election Domains',
+    'INEC Announcements & Schedules',
+    'Polling Unit & BVAS Reports',
+    'Result Sheets & Collation',
+    'Voter Registration & PVCs',
+    'Viral Election Rumors',
   ];
 
   const loadFeed = async () => {
@@ -550,7 +549,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
   const filteredReports = reports.filter((r) => {
     const matchesDomain =
-      selectedDomain === 'All Domains' ||
+      selectedDomain === 'All Election Domains' ||
       r.claim.toLowerCase().includes(selectedDomain.toLowerCase()) ||
       r.summary.toLowerCase().includes(selectedDomain.toLowerCase()) ||
       (r.context && r.context.toLowerCase().includes(selectedDomain.toLowerCase()));
@@ -756,7 +755,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         <div className="absolute inset-0 z-0">
           <img
             src="/hero_bg.jpg"
-            alt="Universal investigative newsroom, data monitors, and media forensics center"
+            alt="Nigerian election observers and citizens verifying electoral information at a polling unit"
             className="w-full h-full object-cover object-center filter brightness-95"
           />
           {/* Authentic Emerald / Forest Green Tint Overlay */}
@@ -1059,12 +1058,12 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 w-full my-auto py-4 sm:py-6 space-y-6 sm:space-y-8 lg:space-y-10">
           <div className="max-w-3xl space-y-3 sm:space-y-4 select-none">
             <p className="text-xs sm:text-sm text-emerald-200/90 font-medium tracking-wide truncate max-w-full">
-              <span className="block sm:hidden truncate">Universal truth verification & media forensics</span>
-              <span className="hidden sm:inline">Universal truth verification, media forensics & cryptographic integrity</span>
+              <span className="block sm:hidden truncate">Nigerian election verification & integrity</span>
+              <span className="hidden sm:inline">Nigerian election verification, INEC record grounding & cryptographic integrity</span>
             </p>
             <h1 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white leading-tight uppercase font-sans mt-3 sm:mt-4">
-              FIND VERIFIED TRUTH. <br />
-              <span className="text-white drop-shadow-md">VERIFY ANY CLAIM OR MEDIA</span>
+              PROTECT THE VOTE. <br />
+              <span className="text-white drop-shadow-md">VERIFY ANY ELECTION CLAIM</span>
             </h1>
           </div>
 
@@ -1235,7 +1234,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               onClick={() => {
                 setHasSearched(false);
                 setSearchQuery('');
-                setSelectedDomain('All Domains');
+                setSelectedDomain('All Election Domains');
                 setUploadedFile(null);
                 setUploadedPreview(null);
                 setQaResponse(null);
@@ -1585,17 +1584,17 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               </div>
             </div>
 
-            {/* Column 04: UNIVERSAL REACH */}
+            {/* Column 04: NATIONWIDE REACH */}
             <div className="p-7 sm:p-9 flex flex-col justify-between group hover:bg-emerald-50/50 transition-all duration-300">
               <div className="space-y-4">
                 <div className="text-4xl sm:text-5xl font-extrabold text-emerald-700/25 tracking-tight font-mono group-hover:text-emerald-700/50 transition-colors select-none">
                   04
                 </div>
                 <h3 className="text-sm sm:text-base font-extrabold text-neutral-950 tracking-wider uppercase leading-snug group-hover:text-emerald-900 transition-colors">
-                  Universal Reach
+                  Nationwide Reach
                 </h3>
                 <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed font-normal">
-                  Full native coverage in Hausa, Igbo, Yorùbá, Nigerian Pidgin, and English, preserving cultural nuance and regional context across all claims.
+                  Full native coverage in Hausa, Igbo, Yorùbá, Nigerian Pidgin, and English, serving voters and election observers across all 36 states and the FCT.
                 </p>
               </div>
               <div className="pt-6">
@@ -3142,8 +3141,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     </div>
                     <div className="flex items-center gap-2">
                       <Mail className="w-3.5 h-3.5 text-emerald-700" />
-                      <a href="mailto:support@infotrust.org" className="hover:text-emerald-800 transition-colors">
-                        support@infotrust.org
+                      <a href="mailto:support@infotrust.ng" className="hover:text-emerald-800 transition-colors">
+                        support@infotrust.ng
                       </a>
                     </div>
                   </div>

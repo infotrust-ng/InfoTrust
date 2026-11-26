@@ -1,7 +1,7 @@
 {
-  "name": "veriFy",
-  "short_name": "veriFy",
-  "description": "Universal claim verification, media forensics, and cryptographic transparency.",
+  "name": "infoTrust",
+  "short_name": "infoTrust",
+  "description": "Nigerian election claim verification, INEC official record cross-referencing, and cryptographic transparency.",
   "start_url": "/",
   "id": "/",
   "display": "standalone",

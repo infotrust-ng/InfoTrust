@@ -54,11 +54,23 @@ export interface ReportVerificationResult {
   independently_verified: boolean;
 }
 
+function resolveDefaultApiBaseUrl(): string {
+  try {
+    const envUrl = (import.meta as unknown as { env?: Record<string, string | undefined> })?.env?.VITE_API_URL;
+    if (envUrl) {
+      return envUrl.replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
+    }
+  } catch {
+    // Node test runner fallback
+  }
+  return '';
+}
+
 export class ApiClient {
   private baseUrl: string;
 
-  constructor(baseUrl: string = '') {
-    this.baseUrl = baseUrl.replace(/\/+$/, '');
+  constructor(baseUrl: string = resolveDefaultApiBaseUrl()) {
+    this.baseUrl = baseUrl.replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
   }
 
   private async request<T>(

@@ -1,7 +1,7 @@
 from functools import lru_cache
 import warnings
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.modules.ai.config import KNOWN_RETIRED_MODELS
@@ -37,6 +37,22 @@ class Settings(BaseSettings):
     blockchain_rpc_url: str = "https://sepolia-rollup.arbitrum.io/rpc"
     blockchain_chain_id: int = 421614
     blockchain_contract_address: str = "0x244353C23f4922D174E6D95995021dc103ff7F5a"
+    cors_origins: str = "https://infotrust.ng,https://www.infotrust.ng,http://localhost:5173"
+    cors_origin_regex: str | None = r"^https://([a-zA-Z0-9-]+\.)?vercel\.app$"
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def normalize_database_url(cls, value: str) -> str:
+        """Ensure PostgreSQL URLs from PaaS providers (e.g. Render) use psycopg v3."""
+        if isinstance(value, str):
+            if value.startswith("postgres://"):
+                return "postgresql+psycopg://" + value[len("postgres://"):]
+            if value.startswith("postgresql://"):
+                return "postgresql+psycopg://" + value[len("postgresql://"):]
+        return value
+
+    def parsed_cors_origins(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
     @model_validator(mode="after")
     def validate_auth(self) -> "Settings":
