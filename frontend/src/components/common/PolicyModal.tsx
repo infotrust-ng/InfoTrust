@@ -155,7 +155,7 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({
                 Citizens can verify any report offline using open-source tools:
                 <br />
                 <code className="block bg-neutral-950 text-emerald-400 p-2.5 rounded-xl font-mono text-[11px] my-2 overflow-x-auto">
-                  curl -s https://infotrust.org/api/v1/reports/:id/manifest | jq -S . | shasum -a 256
+                  curl -s https://api.infotrust.ng/api/v1/reports/:id/manifest | jq -S . | shasum -a 256
                 </code>
                 The result mathematically matches the on-chain Merkle leaf on Arbitrum Sepolia.
               </p>
