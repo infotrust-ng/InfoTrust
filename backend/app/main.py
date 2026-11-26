@@ -4,12 +4,14 @@ import uuid
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.exceptions import HTTPException
 
 from app.api.router import build_v1_router
+from app.core.config import get_settings
 from app.core.logging import configure_logging, request_id_context
 
 
@@ -38,7 +40,17 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
 
 def create_app() -> FastAPI:
     configure_logging()
+    settings = get_settings()
     app = FastAPI(title="Electoral Information API", version="0.1.0")
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.parsed_cors_origins(),
+        allow_origin_regex=settings.cors_origin_regex or None,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+        expose_headers=["X-Request-ID"],
+    )
     app.add_middleware(RequestContextMiddleware)
     app.include_router(build_v1_router())
 

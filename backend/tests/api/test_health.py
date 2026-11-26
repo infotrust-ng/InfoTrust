@@ -47,3 +47,31 @@ def test_dev_auth_only_issues_public_user_token():
         assert me.json()["data"] == {"subject": "test-user", "role": "public_user"}
         privileged = client.post("/api/v1/auth/dev-token", json={"subject": "test-user", "role": "admin"})
         assert privileged.status_code == 403
+
+
+def test_cors_allows_custom_domain_and_vercel_previews():
+    with TestClient(app) as client:
+        for origin in ("https://infotrust.ng", "https://www.infotrust.ng", "https://infotrust-preview.vercel.app"):
+            res = client.options(
+                "/api/v1/health/live",
+                headers={"Origin": origin, "Access-Control-Request-Method": "GET"},
+            )
+            assert res.status_code == 200
+            assert res.headers.get("access-control-allow-origin") == origin
+
+
+def test_database_url_normalizes_paas_schemes():
+    from app.core.config import Settings
+
+    s1 = Settings(
+        database_url="postgres://user:pass@host:5432/db",
+        enable_dev_auth=True,
+        jwt_dev_secret="secret",
+    )
+    s2 = Settings(
+        database_url="postgresql://user:pass@host:5432/db",
+        enable_dev_auth=True,
+        jwt_dev_secret="secret",
+    )
+    assert s1.database_url == "postgresql+psycopg://user:pass@host:5432/db"
+    assert s2.database_url == "postgresql+psycopg://user:pass@host:5432/db"

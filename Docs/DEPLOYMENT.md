@@ -1,0 +1,144 @@
+# infoTrust Platform Deployment Guide
+
+**Custom Domain:** `infotrust.ng`  
+**Frontend Host:** Vercel  
+**Backend & Workers Host:** Render  
+**Object Storage:** Cloudflare R2 / AWS S3  
+**Blockchain Network:** Arbitrum Sepolia Testnet (`Chain ID: 421614`)
+
+---
+
+## 1. Architecture Overview
+
+```text
+[ Citizens / Observers ]
+           │
+           ▼ HTTPS (infotrust.ng)
+┌───────────────────────────┐
+│   Vercel Edge Network     │  React 19 + Vite PWA (frontend/)
+│   (frontend/vercel.json)  │  30-min offline cache + Service Worker
+└─────────────┬─────────────┘
+              │ HTTPS REST (api.infotrust.ng/api/v1)
+              ▼
+┌──────────────────────────────────────────────────────────┐
+│                 Render Private Network                   │
+│                                                          │
+│  ┌────────────────┐    ┌──────────────────────────────┐  │
+│  │ election-api   │    │ Celery Workers & Beat        │  │
+│  │ (FastAPI/ASGI) │    │ - default,notifications      │  │
+│  └───────┬────────┘    │ - crawl (Scrapy spiders)     │  │
+│          │             │ - media (uploads/OCR)        │  │
+│          ▼             │ - beat (15s Merkle sweep)    │  │
+│  ┌────────────────┐    └──────────────┬───────────────┘  │
+│  │ PostgreSQL 16  │◄──────────────────┤                  │
+│  │ & Redis 7      │                   │                  │
+│  └────────────────┘                   │                  │
+└───────────────────────────────────────┼──────────────────┘
+                                        │
+            ┌───────────────────────────┴──────────────────────────┐
+            ▼                                                      ▼
+┌───────────────────────┐                            ┌─────────────────────────────┐
+│ Cloudflare R2 / S3    │                            │ Arbitrum Sepolia Testnet    │
+│ (Private Media Bucket)│                            │ ReportIntegrityAnchor.sol   │
+└───────────────────────┘                            │ 0x244353C23...03ff7F5a      │
+                                                     └─────────────────────────────┘
+```
+
+---
+
+## 2. Pre-Deployment Checklist
+
+Before deploying to production, ensure the following checks pass:
+
+1. **CORS & Custom Domain**:
+   - Backend `CORS_ORIGINS` includes `https://infotrust.ng` and `https://www.infotrust.ng`.
+   - `CORS_ORIGIN_REGEX` allows Vercel preview URLs (`^https://([a-zA-Z0-9-]+\.)?vercel\.app$`).
+2. **PostgreSQL Driver Compatibility**:
+   - `Settings.normalize_database_url` automatically converts `postgres://` and `postgresql://` connection strings injected by Render into `postgresql+psycopg://` for SQLAlchemy + `psycopg` v3.
+3. **Production Safety Guards (`APP_ENV=production`)**:
+   - `ENABLE_DEV_AUTH` **must** be `false`.
+   - `AI_MOCK_MODE` **must** be `false`.
+   - `JWT_JWKS_URL` and `JWT_ISSUER` **must** be configured for real authentication.
+   - `GEMINI_API_KEY` **must** be set when `AI_TEXT_TRIAGE_ENABLED=true`.
+4. **Blockchain Relayer Gas**:
+   - The relayer wallet corresponding to `BLOCKCHAIN_PRIVATE_KEY` holds `ANCHOR_ROLE` on `0x244353C23f4922D174E6D95995021dc103ff7F5a` and is funded with Arbitrum Sepolia ETH (`> 0.1 ETH` recommended).
+5. **Secrets Hygiene**:
+   - Never commit `.env` files. Only commit `.env.example` templates ([backend/.env.example](../backend/.env.example), [frontend/.env.example](../frontend/.env.example), [blockchain/.env.example](../blockchain/.env.example)).
+
+---
+
+## 3. Step-by-Step Deployment on Render (Backend + Workers)
+
+### Option A: One-Click Blueprint Deployment (Recommended)
+
+The root [render.yaml](../render.yaml) provisions PostgreSQL 16, Redis 7, the FastAPI Web Service, 3 Celery Workers, and Celery Beat automatically.
+
+1. Log in to [dashboard.render.com](https://dashboard.render.com).
+2. Click **New +** → **Blueprint**.
+3. Connect your GitHub repository (`InfoTrust` / `AI-election-hackathon`).
+4. Review the resources parsed from `render.yaml` and click **Apply**.
+5. Fill in the prompted secret environment variables in the `election-shared-env` group and `election-api` service:
+   - `GEMINI_API_KEY`
+   - `S3_ENDPOINT_URL`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` (from Cloudflare R2 or AWS S3)
+   - `BLOCKCHAIN_PRIVATE_KEY` (`0x...` relayer key with `ANCHOR_ROLE` on Arbitrum Sepolia)
+   - `JWT_ISSUER` and `JWT_JWKS_URL`
+
+### Option B: Manual Dashboard Setup
+
+If creating services individually in Render:
+1. **PostgreSQL 16**: Create a Postgres 16 database (`election`), note the **Internal Database URL**.
+2. **Redis 7**: Create a Redis instance with `maxmemoryPolicy: noeviction`, note the **Internal Redis URL**.
+3. **Web Service (`election-api`)**:
+   - **Runtime**: Docker
+   - **Docker Context**: `.` *(repository root, required so `backend/Dockerfile` can install `blockchain/`)*
+   - **Dockerfile Path**: `backend/Dockerfile`
+   - **Pre-Deploy Command**: `alembic upgrade head`
+   - **Health Check Path**: `/api/v1/health/live`
+4. **Background Workers**: Create 4 Docker background workers using the same Docker Context (`.`) and Dockerfile (`backend/Dockerfile`), overriding the Docker Command for each:
+   - `election-worker-default`: `celery -A app.workers.celery_app:celery_app worker -Q default,notifications --loglevel=info`
+   - `election-worker-crawl`: `celery -A app.workers.celery_app:celery_app worker -Q crawl --loglevel=info`
+   - `election-worker-media`: `celery -A app.workers.celery_app:celery_app worker -Q media --loglevel=info`
+   - `election-scheduler`: `celery -A app.workers.celery_app:celery_app beat --loglevel=info`
+
+---
+
+## 4. Custom Domain & DNS Setup (`infotrust.ng`)
+
+### 4.1 Frontend (`infotrust.ng` & `www.infotrust.ng` on Vercel)
+1. In Vercel Project Settings → **Domains**, add `infotrust.ng` and `www.infotrust.ng`.
+2. Add the DNS records shown by Vercel at your domain registrar:
+   - **A Record**: `@` → `76.76.21.21`
+   - **CNAME Record**: `www` → `cname.vercel-dns.com`
+3. In Vercel Project Settings → **Environment Variables**, add:
+   - `VITE_API_URL` = `https://api.infotrust.ng` *(or `https://election-api.onrender.com` if not using a custom API subdomain yet)*
+4. Redeploy the Vercel project so the Vite build embeds `VITE_API_URL`.
+
+### 4.2 Backend API (`api.infotrust.ng` on Render)
+1. In Render → `election-api` → **Settings** → **Custom Domains**, add `api.infotrust.ng`.
+2. Add the DNS record at your registrar:
+   - **CNAME Record**: `api` → `election-api.onrender.com` *(use your exact Render hostname)*
+3. Render automatically provisions and renews the TLS certificate via Let's Encrypt.
+
+---
+
+## 5. Post-Deployment Verification
+
+Run these checks after both Vercel and Render finish deploying:
+
+```bash
+# 1. Process liveness
+curl -s https://api.infotrust.ng/api/v1/health/live
+# Expected: {"data":{"status":"ok"},"request_id":"..."}
+
+# 2. PostgreSQL readiness
+curl -s https://api.infotrust.ng/api/v1/health/ready
+# Expected: {"data":{"status":"ready"},"request_id":"..."}
+
+# 3. CORS preflight check for infotrust.ng
+curl -i -X OPTIONS https://api.infotrust.ng/api/v1/health/live \
+  -H "Origin: https://infotrust.ng" \
+  -H "Access-Control-Request-Method: GET"
+# Expected: HTTP/2 200 with access-control-allow-origin: https://infotrust.ng
+```
+
+Finally, open `https://infotrust.ng` in a browser, search for a claim, and verify in DevTools Network tab that requests resolve against `https://api.infotrust.ng/api/v1/...` with status `200`.
