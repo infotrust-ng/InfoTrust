@@ -50,7 +50,7 @@ The following operational constants are parameterised via environment variables 
 | `BATCH_MAX_LEAVES` | `100` | **OPEN** | Maximum report hashes in a single Merkle tree. Bounds gas per batch and proof verification depth ($\lceil\log_2 N\rceil \le 7$). |
 | `BATCH_MAX_WAIT_SECONDS` | `300` (5 minutes) | **OPEN** | Maximum time an open batch waits before flushing to chain, regardless of leaf count. |
 | `BATCH_MIN_LEAVES` | `1` | **OPEN** | Minimum leaves required to flush upon timeout. Allows single-report anchoring during low volume. |
-| `BATCH_CONFIRMATIONS_REQUIRED` | `3` (Testnet) / `12` (Mainnet) | **OPEN** | Required block confirmations before considering an anchor final and confirmed. |
+| `BATCH_CONFIRMATIONS_REQUIRED` | `3` (Arbitrum Sepolia only) | **OPEN** | Required block confirmations before considering an anchor final and confirmed. Mainnet is not supported. |
 | `BATCH_URGENT_FLUSH_ENABLED` | `True` | **OPEN** | If `True`, high-impact reports (e.g., polling unit violence, disputed collation figures) immediately trigger a batch flush. |
 | `BATCH_POLL_INTERVAL_SECONDS` | `15` | **OPEN** | Frequency at which the worker sweeps the outbox for pending anchor requests. |
 
@@ -80,7 +80,7 @@ The following operational constants are parameterised via environment variables 
 1. **CREATED**: Batch container initialized; accumulating pending `report_hash` entries from outbox.
 2. **BATCHED**: Batch sealed. Reports sorted deterministically, leaves hashed via `leaf_hash = SHA256(0x00 || report_hash)`, and `merkle_root` + `batch_id` computed.
 3. **SUBMITTED**: Transaction broadcast via `AnchorClient.submit()`. Transaction hash stored.
-4. **RETRY_PENDING**: Non-fatal submission error (network timeout, gas price spike, nonce desync). Retried with exponential backoff.
+4. **RETRY_PENDING**: Non-fatal submission error (network timeout, gas price spike, nonce desync). Retry/backoff is a backend-worker responsibility and is not implemented in this package.
 5. **REORGED**: Block containing the anchor was reorganised out of the canonical chain before reaching required depth. Handled by re-verifying if the transaction was included in the canonical fork or re-submitting.
 6. **CONFIRMED**: Transaction has reached `BATCH_CONFIRMATIONS_REQUIRED` in canonical chain. Proof packages constructed and emitted.
 7. **FAILED**: Terminal error (e.g., contract logic revert, out-of-gas). Raises critical operational alert.
@@ -103,9 +103,9 @@ To prevent front-running, proof ambiguity, and duplicate-last-leaf Merkle vulner
 ## 5. Failure & Recovery Modes
 
 1. **RPC Downtime**:
-   * `AnchorClient` returns `AnchorStatus.RETRY_PENDING` with reason `RPC_UNAVAILABLE`.
-   * Worker sleeps with jittered backoff ($2^k \times 1.5\text{s}$, max 60s).
-   * Publication to public users is **never blocked**; reports display status `PENDING` on the frontend.
+   * `AnchorClient.submit` can return `AnchorStatus.RETRY_PENDING` with reason `RPC_UNAVAILABLE`. Verification returns `CHAIN_UNAVAILABLE`.
+   * No retry queue, fallback RPC or exponential backoff is implemented here; a separate worker must own that policy.
+   * Publication decoupling is a backend design decision, not enforced by this package.
 2. **Chain Reorganisation**:
    * Worker checks: `canonical_block.hash == receipt.blockHash`.
    * If mismatched, marks batch `REORGED` and polls for re-inclusion. If dropped from mempool after 20 blocks, seals under a new batch and re-submits.

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Deploy ReportIntegrityAnchor to an EVM testnet (Arbitrum Sepolia).
+"""Deploy ReportIntegrityAnchor to the approved Arbitrum Sepolia testnet.
 
-Reads compiled artifact from contracts/out/ReportIntegrityAnchor.sol/ReportIntegrityAnchor.json
-and deploys via Web3.py. Never deploys to Ethereum Mainnet (chain ID 1).
+Signer material is accepted only from an injected environment variable or an
+encrypted keystore path. No key material is read from argv or written to logs.
 
 Usage:
-    python scripts/deploy_testnet.py [--rpc $RPC_URL] [--private-key $KEY] [--admin $ADMIN] [--relayer $RELAYER]
+    python scripts/deploy_testnet.py [--local]
 """
 
 from __future__ import annotations
@@ -20,182 +20,169 @@ from pathlib import Path
 
 from web3 import Web3
 
+from integrity.chains import LOCAL_ANVIL_CHAIN_ID, chain_label
+from integrity.opsconfig import (
+    ConfigError,
+    checksum_address,
+    load_env_file,
+    normalise_tx_hash,
+    resolve_signer,
+    validate_rpc_url,
+)
+
 ROOT = Path(__file__).resolve().parent.parent
 ARTIFACT = ROOT / "contracts" / "out" / "ReportIntegrityAnchor.sol" / "ReportIntegrityAnchor.json"
-DEFAULT_ARBITRUM_SEPOLIA_RPC = "https://sepolia-rollup.arbitrum.io/rpc"
 ARBITRUM_SEPOLIA_CHAIN_ID = 421614
 
 
-def load_env_file(filepath: Path) -> None:
-    """Lightweight .env parser avoiding external dependencies."""
-    if not filepath.exists():
-        return
-    for line in filepath.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, val = line.split("=", 1)
-        key = key.strip()
-        val = val.strip().strip('"').strip("'")
-        if key and key not in os.environ:
-            os.environ[key] = val
-
-
-def main():
-    # Load .env from blockchain/.env or project root .env if present
-    load_env_file(ROOT / ".env")
-    load_env_file(ROOT.parent / ".env")
-
-    parser = argparse.ArgumentParser(description="Deploy ReportIntegrityAnchor to Arbitrum Sepolia")
-    parser.add_argument(
-        "--rpc",
-        default=os.getenv("BLOCKCHAIN_RPC_URL", DEFAULT_ARBITRUM_SEPOLIA_RPC),
-        help=f"EVM RPC URL (default: {DEFAULT_ARBITRUM_SEPOLIA_RPC})",
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Deploy ReportIntegrityAnchor to the approved testnet"
     )
     parser.add_argument(
-        "--private-key",
-        default=os.getenv("DEPLOYER_PRIVATE_KEY"),
-        help="Deployer private key (0x...) - keep in .env",
+        "--local",
+        action="store_true",
+        help="Explicit isolated-local mode: loopback RPC, chain 31337 only",
     )
-    parser.add_argument(
-        "--admin",
-        default=os.getenv("ADMIN_ADDRESS"),
-        help="Admin address for DEFAULT_ADMIN_ROLE (defaults to deployer address if omitted)",
-    )
-    parser.add_argument(
-        "--relayer",
-        default=os.getenv("ANCHOR_ADDRESS"),
-        help="Relayer address for ANCHOR_ROLE (defaults to deployer address if omitted)",
-    )
-    args = parser.parse_args()
+    return parser
 
-    if not args.rpc:
-        sys.exit("Error: RPC URL is required. Pass --rpc or set BLOCKCHAIN_RPC_URL.")
-    if not args.private_key:
-        sys.exit(
-            "Error: Deployer private key is required.\n"
-            "Create `blockchain/.env` and set `DEPLOYER_PRIVATE_KEY=\"0x...\"` or pass --private-key."
-        )
+
+def require_allowed_chain(chain_id: object, *, local: bool) -> int:
+    expected = LOCAL_ANVIL_CHAIN_ID if local else ARBITRUM_SEPOLIA_CHAIN_ID
+    if type(chain_id) is not int or chain_id != expected:
+        raise ConfigError(f"chain id {chain_id!r} is not the approved deployment chain")
+    return chain_id
+
+
+def resolve_role_addresses(
+    admin: str | None,
+    relayer: str | None,
+    deployer_address: str,
+    *,
+    local: bool,
+) -> tuple[str, str]:
+    if local and not admin and not relayer:
+        return deployer_address, deployer_address
+    if not admin or not relayer:
+        raise ConfigError("ADMIN_ADDRESS and ANCHOR_ADDRESS must both be configured")
+    admin_address = checksum_address(admin, "ADMIN_ADDRESS")
+    relayer_address = checksum_address(relayer, "ANCHOR_ADDRESS")
+    deployer = checksum_address(deployer_address, "deployer address")
+    if local:
+        return admin_address, relayer_address
+    if (
+        admin_address.lower() == relayer_address.lower()
+        or admin_address.lower() == deployer.lower()
+        or relayer_address.lower() == deployer.lower()
+    ):
+        raise ConfigError("admin, relayer and deployer addresses must be distinct")
+    return admin_address, relayer_address
+
+
+def run_deployment(args: argparse.Namespace) -> None:
+    rpc_url = validate_rpc_url(os.getenv("BLOCKCHAIN_RPC_URL"), allow_local=args.local)
+    signer, signer_source = resolve_signer(
+        private_key=os.getenv("DEPLOYER_PRIVATE_KEY"),
+        keystore_path=os.getenv("DEPLOYER_KEYSTORE_PATH"),
+        password=os.getenv("DEPLOYER_KEYSTORE_PASSWORD"),
+    )
+    w3 = Web3(Web3.HTTPProvider(rpc_url))
+    if not w3.is_connected():
+        raise ConfigError("cannot connect to the configured RPC endpoint")
+    chain_id = require_allowed_chain(w3.eth.chain_id, local=args.local)
+    deployer_address = signer.address
+    admin_addr, relayer_addr = resolve_role_addresses(
+        os.getenv("ADMIN_ADDRESS"),
+        os.getenv("ANCHOR_ADDRESS"),
+        deployer_address,
+        local=args.local,
+    )
 
     if not ARTIFACT.exists():
-        sys.exit(f"Error: contract artifact not found at {ARTIFACT}. Run `forge build` in contracts/ first.")
+        raise ConfigError("contract artifact is missing; build the contracts first")
 
-    w3 = Web3(Web3.HTTPProvider(args.rpc))
-    if not w3.is_connected():
-        sys.exit(f"Error: cannot connect to RPC at {args.rpc}. Check network connection or RPC endpoint.")
-
-    chain_id = w3.eth.chain_id
-    if chain_id == 1:
-        sys.exit("Error: mainnet deployment (chain ID 1) is strictly forbidden without team approval.")
-
-    if chain_id == ARBITRUM_SEPOLIA_CHAIN_ID:
-        network_name = "Arbitrum Sepolia Testnet"
-    else:
-        network_name = f"Custom Chain (ID: {chain_id})"
-
-    deployer = w3.eth.account.from_key(args.private_key)
-    admin_addr = Web3.to_checksum_address(args.admin) if args.admin else deployer.address
-    relayer_addr = Web3.to_checksum_address(args.relayer) if args.relayer else deployer.address
-
-    balance_wei = w3.eth.get_balance(deployer.address)
-    balance_eth = w3.from_wei(balance_wei, "ether")
-
+    balance_wei = w3.eth.get_balance(deployer_address)
     print("=" * 70)
     print("DEPLOYMENT CONFIGURATION")
     print("=" * 70)
-    print(f"Network:          {network_name} (Chain ID: {chain_id})")
-    print(f"RPC URL:          {args.rpc}")
-    print(f"Deployer Address: {deployer.address}")
-    print(f"Deployer Balance: {balance_eth:.6f} ETH")
+    print(f"Network:          {chain_label(chain_id)} (Chain ID: {chain_id})")
+    print("RPC endpoint:     <redacted>")
+    print(f"Deployer Address: {deployer_address} ({signer_source})")
+    print(f"Deployer Balance: {w3.from_wei(balance_wei, 'ether'):.6f} ETH")
     print(f"Initial Admin:    {admin_addr}")
     print(f"Initial Relayer:  {relayer_addr}")
     print("=" * 70)
 
     if balance_wei == 0:
-        sys.exit(
-            f"Error: deployer account ({deployer.address}) has 0 ETH on {network_name}.\n"
-            "Fund it using an Arbitrum Sepolia faucet (e.g., https://faucets.chain.link/arbitrum-sepolia) and retry."
-        )
+        raise ConfigError("deployer account has no native balance on the configured chain")
 
     artifact = json.loads(ARTIFACT.read_text(encoding="utf-8"))
-    abi = artifact["abi"]
-    bytecode = artifact["bytecode"]["object"]
-
-    contract_factory = w3.eth.contract(abi=abi, bytecode=bytecode)
-    nonce = w3.eth.get_transaction_count(deployer.address, "pending")
-
-    tx_params = {
-        "from": deployer.address,
-        "nonce": nonce,
-        "chainId": chain_id,
-    }
-
-    print("\nEstimating gas and constructing transaction...")
-    tx = contract_factory.constructor(admin_addr, relayer_addr).build_transaction(tx_params)
-
-    print("Signing and broadcasting transaction...")
-    signed = deployer.sign_transaction(tx)
+    contract_factory = w3.eth.contract(
+        abi=artifact["abi"], bytecode=artifact["bytecode"]["object"]
+    )
+    tx = contract_factory.constructor(admin_addr, relayer_addr).build_transaction(
+        {
+            "from": deployer_address,
+            "nonce": w3.eth.get_transaction_count(deployer_address, "pending"),
+            "chainId": chain_id,
+        }
+    )
+    signed = signer.sign_transaction(tx)
     tx_hash = w3.eth.send_raw_transaction(signed.raw_transaction)
-    tx_hash_hex = tx_hash.hex()
-    print(f"Transaction submitted: {tx_hash_hex}")
-    print("Waiting for on-chain confirmation...")
-
+    tx_hash_hex = normalise_tx_hash(tx_hash.hex(), "transaction hash")
+    print("Transaction submitted")
     receipt = w3.eth.wait_for_transaction_receipt(tx_hash, timeout=180)
     if receipt["status"] != 1:
-        sys.exit(f"Deployment transaction reverted! Receipt: {receipt}")
+        raise ConfigError("deployment transaction reverted")
 
     deployed_address = receipt["contractAddress"]
-
-    # Automatically persist to blockchain/.env so crashes or restarts don't lose the address
     env_file = ROOT / ".env"
     if env_file.exists():
         content = env_file.read_text(encoding="utf-8")
         if "BLOCKCHAIN_CONTRACT_ADDRESS=" in content:
-            new_content = re.sub(
+            content = re.sub(
                 r'BLOCKCHAIN_CONTRACT_ADDRESS=.*',
                 f'BLOCKCHAIN_CONTRACT_ADDRESS="{deployed_address}"',
                 content,
             )
         else:
-            new_content = content + f'\nBLOCKCHAIN_CONTRACT_ADDRESS="{deployed_address}"\n'
-        env_file.write_text(new_content, encoding="utf-8")
-        print(f"Persisted contract address to {env_file}")
+            content += f'\nBLOCKCHAIN_CONTRACT_ADDRESS="{deployed_address}"\n'
+        env_file.write_text(content, encoding="utf-8")
 
-    # Save structured deployment record
-    deployments_dir = ROOT / "deployments"
-    deployments_dir.mkdir(exist_ok=True)
-    record_file = deployments_dir / f"deployment_{chain_id}.json"
+    record_file = ROOT / "deployments" / f"deployment_{chain_id}.json"
+    record_file.parent.mkdir(exist_ok=True)
     record = {
         "chain_id": chain_id,
-        "network": network_name,
+        "network": chain_label(chain_id),
         "contract_address": deployed_address,
         "transaction_hash": tx_hash_hex,
         "block_number": receipt["blockNumber"],
-        "deployer": deployer.address,
+        "deployer": deployer_address,
         "admin": admin_addr,
         "relayer": relayer_addr,
         "deployed_at": datetime.now(timezone.utc).isoformat(),
     }
     record_file.write_text(json.dumps(record, indent=2), encoding="utf-8")
-    print(f"Saved deployment record to {record_file}")
-    print("\n" + "=" * 70)
-    print("DEPLOYMENT SUCCESSFUL!")
-    print("=" * 70)
+    print("DEPLOYMENT SUCCESSFUL")
     print(f"Contract Address:  {deployed_address}")
     print(f"Transaction Hash:  {tx_hash_hex}")
     print(f"Block Number:      {receipt['blockNumber']}")
     print(f"Gas Used:          {receipt['gasUsed']:,}")
-
-    if chain_id == ARBITRUM_SEPOLIA_CHAIN_ID:
-        print(f"Arbiscan Link:     https://sepolia.arbiscan.io/address/{deployed_address}")
-        print(f"Tx Explorer:       https://sepolia.arbiscan.io/tx/{tx_hash_hex}")
-
-    print("=" * 70)
-    print("\nBackend environment variables to update:")
-    print(f"BLOCKCHAIN_RPC_URL=\"{args.rpc}\"")
+    print("Set BLOCKCHAIN_RPC_URL in the backend secret store (value redacted).")
     print(f"BLOCKCHAIN_CHAIN_ID={chain_id}")
     print(f"BLOCKCHAIN_CONTRACT_ADDRESS=\"{deployed_address}\"")
-    print("=" * 70)
+
+
+def main() -> None:
+    load_env_file(ROOT / ".env")
+    load_env_file(ROOT.parent / ".env")
+    args = build_parser().parse_args()
+    try:
+        run_deployment(args)
+    except ConfigError as exc:
+        sys.exit(f"Error: {exc}")
+    except Exception:
+        sys.exit("Error: deployment failed (details redacted)")
 
 
 if __name__ == "__main__":

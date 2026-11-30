@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from datetime import datetime
 from typing import Any
 
 import rfc8785
@@ -104,13 +105,23 @@ def _normalise(value: Any, path: str = "$") -> Any:
             if nk.lower() in FORBIDDEN_KEYS:
                 raise ManifestError(f"{path}.{nk}: field is forbidden in a public manifest")
             if nk.endswith("_at"):
-                if not isinstance(v, str) or not _TS_RE.match(v):
-                    raise ManifestError(
-                        f"{path}.{nk}: must be RFC 3339 UTC with 'Z' and whole seconds"
-                    )
+                try:
+                    validate_timestamp(v)
+                except ManifestError as exc:
+                    raise ManifestError(f"{path}.{nk}: {exc}") from None
             out[nk] = _normalise(v, f"{path}.{nk}")
         return out
     raise ManifestError(f"{path}: unsupported type {type(value).__name__}")
+
+
+def validate_timestamp(value: object) -> str:
+    if not isinstance(value, str) or not _TS_RE.fullmatch(value):
+        raise ManifestError("timestamp must be RFC 3339 UTC with 'Z' and whole seconds")
+    try:
+        datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")
+    except ValueError:
+        raise ManifestError("timestamp is not a real UTC date and time") from None
+    return value
 
 
 def validate_manifest(manifest: dict[str, Any]) -> dict[str, Any]:

@@ -1,19 +1,25 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.24;
+pragma solidity 0.8.24;
 
 import {Script, console} from "forge-std/Script.sol";
 import {ReportIntegrityAnchor} from "../src/ReportIntegrityAnchor.sol";
 
-/// Usage (testnet only):
-///   forge script script/Deploy.s.sol --rpc-url $RPC_URL --broadcast \
-///     --private-key $DEPLOYER_PRIVATE_KEY
-/// Env: ADMIN_ADDRESS (multisig where possible), ANCHOR_ADDRESS (relayer).
-/// Never commit keys. Do not run against mainnet without a project decision.
 contract Deploy is Script {
+    uint256 constant ARBITRUM_SEPOLIA_CHAIN_ID = 421614;
+    uint256 constant LOCAL_ANVIL_CHAIN_ID = 31337;
+
     function run() external {
+        bool local = vm.envOr("LOCAL_DEPLOYMENT", false);
+        require(
+            block.chainid == ARBITRUM_SEPOLIA_CHAIN_ID
+                || (local && block.chainid == LOCAL_ANVIL_CHAIN_ID),
+            "unsupported chain"
+        );
+
         address admin = vm.envAddress("ADMIN_ADDRESS");
         address anchorer = vm.envAddress("ANCHOR_ADDRESS");
-        require(block.chainid != 1, "mainnet deployment is not approved");
+        require(admin != address(0) && anchorer != address(0), "zero role address");
+        require(admin != anchorer, "admin and relayer must be distinct");
 
         vm.startBroadcast();
         ReportIntegrityAnchor c = new ReportIntegrityAnchor(admin, anchorer);

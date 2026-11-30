@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.24;
+pragma solidity 0.8.24;
 
 import {Test} from "forge-std/Test.sol";
 import {ReportIntegrityAnchor, IReportIntegrityAnchor} from "../src/ReportIntegrityAnchor.sol";
@@ -70,6 +70,8 @@ contract ReportIntegrityAnchorTest is Test {
         c.anchorRoot(BATCH, bytes32(0), 5, SCHEMA);
         vm.expectRevert(ReportIntegrityAnchor.ZeroLeafCount.selector);
         c.anchorRoot(BATCH, ROOT, 0, SCHEMA);
+        vm.expectRevert(ReportIntegrityAnchor.ZeroSchemaHash.selector);
+        c.anchorRoot(BATCH, ROOT, 5, bytes32(0));
         vm.stopPrank();
     }
 

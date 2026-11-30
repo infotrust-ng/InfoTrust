@@ -10,7 +10,8 @@ Public API (stable, versioned):
     build_proof_package(...) / verify_proof_package(...)
 
 This package proves integrity (a record matches an anchored fingerprint).
-It does not prove that any report is factually true.
+It does not prove that any report is factually true. OFFLINE_CONSISTENT is
+internal consistency only; VERIFIED requires independent chain evidence.
 """
 
 from .canonical import CANONICALISATION_VERSION, ManifestError, canonicalise
