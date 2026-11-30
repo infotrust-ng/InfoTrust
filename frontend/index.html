@@ -21,17 +21,58 @@
     <meta name="application-name" content="infoTrust" />
     <meta name="description" content="Nigerian electoral claim verification, INEC official record cross-referencing, and cryptographic information integrity platform." />
 
+    <!--
+      Boot guard: if the application bundle fails to load or never mounts (blocked script,
+      stale cache, network failure), show a recovery panel instead of a blank page.
+      Kept inline and dependency-free so it works when every other asset has failed.
+    -->
+    <script>
+      (function () {
+        var shown = false;
+        function repair() {
+          var jobs = [];
+          if ('serviceWorker' in navigator) {
+            jobs.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+              return Promise.all(regs.map(function (r) { return r.unregister(); }));
+            }));
+          }
+          if (window.caches) {
+            jobs.push(caches.keys().then(function (keys) {
+              return Promise.all(keys.filter(function (k) { return k.indexOf('infotrust-') === 0 || k === 'verify-v1'; })
+                .map(function (k) { return caches.delete(k); }));
+            }));
+          }
+          Promise.all(jobs).catch(function () {}).then(function () { location.reload(); });
+        }
+        function show(reason) {
+          var root = document.getElementById('root');
+          if (shown || window.__INFOTRUST_MOUNTED__ || !root) return;
+          shown = true;
+          root.innerHTML =
+            '<main role="alert" style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:34rem;margin:12vh auto;padding:1.5rem;color:#0f172a">' +
+            '<h1 style="font-size:1.4rem;margin:0 0 .75rem">infoTrust could not start</h1>' +
+            '<p style="line-height:1.5;margin:0 0 1rem">The application files did not load. This is usually caused by a weak connection, ' +
+            'a browser extension or shield blocking scripts, or an outdated offline copy.</p>' +
+            '<p style="display:flex;gap:.75rem;flex-wrap:wrap;margin:0 0 1rem">' +
+            '<button id="it-boot-reload" style="padding:.6rem 1rem;border-radius:.5rem;border:0;background:#047857;color:#fff;font-weight:600;cursor:pointer">Reload</button>' +
+            '<button id="it-boot-repair" style="padding:.6rem 1rem;border-radius:.5rem;border:1px solid #94a3b8;background:#fff;color:#0f172a;font-weight:600;cursor:pointer">Clear offline copy and reload</button></p>' +
+            '<p style="font-size:.8rem;color:#475569;margin:0">Your saved settings are kept. Reference: ' + reason + '</p></main>';
+          document.getElementById('it-boot-reload').onclick = function () { location.reload(); };
+          document.getElementById('it-boot-repair').onclick = repair;
+        }
+        window.__INFOTRUST_BOOT_FAIL__ = show;
+        window.addEventListener('error', function (e) {
+          var t = e.target;
+          if (t && t.tagName === 'SCRIPT' && t.type === 'module') show('script-load-failed');
+        }, true);
+        setTimeout(function () { show('boot-timeout'); }, 15000);
+      })();
+    </script>
+
     <title>infoTrust — Nigerian Election Verification & Integrity Engine</title>
   </head>
   <body class="overscroll-none select-none-mobile">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
-    <script>
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js').catch(() => {});
-        });
-      }
-    </script>
   </body>
 </html>

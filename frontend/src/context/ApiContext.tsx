@@ -21,7 +21,8 @@ import {
   UserRole,
   VerificationLabel,
 } from '../types/api';
-import { ApiClient, ReportManifest, ReportVerificationResult } from '../services/api';
+import { ApiClient, ApiError, ReportManifest, ReportVerificationResult } from '../services/api';
+import { safeStorage } from '../lib/safeStorage';
 import { createLocalDevJwt } from '../services/crypto';
 
 interface ApiContextType {
@@ -91,19 +92,21 @@ interface ApiContextType {
 
 const ApiContext = createContext<ApiContextType | null>(null);
 
+const USER_ROLES: readonly UserRole[] = ['public_user', 'reviewer', 'admin'];
+
+const isAuthMe = (value: unknown): value is AuthMe =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof (value as AuthMe).subject === 'string' &&
+  USER_ROLES.includes((value as AuthMe).role);
+
 export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [token, setToken] = useState<string | null>(() => {
-    return localStorage.getItem('election_auth_token') || null;
+    return safeStorage.get('election_auth_token') || null;
   });
 
   const [currentUser, setCurrentUser] = useState<AuthMe>(() => {
-    const saved = localStorage.getItem('election_current_user');
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch {}
-    }
-    return { subject: 'anonymous', role: 'public_user' };
+    return safeStorage.getJson('election_current_user', isAuthMe) ?? { subject: 'anonymous', role: 'public_user' };
   });
 
   const [isOnline, setIsOnline] = useState<boolean>(navigator.onLine);
@@ -129,12 +132,12 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const checkHealth = async () => {
     try {
       const liveRes = await apiClient.getLive();
-      setServerLive(liveRes.data.status === 'ok');
+      setServerLive(liveRes.data?.status === 'ok');
       setServerLatency(liveRes.latencyMs);
 
       try {
         const readyRes = await apiClient.getReady();
-        setServerReady(readyRes.data.status === 'ready');
+        setServerReady(readyRes.data?.status === 'ready');
       } catch {
         setServerReady(false);
       }
@@ -157,15 +160,22 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const refreshUserIdentity = async (activeToken: string | null) => {
     if (!activeToken) {
       setCurrentUser({ subject: 'anonymous', role: 'public_user' });
-      localStorage.removeItem('election_current_user');
+      safeStorage.remove('election_current_user');
       return;
     }
     try {
       const meRes = await apiClient.getMe({ token: activeToken });
       setCurrentUser(meRes.data);
-      localStorage.setItem('election_current_user', JSON.stringify(meRes.data));
-    } catch {
-      // Token might be invalid or backend uncontactable
+      safeStorage.set('election_current_user', JSON.stringify(meRes.data));
+    } catch (err) {
+      if (err instanceof ApiError && err.statusCode === 401) {
+        // Expired or revoked session: fall back to anonymous access instead of keeping a
+        // stale privileged identity. Network/backend failures keep the cached identity.
+        setToken(null);
+        safeStorage.remove('election_auth_token');
+        setCurrentUser({ subject: 'anonymous', role: 'public_user' });
+        safeStorage.remove('election_current_user');
+      }
     }
   };
 
@@ -192,43 +202,43 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     setToken(accessToken);
-    localStorage.setItem('election_auth_token', accessToken);
+    safeStorage.set('election_auth_token', accessToken);
 
     try {
       const meRes = await apiClient.getMe({ token: accessToken });
       setCurrentUser(meRes.data);
-      localStorage.setItem('election_current_user', JSON.stringify(meRes.data));
+      safeStorage.set('election_current_user', JSON.stringify(meRes.data));
     } catch {
       const fallbackUser: AuthMe = { subject, role };
       setCurrentUser(fallbackUser);
-      localStorage.setItem('election_current_user', JSON.stringify(fallbackUser));
+      safeStorage.set('election_current_user', JSON.stringify(fallbackUser));
     }
   };
 
   const setCustomToken = async (newToken: string, subject?: string, role?: UserRole) => {
     const trimmed = newToken.trim();
     setToken(trimmed);
-    localStorage.setItem('election_auth_token', trimmed);
+    safeStorage.set('election_auth_token', trimmed);
 
     try {
       const meRes = await apiClient.getMe({ token: trimmed });
       setCurrentUser(meRes.data);
-      localStorage.setItem('election_current_user', JSON.stringify(meRes.data));
+      safeStorage.set('election_current_user', JSON.stringify(meRes.data));
     } catch {
       if (subject && role) {
         const fallback: AuthMe = { subject, role };
         setCurrentUser(fallback);
-        localStorage.setItem('election_current_user', JSON.stringify(fallback));
+        safeStorage.set('election_current_user', JSON.stringify(fallback));
       }
     }
   };
 
   const logout = () => {
     setToken(null);
-    localStorage.removeItem('election_auth_token');
+    safeStorage.remove('election_auth_token');
     const anon: AuthMe = { subject: 'anonymous', role: 'public_user' };
     setCurrentUser(anon);
-    localStorage.setItem('election_current_user', JSON.stringify(anon));
+    safeStorage.set('election_current_user', JSON.stringify(anon));
   };
 
   const switchPersona = async (role: UserRole) => {
