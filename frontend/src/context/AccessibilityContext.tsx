@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { safeStorage } from '../lib/safeStorage';
 
 export type FontSizeOption = 'normal' | 'large' | 'larger';
 
@@ -38,17 +39,17 @@ const STORAGE_KEYS = {
 export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // 1. Font Size State
   const [fontSize, setFontSizeState] = useState<FontSizeOption>(() => {
-    return (localStorage.getItem(STORAGE_KEYS.FONT_SIZE) as FontSizeOption) || 'normal';
+    return (safeStorage.get(STORAGE_KEYS.FONT_SIZE) as FontSizeOption) || 'normal';
   });
 
   // 2. High Contrast State
   const [highContrast, setHighContrast] = useState<boolean>(() => {
-    return localStorage.getItem(STORAGE_KEYS.HIGH_CONTRAST) === 'true';
+    return safeStorage.get(STORAGE_KEYS.HIGH_CONTRAST) === 'true';
   });
 
   // 3. Reduced Motion (check system preference first)
   const [reducedMotion, setReducedMotion] = useState<boolean>(() => {
-    const stored = localStorage.getItem(STORAGE_KEYS.REDUCED_MOTION);
+    const stored = safeStorage.get(STORAGE_KEYS.REDUCED_MOTION);
     if (stored !== null) return stored === 'true';
     if (typeof window !== 'undefined' && window.matchMedia) {
       return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -58,12 +59,12 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
 
   // 4. Dyslexia-friendly Font
   const [dyslexicFont, setDyslexicFont] = useState<boolean>(() => {
-    return localStorage.getItem(STORAGE_KEYS.DYSLEXIC_FONT) === 'true';
+    return safeStorage.get(STORAGE_KEYS.DYSLEXIC_FONT) === 'true';
   });
 
   // 5. Plain Language Mode
   const [plainLanguage, setPlainLanguage] = useState<boolean>(() => {
-    return localStorage.getItem(STORAGE_KEYS.PLAIN_LANGUAGE) === 'true';
+    return safeStorage.get(STORAGE_KEYS.PLAIN_LANGUAGE) === 'true';
   });
 
   // 6. Speech Synthesis (TTS) State
@@ -112,13 +113,13 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
   // Setters with persistent storage
   const setFontSize = (size: FontSizeOption) => {
     setFontSizeState(size);
-    localStorage.setItem(STORAGE_KEYS.FONT_SIZE, size);
+    safeStorage.set(STORAGE_KEYS.FONT_SIZE, size);
   };
 
   const toggleHighContrast = () => {
     setHighContrast((prev) => {
       const next = !prev;
-      localStorage.setItem(STORAGE_KEYS.HIGH_CONTRAST, String(next));
+      safeStorage.set(STORAGE_KEYS.HIGH_CONTRAST, String(next));
       return next;
     });
   };
@@ -126,7 +127,7 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
   const toggleReducedMotion = () => {
     setReducedMotion((prev) => {
       const next = !prev;
-      localStorage.setItem(STORAGE_KEYS.REDUCED_MOTION, String(next));
+      safeStorage.set(STORAGE_KEYS.REDUCED_MOTION, String(next));
       return next;
     });
   };
@@ -134,7 +135,7 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
   const toggleDyslexicFont = () => {
     setDyslexicFont((prev) => {
       const next = !prev;
-      localStorage.setItem(STORAGE_KEYS.DYSLEXIC_FONT, String(next));
+      safeStorage.set(STORAGE_KEYS.DYSLEXIC_FONT, String(next));
       return next;
     });
   };
@@ -142,7 +143,7 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
   const togglePlainLanguage = () => {
     setPlainLanguage((prev) => {
       const next = !prev;
-      localStorage.setItem(STORAGE_KEYS.PLAIN_LANGUAGE, String(next));
+      safeStorage.set(STORAGE_KEYS.PLAIN_LANGUAGE, String(next));
       return next;
     });
   };

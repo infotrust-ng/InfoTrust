@@ -118,14 +118,34 @@ export class ApiClient {
       return { data: text as unknown as T, requestId, latencyMs, status: res.status };
     }
 
+    if (res.status === 204) {
+      return { data: null as unknown as T, requestId, latencyMs, status: res.status };
+    }
+
+    // An HTML (or other non-JSON) body means the request never reached the API, e.g. a
+    // static host's SPA fallback or a captive portal. Treat it as unavailability rather
+    // than as an empty success that crashes callers.
+    if (!contentType.includes('json')) {
+      throw new ApiError(
+        res.ok ? 'The verification service returned an unexpected response.' : `HTTP ${res.status}: ${res.statusText}`,
+        res.ok ? 'UNEXPECTED_RESPONSE' : 'HTTP_ERROR',
+        res.status,
+        undefined,
+        requestId
+      );
+    }
+
     let json: any;
     try {
       json = await res.json();
     } catch {
-      if (!res.ok) {
-        throw new ApiError(`HTTP ${res.status}: ${res.statusText}`, 'HTTP_ERROR', res.status, undefined, requestId);
-      }
-      return { data: null as unknown as T, requestId, latencyMs, status: res.status };
+      throw new ApiError(
+        res.ok ? 'The verification service returned malformed data.' : `HTTP ${res.status}: ${res.statusText}`,
+        res.ok ? 'MALFORMED_RESPONSE' : 'HTTP_ERROR',
+        res.status,
+        undefined,
+        requestId
+      );
     }
 
     if (!res.ok) {

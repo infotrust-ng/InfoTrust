@@ -19,6 +19,7 @@ import { ApiExplorerView } from './components/endpoints/ApiExplorerView';
 import { PublicPortalView } from './components/endpoints/PublicPortalView';
 import { AuthPageView } from './components/endpoints/AuthPageView';
 import { AuthModal } from './components/common/AuthModal';
+import { AppErrorBoundary } from './components/common/AppErrorBoundary';
 import { X, ArrowLeft } from 'lucide-react';
 
 const AppContent: React.FC = () => {
@@ -121,6 +122,7 @@ const AppContent: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#fafafa] flex flex-col text-neutral-900 font-sans relative overflow-x-hidden">
       {/* View Mode Router */}
+      <AppErrorBoundary scope="section" resetKey={`${viewMode}:${publicReportId ?? ''}`}>
       {viewMode === 'portal' && (
         <PublicPortalView
           onSelectReport={handleSelectReport}
@@ -205,6 +207,8 @@ const AppContent: React.FC = () => {
         </div>
       )}
 
+      </AppErrorBoundary>
+
       {viewMode === 'expert' && (
         <>
           <Navbar
@@ -246,6 +250,7 @@ const AppContent: React.FC = () => {
 
             {/* Main Workspace Area */}
             <main className="flex-1 min-w-0">
+              <AppErrorBoundary scope="section" resetKey={activeTab}>
               {activeTab === 'portal' && (
                 <PublicPortalView
                   onSelectReport={handleSelectReport}
@@ -308,6 +313,7 @@ const AppContent: React.FC = () => {
               {activeTab === 'health' && <HealthView />}
               {activeTab === 'demo' && <LiveDemoView />}
               {activeTab === 'api-explorer' && <ApiExplorerView />}
+              </AppErrorBoundary>
             </main>
           </div>
 
