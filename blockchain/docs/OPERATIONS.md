@@ -1,135 +1,85 @@
 # Blockchain Integrity Operations & Key Management Guide
 
-**Status**: ACTIVE  
-**Audience**: Blockchain Engineers, DevOps, SRE, Election Observers  
-**Target Contract**: `ReportIntegrityAnchor.sol`  
+**Status**: ACTIVE
+**Audience**: Blockchain Engineers, DevOps, Election Observers
+**Target Contract**: `ReportIntegrityAnchor.sol` on the approved Arbitrum Sepolia testnet
 **Reference**: [`Docs/BLOCKCHAIN.md`](../../Docs/BLOCKCHAIN.md), [`INTEGRITY_CONTRACT.md`](INTEGRITY_CONTRACT.md)
 
----
+## 1. Implemented controls and non-goals
 
-## 1. Key Management & Role Separation
+Implemented in this package:
 
-The `ReportIntegrityAnchor` contract enforces strict role-based access control (RBAC) via OpenZeppelin's `AccessControl`:
+- RFC 8785 canonicalisation, domain-separated SHA-256, Merkle proofs and strict proof-shape validation.
+- A Solidity contract with `DEFAULT_ADMIN_ROLE` and `ANCHOR_ROLE`, a pinned `0.8.24` pragma, and rejection of zero batch id, zero root, zero leaf count and zero schema hash.
+- Single-RPC connection checks, receipt-status checks, confirmation-depth checks and canonical-block hash comparison for reorg detection.
+- Chain allowlisting: 421614 only for deployment/live work; 31337 only with explicit local-test opt-in.
+- Signer configuration from an injected environment variable or an encrypted keystore path. No private-key CLI argument exists in the deployment scripts or Foundry usage.
+- Redaction of RPC URLs, embedded credentials and exception details in script and CLI output.
 
-```
-┌─────────────────────────────────┐       ┌─────────────────────────────────┐
-│       DEFAULT_ADMIN_ROLE        │       │           ANCHOR_ROLE           │
-│   (Multisig / Cold Storage)     │       │     (Relayer Hot Key / KMS)     │
-├─────────────────────────────────┤       ├─────────────────────────────────┤
-│ • Grant / revoke ANCHOR_ROLE    │       │ • Call anchorRoot(...)          │
-│ • Rotate admin keys             │       │ • Zero admin / upgrade rights   │
-│ • Set future contracts          │       │ • Cannot tamper with state      │
-└─────────────────────────────────┘       └─────────────────────────────────┘
-```
+Not implemented in this package:
 
-### Storage Guidelines by Environment
+- Prometheus metrics, relayer-balance alerts, dashboards and on-call automation.
+- RPC fallback pools, retry queues or exponential backoff.
+- Automatic re-broadcast after a reorg, or automatic role rotation.
+- Mainnet deployment support or any claim of mainnet finality.
 
-| Environment | Key Type | Storage Location | Protection |
-|---|---|---|---|
-| **Local Dev / Anvil** | Ephemeral | Well-known test private keys | Disposable anvil instances |
-| **Testnet (Sepolia/Base)** | Hot Key | Environment variable `ANCHOR_PRIVATE_KEY` (untracked `.env`) | Restricted cloud secret manager |
-| **Production** | Hot Relayer | AWS KMS / GCP KMS / OpenZeppelin Defender | Hardware-backed HSM signing; key export forbidden |
-| **Production Admin** | Cold Key | Safe Multi-Signature (e.g., 3-of-5 signers) | Hardware wallets (Ledger/Trezor) |
+## 2. Key management and role separation
 
----
+| Role | Authority | Configuration |
+|---|---|---|
+| Deployer | Deploys the contract; no ongoing authority | `DEPLOYER_PRIVATE_KEY` from a secret manager, or `DEPLOYER_KEYSTORE_PATH` with interactive password |
+| Administrator | Grants/revokes `ANCHOR_ROLE` | `ADMIN_ADDRESS`, preferably a multisig |
+| Relayer | Calls `anchorRoot` | `ANCHOR_PRIVATE_KEY` from a secret manager, or `ANCHOR_KEYSTORE_PATH`; address must match `ANCHOR_ADDRESS` |
 
-## 2. Signer Rotation Runbook
+Rules:
 
-When rotating the operational relayer key (routine monthly rotation or emergency compromise):
+- No key material is accepted in argv. Keystore passwords are prompted for, not logged.
+- `.env` files are untracked; `.env.example` contains names only.
+- Real testnet runs require explicit, distinct deployer, admin and relayer addresses. The scripts do not silently reuse the deployer address.
+- Local mode (`--local` for `deploy_testnet.py`, `LOCAL_DEPLOYMENT=true` for Foundry) is the only mode that permits chain 31337 and may reuse addresses for disposable local tests.
+- The live-anchor script requires `ALLOW_LIVE_ANCHOR=1`, an explicitly configured contract address and on-chain `ANCHOR_ROLE` membership for the signer.
 
-### Step 1: Provision New Relayer
-1. Generate a new address: `0xNEW_RELAYER`.
-2. Fund the new relayer with initial gas (e.g., $0.1$ ETH on testnet, or native L2 token).
+## 3. Signer rotation runbook
 
-### Step 2: Grant Role (Admin Action)
-From the admin account or multi-sig:
-```solidity
-// Call grantRole on ReportIntegrityAnchor
-contract.grantRole(ANCHOR_ROLE, 0xNEW_RELAYER);
-```
-Verify role assignment:
+1. Generate a new relayer key in the secret manager or keystore; do not paste it into chat, tickets or tracked files.
+2. Fund the new relayer address with native testnet gas.
+3. As administrator, grant `ANCHOR_ROLE` to the new address.
+4. Update the relayer secret/keystore reference used by the worker and restart it.
+5. Confirm at least one successful anchor from the new signer, then revoke `ANCHOR_ROLE` from the old address.
+6. Rotate any RPC credential that was exposed in shell history or logs; URLs and keys are redacted from program output but shell history is outside this package.
+
+Administrator rotation follows the same sequence with `DEFAULT_ADMIN_ROLE`; use a multisig where available.
+
+## 4. Monitoring and relayer balance
+
+Monitoring is **not implemented** by this repository: there are no Prometheus metrics, balance gauges, alert thresholds or automated top-ups. Operators must observe relayer balance, RPC availability and transaction outcomes with external tooling. The code exposes statuses (`SUBMITTED`, `CONFIRMED`, `FAILED`, `REORGED`, `RETRY_PENDING`) that a separate worker may export, but no exporter or alert rule is included here.
+
+## 5. RPC reliability and redaction
+
+A single endpoint is read from `BLOCKCHAIN_RPC_URL`. Hosts must be allowlisted by `BLOCKCHAIN_RPC_HOST_ALLOWLIST` or default to the approved public Arbitrum Sepolia host. URLs containing userinfo or key-like query parameters are rejected. Non-local endpoints must use HTTPS; local mode restricts RPC to loopback.
+
+There is **no fallback RPC and no exponential backoff** in this package. Connection failures return `CHAIN_UNAVAILABLE` or `RETRY_PENDING` to the caller. Deployments and live submissions are operator-run commands; they do not queue retries. RPC URLs, API keys and exception messages are never printed.
+
+## 6. Reorganisation response
+
+`AnchorClient.check` and `AnchorClient.lookup` compare the receipt/event block hash with the current canonical block. A mismatch is reported as `REORGED` or as non-confirmed evidence; the verifier then returns `ANCHOR_PENDING` or `INVALID_ANCHOR_METADATA`. Automatic re-submission after a reorg is **not implemented** and must be performed by an operator or a separate backend worker.
+
+## 7. Independent public verification
+
 ```bash
-# Verify via cast or web3 call
-cast call $CONTRACT_ADDRESS "hasRole(bytes32,address)(bool)" \
-  $(cast keccak "ANCHOR_ROLE") 0xNEW_RELAYER --rpc-url $RPC_URL
-```
-
-### Step 3: Switch Worker Configuration
-Update the worker's runtime secret `ANCHOR_PRIVATE_KEY` (or KMS Key ID) to point to `0xNEW_RELAYER`. Restart the worker process.
-
-### Step 4: Revoke Old Relayer (Admin Action)
-Once the new relayer has successfully broadcast at least one batch:
-```solidity
-contract.revokeRole(ANCHOR_ROLE, 0xOLD_RELAYER);
-```
-Sweep any remaining gas balance from `0xOLD_RELAYER` back to the operational treasury.
-
----
-
-## 3. Gas & Relayer Balance Monitoring
-
-The anchoring worker monitors relayer balance before every batch submission.
-
-### Alert Thresholds
-* **WARNING**: Balance $< 0.10$ ETH (Alert ops team for automated top-up).
-* **CRITICAL**: Balance $< 0.02$ ETH (Batch submission pauses to prevent out-of-gas reverts; fallback alert sent).
-
-### Prometheus Metrics
-* `blockchain_relayer_balance_wei`: Gauge of relayer native token balance.
-* `blockchain_anchor_submissions_total{status="submitted|failed|reorged"}`: Counter of anchoring attempts.
-* `blockchain_anchor_gas_used_total`: Cumulative gas consumed.
-* `blockchain_anchor_confirmation_duration_seconds`: Histogram of time to reach required depth.
-
----
-
-## 4. RPC Reliability & Failover Strategy
-
-To ensure high availability during peak election periods:
-
-1. **RPC Pools**: Configure primary and secondary RPC endpoints in the worker environment:
-   ```env
-   BLOCKCHAIN_RPC_URL="https://sepolia.infura.io/v3/YOUR-KEY"
-   BLOCKCHAIN_RPC_FALLBACK_URL="https://rpc.sepolia.org"
-   ```
-2. **Exponential Backoff**: Transient RPC connection errors or HTTP 429 (rate-limiting) trigger exponential backoff ($2^k \times 1.5\text{s}$, max 60s).
-3. **Decoupled User Experience**: Even if all RPC endpoints are temporarily offline, **public report publication is never blocked**. Reports remain fully accessible, displaying `PENDING` integrity status until anchoring catches up.
-
----
-
-## 5. Chain Reorganisation (Reorg) Response
-
-EVM chains can experience block reorganisations. The integrity client actively protects against reorgs:
-
-```python
-canonical = w3.eth.get_block(receipt["blockNumber"])
-if canonical["hash"] != receipt["blockHash"]:
-    return ConfirmationResult(AnchorStatus.REORGED, transaction_hash)
-```
-
-### Operational Procedure for Reorgs:
-1. When `REORGED` is reported, the batch status is updated to `REORGED`.
-2. The worker inspects the new canonical chain:
-   * If the transaction was included in the new canonical chain under a different block, update the `block_number` and `block_hash` once it reaches `confirmations_required`.
-   * If the transaction was dropped from the mempool and not mined within 20 blocks, reset the batch to `CREATED` and re-submit under a new batch ID.
-
----
-
-## 6. Independent Public Verification
-
-Third-party election observers, journalists, and voters can independently verify any published report without trusting our servers:
-
-### Verification Command
-```bash
-python -m integrity.verify manifest.json proof_package.json --rpc https://sepolia.infura.io/v3/YOUR-KEY
-```
-
-### Offline Verification (Cryptographic Check)
-```bash
+python -m integrity.verify manifest.json proof_package.json --rpc "$BLOCKCHAIN_RPC_URL"
 python -m integrity.verify manifest.json proof_package.json --offline
 ```
 
-### Verification Criteria
-1. **RFC 8785 Canonicalisation**: Recomputed `report_hash` matches `proof_package.report_hash`.
-2. **Merkle Inclusion Proof**: `proof_package.proof` verifies `leaf_hash` into `merkle_root`.
-3. **On-Chain Anchor**: `merkle_root` and `leaf_count` match contract storage on-chain.
-4. **Depth**: The anchoring transaction is confirmed in a canonical block at least `confirmations_required` deep.
+Use `--allow-local-chain` only for isolated chain 31337 tests.
+
+| Outcome | Exit code | Meaning |
+|---|---:|---|
+| `VERIFIED` | 0 | Root and leaf count came from a successful, canonical, sufficiently confirmed on-chain anchor; package transaction metadata matched the observed receipt |
+| `OFFLINE_CONSISTENT` | 5 | Internal hashes and proof are consistent; `verified=false`; no chain claim was accepted |
+| `INVALID_MANIFEST`, `HASH_MISMATCH`, `INVALID_MERKLE_PROOF`, `INVALID_ANCHOR_METADATA`, `UNSUPPORTED_VERSION` | 1 | Invalid or mismatched data |
+| `ANCHOR_NOT_FOUND`, `ANCHOR_PENDING` | 2 | Anchor absent or not deep enough |
+| `CHAIN_UNAVAILABLE` | 3 | RPC setup/connection failed |
+| Usage/file error | 4 | CLI misuse or unreadable input |
+
+Offline verification rejects packages that carry transaction, block, chain or contract claims: those claims cannot be checked without chain access and are never treated as proof.

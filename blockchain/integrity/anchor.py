@@ -21,6 +21,12 @@ from web3 import Web3
 from web3.exceptions import ContractLogicError, TransactionNotFound
 
 from .hashing import from_hex
+from .identifiers import (
+    normalize_hash32,
+    normalize_transaction_hash,
+    valid_block_number,
+    validate_address,
+)
 
 ABI = [
     {
@@ -58,7 +64,25 @@ ABI = [
         "inputs": [{"name": "batchId", "type": "bytes32"}],
         "outputs": [{"name": "", "type": "bool"}],
     },
+    {
+        "type": "function", "name": "hasRole", "stateMutability": "view",
+        "inputs": [{"name": "role", "type": "bytes32"}, {"name": "account", "type": "address"}],
+        "outputs": [{"name": "", "type": "bool"}],
+    },
+    {
+        "type": "function", "name": "ANCHOR_ROLE", "stateMutability": "view",
+        "inputs": [],
+        "outputs": [{"name": "", "type": "bytes32"}],
+    },
 ]
+
+
+def _hex32(value: Any) -> str:
+    if hasattr(value, "hex"):
+        raw = value.hex()
+    else:
+        raw = str(value)
+    return normalize_hash32("0x" + raw.removeprefix("0x"))
 
 
 class AnchorStatus(str, Enum):
@@ -104,7 +128,9 @@ class AnchorClient:
         from_block: int | None = None,
     ) -> None:
         self.w3 = w3
-        self.contract = w3.eth.contract(address=Web3.to_checksum_address(contract_address), abi=ABI)
+        self.contract = w3.eth.contract(
+            address=Web3.to_checksum_address(validate_address(contract_address)), abi=ABI
+        )
         self._account = w3.eth.account.from_key(private_key) if private_key else None
         self.confirmations_required = confirmations_required
         self.from_block = from_block
@@ -116,6 +142,11 @@ class AnchorClient:
     @property
     def contract_address(self) -> str:
         return self.contract.address
+
+    def has_anchor_role(self, address: str) -> bool:
+        role = Web3.keccak(text="ANCHOR_ROLE")
+        account = Web3.to_checksum_address(validate_address(address))
+        return bool(self.contract.functions.hasRole(role, account).call())
 
     def is_anchored(self, batch_id: str) -> bool:
         return bool(self.contract.functions.isAnchored(from_hex(batch_id)).call())
@@ -139,7 +170,7 @@ class AnchorClient:
             )
             signed = self._account.sign_transaction(tx)
             tx_hash = self.w3.eth.send_raw_transaction(signed.raw_transaction)
-            return SubmitResult(AnchorStatus.SUBMITTED, "0x" + tx_hash.hex().removeprefix("0x"))
+            return SubmitResult(AnchorStatus.SUBMITTED, _hex32(tx_hash))
         except (ConnectionError, TimeoutError, OSError):
             return SubmitResult(AnchorStatus.RETRY_PENDING, None, "RPC_UNAVAILABLE")
         except ContractLogicError:
@@ -154,6 +185,7 @@ class AnchorClient:
 
     def check(self, transaction_hash: str) -> ConfirmationResult:
         """Poll a submitted transaction. Call repeatedly until CONFIRMED/FAILED."""
+        transaction_hash = normalize_transaction_hash(transaction_hash)
         try:
             receipt = self.w3.eth.get_transaction_receipt(transaction_hash)
         except TransactionNotFound:
@@ -172,43 +204,94 @@ class AnchorClient:
         status = AnchorStatus.CONFIRMED if confs >= self.confirmations_required else AnchorStatus.SUBMITTED
         return ConfirmationResult(
             status, transaction_hash, receipt["blockNumber"],
-            "0x" + receipt["blockHash"].hex().removeprefix("0x"), confs,
+            _hex32(receipt["blockHash"]), confs,
         )
 
     def lookup(self, chain_id: int, contract_address: str, batch_id: str) -> dict[str, Any] | None:
-        """AnchorLookup for integrity.proof.verify_proof_package."""
-        if chain_id != self.chain_id or Web3.to_checksum_address(contract_address) != self.contract_address:
+        """Return trusted root, receipt and block evidence for the verifier."""
+        if (
+            isinstance(chain_id, bool)
+            or not isinstance(chain_id, int)
+            or chain_id != self.chain_id
+        ):
+            return None
+        try:
+            supplied_address = validate_address(contract_address)
+        except ValueError:
+            return None
+        if Web3.to_checksum_address(supplied_address) != self.contract_address:
             return None
         if not self.is_anchored(batch_id):
             return None
-        root, count, _schema, _submitter = self.contract.functions.getRoot(from_hex(batch_id)).call()
+        root, count, schema, _submitter = self.contract.functions.getRoot(from_hex(batch_id)).call()
+        evidence = self._anchor_evidence(batch_id)
+        if evidence is None:
+            return None
         return {
-            "merkle_root": "0x" + root.hex(),
+            "merkle_root": _hex32(root),
             "leaf_count": count,
-            "confirmed": self._anchor_is_confirmed(batch_id),
+            "confirmed": evidence["confirmed"],
+            "chain_id": self.chain_id,
+            "contract_address": self.contract_address,
+            "transaction_hash": evidence["transaction_hash"],
+            "block_number": evidence["block_number"],
+            "block_hash": evidence["block_hash"],
+            "confirmations": evidence["confirmations"],
+            "receipt_status": evidence["receipt_status"],
+            "reorged": evidence["reorged"],
+            "schema_hash": _hex32(schema),
         }
 
-    def _anchor_is_confirmed(self, batch_id: str) -> bool:
-        """Confirmed = the RootAnchored event sits in a canonical block that
-        is at least `confirmations_required` deep."""
+    def _anchor_evidence(self, batch_id: str) -> dict[str, Any] | None:
+        logs = self._find_logs(batch_id)
+        if not logs:
+            return None
+        head = self.w3.eth.block_number
+        for log in logs:
+            try:
+                receipt = self.w3.eth.get_transaction_receipt(log["transactionHash"])
+            except TransactionNotFound:
+                continue
+            receipt_status = int(receipt.get("status", 0))
+            block_hash = _hex32(receipt["blockHash"])
+            reorged = block_hash != _hex32(log["blockHash"])
+            canonical = self.w3.eth.get_block(receipt["blockNumber"])
+            if _hex32(canonical["hash"]) != block_hash:
+                reorged = True
+            confirmations = max(0, head - receipt["blockNumber"] + 1)
+            return {
+                "transaction_hash": _hex32(log["transactionHash"]),
+                "block_number": receipt["blockNumber"],
+                "block_hash": block_hash,
+                "confirmations": confirmations,
+                "receipt_status": receipt_status,
+                "reorged": reorged,
+                "confirmed": (
+                    receipt_status == 1
+                    and not reorged
+                    and confirmations >= self.confirmations_required
+                ),
+            }
+        return None
+
+    def _find_logs(self, batch_id: str) -> list[dict[str, Any]]:
         head = self.w3.eth.block_number
         batch_bytes = from_hex(batch_id)
-
-        # Chunked search backwards to respect public RPC query limits (e.g. Arbitrum max 10M blocks)
         chunk_size = 50_000
-        min_block = self.from_block if self.from_block is not None else max(0, head - 500_000)
+        min_block = (
+            self.from_block
+            if valid_block_number(self.from_block)
+            else max(0, head - 500_000)
+        )
         to_block = head
-        logs = []
-
-        # If from_block is specifically given (e.g. proof package block number), query that exact range first
-        if self.from_block is not None:
+        logs: list[dict[str, Any]] = []
+        if self.from_block is not None and valid_block_number(self.from_block):
             query_to = min(head, self.from_block + 50)
             logs = self.contract.events.RootAnchored().get_logs(
                 from_block=self.from_block,
                 to_block=query_to,
                 argument_filters={"batchId": batch_bytes},
             )
-
         if not logs:
             while to_block >= min_block:
                 from_blk = max(min_block, to_block - chunk_size)
@@ -223,11 +306,8 @@ class AnchorClient:
                 if from_blk == min_block:
                     break
                 to_block = from_blk - 1
+        return logs
 
-        if not logs:
-            return False
-        log = logs[0]
-        canonical = self.w3.eth.get_block(log["blockNumber"])
-        if canonical["hash"] != log["blockHash"]:
-            return False
-        return head - log["blockNumber"] + 1 >= self.confirmations_required
+    def _anchor_is_confirmed(self, batch_id: str) -> bool:
+        evidence = self._anchor_evidence(batch_id)
+        return bool(evidence and evidence["confirmed"])

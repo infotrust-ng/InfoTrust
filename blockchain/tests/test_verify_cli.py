@@ -61,21 +61,38 @@ def valid_proof_package(valid_manifest: dict[str, Any]) -> dict[str, Any]:
         manifest=valid_manifest,
         batch=batch,
         leaf_index=0,
-        chain_id=11155111,
+        chain_id=421614,
         contract_address="0x1111111111111111111111111111111111111111",
         transaction_hash="0x2222222222222222222222222222222222222222222222222222222222222222",
         block_number=1000,
+        block_hash="0x3333333333333333333333333333333333333333333333333333333333333333",
         confirmation_status="CONFIRMED",
         confirmed_at="2026-11-12T10:20:00Z",
+        confirmations=3,
     )
 
 
-def test_offline_verification_success(valid_manifest, valid_proof_package):
-    res = verify_manifest_and_package(valid_manifest, valid_proof_package, offline=True)
-    assert res.outcome == Outcome.VERIFIED
+@pytest.fixture
+def metadata_free_package(valid_manifest: dict[str, Any]) -> dict[str, Any]:
+    rh = report_hash(valid_manifest)
+    batch = build_batch([rh])
+    return build_proof_package(manifest=valid_manifest, batch=batch, leaf_index=0)
+
+
+def test_offline_consistency_success(valid_manifest, metadata_free_package):
+    res = verify_manifest_and_package(valid_manifest, metadata_free_package, offline=True)
+    assert res.outcome == Outcome.OFFLINE_CONSISTENT
+    assert res.to_dict()["verified"] is False
+    assert res.to_dict()["offline_consistent"] is True
     assert res.report_id == valid_manifest["report_id"]
     assert res.report_version == 1
-    assert exit_code_for_outcome(res.outcome) == 0
+    assert exit_code_for_outcome(res.outcome) == 5
+
+
+def test_offline_rejects_package_transaction_metadata(valid_manifest, valid_proof_package):
+    res = verify_manifest_and_package(valid_manifest, valid_proof_package, offline=True)
+    assert res.outcome == Outcome.INVALID_ANCHOR_METADATA
+    assert res.to_dict()["verified"] is False
 
 
 def test_definition_of_done_single_character_tampering(valid_manifest, valid_proof_package):
@@ -108,18 +125,19 @@ def test_invalid_manifest_floats_fail(valid_manifest, valid_proof_package):
     assert exit_code_for_outcome(res.outcome) == 1
 
 
-def test_cli_execution_offline_success(tmp_path: Path, valid_manifest, valid_proof_package, capsys):
+def test_cli_execution_offline_success(tmp_path: Path, valid_manifest, metadata_free_package, capsys):
     manifest_path = tmp_path / "manifest.json"
     package_path = tmp_path / "package.json"
 
     manifest_path.write_text(json.dumps(valid_manifest), encoding="utf-8")
-    package_path.write_text(json.dumps(valid_proof_package), encoding="utf-8")
+    package_path.write_text(json.dumps(metadata_free_package), encoding="utf-8")
 
     exit_code = main([str(manifest_path), str(package_path), "--offline"])
-    assert exit_code == 0
+    assert exit_code == 5
 
     captured = capsys.readouterr()
-    assert "[VERIFIED]" in captured.out
+    assert "[OFFLINE CONSISTENT]" in captured.out
+    assert "NOT independently verified" in captured.out
     assert valid_manifest["report_id"] in captured.out
 
 
@@ -141,20 +159,22 @@ def test_cli_execution_tampered_manifest_fails_dod(tmp_path: Path, valid_manifes
     assert "HASH_MISMATCH" in captured.out
 
 
-def test_cli_json_output(tmp_path: Path, valid_manifest, valid_proof_package, capsys):
+def test_cli_json_output(tmp_path: Path, valid_manifest, metadata_free_package, capsys):
     manifest_path = tmp_path / "manifest.json"
     package_path = tmp_path / "package.json"
 
     manifest_path.write_text(json.dumps(valid_manifest), encoding="utf-8")
-    package_path.write_text(json.dumps(valid_proof_package), encoding="utf-8")
+    package_path.write_text(json.dumps(metadata_free_package), encoding="utf-8")
 
     exit_code = main([str(manifest_path), str(package_path), "--offline", "--json"])
-    assert exit_code == 0
+    assert exit_code == 5
 
     captured = capsys.readouterr()
     data = json.loads(captured.out)
-    assert data["outcome"] == "VERIFIED"
-    assert data["verified"] is True
+    assert data["outcome"] == "OFFLINE_CONSISTENT"
+    assert data["verified"] is False
+    assert data["independently_verified"] is False
+    assert data["offline_consistent"] is True
     assert data["report_id"] == valid_manifest["report_id"]
 
 
@@ -184,37 +204,46 @@ def test_cli_missing_files_error(tmp_path: Path, capsys):
     assert "manifest file not found" in captured.err
 
 
-def test_mock_onchain_lookup_confirmed(valid_manifest, valid_proof_package):
-    # Simulated on-chain lookup matching AnchorClient.lookup contract
-    def mock_lookup(chain_id: int, contract_address: str, batch_id: str):
-        return {
-            "merkle_root": valid_proof_package["merkle_root"],
-            "leaf_count": valid_proof_package["leaf_count"],
-            "confirmed": True,
-        }
+def _trusted_anchor(pkg, *, confirmed: bool):
+    return {
+        "merkle_root": pkg["merkle_root"],
+        "leaf_count": pkg["leaf_count"],
+        "confirmed": confirmed,
+        "chain_id": pkg["chain_id"],
+        "contract_address": pkg["contract_address"],
+        "transaction_hash": pkg["transaction_hash"],
+        "block_number": pkg["block_number"],
+        "block_hash": pkg["block_hash"],
+        "confirmations": 3 if confirmed else 1,
+        "receipt_status": 1,
+        "reorged": False,
+    }
 
+
+def test_mock_onchain_lookup_confirmed(valid_manifest, valid_proof_package):
     from integrity import verify_proof_package
 
-    outcome = verify_proof_package(valid_manifest, valid_proof_package, anchor_lookup=mock_lookup)
+    outcome = verify_proof_package(
+        valid_manifest,
+        valid_proof_package,
+        anchor_lookup=lambda *_: _trusted_anchor(valid_proof_package, confirmed=True),
+    )
     assert outcome == Outcome.VERIFIED
 
 
 def test_mock_onchain_lookup_pending(valid_manifest, valid_proof_package):
-    def mock_lookup(chain_id: int, contract_address: str, batch_id: str):
-        return {
-            "merkle_root": valid_proof_package["merkle_root"],
-            "leaf_count": valid_proof_package["leaf_count"],
-            "confirmed": False,  # Pending confirmations
-        }
-
     from integrity import verify_proof_package
 
-    outcome = verify_proof_package(valid_manifest, valid_proof_package, anchor_lookup=mock_lookup)
+    outcome = verify_proof_package(
+        valid_manifest,
+        valid_proof_package,
+        anchor_lookup=lambda *_: _trusted_anchor(valid_proof_package, confirmed=False),
+    )
     assert outcome == Outcome.ANCHOR_PENDING
 
 
-def test_committed_sample_report_verifies_offline():
-    """Verify the real Arbitrum Sepolia sample report committed in deployments/sample_report."""
+def test_committed_sample_report_metadata_rejected_offline():
+    """The committed sample carries transaction claims that cannot be checked offline."""
     sample_dir = Path(__file__).resolve().parent.parent / "deployments" / "sample_report"
     manifest_path = sample_dir / "manifest.json"
     package_path = sample_dir / "proof_package.json"
@@ -226,7 +255,8 @@ def test_committed_sample_report_verifies_offline():
     pkg = json.loads(package_path.read_text(encoding="utf-8"))
 
     res = verify_manifest_and_package(manifest, pkg, offline=True)
-    assert res.outcome == Outcome.VERIFIED
+    assert res.outcome == Outcome.INVALID_ANCHOR_METADATA
+    assert res.to_dict()["verified"] is False
     assert res.report_id == "976ac4b3-2523-4e08-b59c-d5ba11d2ae33"
     assert res.report_version == 1
     assert pkg["chain_id"] == 421614

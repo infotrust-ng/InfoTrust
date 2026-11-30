@@ -215,9 +215,10 @@ def test_leaf_and_parent_domains_differ():
 
 # ---------- proof package ----------
 
-CHAIN = 11155111
+CHAIN = 421614
 ADDR = "0x" + "11" * 20
 TX = "0x" + "22" * 32
+BLOCK_HASH = "0x" + "33" * 32
 
 
 def package(n=5, idx=2):
@@ -226,7 +227,7 @@ def package(n=5, idx=2):
     pkg = build_proof_package(
         manifest=ms[idx], batch=b, leaf_index=idx, chain_id=CHAIN,
         contract_address=ADDR, transaction_hash=TX, block_number=1,
-        confirmation_status="CONFIRMED",
+        block_hash=BLOCK_HASH, confirmation_status="CONFIRMED", confirmations=3,
     )
     return ms, b, pkg
 
@@ -235,7 +236,19 @@ def lookup_for(b, confirmed=True):
     def f(chain_id, addr, batch_id):
         if (chain_id, addr, batch_id) != (CHAIN, ADDR, b.batch_id):
             return None
-        return {"merkle_root": b.merkle_root, "leaf_count": b.leaf_count, "confirmed": confirmed}
+        return {
+            "merkle_root": b.merkle_root,
+            "leaf_count": b.leaf_count,
+            "confirmed": confirmed,
+            "chain_id": CHAIN,
+            "contract_address": ADDR,
+            "transaction_hash": TX,
+            "block_number": 1,
+            "block_hash": BLOCK_HASH,
+            "confirmations": 3 if confirmed else 1,
+            "receipt_status": 1,
+            "reorged": False,
+        }
     return f
 
 
@@ -276,14 +289,16 @@ def test_wrong_contract_or_chain():
     assert verify_proof_package(ms[2], pkg, lookup_for(b)) is Outcome.ANCHOR_NOT_FOUND
     ms, b, pkg = package()
     pkg["chain_id"] = 1
-    assert verify_proof_package(ms[2], pkg, lookup_for(b)) is Outcome.ANCHOR_NOT_FOUND
+    assert verify_proof_package(ms[2], pkg, lookup_for(b)) is Outcome.INVALID_ANCHOR_METADATA
 
 
 def test_onchain_root_mismatch():
     ms, b, pkg = package()
 
     def lying(chain_id, addr, batch_id):
-        return {"merkle_root": "0x" + "ee" * 32, "leaf_count": b.leaf_count, "confirmed": True}
+        anchor = lookup_for(b)(chain_id, addr, batch_id)
+        anchor["merkle_root"] = "0x" + "ee" * 32
+        return anchor
 
     assert verify_proof_package(ms[2], pkg, lying) is Outcome.INVALID_MERKLE_PROOF
 
@@ -308,7 +323,17 @@ def test_lookup_required_unless_offline():
     ms, b, pkg = package()
     with pytest.raises(ValueError):
         verify_proof_package(ms[2], pkg)
-    assert verify_proof_package(ms[2], pkg, offline=True) is Outcome.VERIFIED
+    assert (
+        verify_proof_package(ms[2], pkg, offline=True)
+        is Outcome.INVALID_ANCHOR_METADATA
+    )
+
+
+def test_offline_consistency_without_metadata():
+    ms = [make(i) for i in range(1, 6)]
+    b = build_batch([report_hash(m) for m in ms])
+    pkg = build_proof_package(manifest=ms[2], batch=b, leaf_index=2)
+    assert verify_proof_package(ms[2], pkg, offline=True) is Outcome.OFFLINE_CONSISTENT
 
 
 def test_package_is_json_serialisable():

@@ -107,17 +107,17 @@ def test_full_lifecycle(chain):
         contract_address=addr, transaction_hash=res.transaction_hash,
         confirmation_status="SUBMITTED",
     )
-    assert verify_proof_package(ms[2], pkg, client.lookup) is Outcome.ANCHOR_PENDING
+    assert verify_proof_package(ms[2], pkg, client.lookup, allow_local_chain=True) is Outcome.ANCHOR_PENDING
 
     w3.provider.make_request("anvil_mine", [3])
     done = client.check(res.transaction_hash)
     assert done.status is AnchorStatus.CONFIRMED
 
-    assert verify_proof_package(ms[2], pkg, client.lookup) is Outcome.VERIFIED
+    assert verify_proof_package(ms[2], pkg, client.lookup, allow_local_chain=True) is Outcome.VERIFIED
 
     # Change one character: verification must fail.
     tampered = dict(ms[2], summary="summary.")
-    assert verify_proof_package(tampered, pkg, client.lookup) is Outcome.HASH_MISMATCH
+    assert verify_proof_package(tampered, pkg, client.lookup, allow_local_chain=True) is Outcome.HASH_MISMATCH
 
     # Unknown batch is not found on chain.
     other = build_batch([report_hash(manifest(99))])
@@ -125,7 +125,9 @@ def test_full_lifecycle(chain):
         manifest=manifest(99), batch=other, leaf_index=0, chain_id=client.chain_id,
         contract_address=addr, transaction_hash=res.transaction_hash,
     )
-    assert verify_proof_package(manifest(99), pkg2, client.lookup) is Outcome.ANCHOR_NOT_FOUND
+    assert verify_proof_package(
+        manifest(99), pkg2, client.lookup, allow_local_chain=True
+    ) is Outcome.ANCHOR_NOT_FOUND
 
 
 def test_unauthorised_signer_cannot_anchor(chain):

@@ -5,7 +5,8 @@ domain-separated SHA-256, Merkle batching and proofs, a small Solidity anchor
 contract, and a web3 anchoring client. It proves a report version matches an
 anchored fingerprint. It does not prove a report is true.
 
-See `docs/INTEGRITY_CONTRACT.md` for the agreement with the backend.
+See `docs/INTEGRITY_CONTRACT.md` for the agreement with the backend and
+`docs/OPERATIONS.md` for current operational limits and key handling.
 
 ## Python package
 
@@ -29,21 +30,26 @@ git clone --depth 1 --branch v5.0.2 https://github.com/OpenZeppelin/openzeppelin
 forge build && forge test
 ```
 
-Deploy (testnet only):
+Deploy to the approved testnet with a keystore signer (password is prompted,
+never passed on the command line):
 
 ```bash
-export ADMIN_ADDRESS=0x...  ANCHOR_ADDRESS=0x...  RPC_URL=...
-forge script script/Deploy.s.sol --rpc-url $RPC_URL --broadcast --private-key $DEPLOYER_PRIVATE_KEY
+export BLOCKCHAIN_RPC_URL=... ADMIN_ADDRESS=0x... ANCHOR_ADDRESS=0x...
+export DEPLOYER_KEYSTORE_PATH=/path/to/encrypted-keystore
+forge script script/Deploy.s.sol --rpc-url "$BLOCKCHAIN_RPC_URL" --broadcast --keystore "$DEPLOYER_KEYSTORE_PATH"
 ```
 
-Never commit keys. The deploy script refuses chain id 1.
+The Foundry script and the Python deployment script only accept chain 421614;
+`--local` / `LOCAL_DEPLOYMENT=true` enable chain 31337 for isolated tests. Admin
+and relayer addresses must be configured and distinct outside local mode.
+Never commit keys. RPC endpoints and signer material are redacted from output.
 
 ## Layout
 
 ```
 integrity/   canonical.py hashing.py merkle.py proof.py anchor.py vectors/
 contracts/   src/ test/ script/ foundry.toml
-tests/       test_integrity.py test_anchor_e2e.py
-scripts/     make_vectors.py
-docs/        INTEGRITY_CONTRACT.md
+tests/       test_integrity.py test_anchor_e2e.py test_verify_cli.py
+scripts/     make_vectors.py deploy_testnet.py test_live_anchor.py
+docs/        INTEGRITY_CONTRACT.md OPERATIONS.md BATCHING_WORKER.md
 ```

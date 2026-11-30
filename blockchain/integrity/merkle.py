@@ -71,15 +71,47 @@ class MerkleProof:
 
     @staticmethod
     def from_dict(d: dict) -> "MerkleProof":
-        sibs, dirs = d["siblings"], d["directions"]
-        if len(sibs) != len(dirs):
-            raise MerkleError("siblings and directions length mismatch")
+        if not isinstance(d, dict):
+            raise MerkleError("proof must be an object")
+        leaf_index, leaf_count = d.get("leaf_index"), d.get("leaf_count")
+        expected = expected_directions(leaf_index, leaf_count)
+        sibs, dirs = d.get("siblings"), d.get("directions")
+        if not isinstance(sibs, list) or not isinstance(dirs, list):
+            raise MerkleError("siblings and directions must be arrays")
+        if len(sibs) != len(expected) or len(dirs) != len(expected):
+            raise MerkleError("proof depth does not match leaf count")
+        for sibling in sibs:
+            from_hex(sibling)
+        if tuple(dirs) != expected:
+            raise MerkleError("proof directions do not match leaf index")
+        version = d.get("merkle_algorithm_version", MERKLE_ALGORITHM_VERSION)
+        if version != MERKLE_ALGORITHM_VERSION:
+            raise MerkleError("unsupported merkle algorithm version")
         return MerkleProof(
-            leaf_index=d["leaf_index"],
-            leaf_count=d["leaf_count"],
+            leaf_index=leaf_index,
+            leaf_count=leaf_count,
             steps=tuple(ProofStep(s, di) for s, di in zip(sibs, dirs)),
-            merkle_algorithm_version=d.get("merkle_algorithm_version", MERKLE_ALGORITHM_VERSION),
+            merkle_algorithm_version=version,
         )
+
+
+def expected_directions(leaf_index: object, leaf_count: object) -> tuple[str, ...]:
+    if (
+        isinstance(leaf_index, bool)
+        or not isinstance(leaf_index, int)
+        or isinstance(leaf_count, bool)
+        or not isinstance(leaf_count, int)
+        or leaf_count < 1
+        or not 0 <= leaf_index < leaf_count
+    ):
+        raise MerkleError("leaf index and leaf count are out of range")
+    directions: list[str] = []
+    index, count = leaf_index, leaf_count
+    while count > 1:
+        directions.append("right" if index % 2 == 0 else "left")
+        index //= 2
+        count = (count + 1) // 2
+    return tuple(directions)
 
 
 @dataclass(frozen=True)

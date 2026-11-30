@@ -159,21 +159,45 @@ Never show a verified state before CONFIRMED. Publication never waits on anchori
 
 ## 7. Verification outcomes
 
-`VERIFIED, INVALID_MANIFEST, HASH_MISMATCH, INVALID_MERKLE_PROOF, ANCHOR_NOT_FOUND,
-ANCHOR_PENDING, CHAIN_UNAVAILABLE, UNSUPPORTED_VERSION`.
-`VERIFIED` means integrity only. Offline verification (no chain lookup) is not
-independent verification and must not be presented as such.
+`VERIFIED, OFFLINE_CONSISTENT, INVALID_MANIFEST, HASH_MISMATCH,
+INVALID_MERKLE_PROOF, INVALID_ANCHOR_METADATA, ANCHOR_NOT_FOUND, ANCHOR_PENDING,
+CHAIN_UNAVAILABLE, UNSUPPORTED_VERSION`.
+
+`VERIFIED` requires a successful, canonical receipt at sufficient depth and a
+trusted root/leaf count from `AnchorClient.lookup`; package-supplied transaction
+metadata is checked against that evidence, never trusted alone. `OFFLINE_CONSISTENT`
+means only internal hash/proof consistency and must be displayed with
+`verified=false`. Offline verification rejects packages that carry transaction,
+block, chain or contract claims. Chain 421614 is the approved testnet; 31337 is
+accepted only with `allow_local_chain=True` for isolated tests.
+
+CLI exit codes: `VERIFIED=0`, offline-consistent `=5`, invalid data `=1`, anchor
+state `=2`, chain unavailable `=3`, usage/file error `=4`.
 
 ## 8. Python interface the backend calls
 
 ```python
 from integrity import report_hash, build_batch, get_proof, build_proof_package, verify_proof_package
+from integrity.proof import Outcome
+from integrity.verify import verify_manifest_and_package, VerificationResult
 from integrity.anchor import AnchorClient, schema_hash   # needs: pip install '.[chain]'
 ```
 
+`build_proof_package(...)` now makes `chain_id`, `contract_address`,
+`transaction_hash`, `block_number`, `block_hash`, `confirmation_status`,
+`confirmed_at` and `confirmations` optional. Supply transaction metadata only
+when it came from a trusted receipt. `verify_proof_package(..., offline=True,
+allow_local_chain=False, min_confirmations=1)` returns `OFFLINE_CONSISTENT` for
+metadata-free packages. `verify_manifest_and_package(...)` adds
+`allow_local_chain` and sets `VerificationResult.to_dict()` keys `verified`,
+`independently_verified` and `offline_consistent`; only `VERIFIED` sets the
+first two true.
+
 The backend wraps this only inside `backend/app/integrations/blockchain/adapter.py`.
 Backend owns persistence, scheduling and the API. This package owns hashing,
-batching, proofs and chain interaction.
+batching, proofs and chain interaction. Signer configuration and rotation are
+documented in `OPERATIONS.md`; no private keys belong in product code, argv or
+logs.
 
 ## 9. OPEN decisions
 

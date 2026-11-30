@@ -1,17 +1,12 @@
 #!/usr/bin/env python3
-"""Submit a live sample election report anchor to Arbitrum Sepolia and verify it.
+"""Submit one synthetic sample anchor to the approved testnet and verify it.
 
-Demonstrates end-to-end flow on your deployed contract:
-1. Manifest generation & JCS canonicalisation
-2. Domain-separated hashing
-3. Merkle tree batching
-4. On-chain transaction submission via AnchorClient
-5. Confirmation polling (with canonical block reorg check)
-6. Proof package generation
-7. Independent on-chain verification using verify_manifest_and_package()
+The relayer signer is read from ANCHOR_PRIVATE_KEY or ANCHOR_KEYSTORE_PATH.
+No key material is accepted from argv or printed. Set ALLOW_LIVE_ANCHOR=1 to
+acknowledge that this script broadcasts a real testnet transaction.
 
 Usage:
-    python blockchain/scripts/test_live_anchor.py
+    python scripts/test_live_anchor.py
 """
 
 from __future__ import annotations
@@ -19,177 +14,148 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
 from web3 import Web3
 
-from integrity import (
-    Outcome,
-    build_batch,
-    build_proof_package,
-    report_hash,
-)
+from integrity import Outcome, build_batch, build_proof_package, report_hash
 from integrity.anchor import AnchorClient, AnchorStatus, schema_hash
+from integrity.chains import ARBITRUM_SEPOLIA_CHAIN_ID, chain_label
+from integrity.opsconfig import (
+    ConfigError,
+    checksum_address,
+    load_env_file,
+    resolve_signer,
+    validate_rpc_url,
+)
 from integrity.verify import format_text_output, verify_manifest_and_package
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def load_env_file(filepath: Path) -> None:
-    if not filepath.exists():
-        return
-    for line in filepath.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, val = line.split("=", 1)
-        key = key.strip()
-        val = val.strip().strip('"').strip("'")
-        if key and key not in os.environ:
-            os.environ[key] = val
-
-
-def main():
-    load_env_file(ROOT / ".env")
-
-    rpc_url = os.getenv("BLOCKCHAIN_RPC_URL", "https://sepolia-rollup.arbitrum.io/rpc")
-    private_key = os.getenv("DEPLOYER_PRIVATE_KEY")
-    contract_addr = os.getenv("BLOCKCHAIN_CONTRACT_ADDRESS", "0x244353C23f4922D174E6D95995021dc103ff7F5a")
-
-    if not private_key:
-        sys.exit("Error: DEPLOYER_PRIVATE_KEY missing from blockchain/.env")
+def run_live_anchor() -> None:
+    if os.getenv("ALLOW_LIVE_ANCHOR") != "1":
+        raise ConfigError("set ALLOW_LIVE_ANCHOR=1 to acknowledge live testnet submission")
+    rpc_url = validate_rpc_url(os.getenv("BLOCKCHAIN_RPC_URL"))
+    signer, signer_source = resolve_signer(
+        private_key=os.getenv("ANCHOR_PRIVATE_KEY"),
+        keystore_path=os.getenv("ANCHOR_KEYSTORE_PATH"),
+        password=os.getenv("ANCHOR_KEYSTORE_PASSWORD"),
+    )
+    expected_relayer = checksum_address(os.getenv("ANCHOR_ADDRESS"), "ANCHOR_ADDRESS")
+    contract_addr = checksum_address(
+        os.getenv("BLOCKCHAIN_CONTRACT_ADDRESS"), "BLOCKCHAIN_CONTRACT_ADDRESS"
+    )
 
     w3 = Web3(Web3.HTTPProvider(rpc_url))
     if not w3.is_connected():
-        sys.exit(f"Error: Unable to connect to RPC at {rpc_url}")
-
+        raise ConfigError("cannot connect to the configured RPC endpoint")
     chain_id = w3.eth.chain_id
-    contract_checksum = Web3.to_checksum_address(contract_addr)
-    account = w3.eth.account.from_key(private_key)
+    if type(chain_id) is not int or chain_id != ARBITRUM_SEPOLIA_CHAIN_ID:
+        raise ConfigError("chain id is not the approved live testnet")
+
+    client = AnchorClient(w3, contract_addr, private_key=signer.key.hex(), confirmations_required=2)
+    if signer.address.lower() != expected_relayer.lower():
+        raise ConfigError("signer address does not match the configured relayer")
+    if not client.has_anchor_role(signer.address):
+        raise ConfigError("signer does not hold ANCHOR_ROLE on the configured contract")
 
     print("=" * 70)
-    print("LIVE ARBITRUM SEPOLIA INTEGRITY ANCHOR DEMO")
+    print("APPROVED TESTNET INTEGRITY ANCHOR CHECK")
     print("=" * 70)
-    print(f"Network:          Arbitrum Sepolia (Chain ID: {chain_id})")
-    print(f"Contract:         {contract_checksum}")
-    print(f"Relayer Account:  {account.address}")
-    print(f"Relayer Balance:  {w3.from_wei(w3.eth.get_balance(account.address), 'ether')} ETH")
+    print(f"Network:          {chain_label(chain_id)} (Chain ID: {chain_id})")
+    print("RPC endpoint:     <redacted>")
+    print(f"Contract:         {contract_addr}")
+    print(f"Relayer Account:  {signer.address} ({signer_source})")
     print("=" * 70)
 
-    # 1. Create a live sample manifest
     now_utc = datetime.now(timezone.utc).replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ")
-    report_id = str(uuid.uuid4())
     manifest = {
         "schema_version": "1.0",
-        "report_id": report_id,
+        "report_id": str(uuid.uuid4()),
         "report_version": 1,
         "status": "PUBLISHED",
         "classification": "SUPPORTED",
-        "claim": "INEC deployed Bimodal Voter Accreditation System (BVAS) nationwide.",
-        "summary": "Independent electoral observers confirmed official BVAS deployment protocols.",
-        "evidence_references": [
-            {
-                "evidence_id": "00000000-0000-4000-9000-000000000001",
-                "url": "https://inecnigeria.org/elections/bvas-protocol",
-                "publisher": "INEC Nigeria",
-                "direction": "supports",
-            }
-        ],
-        "review": {
-            "decision": "approved",
-            "reviewed_at": now_utc,
-        },
+        "claim": "Synthetic integrity fixture; not a factual election claim.",
+        "summary": "Synthetic fixture generated solely to exercise the anchor flow.",
+        "evidence_references": [],
+        "review": {"decision": "APPROVED", "reviewed_at": now_utc},
         "published_at": now_utc,
     }
 
-    print("\n1. Computing RFC 8785 canonical hash...")
     rh = report_hash(manifest)
-    print(f"   Report Hash: {rh}")
-
-    # 2. Build Merkle Batch
-    print("2. Constructing Merkle tree batch...")
     batch = build_batch([rh])
-    print(f"   Merkle Root: {batch.merkle_root}")
-    print(f"   Batch ID:    {batch.batch_id}")
-
-    # 3. Anchor via AnchorClient
-    client = AnchorClient(w3, contract_checksum, private_key=private_key, confirmations_required=2)
-    print(f"\n3. Submitting batch root to ReportIntegrityAnchor ({contract_checksum})...")
     submit_res = client.submit(
         batch_id=batch.batch_id,
         merkle_root=batch.merkle_root,
         leaf_count=batch.leaf_count,
         schema=schema_hash("1.0"),
     )
-
     if submit_res.status not in (AnchorStatus.SUBMITTED, AnchorStatus.CONFIRMED):
-        sys.exit(f"Submission failed: status={submit_res.status}, reason={submit_res.reason_code}")
+        raise ConfigError(f"submission failed with status {submit_res.status.value}")
 
     tx_hash = submit_res.transaction_hash
-    print(f"   Submitted Tx: {tx_hash}")
-    print(f"   Arbiscan Tx:  https://sepolia.arbiscan.io/tx/{tx_hash}")
-
-    # 4. Wait for confirmation
-    print("4. Waiting for 2 block confirmations on Arbitrum Sepolia...")
-    conf_res = None
-    import time
+    confirmation = None
     for _ in range(60):
-        conf_res = client.check(tx_hash)
-        if conf_res.status == AnchorStatus.CONFIRMED:
-            print(f"   Confirmed at Block #{conf_res.block_number} ({conf_res.confirmations} confirmations)")
+        confirmation = client.check(tx_hash)
+        if confirmation.status is AnchorStatus.CONFIRMED:
             break
-        elif conf_res.status == AnchorStatus.FAILED:
-            sys.exit("Transaction reverted on chain!")
+        if confirmation.status is AnchorStatus.FAILED:
+            raise ConfigError("anchor transaction reverted")
         time.sleep(2)
+    if confirmation is None or confirmation.status is not AnchorStatus.CONFIRMED:
+        raise ConfigError("timed out waiting for confirmations")
 
-    if not conf_res or conf_res.status != AnchorStatus.CONFIRMED:
-        sys.exit("Timed out waiting for block confirmations.")
-
-    # 5. Build Proof Package
-    print("\n5. Building independent proof package...")
     proof_package = build_proof_package(
         manifest=manifest,
         batch=batch,
         leaf_index=0,
         chain_id=chain_id,
-        contract_address=contract_checksum,
+        contract_address=contract_addr,
         transaction_hash=tx_hash,
-        block_number=conf_res.block_number,
-        block_hash=conf_res.block_hash,
+        block_number=confirmation.block_number,
+        block_hash=confirmation.block_hash,
         confirmation_status="CONFIRMED",
+        confirmations=confirmation.confirmations,
         confirmed_at=now_utc,
     )
-
-    # Save to disk for CLI demonstration
     sample_dir = ROOT / "deployments" / "sample_report"
     sample_dir.mkdir(parents=True, exist_ok=True)
-    manifest_file = sample_dir / "manifest.json"
-    package_file = sample_dir / "proof_package.json"
-    manifest_file.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-    package_file.write_text(json.dumps(proof_package, indent=2), encoding="utf-8")
-    print(f"   Saved manifest:      {manifest_file}")
-    print(f"   Saved proof package: {package_file}")
+    (sample_dir / "manifest.json").write_text(
+        json.dumps(manifest, indent=2), encoding="utf-8"
+    )
+    (sample_dir / "proof_package.json").write_text(
+        json.dumps(proof_package, indent=2), encoding="utf-8"
+    )
 
-    # 6. Verify via verify_manifest_and_package
-    print("\n6. Verifying independently against Arbitrum Sepolia RPC...")
     result = verify_manifest_and_package(
         manifest,
         proof_package,
         rpc_url=rpc_url,
-        contract_address=contract_checksum,
+        contract_address=contract_addr,
+        confirmations=2,
     )
-
     print("-" * 70)
     print(format_text_output(result))
     print("-" * 70)
+    if result.outcome is not Outcome.VERIFIED:
+        raise ConfigError(f"independent verification outcome was {result.outcome.value}")
+    print("Independent on-chain verification succeeded for this synthetic fixture.")
+    print('Offline recheck: python -m integrity.verify manifest.json proof_package.json --offline')
+    print('Online recheck:  python -m integrity.verify manifest.json proof_package.json --rpc "$BLOCKCHAIN_RPC_URL"')
 
-    if result.outcome == Outcome.VERIFIED:
-        print("\nSUCCESS! You can test independent verification anytime with:")
-        print(f"python -m integrity.verify {manifest_file} {package_file} --rpc {rpc_url}")
-    else:
-        sys.exit(f"Verification did not succeed: {result.outcome}")
+
+def main() -> None:
+    load_env_file(ROOT / ".env")
+    try:
+        run_live_anchor()
+    except ConfigError as exc:
+        sys.exit(f"Error: {exc}")
+    except Exception:
+        sys.exit("Error: live anchor check failed (details redacted)")
 
 
 if __name__ == "__main__":

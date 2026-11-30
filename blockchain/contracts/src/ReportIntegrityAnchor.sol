@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.24;
+pragma solidity 0.8.24;
 
 import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
 
@@ -39,6 +39,7 @@ contract ReportIntegrityAnchor is IReportIntegrityAnchor, AccessControl {
     error ZeroBatchId();
     error ZeroRoot();
     error ZeroLeafCount();
+    error ZeroSchemaHash();
     error BatchAlreadyAnchored(bytes32 batchId);
     error BatchNotFound(bytes32 batchId);
 
@@ -57,6 +58,7 @@ contract ReportIntegrityAnchor is IReportIntegrityAnchor, AccessControl {
         if (batchId == bytes32(0)) revert ZeroBatchId();
         if (merkleRoot == bytes32(0)) revert ZeroRoot();
         if (leafCount == 0) revert ZeroLeafCount();
+        if (schemaHash == bytes32(0)) revert ZeroSchemaHash();
         if (_anchors[batchId].submitter != address(0)) revert BatchAlreadyAnchored(batchId);
 
         _anchors[batchId] = Anchor(merkleRoot, leafCount, schemaHash, msg.sender);
