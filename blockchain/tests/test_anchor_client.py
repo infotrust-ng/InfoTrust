@@ -120,7 +120,7 @@ def test_verify_manifest_and_package_requires_matching_contract_override(monkeyp
     res = verify_manifest_and_package(
         manifest,
         pkg,
-        rpc_url="https://rpc.example",
+        rpc_url="https://sepolia-rollup.arbitrum.io/rpc",
         contract_address=CONTRACT,
     )
     assert res.outcome == Outcome.VERIFIED
@@ -130,10 +130,10 @@ def test_verify_manifest_and_package_requires_matching_contract_override(monkeyp
     rejected = verify_manifest_and_package(
         manifest,
         mismatched,
-        rpc_url="https://rpc.example",
+        rpc_url="https://sepolia-rollup.arbitrum.io/rpc",
         contract_address=CONTRACT,
     )
-    assert rejected.outcome is not Outcome.VERIFIED
+    assert rejected.outcome is Outcome.ANCHOR_NOT_FOUND
 
 
 def test_submit_returns_retry_pending_on_web3_error():

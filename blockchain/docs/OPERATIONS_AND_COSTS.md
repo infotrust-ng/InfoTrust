@@ -81,8 +81,8 @@ Run real batches of 1, 10, and 100 leaves on Arbitrum Sepolia and record observe
 | Batch Size (Leaves) | Tx Hash | Gas Used | Effective Gas Price (gwei) | Total Tx Cost (ETH) | Cost / Report (ETH) | Confirmation Latency (s) |
 |---|---|---|---|---|---|---|
 | 1 | `0xbd96c2de5f75d871a3c74f0beb4327d082908c872071717a2ffc0e772e4fded4` | `117028` | `0.020028` | `0.000002343836784` | `0.000002343836784` | *TBD* |
-| 10 | *TBD* | *TBD* | *TBD* | *TBD* | *TBD* | *TBD* |
-| 100 | *TBD* | *TBD* | *TBD* | *TBD* | *TBD* | *TBD* |
+| 10 | [`0xa0573ea36462e4f4dc5692c877338316d0e75fcbde419640b87d648bda45c940`](https://sepolia.arbiscan.io/tx/0xa0573ea36462e4f4dc5692c877338316d0e75fcbde419640b87d648bda45c940) (block `334184347`) | `173088` | `0.02` | `0.00000346176` | `0.000000346176` | `6.93` |
+| 100 | [`0xfd8e471274ff71d08181caddc263482741f173c6cf6f420cb202c83eee3caaca`](https://sepolia.arbiscan.io/tx/0xfd8e471274ff71d08181caddc263482741f173c6cf6f420cb202c83eee3caaca) (block `334184374`) | `173088` | `0.02` | `0.00000346176` | `0.0000000346176` | `9.08` |
 
 ---
 
