@@ -18,7 +18,12 @@ from enum import Enum
 from typing import Any
 
 from web3 import Web3
-from web3.exceptions import ContractLogicError, TransactionNotFound
+from web3.exceptions import ContractLogicError, TransactionNotFound, Web3Exception
+
+try:
+    from requests import RequestException
+except ImportError:  # pragma: no cover - requests is a web3 HTTPProvider dependency
+    RequestException = ()  # type: ignore[misc,assignment]
 
 from .hashing import from_hex
 from .identifiers import (
@@ -27,6 +32,8 @@ from .identifiers import (
     valid_block_number,
     validate_address,
 )
+
+_RPC_ERRORS = (ConnectionError, TimeoutError, OSError, Web3Exception, RequestException)
 
 ABI = [
     {
@@ -126,6 +133,7 @@ class AnchorClient:
         *,
         confirmations_required: int = 3,
         from_block: int | None = None,
+        lookback_blocks: int = 500_000,
     ) -> None:
         self.w3 = w3
         self.contract = w3.eth.contract(
@@ -134,6 +142,7 @@ class AnchorClient:
         self._account = w3.eth.account.from_key(private_key) if private_key else None
         self.confirmations_required = confirmations_required
         self.from_block = from_block
+        self.lookback_blocks = lookback_blocks
 
     @property
     def chain_id(self) -> int:
@@ -148,56 +157,104 @@ class AnchorClient:
         account = Web3.to_checksum_address(validate_address(address))
         return bool(self.contract.functions.hasRole(role, account).call())
 
+    def relayer_balance_wei(self) -> int:
+        """Return the configured signer account balance in wei."""
+        if self._account is None:
+            raise ValueError("private_key is required to check relayer balance")
+        return int(self.w3.eth.get_balance(self._account.address))
+
     def is_anchored(self, batch_id: str) -> bool:
         return bool(self.contract.functions.isAnchored(from_hex(batch_id)).call())
 
-    def submit(self, batch_id: str, merkle_root: str, leaf_count: int, schema: str) -> SubmitResult:
+    def submit(
+        self,
+        batch_id: str,
+        merkle_root: str,
+        leaf_count: int,
+        schema: str,
+        *,
+        nonce: int | None = None,
+        fee_multiplier: float = 1.0,
+    ) -> SubmitResult:
         """Idempotent: a batch already on chain is never re-submitted."""
         if self._account is None:
             raise ValueError("private_key is required to submit transactions")
+        if fee_multiplier < 1.0:
+            raise ValueError("fee_multiplier must be >= 1.0")
         try:
             if self.is_anchored(batch_id):
                 return SubmitResult(AnchorStatus.SUBMITTED, None, "ALREADY_ANCHORED")
             fn = self.contract.functions.anchorRoot(
                 from_hex(batch_id), from_hex(merkle_root), leaf_count, from_hex(schema)
             )
+            tx_nonce = (
+                nonce
+                if nonce is not None
+                else self.w3.eth.get_transaction_count(self._account.address, "pending")
+            )
             tx = fn.build_transaction(
                 {
                     "from": self._account.address,
-                    "nonce": self.w3.eth.get_transaction_count(self._account.address, "pending"),
+                    "nonce": tx_nonce,
                     "chainId": self.chain_id,
                 }
             )
+            if fee_multiplier > 1.0:
+                for fee_key in ("maxFeePerGas", "maxPriorityFeePerGas", "gasPrice"):
+                    if fee_key in tx and isinstance(tx[fee_key], int):
+                        tx[fee_key] = int(tx[fee_key] * fee_multiplier)
             signed = self._account.sign_transaction(tx)
             tx_hash = self.w3.eth.send_raw_transaction(signed.raw_transaction)
             return SubmitResult(AnchorStatus.SUBMITTED, _hex32(tx_hash))
-        except (ConnectionError, TimeoutError, OSError):
-            return SubmitResult(AnchorStatus.RETRY_PENDING, None, "RPC_UNAVAILABLE")
         except ContractLogicError:
             return SubmitResult(AnchorStatus.FAILED, None, "CONTRACT_REVERT")
+        except _RPC_ERRORS:
+            return SubmitResult(AnchorStatus.RETRY_PENDING, None, "RPC_UNAVAILABLE")
         except ValueError as e:
             msg = str(e).lower()
             if "insufficient funds" in msg:
                 return SubmitResult(AnchorStatus.FAILED, None, "INSUFFICIENT_FUNDS")
-            if "nonce" in msg:
+            if "nonce" in msg or "underpriced" in msg or "already known" in msg:
                 return SubmitResult(AnchorStatus.RETRY_PENDING, None, "NONCE_CONFLICT")
             return SubmitResult(AnchorStatus.FAILED, None, "SUBMIT_ERROR")
 
-    def check(self, transaction_hash: str) -> ConfirmationResult:
-        """Poll a submitted transaction. Call repeatedly until CONFIRMED/FAILED."""
+    def check(
+        self,
+        transaction_hash: str,
+        *,
+        batch_id: str | None = None,
+        submitted_at_block: int | None = None,
+        max_pending_blocks: int = 20,
+    ) -> ConfirmationResult:
+        """Poll a submitted transaction. Call repeatedly until CONFIRMED/FAILED/REPLACED/REORGED."""
         transaction_hash = normalize_transaction_hash(transaction_hash)
         try:
             receipt = self.w3.eth.get_transaction_receipt(transaction_hash)
         except TransactionNotFound:
+            try:
+                if batch_id is not None and self.is_anchored(batch_id):
+                    return ConfirmationResult(AnchorStatus.REPLACED, transaction_hash)
+                if submitted_at_block is not None:
+                    head = self.w3.eth.block_number
+                    if head - submitted_at_block >= max_pending_blocks:
+                        return ConfirmationResult(AnchorStatus.REORGED, transaction_hash)
+            except _RPC_ERRORS:
+                return ConfirmationResult(AnchorStatus.RETRY_PENDING, transaction_hash)
             return ConfirmationResult(AnchorStatus.SUBMITTED, transaction_hash)
+        except _RPC_ERRORS:
+            return ConfirmationResult(AnchorStatus.RETRY_PENDING, transaction_hash)
 
         if receipt["status"] != 1:
             return ConfirmationResult(AnchorStatus.FAILED, transaction_hash)
 
-        head = self.w3.eth.block_number
-        confs = head - receipt["blockNumber"] + 1
-        # Reorg guard: the block we saw must still be canonical.
-        canonical = self.w3.eth.get_block(receipt["blockNumber"])
+        try:
+            head = self.w3.eth.block_number
+            confs = head - receipt["blockNumber"] + 1
+            # Reorg guard: the block we saw must still be canonical.
+            canonical = self.w3.eth.get_block(receipt["blockNumber"])
+        except _RPC_ERRORS:
+            return ConfirmationResult(AnchorStatus.RETRY_PENDING, transaction_hash)
+
         if canonical["hash"] != receipt["blockHash"]:
             return ConfirmationResult(AnchorStatus.REORGED, transaction_hash)
 
@@ -221,26 +278,31 @@ class AnchorClient:
             return None
         if Web3.to_checksum_address(supplied_address) != self.contract_address:
             return None
-        if not self.is_anchored(batch_id):
+        try:
+            if not self.is_anchored(batch_id):
+                return None
+            root, count, schema, _submitter = self.contract.functions.getRoot(from_hex(batch_id)).call()
+            evidence = self._anchor_evidence(batch_id)
+            if evidence is None:
+                return None
+            return {
+                "merkle_root": _hex32(root),
+                "leaf_count": count,
+                "confirmed": evidence["confirmed"],
+                "chain_id": self.chain_id,
+                "contract_address": self.contract_address,
+                "transaction_hash": evidence["transaction_hash"],
+                "block_number": evidence["block_number"],
+                "block_hash": evidence["block_hash"],
+                "confirmations": evidence["confirmations"],
+                "receipt_status": evidence["receipt_status"],
+                "reorged": evidence["reorged"],
+                "schema_hash": _hex32(schema),
+            }
+        except ContractLogicError:
             return None
-        root, count, schema, _submitter = self.contract.functions.getRoot(from_hex(batch_id)).call()
-        evidence = self._anchor_evidence(batch_id)
-        if evidence is None:
-            return None
-        return {
-            "merkle_root": _hex32(root),
-            "leaf_count": count,
-            "confirmed": evidence["confirmed"],
-            "chain_id": self.chain_id,
-            "contract_address": self.contract_address,
-            "transaction_hash": evidence["transaction_hash"],
-            "block_number": evidence["block_number"],
-            "block_hash": evidence["block_hash"],
-            "confirmations": evidence["confirmations"],
-            "receipt_status": evidence["receipt_status"],
-            "reorged": evidence["reorged"],
-            "schema_hash": _hex32(schema),
-        }
+        except _RPC_ERRORS as exc:
+            raise ConnectionError(f"RPC lookup failed: {exc}") from exc
 
     def _anchor_evidence(self, batch_id: str) -> dict[str, Any] | None:
         logs = self._find_logs(batch_id)
@@ -281,7 +343,7 @@ class AnchorClient:
         min_block = (
             self.from_block
             if valid_block_number(self.from_block)
-            else max(0, head - 500_000)
+            else max(0, head - max(0, self.lookback_blocks))
         )
         to_block = head
         logs: list[dict[str, Any]] = []

@@ -1,0 +1,100 @@
+# Blockchain Operations, Key Management & Cost Tracking
+
+**Scope:** `blockchain/` integrity layer (`ReportIntegrityAnchor.sol` + `integrity` Python package).  
+**Related Specs:** `Docs/BLOCKCHAIN.md` (§17, §19, §22), `blockchain/docs/INTEGRITY_CONTRACT.md`, `blockchain/docs/BATCHING_WORKER.md`.
+
+---
+
+## 1. Testnet Deployment Record (Arbitrum Sepolia)
+
+| Field | Value |
+|---|---|
+| Network | Arbitrum Sepolia |
+| Chain ID | `421614` |
+| Contract (`ReportIntegrityAnchor`) | `0x244353C23f4922D174E6D95995021dc103ff7F5a` |
+| Confirmation Policy | `3` blocks (testnet); `12` blocks (proposed mainnet) |
+| Sample Anchored Report ID | `976ac4b3-2523-4e08-b59c-d5ba11d2ae33` (v1) |
+| Sample Anchor Tx Hash | `0xbd96c2de5f75d871a3c74f0beb4327d082908c872071717a2ffc0e772e4fded4` |
+| Sample Block / Timestamp | Block `329806608` (`2026-11-16T14:36:36Z`) |
+| Sample Artifact | `blockchain/deployments/sample_report/proof_package.json` |
+| Deploy Tx / Arbiscan Verification | *TBD — paste deploy tx hash and verified Arbiscan URL* |
+| `DEFAULT_ADMIN_ROLE` Holder | *TBD — paste multisig/admin public address* |
+| `ANCHOR_ROLE` Relayer Address | `0xe970d6D285cC6ad588de951120eCC4ddA87d0eC4` |
+
+### Verification Evidence (Recorded 2026-11-29)
+
+- **Python Test Suite (`pytest blockchain/tests -v`):** `65 passed, 2 skipped` in `1.91s` (`election-integrity` with `[chain]` extras including `rfc8785` and `web3-8.0.0`; `test_anchor_e2e.py` skipped cleanly without local `anvil`/compiled artifacts).
+- **`AnchorClient` Unit Suite (`pytest blockchain/tests/test_anchor_client.py -v`):** `7 passed` in `6.07s`.
+- **Live Arbitrum Sepolia RPC Verification:**
+
+```bash
+python3 -m integrity.verify \
+  blockchain/deployments/sample_report/manifest.json \
+  blockchain/deployments/sample_report/proof_package.json \
+  --rpc https://sepolia-rollup.arbitrum.io/rpc
+```
+
+Observed output:
+- Outcome: `[VERIFIED] Report integrity successfully verified (Confirmed On-Chain)`
+- Report ID: `976ac4b3-2523-4e08-b59c-d5ba11d2ae33` (v1)
+- Computed / Package Hash: `0x3c1647875f8d79d4698659a7c56d873b2236ea188530c7527fe871ad2f368fee`
+- Merkle Root: `0xb65145e18b775fbb139b82997906ce46be2a130c5685f4dad92ea8d7dde64745`
+- Batch ID: `0xe084788079cf4652ea705541dfc4bfc13c977b1525b188f79cef1b08a3f6475a`
+- Chain ID / Contract: `421614` / `0x244353C23f4922D174E6D95995021dc103ff7F5a`
+- Transaction Hash: `0xbd96c2de5f75d871a3c74f0beb4327d082908c872071717a2ffc0e772e4fded4`
+
+---
+
+## 2. Key Management & `ANCHOR_ROLE` Rotation
+
+1. **Separation of Roles:**
+   - `DEFAULT_ADMIN_ROLE` must NOT be the hot relayer key; use a multisig outside testnet.
+   - `ANCHOR_ROLE` is granted solely to the dedicated relayer EOA used by the anchoring worker (`BLOCKCHAIN_PRIVATE_KEY` in untracked env/secret manager; KMS/HSM for production).
+2. **Never Commit or Leak Keys:**
+   - Keep `BLOCKCHAIN_PRIVATE_KEY` out of Git, `.env.example`, logs, and LLM/AI provider payloads.
+3. **Key Rotation / Compromise Response:**
+   - Grant `ANCHOR_ROLE` to the new relayer address from the `DEFAULT_ADMIN_ROLE` account: `grantRole(ANCHOR_ROLE, newRelayer)`.
+   - Revoke the old relayer address: `revokeRole(ANCHOR_ROLE, oldRelayer)`.
+   - Update `BLOCKCHAIN_PRIVATE_KEY` in the worker secret store and restart workers.
+   - Already-anchored batches remain immutable in `_anchors`; no data migration is required.
+
+---
+
+## 3. Monitoring & Failure Recovery
+
+- **Relayer Balance (`AnchorClient.relayer_balance_wei()`):** Alert when the relayer balance drops below operational gas threshold (`BlockchainRelayerLowBalance`).
+- **Stuck / Replaced / Reorged Transactions:**
+  - `AnchorClient.submit()` accepts `nonce` and `fee_multiplier` for replacement fee-bumping.
+  - `AnchorClient.check(..., batch_id=..., submitted_at_block=...)` distinguishes `SUBMITTED`, `CONFIRMED`, `REPLACED`, `REORGED` (including mempool drops after `max_pending_blocks=20`), `FAILED`, and `RETRY_PENDING`.
+- **RPC Lookups on Older Anchors:**
+  - When verifying older batches via `AnchorClient`, pass `from_block=package.get("block_number")` (the CLI does this automatically) or set `lookback_blocks` appropriately; Arbitrum Sepolia produces ~345k blocks/day, so a 500k-block default lookback covers ~1.4 days.
+
+---
+
+## 4. Gas & Batching Cost Measurements (Fill After Live Runs)
+
+Run real batches of 1, 10, and 100 leaves on Arbitrum Sepolia and record observed values from the transaction receipts:
+
+| Batch Size (Leaves) | Tx Hash | Gas Used | Effective Gas Price (gwei) | Total Tx Cost (ETH) | Cost / Report (ETH) | Confirmation Latency (s) |
+|---|---|---|---|---|---|---|
+| 1 | `0xbd96c2de5f75d871a3c74f0beb4327d082908c872071717a2ffc0e772e4fded4` | `117028` | `0.020028` | `0.000002343836784` | `0.000002343836784` | *TBD* |
+| 10 | *TBD* | *TBD* | *TBD* | *TBD* | *TBD* | *TBD* |
+| 100 | *TBD* | *TBD* | *TBD* | *TBD* | *TBD* | *TBD* |
+
+---
+
+## 5. Backend Integration Handoff Notes
+
+The items below live in `backend/` and were intentionally left untouched by the `blockchain/` workstream; share them with the Backend Lead when scheduling the next integration pass:
+
+1. **Configurable Confirmation Depth (`backend/app/integrations/blockchain/adapter.py`):**
+   - `LiveBatchAnchorAdapter.__init__()` currently hardcodes `confirmations_required=3`. Read `BATCH_CONFIRMATIONS_REQUIRED` from environment/settings (default `3` on Arbitrum Sepolia testnet, `12` for mainnet) per `blockchain/docs/BATCHING_WORKER.md`.
+2. **Pass `batch_id` & `submitted_at_block` to `AnchorClient.check()` (`backend/app/workers/notification_tasks.py` & `adapter.py`):**
+   - Persist `submitted_at_block` in `event.payload_json["batch"]` when `adapter.submit()` succeeds, and forward `batch_id=batch_id` and `submitted_at_block=...` into `adapter.check(...)`.
+   - Handle `AnchorStatus.REPLACED` (verify the confirmed root/block on-chain for `batch_id` instead of leaving the outbox event stuck) and `AnchorStatus.RETRY_PENDING` (transient RPC error; keep polling).
+3. **Relayer Low-Balance Monitoring (`LiveBatchAnchorAdapter`):**
+   - Expose `AnchorClient.relayer_balance_wei()` on `LiveBatchAnchorAdapter` so worker health/metrics can emit a low-balance warning before `INSUFFICIENT_FUNDS` failures occur.
+4. **Urgent Flush Policy (`BATCHING_WORKER.md` §2):**
+   - `BATCH_URGENT_FLUSH_ENABLED` is still unimplemented in `sweep_anchor_batches()`; decide with Backend Lead whether high-impact reports should bypass `BATCH_MAX_WAIT_SECONDS=300`.
+5. **Live On-Chain API Verification (`backend/app/api/v1/reports.py`):**
+   - `POST /api/v1/reports/{id}/verify` currently invokes `verify_proof_package(..., offline=True)` and returns `independently_verified: false`. Independent on-chain verification is available today via `python -m integrity.verify --rpc ...`.

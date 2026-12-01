@@ -20,13 +20,22 @@ pytest
 
 The end-to-end anchor tests need `anvil` and a built contract; they skip otherwise.
 
-## Contracts
+## Independent Verification CLI
+
+Verify a published manifest and proof package offline (cryptographic consistency only) or against an Arbitrum Sepolia RPC endpoint:
 
 ```bash
+python -m integrity.verify deployments/sample_report/manifest.json deployments/sample_report/proof_package.json --offline
+python -m integrity.verify manifest.json proof_package.json --rpc https://sepolia-rollup.arbitrum.io/rpc
+```
+
+## Contracts
+
+From the repository root, initialize the Foundry submodules (`forge-std`, `openzeppelin-contracts`), then build and test:
+
+```bash
+git submodule update --init --recursive
 cd blockchain/contracts
-mkdir -p lib
-git clone --depth 1 https://github.com/foundry-rs/forge-std lib/forge-std
-git clone --depth 1 --branch v5.0.2 https://github.com/OpenZeppelin/openzeppelin-contracts lib/openzeppelin-contracts
 forge build && forge test
 ```
 
@@ -47,9 +56,10 @@ Never commit keys. RPC endpoints and signer material are redacted from output.
 ## Layout
 
 ```
-integrity/   canonical.py hashing.py merkle.py proof.py anchor.py vectors/
-contracts/   src/ test/ script/ foundry.toml
-tests/       test_integrity.py test_anchor_e2e.py test_verify_cli.py
-scripts/     make_vectors.py deploy_testnet.py test_live_anchor.py
-docs/        INTEGRITY_CONTRACT.md OPERATIONS.md BATCHING_WORKER.md
+integrity/    canonical.py chains.py hashing.py identifiers.py merkle.py opsconfig.py proof.py redaction.py anchor.py verify.py __main__.py vectors/
+contracts/    src/ test/ script/ foundry.toml
+deployments/  deployment_421614.json sample_report/ (committed Arbitrum Sepolia manifest & proof package)
+tests/        test_integrity.py test_verify_cli.py test_anchor_client.py test_security_regressions.py test_anchor_e2e.py
+scripts/      make_vectors.py deploy_testnet.py test_live_anchor.py gas_benchmark.py
+docs/         INTEGRITY_CONTRACT.md OPERATIONS.md BATCHING_WORKER.md OPERATIONS_AND_COSTS.md
 ```

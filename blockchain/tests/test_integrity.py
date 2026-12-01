@@ -336,6 +336,19 @@ def test_offline_consistency_without_metadata():
     assert verify_proof_package(ms[2], pkg, offline=True) is Outcome.OFFLINE_CONSISTENT
 
 
+def test_missing_or_invalid_chain_metadata_rejected():
+    ms, b, pkg = package()
+    missing_chain = dict(pkg)
+    del missing_chain["chain_id"]
+    assert verify_proof_package(ms[2], missing_chain, lookup_for(b)) is Outcome.INVALID_ANCHOR_METADATA
+
+    bool_chain = dict(pkg, chain_id=True)
+    assert verify_proof_package(ms[2], bool_chain, lookup_for(b)) is Outcome.INVALID_ANCHOR_METADATA
+
+    empty_contract = dict(pkg, contract_address="")
+    assert verify_proof_package(ms[2], empty_contract, lookup_for(b)) is Outcome.INVALID_ANCHOR_METADATA
+
+
 def test_package_is_json_serialisable():
     _, _, pkg = package()
     json.dumps(pkg)
