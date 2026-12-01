@@ -113,6 +113,12 @@ def test_full_lifecycle(chain):
     done = client.check(res.transaction_hash)
     assert done.status is AnchorStatus.CONFIRMED
 
+    pkg = build_proof_package(
+        manifest=ms[2], batch=batch, leaf_index=2, chain_id=client.chain_id,
+        contract_address=addr, transaction_hash=res.transaction_hash,
+        block_number=done.block_number, block_hash=done.block_hash,
+        confirmation_status="CONFIRMED", confirmations=done.confirmations,
+    )
     assert verify_proof_package(ms[2], pkg, client.lookup, allow_local_chain=True) is Outcome.VERIFIED
 
     # Change one character: verification must fail.
