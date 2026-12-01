@@ -47,15 +47,29 @@ export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
     setLoading(true);
     setError(null);
     try {
-      const [r, vers, manifestData] = await Promise.all([
+      // The report itself is required. Version history and the integrity
+      // manifest are optional, so an offline reader still sees the cached
+      // report even if those were never synced.
+      const [r, versResult, manifestResult] = await Promise.all([
         fetchReport(reportId),
-        fetchReportVersions(reportId),
-        fetchReportManifest(reportId),
+        fetchReportVersions(reportId).then(
+          (value) => ({ ok: true as const, value }),
+          () => ({ ok: false as const })
+        ),
+        fetchReportManifest(reportId).then(
+          (value) => ({ ok: true as const, value }),
+          () => ({ ok: false as const })
+        ),
       ]);
       setReport(r);
-      setVersions(vers);
-      setManifest(manifestData);
-      setReportHash(await calculateReportHash(manifestData));
+      setVersions(versResult.ok ? versResult.value : [r]);
+      if (manifestResult.ok) {
+        setManifest(manifestResult.value);
+        setReportHash(await calculateReportHash(manifestResult.value));
+      } else {
+        setManifest(null);
+        setReportHash('');
+      }
       setVerification(null);
       setVerificationError(null);
       setTamperedPayload(JSON.parse(JSON.stringify(r)));

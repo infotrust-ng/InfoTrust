@@ -23,6 +23,7 @@ import {
 } from '../types/api';
 import { ApiClient, ReportManifest, ReportVerificationResult } from '../services/api';
 import { createLocalDevJwt } from '../services/crypto';
+import { feedKey, isUnreachable, offlineCache } from '../services/offlineCache';
 
 interface ApiContextType {
   token: string | null;
@@ -32,6 +33,10 @@ interface ApiContextType {
   serverReady: boolean | null;
   serverLatency: number | null;
   lastHealthCheck: string | null;
+  /** ISO time of the last successful public feed sync (null if never synced). */
+  lastSyncedAt: string | null;
+  /** True while the portal is showing cached data because the server is unreachable. */
+  usingCachedData: boolean;
   checkHealth: () => Promise<void>;
   loginDev: (subject: string, role: UserRole) => Promise<void>;
   setCustomToken: (token: string, subject?: string, role?: UserRole) => Promise<void>;
@@ -111,6 +116,8 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [serverReady, setServerReady] = useState<boolean | null>(null);
   const [serverLatency, setServerLatency] = useState<number | null>(null);
   const [lastHealthCheck, setLastHealthCheck] = useState<string | null>(null);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [usingCachedData, setUsingCachedData] = useState<boolean>(false);
 
   const apiClient = new ApiClient();
 
@@ -120,6 +127,9 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const handleOffline = () => setIsOnline(false);
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
+    offlineCache.lastSyncedAt().then((t) => {
+      if (t) setLastSyncedAt((current) => current ?? t);
+    });
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
@@ -242,9 +252,27 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // --- Strict Live Data Endpoint Implementations (Zero Mocking) ---
 
+  // Public, published content falls back to the offline cache when the server
+  // can't be reached, so the portal keeps working without a connection.
   const fetchFeed = async (params?: { topic?: string; location?: string; cursor?: string; limit?: number }): Promise<FeedResponse> => {
-    const res = await apiClient.getFeed(params, { token });
-    return res.data;
+    const key = feedKey(params);
+    try {
+      const res = await apiClient.getFeed(params, { token });
+      const syncedAt = await offlineCache.saveFeed(key, res.data);
+      setLastSyncedAt(syncedAt);
+      setUsingCachedData(false);
+      return res.data;
+    } catch (err) {
+      if (isUnreachable(err)) {
+        const cached = await offlineCache.loadFeed<FeedResponse>(key);
+        if (cached) {
+          setUsingCachedData(true);
+          setLastSyncedAt((current) => current ?? cached.syncedAt);
+          return cached.data;
+        }
+      }
+      throw err;
+    }
   };
 
   const askQaAction = async (body: AskQaInput): Promise<QAResponse> => {
@@ -253,18 +281,48 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const fetchReport = async (reportId: string): Promise<ReportPayload> => {
-    const res = await apiClient.getReport(reportId, { token });
-    return res.data;
+    try {
+      const res = await apiClient.getReport(reportId, { token });
+      void offlineCache.saveReport(reportId, res.data);
+      return res.data;
+    } catch (err) {
+      if (isUnreachable(err)) {
+        const cached = await offlineCache.loadReport<ReportPayload>(reportId);
+        if (cached) {
+          setUsingCachedData(true);
+          return cached.data;
+        }
+      }
+      throw err;
+    }
   };
 
   const fetchReportVersions = async (reportId: string): Promise<ReportPayload[]> => {
-    const res = await apiClient.getReportVersions(reportId, { token });
-    return res.data;
+    try {
+      const res = await apiClient.getReportVersions(reportId, { token });
+      return res.data;
+    } catch (err) {
+      // Offline, only the latest cached version is known.
+      if (isUnreachable(err)) {
+        const cached = await offlineCache.loadReport<ReportPayload>(reportId);
+        if (cached) return [cached.data];
+      }
+      throw err;
+    }
   };
 
   const fetchReportManifest = async (reportId: string, version?: number): Promise<ReportManifest> => {
-    const res = await apiClient.getReportManifest(reportId, version, { token });
-    return res.data;
+    try {
+      const res = await apiClient.getReportManifest(reportId, version, { token });
+      if (version === undefined) void offlineCache.saveManifest(reportId, res.data);
+      return res.data;
+    } catch (err) {
+      if (isUnreachable(err) && version === undefined) {
+        const cached = await offlineCache.loadManifest<ReportManifest>(reportId);
+        if (cached) return cached.data;
+      }
+      throw err;
+    }
   };
 
   const verifyReportManifestAction = async (
@@ -401,6 +459,8 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         serverReady,
         serverLatency,
         lastHealthCheck,
+        lastSyncedAt,
+        usingCachedData,
         checkHealth,
         loginDev,
         setCustomToken,

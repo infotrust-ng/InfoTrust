@@ -101,7 +101,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   onSubmitClaim,
   onOpenA11y,
 }) => {
-  const { fetchFeed, askQaAction, currentUser, logout } = useApi();
+  const { fetchFeed, askQaAction, currentUser, logout, isOnline, usingCachedData } = useApi();
   const {
     isSpeaking,
     currentlySpeakingText,
@@ -396,6 +396,11 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   useEffect(() => {
     loadFeed();
   }, []);
+
+  // Refresh as soon as the connection comes back, replacing cached data.
+  useEffect(() => {
+    if (isOnline && usingCachedData) loadFeed();
+  }, [isOnline]);
 
   const handleSearchSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
