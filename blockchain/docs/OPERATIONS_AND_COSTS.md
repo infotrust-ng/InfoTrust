@@ -11,15 +11,18 @@
 |---|---|
 | Network | Arbitrum Sepolia |
 | Chain ID | `421614` |
-| Contract (`ReportIntegrityAnchor`) | `0x244353C23f4922D174E6D95995021dc103ff7F5a` |
+| Contract (`ReportIntegrityAnchor`) | [`0x244353C23f4922D174E6D95995021dc103ff7F5a`](https://sepolia.arbiscan.io/address/0x244353C23f4922D174E6D95995021dc103ff7F5a) |
+| Deployment Record | `blockchain/deployments/deployment_421614.json` |
+| Deploy Tx / Arbiscan | [`0x224907f03e8601a5656669425f6c174e59ef3458d51fa8b39adf08ccf41e0b02`](https://sepolia.arbiscan.io/tx/0x224907f03e8601a5656669425f6c174e59ef3458d51fa8b39adf08ccf41e0b02) (`224907f03e8601a5656669425f6c174e59ef3458d51fa8b39adf08ccf41e0b02` in JSON) |
+| Deploy Block / Timestamp | Block `329796470` (`2026-11-16T13:50:59.827789+00:00`) |
+| Deployer Address | `0xe970d6D285cC6ad588de951120eCC4ddA87d0eC4` |
+| `DEFAULT_ADMIN_ROLE` Holder | `0xe970d6D285cC6ad588de951120eCC4ddA87d0eC4` *(testnet EOA shared with deployer/relayer; use a multisig outside testnet)* |
+| `ANCHOR_ROLE` Relayer Address | `0xe970d6D285cC6ad588de951120eCC4ddA87d0eC4` |
 | Confirmation Policy | `3` blocks (testnet); `12` blocks (proposed mainnet) |
 | Sample Anchored Report ID | `976ac4b3-2523-4e08-b59c-d5ba11d2ae33` (v1) |
-| Sample Anchor Tx Hash | `0xbd96c2de5f75d871a3c74f0beb4327d082908c872071717a2ffc0e772e4fded4` |
+| Sample Anchor Tx Hash | [`0xbd96c2de5f75d871a3c74f0beb4327d082908c872071717a2ffc0e772e4fded4`](https://sepolia.arbiscan.io/tx/0xbd96c2de5f75d871a3c74f0beb4327d082908c872071717a2ffc0e772e4fded4) |
 | Sample Block / Timestamp | Block `329806608` (`2026-11-16T14:36:36Z`) |
 | Sample Artifact | `blockchain/deployments/sample_report/proof_package.json` |
-| Deploy Tx / Arbiscan Verification | *TBD — paste deploy tx hash and verified Arbiscan URL* |
-| `DEFAULT_ADMIN_ROLE` Holder | *TBD — paste multisig/admin public address* |
-| `ANCHOR_ROLE` Relayer Address | `0xe970d6D285cC6ad588de951120eCC4ddA87d0eC4` |
 
 ### Verification Evidence (Recorded 2026-11-29)
 
