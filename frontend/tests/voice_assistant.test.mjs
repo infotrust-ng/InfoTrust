@@ -81,32 +81,36 @@ test('only validated display blocks are spoken, sources announced', () => {
     headline: 'IGNORED when display exists',
     statements: [{ text: 'IGNORED' }],
     display: [
-      { role: 'headline', text: 'The election is on 6 November 2027' },
-      { role: 'statement', text: { text: 'INEC published the timetable. Collection of PVCs ends earlier.' } },
-      { role: 'source', text: 'INEC, published 3 November 2026' },
+      { role: 'headline', text: 'Headline fixture' },
+      { role: 'statement', text: { text: 'First sentence. Second sentence.' } },
+      { role: 'caveat', text: 'Caveat fixture.' },
+      { role: 'source', text: 'Source: fixture. This source has been replaced by a newer one.' },
     ],
   });
   assert.deepStrictEqual(sentences, [
-    'The election is on 6 November 2027.',
-    'INEC published the timetable.',
-    'Collection of PVCs ends earlier.',
-    'Source: INEC, published 3 November 2026.',
+    'Headline fixture',
+    'First sentence. Second sentence.',
+    'Caveat fixture.',
+    'Source: fixture. This source has been replaced by a newer one.',
   ]);
 });
 
 // --- engine with a fake microphone and speaker ------------------------------
 
-function makeHarness({ online = true, available = 'available', confidence = 0.95 } = {}) {
+function makeHarness({ online = true, available = 'available', confidence = 0.95, local = true, cached = !online } = {}) {
   const spoken = [];
   const cues = [];
   const asked = [];
   let pendingSpeech = null;
-  const timers = [];
+  let speechError;
+  const timers = new Map();
+  let timerId = 0;
   let rec = null;
 
   class FakeRecognition {
     constructor() {
       rec = this;
+      if (local) this.processLocally = false;
       this.started = 0;
       this.running = false;
     }
@@ -128,7 +132,8 @@ function makeHarness({ online = true, available = 'available', confidence = 0.95
       available: async ({ langs }) => (langs[0] === 'en-NG' ? 'unavailable' : available),
       install: async () => true,
     },
-    speak: (text, _lang, onEnd) => {
+    speak: (text, _lang, onEnd, onError) => {
+      speechError = onError;
       spoken.push(text);
       pendingSpeech = onEnd;
     },
@@ -142,12 +147,12 @@ function makeHarness({ online = true, available = 'available', confidence = 0.95
         headline: '',
         statements: [],
         display: [
-          { role: 'headline', text: 'The Anambra governorship election is on 6 November 2027' },
-          { role: 'source', text: 'INEC timetable' },
+          { role: 'headline', text: 'Test headline.' },
+          { role: 'source', text: 'Source: fixture.' },
         ],
       };
     },
-    loadUpdates: async () => [
+    loadUpdates: async () => ({ cached, syncedAt: new Date(Date.now() - 18 * 60000).toISOString(), items: [
       {
         claim: 'INEC moved the election',
         label: 'false',
@@ -162,15 +167,15 @@ function makeHarness({ online = true, available = 'available', confidence = 0.95
         published_at: '2026-11-21T10:00:00Z',
         last_checked_at: '2026-11-29T09:00:00Z',
       },
-    ],
+    ] }),
     isOnline: () => online,
-    lastSyncedAt: () => new Date(Date.now() - 18 * 60000).toISOString(),
+    lastSyncedAt: () => new Date(Date.now() - 90 * 60000).toISOString(),
     cue: (c) => cues.push(c),
     setTimer: (fn) => {
-      timers.push(fn);
-      return timers.length;
+      timers.set(++timerId, fn);
+      return timerId;
     },
-    clearTimer: () => {},
+    clearTimer: (id) => timers.delete(id),
   });
 
   let index = 0;
@@ -189,7 +194,10 @@ function makeHarness({ online = true, available = 'available', confidence = 0.95
     }
   };
   const settle = () => new Promise((r) => setImmediate(r));
-  return { engine, spoken, cues, asked, hear, finishSpeaking, settle, rec: () => rec };
+  return { engine, spoken, cues, asked, hear, finishSpeaking, settle, rec: () => rec,
+    end: () => pendingSpeech, failSpeech: () => speechError(),
+    runTimers: () => { for (const fn of [...timers.values()]) fn(); },
+  };
 }
 
 test('voice is refused when on-device recognition is unavailable (no cloud fallback)', async () => {
@@ -216,16 +224,17 @@ test('wake word -> question -> read-back -> spoken answer -> follow-up', async (
 
   h.hear('info trust', { isFinal: false });
   assert.strictEqual(h.engine.getSnapshot().state, 'listening');
-  assert.deepStrictEqual(h.cues, ['wake']);
+  assert.deepStrictEqual(h.cues, ['listen', 'wake']);
 
   h.hear('when is the Anambra election');
   await h.settle();
-  assert.deepStrictEqual(h.asked, ['when is the Anambra election']);
-  assert.strictEqual(h.spoken[0], 'Checking: when is the Anambra election');
-
+  assert.deepStrictEqual(h.asked, []);
+  assert.match(h.spoken[0], /I heard: when is the Anambra election/);
   await h.finishSpeaking();
-  assert.ok(h.spoken.includes('The Anambra governorship election is on 6 November 2027.'));
-  assert.ok(h.spoken.includes('Source: INEC timetable.'));
+  assert.deepEqual(h.asked, ['when is the Anambra election']);
+  assert.ok(h.spoken.includes('Checking.'));
+  assert.ok(h.spoken.includes('Test headline.'));
+  assert.ok(h.spoken.includes('Source: fixture.'));
   assert.strictEqual(h.engine.getSnapshot().state, 'listening', 'follow-up without the wake word');
 });
 
@@ -233,22 +242,17 @@ test('user can interrupt (barge-in) and the assistant follows the new topic', as
   const h = makeHarness();
   await h.engine.init();
   h.engine.startListening();
-  h.hear('when is the Anambra election');
-  await h.settle();
-  await h.finishSpeaking(); // finish read-back only partially: answer starts
-  h.engine.startListening();
   h.hear('what about Lagos');
+  assert.equal(h.engine.getSnapshot().state, 'confirming');
+  h.end()(); // Complete only the read-back, leaving the answer in progress.
   await h.settle();
-  // Speaking the read-back for the new question:
-  assert.strictEqual(h.engine.getSnapshot().state, 'thinking');
-
-  // Now interrupt mid-answer with a different question.
-  await h.finishSpeaking();
+  assert.equal(h.engine.getSnapshot().state, 'speaking');
   const before = h.spoken.length;
   h.hear('actually how do I get my PVC', { isFinal: false });
   assert.strictEqual(h.engine.getSnapshot().state, 'listening');
   h.hear('actually how do I get my PVC');
   await h.settle();
+  await h.finishSpeaking();
   assert.strictEqual(h.asked.at(-1), 'actually how do I get my PVC');
   assert.ok(h.spoken.length > before);
 });
@@ -265,7 +269,7 @@ test('its own voice coming through the speaker does not interrupt it', async () 
   h.hear('when is the Anambra election');
   await h.settle();
   const state = h.engine.getSnapshot().state;
-  h.hear('checking when is the Anambra', { isFinal: false });
+  h.hear('when is the Anambra', { isFinal: false });
   assert.strictEqual(h.engine.getSnapshot().state, state);
 });
 
@@ -289,6 +293,8 @@ test('low-confidence transcript is confirmed before it is sent', async () => {
   assert.deepStrictEqual(h.asked, [], 'not sent before confirmation');
   assert.strictEqual(h.engine.getSnapshot().state, 'confirming');
   await h.finishSpeaking();
+  h.runTimers();
+  assert.equal(h.engine.getSnapshot().state, 'confirming');
   h.hear('yes');
   await h.settle();
   assert.deepStrictEqual(h.asked, ['when is the inamba election']);
@@ -307,10 +313,130 @@ test('offline: questions are declined, saved updates are read with their age', a
   await h.settle();
   await h.settle();
   const said = () => h.engine.getSnapshot().turns.map((t) => t.text).join(' ');
-  assert.match(said(), /last synced 18 minutes ago/);
+  assert.match(said(), /last synced 18 minutes ago/i);
   assert.match(said(), /Update 1 of 2/);
   await h.finishSpeaking();
   h.hear('next');
   await h.settle();
   assert.match(said(), /Update 2 of 2/);
+});
+
+test('regression: a question stays local until read-back finishes', async () => {
+  const h = makeHarness();
+  await h.engine.init();
+  h.engine.startListening();
+  h.hear('Where can I check PVC collection?');
+  await h.settle();
+  assert.deepEqual(h.asked, []);
+  assert.match(h.spoken.join(' '), /Where can I check PVC collection/);
+  assert.doesNotMatch(h.spoken.join(' '), /Checking/i);
+  await h.finishSpeaking();
+  assert.deepEqual(h.asked, ['Where can I check PVC collection?']);
+});
+
+test('regression: a backend source line is spoken verbatim', () => {
+  const line = 'Source: Fixture publisher, retrieved 12 May 2026.';
+  assert.deepEqual(answerToSentences({ display: [{ role: 'source', text: { text: line, lang: 'en' } }] }), [line]);
+});
+
+test('regression: empty display never speaks a fallback headline', () => {
+  assert.deepEqual(answerToSentences({ display: [], headline: 'Fallback fixture', statements: [] }),
+    ["I couldn't get a checked answer for that. Please try again."]);
+});
+
+test('rejects a recogniser missing the native local processing property', async () => {
+  const h = makeHarness({ local: false });
+  await h.engine.init();
+  h.engine.startListening();
+  assert.equal(h.engine.getSnapshot().state, 'unsupported');
+  assert.equal(h.rec().started, 0);
+});
+
+test('a malformed block rejects the entire display including earlier valid blocks', () => {
+  const failure = ["I couldn't get a checked answer for that. Please try again."];
+  for (const display of [undefined, {}, 'bad', [null], [{ role: 'source', text: '   ' }],
+    [{ role: 'headline', text: 'Valid' }, { role: 'debug', text: 'Internal' }],
+    [{ role: 'statement', text: { text: 42 } }]]) {
+    assert.deepEqual(answerToSentences({ display, headline: 'Do not speak' }), failure);
+  }
+});
+
+test('edits, spoken objections and failed speech cannot implicitly send a draft', async () => {
+  for (const action of ['edit', 'no', 'stop', 'error', 'speechstart', 'correction']) {
+    const h = makeHarness();
+    await h.engine.init();
+    h.engine.startListening();
+    h.hear('Which polling unit?');
+    const oldEnd = h.end();
+    if (action === 'edit') h.engine.editQuestion('Where can I check PVC collection?');
+    if (action === 'no' || action === 'stop') h.hear(action);
+    if (action === 'error') h.failSpeech();
+    if (action === 'speechstart') h.rec().onspeechstart();
+    if (action === 'correction') h.hear('Which polling unit in Lagos?', { isFinal: false });
+    oldEnd();
+    await h.finishSpeaking();
+    h.runTimers();
+    assert.deepEqual(h.asked, [], action);
+    if (action === 'edit') {
+      h.engine.confirmQuestion();
+      h.engine.confirmQuestion();
+      assert.deepEqual(h.asked, ['Where can I check PVC collection?']);
+    }
+    if (action === 'correction') {
+      h.hear('Which polling unit in Lagos?');
+      await h.finishSpeaking();
+      assert.deepEqual(h.asked, ['Which polling unit in Lagos?']);
+    }
+  }
+});
+
+test('stopping wake listening also cancels a queued recognition restart', async () => {
+  const h = makeHarness();
+  await h.engine.init();
+  h.engine.setWakeEnabled(true);
+  const original = h.rec();
+  original.onend();
+  h.engine.stop();
+  h.runTimers();
+  assert.equal(h.rec(), original);
+  assert.equal(original.started, 1);
+  assert.equal(original.running, false);
+  assert.equal(h.engine.getSnapshot().wakeEnabled, false);
+  assert.equal(h.engine.getSnapshot().state, 'idle');
+});
+
+test('online cache fallback announces the feed timestamp for each navigation and replay', async () => {
+  const h = makeHarness({ online: true, cached: true });
+  await h.engine.init();
+  h.engine.startListening();
+  for (const command of ['read updates', 'next', 'previous', 'repeat']) {
+    h.hear(command);
+    await h.settle();
+    assert.match(h.spoken.at(-1), /InfoTrust couldn't be reached.*Last synced 18 minutes ago/);
+    await h.finishSpeaking();
+  }
+});
+
+test('a spoken stop closes the wake mic without a wake phrase', async () => {
+  const h = makeHarness();
+  await h.engine.init();
+  h.engine.setWakeEnabled(true);
+  h.hear('stop', { isFinal: false });
+  assert.equal(h.engine.getSnapshot().state, 'idle');
+  assert.equal(h.rec().running, false);
+});
+
+test('repeat during confirmation reads the draft again and waits for consent', async () => {
+  const h = makeHarness({ confidence: 0.4 });
+  await h.engine.init();
+  h.engine.startListening();
+  h.hear('Which polling unit?');
+  await h.finishSpeaking();
+  h.hear('repeat');
+  assert.match(h.spoken.at(-1), /Which polling unit/);
+  await h.finishSpeaking();
+  h.runTimers();
+  assert.deepEqual(h.asked, []);
+  h.hear('send');
+  assert.deepEqual(h.asked, ['Which polling unit?']);
 });

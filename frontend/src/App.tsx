@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ApiProvider, useApi } from './context/ApiContext';
 import { AccessibilityProvider } from './context/AccessibilityContext';
 import { AccessibilityToolbar } from './components/common/AccessibilityToolbar';
@@ -24,6 +24,7 @@ import { VoiceAssistantPanel } from './components/common/VoiceAssistantPanel';
 import { X, ArrowLeft } from 'lucide-react';
 
 const AppContent: React.FC = () => {
+  const voice = useRef<{ talk: () => void }>(null);
   const { currentUser } = useApi();
   const [viewMode, setViewMode] = useState<'portal' | 'auth' | 'submissions' | 'report' | 'expert'>('portal');
   const [authIntent, setAuthIntent] = useState<'submit' | 'general'>('general');
@@ -123,10 +124,11 @@ const AppContent: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#fafafa] flex flex-col text-neutral-900 font-sans relative overflow-x-hidden">
       <OfflineNotice />
-      <VoiceAssistantPanel />
+      <VoiceAssistantPanel ref={voice} />
       {/* View Mode Router */}
       {viewMode === 'portal' && (
         <PublicPortalView
+          onVoice={() => voice.current?.talk()}
           onSelectReport={handleSelectReport}
           onOpenWorkspace={() => setViewMode('expert')}
           onOpenA11y={() => setA11yOpen(true)}
@@ -252,6 +254,7 @@ const AppContent: React.FC = () => {
             <main className="flex-1 min-w-0">
               {activeTab === 'portal' && (
                 <PublicPortalView
+          onVoice={() => voice.current?.talk()}
                   onSelectReport={handleSelectReport}
                   onOpenWorkspace={() => setViewMode('expert')}
                   onOpenAuth={() => setViewMode('auth')}

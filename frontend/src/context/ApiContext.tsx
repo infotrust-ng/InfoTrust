@@ -25,6 +25,13 @@ import { ApiClient, ReportManifest, ReportVerificationResult } from '../services
 import { createLocalDevJwt } from '../services/crypto';
 import { feedKey, isUnreachable, offlineCache } from '../services/offlineCache';
 
+type FeedParams = { topic?: string; location?: string; cursor?: string; limit?: number };
+interface PublicRead<T> {
+  data: T;
+  cached: boolean;
+  syncedAt: string | null;
+}
+
 interface ApiContextType {
   token: string | null;
   currentUser: AuthMe;
@@ -44,7 +51,9 @@ interface ApiContextType {
   switchPersona: (role: UserRole) => Promise<void>;
 
   // Live Endpoints
-  fetchFeed: (params?: { topic?: string; location?: string; cursor?: string; limit?: number }) => Promise<FeedResponse>;
+  fetchFeedWithOrigin: (params?: FeedParams) => Promise<PublicRead<FeedResponse>>;
+  fetchReportWithOrigin: (id: string) => Promise<PublicRead<ReportPayload>>;
+  fetchFeed: (params?: FeedParams) => Promise<FeedResponse>;
   askQaAction: (body: AskQaInput) => Promise<QAResponse>;
   fetchReport: (reportId: string) => Promise<ReportPayload>;
   fetchReportVersions: (reportId: string) => Promise<ReportPayload[]>;
@@ -254,48 +263,52 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Public, published content falls back to the offline cache when the server
   // can't be reached, so the portal keeps working without a connection.
-  const fetchFeed = async (params?: { topic?: string; location?: string; cursor?: string; limit?: number }): Promise<FeedResponse> => {
+  const fetchFeedWithOrigin = async (params?: FeedParams): Promise<PublicRead<FeedResponse>> => {
     const key = feedKey(params);
     try {
       const res = await apiClient.getFeed(params, { token });
       const syncedAt = await offlineCache.saveFeed(key, res.data);
       setLastSyncedAt(syncedAt);
       setUsingCachedData(false);
-      return res.data;
+      return { data: res.data, cached: false, syncedAt };
     } catch (err) {
       if (isUnreachable(err)) {
         const cached = await offlineCache.loadFeed<FeedResponse>(key);
         if (cached) {
           setUsingCachedData(true);
-          setLastSyncedAt((current) => current ?? cached.syncedAt);
-          return cached.data;
+          setLastSyncedAt(cached.syncedAt);
+          return { data: cached.data, cached: true, syncedAt: cached.syncedAt };
         }
       }
       throw err;
     }
   };
+
+  const fetchFeed = async (params?: FeedParams) => (await fetchFeedWithOrigin(params)).data;
 
   const askQaAction = async (body: AskQaInput): Promise<QAResponse> => {
     const res = await apiClient.askQa(body, { token });
     return res.data;
   };
 
-  const fetchReport = async (reportId: string): Promise<ReportPayload> => {
+  const fetchReportWithOrigin = async (reportId: string): Promise<PublicRead<ReportPayload>> => {
     try {
       const res = await apiClient.getReport(reportId, { token });
       void offlineCache.saveReport(reportId, res.data);
-      return res.data;
+      return { data: res.data, cached: false, syncedAt: null };
     } catch (err) {
       if (isUnreachable(err)) {
         const cached = await offlineCache.loadReport<ReportPayload>(reportId);
         if (cached) {
           setUsingCachedData(true);
-          return cached.data;
+          return { data: cached.data, cached: true, syncedAt: cached.syncedAt };
         }
       }
       throw err;
     }
   };
+
+  const fetchReport = async (id: string) => (await fetchReportWithOrigin(id)).data;
 
   const fetchReportVersions = async (reportId: string): Promise<ReportPayload[]> => {
     try {
@@ -468,6 +481,8 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         switchPersona,
 
         fetchFeed,
+        fetchFeedWithOrigin,
+        fetchReportWithOrigin,
         askQaAction,
         fetchReport,
         fetchReportVersions,

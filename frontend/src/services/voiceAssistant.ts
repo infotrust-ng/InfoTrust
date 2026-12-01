@@ -13,7 +13,7 @@
  * - The wake word is opt-in, off by default, and also on-device only.
  * - Voice questions reach the QA API with `transcript_confirmed: true` only
  *   after the user confirmed the transcript: either explicitly ("yes"), or by
- *   hearing it read back ("Checking: ...") without objecting.
+ *   hearing it read back in full without objecting.
  * - Only the backend's validated `display` blocks are spoken, never raw model
  *   output.
  *
@@ -143,8 +143,6 @@ export function splitSentences(text: string): string[] {
 }
 
 type TextLike = string | { text: string; lang?: string } | null | undefined;
-const plain = (v: TextLike): string => (!v ? '' : typeof v === 'string' ? v : v.text || '');
-
 export interface SpeakableAnswer {
   outcome: string;
   headline: TextLike;
@@ -153,17 +151,23 @@ export interface SpeakableAnswer {
   display?: Array<{ role: string; text: TextLike }>;
 }
 
-/**
- * Turns a validated QA response into sentences to speak. Uses the backend's
- * ordered `display` blocks (headline, statements, caveats, sources) so the
- * voice says exactly what the screen shows.
- */
+const DISPLAY_ROLES = new Set(['headline', 'clarification', 'statement', 'translation', 'caveat', 'source']);
+
+/** Keep each supported display block intact, including its punctuation and source wording. */
 export function answerToSentences(answer: SpeakableAnswer): string[] {
-  const blocks =
-    answer.display && answer.display.length
-      ? answer.display.map((b) => (b.role === 'source' ? `Source: ${plain(b.text)}` : plain(b.text)))
-      : [plain(answer.headline), ...answer.statements.map((s) => plain(s.text)), ...(answer.caveats || []).map((c) => plain(c.text))];
-  return blocks.filter(Boolean).flatMap((b) => splitSentences(b.endsWith('.') || /[!?]$/.test(b) ? b : `${b}.`));
+  const failure = ["I couldn't get a checked answer for that. Please try again."];
+  if (!Array.isArray(answer?.display) || !answer.display.length) return failure;
+  const blocks: string[] = [];
+  for (const block of answer.display) {
+    if (!block || !DISPLAY_ROLES.has(block.role)) return failure;
+    const text = typeof block.text === 'string' ? block.text : block.text?.text;
+    if (typeof text !== 'string' || !text.trim() || text.length > 2000) return failure;
+    if (typeof block.text === 'object' && block.text?.lang !== undefined && typeof block.text.lang !== 'string') {
+      return failure;
+    }
+    blocks.push(text);
+  }
+  return blocks;
 }
 
 export function describeAge(iso: string, now: number = Date.now()): string {
@@ -174,7 +178,15 @@ export function describeAge(iso: string, now: number = Date.now()): string {
   const hours = Math.floor(minutes / 60);
   if (hours === 1) return '1 hour ago';
   if (hours < 24) return `${hours} hours ago`;
-  return `on ${new Date(iso).toLocaleDateString('en-NG', { day: 'numeric', month: 'long' })}`;
+  return `on ${new Date(iso).toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric' })}`;
+}
+
+export function savedAgeNotice(syncedAt: string | null, online: boolean): string {
+  const reason = online ? "InfoTrust couldn't be reached." : "You're offline.";
+  const age = syncedAt && Number.isFinite(Date.parse(syncedAt)) && Date.parse(syncedAt) <= Date.now()
+    ? `Last synced ${describeAge(syncedAt)}.`
+    : 'The sync time is unknown.';
+  return `${reason} Reading saved data. ${age}`;
 }
 
 export interface SpeakableUpdate {
@@ -209,6 +221,7 @@ export interface RecognitionLike {
   continuous: boolean;
   interimResults: boolean;
   processLocally?: boolean;
+  onspeechstart?: (() => void) | null;
   onresult: ((event: any) => void) | null;
   onerror: ((event: any) => void) | null;
   onend: (() => void) | null;
@@ -247,6 +260,7 @@ export interface VoiceSnapshot {
   wakeEnabled: boolean;
   lang: string | null;
   message: string | null;
+  pendingQuestion: string | null;
 }
 
 export type Cue = 'wake' | 'listen' | 'done' | 'error';
@@ -254,10 +268,14 @@ export type Cue = 'wake' | 'listen' | 'done' | 'error';
 export interface VoiceDeps {
   createRecognition: () => RecognitionLike | null;
   recognitionStatic: RecognitionStatic | null;
-  speak: (text: string, lang: string, onEnd: () => void) => void;
+  speak: (text: string, lang: string, onEnd: () => void, onError: () => void) => void;
   cancelSpeech: () => void;
   ask: (text: string) => Promise<SpeakableAnswer>;
-  loadUpdates: () => Promise<SpeakableUpdate[]>;
+  loadUpdates: () => Promise<SpeakableUpdate[] | {
+    items: SpeakableUpdate[];
+    cached: boolean;
+    syncedAt: string | null;
+  }>;
   isOnline: () => boolean;
   lastSyncedAt: () => string | null;
   cue: (cue: Cue) => void;
@@ -281,6 +299,7 @@ export class VoiceAssistant {
     wakeEnabled: false,
     lang: null,
     message: null,
+    pendingQuestion: null,
   };
   private listeners = new Set<() => void>();
   private recognition: RecognitionLike | null = null;
@@ -292,7 +311,10 @@ export class VoiceAssistant {
   private lastSpoken: string[] = [];
   private afterSpeech: (() => void) | null = null;
   private timer: unknown = null;
-  private pendingQuestion: string | null = null;
+  private autoConfirm = false;
+  private cachedUpdates = false;
+  private updatesSyncedAt: string | null = null;
+  private replayUpdate = false;
   private requestSeq = 0;
   private wakeResultIndex = -1;
   private updates: SpeakableUpdate[] = [];
@@ -326,7 +348,8 @@ export class VoiceAssistant {
 
   /** Finds an English language that can be recognised on this device. */
   async init(): Promise<void> {
-    if (!this.deps.createRecognition()) {
+    const probe = this.deps.createRecognition();
+    if (!probe || !('processLocally' in probe)) {
       this.set({ state: 'unsupported', message: "This browser can't recognise speech. Use Chrome, or type your question." });
       return;
     }
@@ -391,16 +414,18 @@ export class VoiceAssistant {
   /** Push-to-talk: start listening for one question now. */
   startListening() {
     if (!this.ready) return;
+    this.requestSeq++;
+    this.set({ pendingQuestion: null, message: null });
     this.interruptSpeech();
     this.deps.cue('listen');
     this.toListening();
   }
 
-  /** Stop talking and listening. With the wake word on, keep waiting for it. */
+  /** Stop voice, including wake-word listening. */
   stop() {
     if (!this.ready) return;
     this.requestSeq++;
-    this.pendingQuestion = null;
+    this.set({ pendingQuestion: null, wakeEnabled: false, message: null });
     this.interruptSpeech();
     this.clearTimer();
     this.deps.cue('done');
@@ -410,19 +435,18 @@ export class VoiceAssistant {
   setWakeEnabled(on: boolean) {
     if (!this.ready) return;
     this.set({ wakeEnabled: on });
-    if (on && this.snap.state === 'idle') this.toRest();
+    if (on && this.snap.state === 'idle') {
+      this.deps.cue('listen');
+      this.toRest();
+    }
     if (!on && this.snap.state === 'sleeping') this.toRest();
   }
 
   dispose() {
-    this.wantRecognition = false;
+    this.requestSeq++;
+    this.stopRecognition();
     this.clearTimer();
     this.interruptSpeech();
-    try {
-      this.recognition?.abort();
-    } catch {
-      /* already stopped */
-    }
     this.listeners.clear();
   }
 
@@ -457,18 +481,32 @@ export class VoiceAssistant {
     if (this.recognitionRunning) return;
     if (!this.recognition) {
       const rec = this.deps.createRecognition();
-      if (!rec) return;
+      if (!rec || !('processLocally' in rec)) {
+        this.wantRecognition = false;
+        this.set({ state: 'unsupported', wakeEnabled: false, message: 'Private voice input is unavailable. Type your question.' });
+        return;
+      }
       rec.lang = this.snap.lang || 'en-US';
       rec.continuous = true;
       rec.interimResults = true;
       rec.processLocally = true;
+      if (rec.processLocally !== true) {
+        this.wantRecognition = false;
+        this.set({ state: 'unsupported', wakeEnabled: false, message: 'Private voice input is unavailable. Type your question.' });
+        return;
+      }
+      // Speech can begin before the recogniser produces an interim transcript.
+      rec.onspeechstart = () => { this.autoConfirm = false; };
       rec.onresult = (e) => this.onResult(e);
       rec.onerror = (e) => this.onError(e);
       rec.onend = () => {
         this.recognitionRunning = false;
         this.wakeResultIndex = -1;
         // Browsers end sessions after silence; keep listening while needed.
-        if (this.wantRecognition) this.deps.setTimer!(() => this.ensureRecognition(), 250);
+        this.autoConfirm = false;
+        if (this.wantRecognition) this.deps.setTimer!(() => {
+          if (this.wantRecognition && this.recognition === rec) this.ensureRecognition();
+        }, 250);
       };
       this.recognition = rec;
     }
@@ -476,36 +514,38 @@ export class VoiceAssistant {
       this.recognition.start();
       this.recognitionRunning = true;
     } catch {
-      // start() throws if already started; treat as running.
-      this.recognitionRunning = true;
+      this.onError({ error: 'audio-capture' });
     }
   }
 
   private stopRecognition() {
     this.wantRecognition = false;
-    if (this.recognitionRunning) {
-      try {
-        this.recognition?.stop();
-      } catch {
-        /* ignore */
-      }
-    }
+    const rec = this.recognition;
+    if (!rec) return;
+    rec.onspeechstart = null;
+    rec.onresult = null;
+    rec.onerror = null;
+    rec.onend = null;
+    this.recognition = null;
+    this.recognitionRunning = false;
+    this.wakeResultIndex = -1;
+    try { rec.abort(); } catch { /* already ended */ }
   }
 
-  private onError(e: any) {
+  private onError(e: { error?: string }) {
     const code = e?.error;
-    if (code === 'no-speech' || code === 'aborted') return;
-    if (code === 'not-allowed') {
-      this.wantRecognition = false;
-      this.set({ state: 'idle', wakeEnabled: false, message: 'Microphone access is blocked. Allow the microphone for this site, then try again.' });
-      this.deps.cue('error');
+    if (code === 'no-speech' || code === 'aborted') {
+      this.autoConfirm = false;
       return;
     }
-    if (code === 'service-not-allowed' || code === 'language-not-supported') {
-      this.wantRecognition = false;
-      this.set({ state: 'needs_download', message: 'Chrome needs the English speech pack before it can listen on your device.' });
-      return;
-    }
+    this.stop();
+    const pack = code === 'service-not-allowed' || code === 'language-not-supported';
+    this.set({
+      state: pack ? 'needs_download' : 'idle',
+      message: pack ? 'An English speech pack is needed to listen privately.'
+        : 'Microphone unavailable. Check microphone access or type your question.',
+    });
+    this.deps.cue('error');
   }
 
   private onResult(event: any) {
@@ -518,6 +558,10 @@ export class VoiceAssistant {
       const state = this.snap.state;
 
       if (state === 'sleeping') {
+        if (parseCommand(text) === 'stop') {
+          this.stop();
+          return;
+        }
         const wake = matchWakePhrase(text);
         if (!wake.matched) continue;
         this.wakeResultIndex = i;
@@ -532,16 +576,22 @@ export class VoiceAssistant {
         if (!text) continue;
       }
 
-      const echo = this.speakingText !== '' && isLikelyEcho(text, this.currentSpeech());
+      const command = parseCommand(text);
+      if (command === 'stop') {
+        this.stop();
+        return;
+      }
+      const echo = this.speakingText !== '' && isLikelyEcho(text, this.speakingText);
+      if (this.snap.state === 'confirming') {
+        // Any possible correction holds automatic send, even before a final result.
+        // Ignore fragments of our own utterance, but allow an explicit objection.
+        if (this.speakingText && normalize(this.speakingText).includes(normalize(text)) && command !== 'no') continue;
+        this.autoConfirm = false;
+        this.interruptSpeech();
+      }
 
       if (this.snap.state === 'speaking' || this.snap.state === 'thinking') {
-        const command = parseCommand(text);
-        if (command === 'stop') {
-          this.stop();
-          return;
-        }
         if (command === 'no' && result.isFinal && !echo) {
-          // "No" while the question is being read back: cancel it.
           this.requestSeq++;
           this.addTurn('user', text);
           this.say(['Okay. Please ask again.'], () => this.toListening());
@@ -554,7 +604,7 @@ export class VoiceAssistant {
         this.interruptSpeech();
         this.deps.cue('listen');
         this.toListening();
-      } else if (echo) {
+      } else if (echo && this.snap.state !== 'confirming') {
         continue; // the assistant hearing its own prompt
       }
 
@@ -562,7 +612,7 @@ export class VoiceAssistant {
 
       if (!result.isFinal) {
         this.set({ interim: text });
-        this.startTimer(10000, () => {
+        if (this.snap.state === 'listening') this.startTimer(10000, () => {
           if (this.snap.state === 'listening') this.toRest();
         });
         continue;
@@ -578,21 +628,24 @@ export class VoiceAssistant {
     this.clearTimer();
     const command = parseCommand(text);
 
-    if (this.snap.state === 'confirming' && this.pendingQuestion) {
+    if (this.snap.state === 'confirming' && this.snap.pendingQuestion !== null) {
+      if (command === 'repeat') {
+        this.autoConfirm = false;
+        this.say([`I heard: ${this.snap.pendingQuestion}`], () => {}, { state: 'confirming' });
+        return;
+      }
       if (command === 'yes') {
-        const q = this.pendingQuestion;
-        this.pendingQuestion = null;
         this.addTurn('user', text);
-        this.askQuestion(q);
+        this.confirmQuestion();
         return;
       }
       if (command === 'no') {
-        this.pendingQuestion = null;
         this.addTurn('user', text);
-        this.say(['Okay. Please ask again.'], () => this.toListening());
+        this.set({ pendingQuestion: null });
+        this.say(['Please say your question again.'], () => this.toListening());
         return;
       }
-      this.pendingQuestion = null; // a new question replaces the unconfirmed one
+      this.set({ pendingQuestion: null });
     }
 
     this.addTurn('user', text);
@@ -602,7 +655,8 @@ export class VoiceAssistant {
         this.stop();
         return;
       case 'repeat':
-        if (this.lastSpoken.length) this.say(this.lastSpoken, () => this.afterAnswer());
+        if (this.replayUpdate) this.readUpdates(this.updateIndex, true);
+        else if (this.lastSpoken.length) this.say(this.lastSpoken, () => this.afterAnswer());
         else this.say(["I haven't said anything yet. Ask me about the election."], () => this.afterAnswer());
         return;
       case 'read_updates':
@@ -612,7 +666,7 @@ export class VoiceAssistant {
         this.readUpdates(this.updateIndex + 1);
         return;
       case 'previous':
-        this.readUpdates(Math.max(0, this.updateIndex - 1));
+        this.readUpdates(Math.max(0, this.updateIndex - 1), true);
         return;
       case 'yes':
       case 'no':
@@ -636,79 +690,64 @@ export class VoiceAssistant {
       return;
     }
 
-    if (confidence >= this.deps.confidenceThreshold) {
-      // Read the question back while asking, so a blind user hears what was
-      // understood and can say "no" or "stop" to cancel.
-      this.askQuestion(text, `Checking: ${text}`);
-    } else {
-      this.pendingQuestion = text;
-      this.say([`Did you say: ${text}?`, 'Say yes, or ask again.'], () => {
-        if (this.pendingQuestion) {
-          this.set({ state: 'confirming' });
-          this.ensureRecognition();
-          this.startTimer(this.deps.followUpMs, () => {
-            if (this.snap.state === 'confirming') {
-              this.pendingQuestion = null;
-              this.toRest();
-            }
-          });
-        }
-      }, { state: 'confirming' });
-    }
+    this.set({ pendingQuestion: text, message: null });
+    this.autoConfirm = confidence >= this.deps.confidenceThreshold && this.recognitionRunning;
+    const prompt = this.autoConfirm
+      ? `Say no to change the question. I heard: ${text}`
+      : `I heard: ${text}`;
+    this.say([prompt], () => {
+      if (this.autoConfirm) this.confirmQuestion();
+      else this.say(['Send this question, or say it again.'], () => {}, { state: 'confirming' });
+    }, { state: 'confirming' });
   }
 
-  private askQuestion(question: string, readBack?: string) {
-    const seq = ++this.requestSeq;
-    let answer: SpeakableAnswer | null = null;
-    let failed = false;
-    let readBackDone = !readBack;
-
-    const deliver = () => {
-      if (seq !== this.requestSeq || !readBackDone) return;
-      if (failed) {
-        this.say(["Sorry, I couldn't reach infoTrust to check that. Please try again in a moment."], () => this.afterAnswer());
-      } else if (answer) {
-        const sentences = answerToSentences(answer);
-        this.say(sentences.length ? sentences : ["I don't have an answer to that yet."], () => this.afterAnswer(), {
-          remember: true,
-        });
-      }
-    };
-
-    this.set({ state: 'thinking' });
-    this.ensureRecognition();
-    if (readBack) {
-      this.say(
-        [readBack],
-        () => {
-          readBackDone = true;
-          if (seq !== this.requestSeq) return;
-          if (!answer && !failed) this.set({ state: 'thinking' });
-          deliver();
-        },
-        { state: 'thinking' }
-      );
-    }
-    this.deps
-      .ask(question)
-      .then((a) => {
-        answer = a;
-      })
-      .catch(() => {
-        failed = true;
-      })
-      .finally(deliver);
+  /** Starting an edit immediately holds the draft for explicit confirmation. */
+  editQuestion(text: string) {
+    if (this.snap.state !== 'confirming') return;
+    this.autoConfirm = false;
+    this.interruptSpeech();
+    this.set({ pendingQuestion: text });
   }
 
-  private async readUpdates(index: number) {
+  confirmQuestion() {
+    const question = this.snap.pendingQuestion?.trim();
+    if (!question || this.snap.state !== 'confirming') return;
+    this.autoConfirm = false;
+    this.set({ pendingQuestion: null, message: null });
+    void this.askQuestion(question);
+  }
+
+  private async askQuestion(question: string) {
     const seq = ++this.requestSeq;
-    this.set({ state: 'thinking' });
     try {
-      if (index === 0 || this.updates.length === 0) this.updates = await this.deps.loadUpdates();
+      const response = this.deps.ask(question);
+      this.say(['Checking.'], () => {}, { state: 'thinking' });
+      const answer = await response;
+      if (seq !== this.requestSeq) return;
+      this.replayUpdate = false;
+      this.say(answerToSentences(answer), () => this.afterAnswer(), { remember: true });
     } catch {
-      this.updates = [];
+      if (seq !== this.requestSeq) return;
+      this.say(["I couldn't reach InfoTrust. You can say read updates."], () => this.afterAnswer());
     }
-    if (seq !== this.requestSeq) return;
+  }
+
+  private async readUpdates(index: number, useLoadedFeed = false) {
+    const seq = ++this.requestSeq;
+    this.set({ state: 'thinking' });
+    if ((!useLoadedFeed && index === 0) || this.updates.length === 0) {
+      try {
+        const feed = await this.deps.loadUpdates();
+        if (seq !== this.requestSeq) return;
+        this.updates = Array.isArray(feed) ? feed : feed.items;
+        this.cachedUpdates = Array.isArray(feed) ? !this.deps.isOnline() : feed.cached;
+        this.updatesSyncedAt = Array.isArray(feed) ? this.deps.lastSyncedAt() : feed.syncedAt;
+      } catch {
+        if (seq !== this.requestSeq) return;
+        this.updates = [];
+        this.replayUpdate = false;
+      }
+    }
     if (this.updates.length === 0) {
       this.say(['There are no election updates saved yet. Connect to the internet once to save them.'], () => this.afterAnswer());
       return;
@@ -719,13 +758,9 @@ export class VoiceAssistant {
     }
     this.updateIndex = index;
     const intro: string[] = [];
-    if (index === 0 && !this.deps.isOnline()) {
-      const synced = this.deps.lastSyncedAt();
-      intro.push(
-        synced
-          ? `You're offline. These updates were last synced ${describeAge(synced)}.`
-          : "You're offline. These are the last saved updates."
-      );
+    this.replayUpdate = true;
+    if (this.cachedUpdates || !this.deps.isOnline()) {
+      intro.push(savedAgeNotice(this.updatesSyncedAt, this.deps.isOnline()));
     }
     const more = index + 1 < this.updates.length ? ['Say next for the next update, or ask me a question.'] : [];
     this.say([...intro, ...updateToSentences(this.updates[index], index, this.updates.length), ...more], () => this.afterAnswer(), {
@@ -748,18 +783,14 @@ export class VoiceAssistant {
   ) {
     this.interruptSpeech();
     this.clearTimer();
-    const clean = sentences.map((s) => s.trim()).filter(Boolean);
+    const clean = sentences.filter((s) => s.trim());
     if (opts.remember) this.lastSpoken = clean;
     this.addTurn('assistant', clean.join(' '));
-    this.speechQueue = clean;
+    this.speechQueue = [...clean];
     this.afterSpeech = then;
     this.set({ state: opts.state ?? 'speaking', interim: '' });
     this.ensureRecognition(); // keep listening so the user can interrupt
     this.speakNext();
-  }
-
-  private currentSpeech(): string {
-    return [this.speakingText, ...this.speechQueue].join(' ');
   }
 
   private speakNext() {
@@ -776,6 +807,16 @@ export class VoiceAssistant {
     this.deps.speak(next, this.snap.lang || 'en-NG', () => {
       if (this.afterSpeech !== token) return; // interrupted
       this.speakNext();
+    }, () => {
+      if (this.afterSpeech !== token) return;
+      this.interruptSpeech();
+      if (this.snap.state === 'confirming') {
+        this.autoConfirm = false;
+        this.set({ message: 'Read-back unavailable. Review your question and choose Send, or say it again.' });
+      } else {
+        this.set({ message: 'Speech unavailable. Read the conversation on screen.' });
+        if (this.snap.state !== 'thinking') this.toRest();
+      }
     });
   }
 

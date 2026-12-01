@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useApi } from '../../context/ApiContext';
+import { savedAgeNotice } from '../../services/voiceAssistant';
 import { useAccessibility } from '../../context/AccessibilityContext';
 import { ReportPayload } from '../../types/api';
 import { LabelBadge } from '../common/LabelBadge';
@@ -25,9 +26,10 @@ interface ReportViewProps {
 }
 
 export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
-  const { fetchReport, fetchReportVersions, fetchReportManifest, verifyReportManifestAction } = useApi();
+  const { fetchReportWithOrigin, fetchReportVersions, fetchReportManifest, verifyReportManifestAction } = useApi();
   const { isSpeaking, currentlySpeakingText, speak, stopSpeaking, plainLanguage, togglePlainLanguage } = useAccessibility();
   const [report, setReport] = useState<ReportPayload | null>(null);
+  const [origin, setOrigin] = useState<{ cached: boolean; syncedAt: string | null } | null>(null);
   const [versions, setVersions] = useState<ReportPayload[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -50,8 +52,8 @@ export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
       // The report itself is required. Version history and the integrity
       // manifest are optional, so an offline reader still sees the cached
       // report even if those were never synced.
-      const [r, versResult, manifestResult] = await Promise.all([
-        fetchReport(reportId),
+      const [read, versResult, manifestResult] = await Promise.all([
+        fetchReportWithOrigin(reportId),
         fetchReportVersions(reportId).then(
           (value) => ({ ok: true as const, value }),
           () => ({ ok: false as const })
@@ -61,6 +63,8 @@ export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
           () => ({ ok: false as const })
         ),
       ]);
+      const r = read.data;
+      setOrigin({ cached: read.cached, syncedAt: read.syncedAt });
       setReport(r);
       setVersions(versResult.ok ? versResult.value : [r]);
       if (manifestResult.ok) {
@@ -169,6 +173,8 @@ export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
     );
   }
 
+  const narration = `Report on election claim: ${report.claim}. Verdict: ${report.label}. Summary: ${report.summary}`;
+  const speakingThis = isSpeaking && currentlySpeakingText?.endsWith(narration);
   const registeredHash = report.integrity?.hash || computedHash;
   const hashMatches = !isTampered && computedHash === registeredHash;
   const blockchainIntegrity = report.integrity as ReportPayload['integrity'] & {
@@ -233,30 +239,30 @@ export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
                 <button
                   type="button"
                   onClick={() => {
-                    if (isSpeaking && currentlySpeakingText === report.summary) {
+                    if (speakingThis) {
                       stopSpeaking();
                     } else {
                       speak(
-                        `Report on election claim: ${report.claim}. Verdict: ${report.label}. Summary: ${report.summary}`,
+                        origin?.cached ? `${savedAgeNotice(origin.syncedAt, navigator.onLine)} ${narration}` : narration,
                         'en-NG'
                       );
                     }
                   }}
                   className={`px-2.5 py-1 rounded-lg border text-xs flex items-center gap-1.5 cursor-pointer transition-colors focus-visible:ring-2 ${
-                    isSpeaking && currentlySpeakingText === report.summary
+                    speakingThis
                       ? 'bg-rose-50 text-rose-700 border-rose-300'
                       : 'bg-white hover:bg-emerald-50 text-neutral-700 hover:text-emerald-800 border-neutral-200'
                   }`}
                   title="Listen to this report read aloud in Nigerian English"
                   aria-label="Listen to report audio narration"
                 >
-                  {isSpeaking && currentlySpeakingText === report.summary ? (
+                  {speakingThis ? (
                     <VolumeX className="w-3.5 h-3.5 text-rose-600" />
                   ) : (
                     <Volume2 className="w-3.5 h-3.5 text-emerald-600" />
                   )}
                   <span className="text-[11px] font-medium">
-                    {isSpeaking && currentlySpeakingText === report.summary ? 'Stop Audio' : 'Listen'}
+                    {speakingThis ? 'Stop Audio' : 'Listen'}
                   </span>
                 </button>
 

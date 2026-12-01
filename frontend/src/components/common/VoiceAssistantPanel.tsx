@@ -1,11 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Mic, MicOff, X, Download, AudioLines } from 'lucide-react';
 import { useApi } from '../../context/ApiContext';
 import {
   Cue,
   RecognitionLike,
   RecognitionStatic,
-  SpeakableUpdate,
   VoiceAssistant,
   VoiceState,
 } from '../../services/voiceAssistant';
@@ -19,7 +18,7 @@ function getRecognitionCtor(): (new () => RecognitionLike) | null {
 }
 
 function pickVoice(lang: string): SpeechSynthesisVoice | null {
-  const voices = window.speechSynthesis?.getVoices() ?? [];
+  const voices = (window.speechSynthesis?.getVoices() ?? []).filter((v) => v.localService);
   return (
     voices.find((v) => v.lang === lang) ||
     voices.find((v) => v.lang === 'en-NG') ||
@@ -65,20 +64,24 @@ function makeCuePlayer() {
 function makeSpeaker() {
   let current: SpeechSynthesisUtterance | null = null;
   return {
-    speak(text: string, lang: string, onEnd: () => void) {
+    speak(text: string, lang: string, onEnd: () => void, onError: () => void) {
       const synth = window.speechSynthesis;
-      if (!synth) {
-        onEnd();
+      const voice = pickVoice(lang);
+      if (!synth || !voice) {
+        onError();
         return;
       }
       const u = new SpeechSynthesisUtterance(text);
-      const voice = pickVoice(lang);
-      if (voice) u.voice = voice;
-      u.lang = voice?.lang || lang;
-      u.onend = () => u === current && onEnd();
-      u.onerror = () => u === current && onEnd();
+      u.voice = voice;
+      u.lang = voice.lang;
+      let started = false;
+      u.onstart = () => { started = true; };
+      u.onend = () => {
+        if (u === current) (started ? onEnd : onError)();
+      };
+      u.onerror = () => { if (u === current) onError(); };
       current = u;
-      synth.speak(u);
+      try { synth.speak(u); } catch { onError(); }
     },
     cancel() {
       current = null;
@@ -95,15 +98,17 @@ const STATUS: Record<VoiceState, string> = {
   idle: 'Press Talk or Alt+V to ask about the election.',
   sleeping: 'Waiting for you to say "InfoTrust".',
   listening: 'Listening...',
-  confirming: 'Say yes to check it, or ask again.',
-  thinking: 'Checking...',
+  confirming: 'Microphone on. Review your question. Say yes, say no, or ask again.',
+  thinking: 'Checking. Microphone on for interruptions.',
   speaking: 'Speaking. Talk at any time to interrupt, or say stop.',
 };
 
-const ANNOUNCE: Partial<Record<VoiceState, string>> = {
-  listening: 'Listening.',
-  idle: 'Voice assistant stopped.',
-  sleeping: 'Waiting for the wake word.',
+const ACTIVE_LABEL: Partial<Record<VoiceState, string>> = {
+  listening: 'listening',
+  sleeping: 'waiting for wake word',
+  confirming: 'confirming · mic on',
+  thinking: 'working · mic on',
+  speaking: 'speaking',
 };
 
 /**
@@ -111,15 +116,17 @@ const ANNOUNCE: Partial<Record<VoiceState, string>> = {
  * time, and optionally wake it by saying "InfoTrust". All listening happens on
  * the device. Shortcut: Alt+V to talk, Escape to stop.
  */
-export const VoiceAssistantPanel: React.FC = () => {
-  const { askQaAction, fetchFeed, isOnline, lastSyncedAt } = useApi();
+export function VoiceAssistantPanel({ ref }: { ref?: React.Ref<{ talk: () => void }> }) {
+  const { askQaAction, fetchFeedWithOrigin, isOnline, lastSyncedAt } = useApi();
   const [open, setOpen] = useState(false);
-  const [announcement, setAnnouncement] = useState('');
+  const panel = useRef<HTMLElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const launcher = useRef<HTMLButtonElement>(null);
 
   // The engine lives for the whole session; keep the latest API helpers in refs.
-  const live = useRef({ askQaAction, fetchFeed, isOnline, lastSyncedAt });
+  const live = useRef({ askQaAction, fetchFeedWithOrigin, isOnline, lastSyncedAt });
   useEffect(() => {
-    live.current = { askQaAction, fetchFeed, isOnline, lastSyncedAt };
+    live.current = { askQaAction, fetchFeedWithOrigin, isOnline, lastSyncedAt };
   });
 
   const engine = useMemo(() => {
@@ -139,8 +146,8 @@ export const VoiceAssistantPanel: React.FC = () => {
           transcript_confirmed: true,
         }),
       loadUpdates: async () => {
-        const feed = await live.current.fetchFeed();
-        return feed.items.slice(0, 10) as SpeakableUpdate[];
+        const { data, cached, syncedAt } = await live.current.fetchFeedWithOrigin();
+        return { items: data.items.slice(0, 10), cached, syncedAt };
       },
       isOnline: () => live.current.isOnline && navigator.onLine,
       lastSyncedAt: () => live.current.lastSyncedAt,
@@ -151,7 +158,16 @@ export const VoiceAssistantPanel: React.FC = () => {
   const snap = useSyncExternalStore(engine.subscribe, engine.getSnapshot);
 
   useEffect(() => {
+    let active = true;
+    let wake = engine.getSnapshot().wakeEnabled;
+    const unsubscribe = engine.subscribe(() => {
+      const enabled = engine.getSnapshot().wakeEnabled;
+      if (wake === enabled) return;
+      wake = enabled;
+      try { localStorage.setItem(WAKE_PREF_KEY, enabled ? 'on' : 'off'); } catch { /* storage blocked */ }
+    });
     engine.init().then(() => {
+      if (!active) return;
       let wanted = false;
       try {
         wanted = localStorage.getItem(WAKE_PREF_KEY) === 'on';
@@ -160,60 +176,66 @@ export const VoiceAssistantPanel: React.FC = () => {
       }
       if (wanted) engine.setWakeEnabled(true);
     });
-    return () => engine.dispose();
+    return () => { active = false; unsubscribe(); engine.dispose(); };
   }, [engine]);
 
-  useEffect(() => {
-    const text = ANNOUNCE[snap.state];
-    if (text) setAnnouncement(text);
-  }, [snap.state]);
-
+  const showPanel = () => {
+    if (!open) opener.current = document.activeElement as HTMLElement | null;
+    setOpen(true);
+  };
+  const talk = () => {
+    showPanel();
+    engine.startListening();
+  };
+  useImperativeHandle(ref, () => ({ talk }));
+  useEffect(() => { if (open) panel.current?.focus(); }, [open]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.altKey && (e.key === 'v' || e.key === 'V')) {
+      if (e.altKey && e.key.toLowerCase() === 'v' && !e.repeat) {
         e.preventDefault();
+        if (!open) opener.current = document.activeElement as HTMLElement | null;
         setOpen(true);
-        if (['listening', 'speaking', 'thinking', 'confirming'].includes(engine.getSnapshot().state)) engine.stop();
-        else engine.startListening();
-      } else if (e.key === 'Escape' && open) {
+        engine.startListening();
+      } else if (e.key === 'Escape' && ACTIVE_LABEL[engine.getSnapshot().state]) {
         engine.stop();
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, [engine, open]);
 
+  const close = () => {
+    if (ACTIVE_LABEL[snap.state]) engine.stop();
+    setOpen(false);
+    requestAnimationFrame(() => (opener.current?.isConnected ? opener.current : launcher.current)?.focus());
+  };
+  const stateLabel = ACTIVE_LABEL[snap.state] ?? 'off';
   const busy = ['listening', 'speaking', 'thinking', 'confirming'].includes(snap.state);
   const ready = engine.ready;
-
-  const toggleWake = (on: boolean) => {
-    engine.setWakeEnabled(on);
-    try {
-      localStorage.setItem(WAKE_PREF_KEY, on ? 'on' : 'off');
-    } catch {
-      /* storage blocked */
-    }
-  };
 
   return (
     <>
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-        {announcement}
+        {`Voice assistant: ${stateLabel}`}
       </div>
 
       {!open && (
         <button
           type="button"
-          onClick={() => setOpen(true)}
-          className="fixed right-4 bottom-24 sm:bottom-6 z-50 w-14 h-14 rounded-full bg-emerald-800 text-white shadow-lg flex items-center justify-center hover:bg-emerald-900 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
-          aria-label="Open voice assistant (Alt+V)"
+          ref={launcher}
+          onClick={showPanel}
+          className="fixed right-4 bottom-24 sm:bottom-6 z-50 px-4 min-w-14 min-h-14 gap-2 rounded-full bg-emerald-800 text-white shadow-lg flex items-center justify-center hover:bg-emerald-900 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+          aria-label={`Voice assistant: ${stateLabel}`}
         >
-          {snap.state === 'sleeping' ? <AudioLines className="w-6 h-6" aria-hidden="true" /> : <Mic className="w-6 h-6" aria-hidden="true" />}
+          <span>{stateLabel}</span>
+          {snap.state === 'sleeping' ? <AudioLines className="w-6 h-6" aria-hidden="true" /> : stateLabel === 'off' ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}
         </button>
       )}
 
       {open && (
         <section
+          ref={panel}
+          tabIndex={-1}
           aria-label="Voice assistant"
           className="fixed right-4 bottom-24 sm:bottom-6 z-50 w-[min(24rem,calc(100vw-2rem))] max-h-[70vh] flex flex-col rounded-2xl bg-white border border-neutral-200 shadow-2xl text-neutral-900"
         >
@@ -221,7 +243,7 @@ export const VoiceAssistantPanel: React.FC = () => {
             <h2 className="text-sm font-semibold">Voice assistant</h2>
             <button
               type="button"
-              onClick={() => setOpen(false)}
+              onClick={close}
               className="p-1 rounded hover:bg-neutral-100"
               aria-label="Close voice assistant panel"
             >
@@ -232,7 +254,7 @@ export const VoiceAssistantPanel: React.FC = () => {
           <ol className="flex-1 overflow-y-auto px-4 py-3 space-y-2 text-sm" aria-label="Conversation">
             {snap.turns.length === 0 && !snap.interim && (
               <li className="text-neutral-500">
-                Ask things like "When is the next governorship election in Anambra?" or say "read updates".
+                Say “read updates” or ask a question about PVC collection.
               </li>
             )}
             {snap.turns.map((t) => (
@@ -257,6 +279,19 @@ export const VoiceAssistantPanel: React.FC = () => {
           <div className="px-4 py-3 border-t border-neutral-200 space-y-3">
             <p className="text-xs text-neutral-600">{snap.message || STATUS[snap.state]}</p>
 
+            {snap.state === 'confirming' && snap.pendingQuestion !== null && (
+              <div className="space-y-2">
+                <label className="block text-sm">Edit your question
+                  <input className="block w-full rounded border p-2" value={snap.pendingQuestion}
+                    onFocus={(e) => engine.editQuestion(e.currentTarget.value)}
+                    onChange={(e) => engine.editQuestion(e.target.value)} />
+                </label>
+                <button type="button" className="min-h-12 px-3" disabled={!snap.pendingQuestion.trim()}
+                  onClick={() => engine.confirmQuestion()}>Send question</button>
+                <button type="button" className="min-h-12 px-3" onClick={() => engine.startListening()}>Say it again</button>
+              </div>
+            )}
+
             {snap.state === 'needs_download' && (
               <button
                 type="button"
@@ -272,7 +307,7 @@ export const VoiceAssistantPanel: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => (busy ? engine.stop() : engine.startListening())}
-                  className={`w-full flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold text-white ${
+                  className={`w-full flex items-center justify-center gap-2 rounded-xl min-h-12 py-3 text-sm font-semibold text-white ${
                     busy ? 'bg-red-700 hover:bg-red-800' : 'bg-emerald-800 hover:bg-emerald-900'
                   }`}
                   aria-keyshortcuts="Alt+V"
@@ -285,7 +320,7 @@ export const VoiceAssistantPanel: React.FC = () => {
                     type="checkbox"
                     className="mt-0.5"
                     checked={snap.wakeEnabled}
-                    onChange={(e) => toggleWake(e.target.checked)}
+                    onChange={(e) => engine.setWakeEnabled(e.target.checked)}
                   />
                   <span>
                     Wake word: start when I say <strong>"InfoTrust"</strong> or <strong>"Info"</strong>. Listens on this
@@ -299,4 +334,4 @@ export const VoiceAssistantPanel: React.FC = () => {
       )}
     </>
   );
-};
+}

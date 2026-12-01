@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useApi } from '../../context/ApiContext';
+import { savedAgeNotice } from '../../services/voiceAssistant';
 import { useAccessibility } from '../../context/AccessibilityContext';
 import { QAResponse, ReportPayload, extractPlainText } from '../../types/api';
 import { LabelBadge } from '../common/LabelBadge';
@@ -85,6 +86,7 @@ const GithubIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' })
 );
 
 interface PublicPortalViewProps {
+  onVoice: () => void;
   onSelectReport: (reportId: string) => void;
   onOpenWorkspace: () => void;
   onOpenAuth: (intent?: 'submit' | 'general') => void;
@@ -96,20 +98,18 @@ type VerificationType = 'text' | 'link' | 'media' | 'audio';
 
 export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   onSelectReport,
+  onVoice,
   onOpenWorkspace,
   onOpenAuth,
   onSubmitClaim,
   onOpenA11y,
 }) => {
-  const { fetchFeed, askQaAction, currentUser, logout, isOnline, usingCachedData } = useApi();
+  const { fetchFeedWithOrigin, askQaAction, currentUser, logout, isOnline, usingCachedData } = useApi();
   const {
     isSpeaking,
     currentlySpeakingText,
     speak,
     stopSpeaking,
-    isListening,
-    startListening,
-    stopListening,
     plainLanguage,
     highContrast,
     toggleHighContrast,
@@ -181,7 +181,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   const [loading, setLoading] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
-  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
+  const [feedOrigin, setFeedOrigin] = useState<{ cached: boolean; syncedAt: string | null } | null>(null);
   const [activeServiceIdx, setActiveServiceIdx] = useState(1);
   const [activePrincipleIdx, setActivePrincipleIdx] = useState(1);
 
@@ -384,8 +384,9 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   const loadFeed = async () => {
     setLoading(true);
     try {
-      const res = await fetchFeed();
-      setReports(res.items);
+      const res = await fetchFeedWithOrigin();
+      setReports(res.data.items);
+      setFeedOrigin({ cached: res.cached, syncedAt: res.syncedAt });
     } catch {
       // Offline fallback
     } finally {
@@ -419,8 +420,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       try {
         const qa = await askQaAction({
           text: query,
-          entered_by: isListening ? 'voice' : 'keyboard',
-          transcript_confirmed: isListening ? true : undefined,
+          entered_by: 'keyboard',
         });
         setQaResponse(qa);
       } catch (err: any) {
@@ -449,27 +449,6 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         setUploadedPreview(null);
       }
       setSearchQuery((prev) => prev || `Verification request for: ${file.name}`);
-    }
-  };
-
-  const handleMicClick = () => {
-    if (isListening) {
-      stopListening();
-      setVoiceNotice(null);
-    } else {
-      setVoiceNotice('Listening... Speak your statement or claim.');
-      startListening(
-        (transcript) => {
-          setSearchQuery(transcript);
-          setHasSearched(true);
-          setVoiceNotice(`"${transcript}"`);
-          setTimeout(() => setVoiceNotice(null), 3000);
-        },
-        (error) => {
-          setVoiceNotice(String(error));
-          setTimeout(() => setVoiceNotice(null), 3500);
-        }
-      );
     }
   };
 
@@ -579,9 +558,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
       {/* Screen Reader ARIA Live Region */}
       <div className="sr-only" aria-live="polite" aria-atomic="true">
-        {isListening
-          ? 'Microphone active. Speak your claim.'
-          : loading
+        {loading
           ? 'Searching verified registry...'
           : hasSearched
           ? `${filteredReports.length} reports found.`
@@ -1171,14 +1148,9 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 {/* Speech mic button */}
                 <button
                   type="button"
-                  onClick={handleMicClick}
-                  className={`p-1.5 sm:p-2 rounded-full cursor-pointer transition-colors flex-shrink-0 ${
-                    isListening
-                      ? 'bg-rose-100 text-rose-600 animate-pulse'
-                      : 'hover:bg-neutral-100 text-neutral-400 hover:text-neutral-700'
-                  }`}
-                  title="Voice speech input"
-                  aria-label="Voice search input"
+                  onClick={onVoice}
+                  className="min-h-12 min-w-12 rounded-full text-emerald-800 hover:bg-emerald-50 flex items-center justify-center"
+                  aria-label="Talk to the voice assistant"
                 >
                   <Mic className="w-4 h-4" />
                 </button>
@@ -1195,25 +1167,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             </form>
           </div>
 
-          {/* Voice Feedback Banner */}
-          {voiceNotice && (
-            <div
-              className="mt-2 text-xs bg-emerald-50 text-emerald-900 border border-emerald-200 rounded-xl px-4 py-1.5 flex items-center justify-between"
-              role="status"
-            >
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-emerald-600 animate-ping" />
-                <span>{voiceNotice}</span>
-              </div>
-              <button
-                onClick={() => setVoiceNotice(null)}
-                className="text-emerald-700 p-0.5"
-                aria-label="Dismiss notice"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
+
         </div>
 
         {/* ----------------- Media Logos Carousel: Docked in the same 100vh ----------------- */}
@@ -1421,7 +1375,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredReports.map((report) => {
-                const speakingThis = isSpeaking && currentlySpeakingText === report.summary;
+                const narration = `Claim: ${report.claim}. Verdict: ${report.label}. Summary: ${report.summary}`;
+                const speakingThis = isSpeaking && currentlySpeakingText?.endsWith(narration);
 
                 return (
                   <article
@@ -1441,7 +1396,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                                 stopSpeaking();
                               } else {
                                 speak(
-                                  `Claim: ${report.claim}. Verdict: ${report.label}. Summary: ${report.summary}`,
+                                  feedOrigin?.cached ? `${savedAgeNotice(feedOrigin.syncedAt, navigator.onLine)} ${narration}` : narration,
                                   'en-NG'
                                 );
                               }

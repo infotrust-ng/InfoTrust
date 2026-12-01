@@ -10,9 +10,7 @@ interface AccessibilityContextType {
   plainLanguage: boolean;
   isSpeaking: boolean;
   currentlySpeakingText: string | null;
-  isListening: boolean;
   speechSupported: boolean;
-  recognitionSupported: boolean;
   setFontSize: (size: FontSizeOption) => void;
   toggleHighContrast: () => void;
   toggleReducedMotion: () => void;
@@ -20,8 +18,6 @@ interface AccessibilityContextType {
   togglePlainLanguage: () => void;
   speak: (text: string, lang?: string) => void;
   stopSpeaking: () => void;
-  startListening: (onResult: (transcript: string) => void, onError?: (err: string) => void) => void;
-  stopListening: () => void;
   resetAccessibility: () => void;
 }
 
@@ -71,13 +67,6 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
   const [currentlySpeakingText, setCurrentlySpeakingText] = useState<string | null>(null);
   const speechSupported = typeof window !== 'undefined' && 'speechSynthesis' in window;
 
-  // 7. Speech Recognition (STT) State
-  const [isListening, setIsListening] = useState<boolean>(false);
-  const [recognitionInstance, setRecognitionInstance] = useState<any>(null);
-  const recognitionSupported =
-    typeof window !== 'undefined' &&
-    !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
-
   // Apply DOM classes on root element
   useEffect(() => {
     const root = document.documentElement;
@@ -108,6 +97,20 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
       root.classList.remove('font-dyslexic');
     }
   }, [fontSize, highContrast, reducedMotion, dyslexicFont]);
+
+  // Card and report narration also respond to the page-wide Stop shortcut.
+  useEffect(() => {
+    if (!isSpeaking) return;
+    const stopOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        window.speechSynthesis.cancel();
+        setIsSpeaking(false);
+        setCurrentlySpeakingText(null);
+      }
+    };
+    window.addEventListener('keydown', stopOnEscape, true);
+    return () => window.removeEventListener('keydown', stopOnEscape, true);
+  }, [isSpeaking]);
 
   // Setters with persistent storage
   const setFontSize = (size: FontSizeOption) => {
@@ -154,7 +157,6 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
     setDyslexicFont(false);
     setPlainLanguage(false);
     stopSpeaking();
-    stopListening();
   };
 
   // Text-to-Speech implementation
@@ -193,62 +195,6 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   };
 
-  // Speech-to-Text implementation
-  const startListening = (onResult: (transcript: string) => void, onError?: (err: string) => void) => {
-    if (!recognitionSupported) {
-      if (onError) onError('Speech recognition is not supported in this browser.');
-      return;
-    }
-
-    try {
-      const SpeechRecognition =
-        (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-      const recognition = new SpeechRecognition();
-      recognition.lang = 'en-NG';
-      recognition.continuous = false;
-      recognition.interimResults = false;
-
-      recognition.onstart = () => {
-        setIsListening(true);
-      };
-
-      recognition.onresult = (event: any) => {
-        const transcript = event.results[0][0].transcript;
-        if (transcript) {
-          onResult(transcript);
-        }
-        setIsListening(false);
-      };
-
-      recognition.onerror = (event: any) => {
-        setIsListening(false);
-        if (onError) onError(event.error || 'Speech input error');
-      };
-
-      recognition.onend = () => {
-        setIsListening(false);
-      };
-
-      setRecognitionInstance(recognition);
-      recognition.start();
-    } catch (e: any) {
-      setIsListening(false);
-      if (onError) onError(e?.message || 'Failed to start microphone');
-    }
-  };
-
-  const stopListening = () => {
-    if (recognitionInstance) {
-      try {
-        recognitionInstance.stop();
-      } catch {
-        // Ignore stop error
-      }
-      setIsListening(false);
-      setRecognitionInstance(null);
-    }
-  };
-
   return (
     <AccessibilityContext.Provider
       value={{
@@ -259,9 +205,7 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
         plainLanguage,
         isSpeaking,
         currentlySpeakingText,
-        isListening,
         speechSupported,
-        recognitionSupported,
         setFontSize,
         toggleHighContrast,
         toggleReducedMotion,
@@ -269,8 +213,6 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
         togglePlainLanguage,
         speak,
         stopSpeaking,
-        startListening,
-        stopListening,
         resetAccessibility,
       }}
     >
