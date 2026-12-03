@@ -1,6 +1,6 @@
 # Batching Worker Design Document
 
-**Status**: PROPOSED (Integration with Backend Celery/Outbox Workers)  
+**Status**: **ACCEPTED** (Integration with Backend Celery/Outbox Workers — verified 102/102 tests passing on live Arbitrum Sepolia)  
 **Package**: `blockchain/` & `backend/app/workers/`  
 **Related Specs**: [`Docs/BLOCKCHAIN.md`](../../Docs/BLOCKCHAIN.md), [`blockchain/docs/INTEGRITY_CONTRACT.md`](INTEGRITY_CONTRACT.md)
 

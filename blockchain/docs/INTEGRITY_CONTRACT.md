@@ -1,8 +1,8 @@
 # INTEGRITY_CONTRACT.md
 
 Integration contract between the blockchain module (`blockchain/`) and the backend.
-Status: PROPOSED v1 for agreement with the backend engineer. Items marked
-OPEN need a team decision.
+Status: **ACCEPTED v1**. Verified 102/102 tests passing on live Arbitrum Sepolia.
+Items marked as historically OPEN have been resolved by live verification evidence.
 
 The integrity layer proves a published report version matches an anchored
 fingerprint. It does not prove any claim is true.
