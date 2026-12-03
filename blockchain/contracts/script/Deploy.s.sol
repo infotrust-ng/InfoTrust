@@ -5,13 +5,15 @@ import {Script, console} from "forge-std/Script.sol";
 import {ReportIntegrityAnchor} from "../src/ReportIntegrityAnchor.sol";
 
 contract Deploy is Script {
+    uint256 constant ARBITRUM_ONE_CHAIN_ID = 42161;
     uint256 constant ARBITRUM_SEPOLIA_CHAIN_ID = 421614;
     uint256 constant LOCAL_ANVIL_CHAIN_ID = 31337;
 
     function run() external {
         bool local = vm.envOr("LOCAL_DEPLOYMENT", false);
         require(
-            block.chainid == ARBITRUM_SEPOLIA_CHAIN_ID
+            block.chainid == ARBITRUM_ONE_CHAIN_ID
+                || block.chainid == ARBITRUM_SEPOLIA_CHAIN_ID
                 || (local && block.chainid == LOCAL_ANVIL_CHAIN_ID),
             "unsupported chain"
         );

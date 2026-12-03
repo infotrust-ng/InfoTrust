@@ -8,10 +8,15 @@ import re
 from pathlib import Path
 from urllib.parse import urlparse
 
+from .chains import (
+    LOCAL_ANVIL_CHAIN_ID,
+    default_confirmations_for_chain,
+    is_approved_chain_id,
+)
 from .identifiers import IdentifierError, normalize_transaction_hash, validate_address
 from .redaction import redact_exception, redact_url, url_has_embedded_credentials
 
-_DEFAULT_RPC_HOST = "sepolia-rollup.arbitrum.io"
+_DEFAULT_RPC_HOSTS = frozenset({"arb1.arbitrum.io", "sepolia-rollup.arbitrum.io"})
 _LOCAL_RPC_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 _HOST_RE = re.compile(r"^[a-z0-9.-]+$")
 
@@ -38,11 +43,54 @@ def rpc_host_allowlist() -> frozenset[str]:
     raw = os.getenv("BLOCKCHAIN_RPC_HOST_ALLOWLIST", "")
     hosts = frozenset(item.strip().lower() for item in raw.split(",") if item.strip())
     if not hosts:
-        return frozenset({_DEFAULT_RPC_HOST})
+        return _DEFAULT_RPC_HOSTS
     for host in hosts:
         if not _HOST_RE.fullmatch(host):
             raise ConfigError("BLOCKCHAIN_RPC_HOST_ALLOWLIST contains an invalid host")
     return hosts
+
+
+def require_allowed_chain(chain_id: object, *, local: bool = False) -> int:
+    """Validate that chain_id matches either local Anvil or an approved Arbitrum network."""
+    if local:
+        if type(chain_id) is not int or chain_id != LOCAL_ANVIL_CHAIN_ID:
+            raise ConfigError(f"chain id {chain_id!r} is not the approved local chain")
+        return chain_id
+    if not is_approved_chain_id(chain_id, allow_local=False):
+        raise ConfigError(f"chain id {chain_id!r} is not an approved deployment chain")
+    return int(chain_id)
+
+
+def resolve_confirmations_required(
+    chain_id: object,
+    explicit: int | str | None = None,
+) -> int:
+    """Resolve confirmation depth from explicit/env override or chain default."""
+    raw: int | str | None = explicit
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        for env_name in (
+            "ANCHOR_CONFIRMATIONS_REQUIRED",
+            "BLOCKCHAIN_CONFIRMATIONS_REQUIRED",
+            "BATCH_CONFIRMATIONS_REQUIRED",
+        ):
+            env_val = os.getenv(env_name)
+            if env_val is not None and env_val.strip():
+                raw = env_val.strip()
+                break
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        default = default_confirmations_for_chain(chain_id)
+        if default is None:
+            raise ConfigError(f"chain id {chain_id!r} is not an approved chain")
+        return default
+    if isinstance(raw, bool):
+        raise ConfigError("confirmations_required must be a positive integer")
+    try:
+        value = int(raw) if isinstance(raw, str) else raw
+    except ValueError:
+        raise ConfigError("confirmations_required must be a positive integer") from None
+    if type(value) is not int or value < 1:
+        raise ConfigError("confirmations_required must be a positive integer")
+    return value
 
 
 def validate_rpc_url(

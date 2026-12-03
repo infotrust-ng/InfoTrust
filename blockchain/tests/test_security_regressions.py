@@ -17,12 +17,21 @@ from integrity import (
     report_hash,
     verify_proof_package,
 )
-from integrity.chains import is_approved_chain_id
+from integrity.chains import (
+    ARBITRUM_ONE_CHAIN_ID,
+    ARBITRUM_SEPOLIA_CHAIN_ID,
+    LOCAL_ANVIL_CHAIN_ID,
+    chain_label,
+    is_approved_chain_id,
+)
 from integrity.identifiers import IdentifierError, normalize_transaction_hash
 from integrity.merkle import expected_directions
 from integrity.opsconfig import (
     ConfigError,
+    require_allowed_chain,
+    resolve_confirmations_required,
     resolve_signer,
+    rpc_host_allowlist,
     validate_rpc_url,
 )
 from integrity.redaction import redact_url
@@ -178,12 +187,27 @@ def test_forged_leaf_index_in_package_and_proof_fails():
 
 
 def test_chain_allowlist_is_fail_closed():
+    assert ARBITRUM_ONE_CHAIN_ID == 42161
+    assert ARBITRUM_SEPOLIA_CHAIN_ID == 421614
+    assert LOCAL_ANVIL_CHAIN_ID == 31337
     assert is_approved_chain_id(CHAIN_ID)
+    assert is_approved_chain_id(ARBITRUM_ONE_CHAIN_ID)
+    assert chain_label(ARBITRUM_ONE_CHAIN_ID) == "Arbitrum One"
+    assert chain_label(ARBITRUM_SEPOLIA_CHAIN_ID) == "Arbitrum Sepolia"
+    assert chain_label(LOCAL_ANVIL_CHAIN_ID) == "Local Anvil"
+    assert chain_label(1) == "unapproved chain"
+    assert chain_label(True) == "unapproved chain"
     assert not is_approved_chain_id(31337)
     assert is_approved_chain_id(31337, allow_local=True)
     assert not is_approved_chain_id(1, allow_local=True)
     assert not is_approved_chain_id(True)
     m, batch, package = fixture()
+    mainnet_package = dict(package, chain_id=ARBITRUM_ONE_CHAIN_ID)
+    mainnet_anchor = dict(trusted_anchor(batch), chain_id=ARBITRUM_ONE_CHAIN_ID)
+    assert (
+        verify_proof_package(m, mainnet_package, lambda *_: mainnet_anchor)
+        is Outcome.VERIFIED
+    )
     local_package = dict(package, chain_id=31337)
     anchor = dict(trusted_anchor(batch), chain_id=31337)
     assert (
@@ -246,11 +270,18 @@ def test_deploy_script_rejects_private_key_argv_and_role_defaults():
     ]
     assert "--private-key" not in options
     assert "--local" in options
+    assert "--confirmations" in options
     assert deploy.require_allowed_chain(CHAIN_ID, local=False) == CHAIN_ID
+    assert deploy.require_allowed_chain(ARBITRUM_ONE_CHAIN_ID, local=False) == ARBITRUM_ONE_CHAIN_ID
+    assert deploy.require_allowed_chain(LOCAL_ANVIL_CHAIN_ID, local=True) == LOCAL_ANVIL_CHAIN_ID
     with pytest.raises(ConfigError):
         deploy.require_allowed_chain(1, local=False)
     with pytest.raises(ConfigError):
+        deploy.require_allowed_chain(LOCAL_ANVIL_CHAIN_ID, local=False)
+    with pytest.raises(ConfigError):
         deploy.require_allowed_chain(CHAIN_ID, local=True)
+    with pytest.raises(ConfigError):
+        deploy.require_allowed_chain(ARBITRUM_ONE_CHAIN_ID, local=True)
     deployer = "0x" + "11" * 20
     admin = "0x" + "22" * 20
     relayer = "0x" + "33" * 20
@@ -290,13 +321,27 @@ def test_signer_sources_are_environment_or_keystore(tmp_path):
 
 
 def test_rpc_validation_and_output_redaction(monkeypatch):
+    monkeypatch.delenv("BLOCKCHAIN_RPC_HOST_ALLOWLIST", raising=False)
+    assert rpc_host_allowlist() == frozenset({"arb1.arbitrum.io", "sepolia-rollup.arbitrum.io"})
     assert validate_rpc_url("https://sepolia-rollup.arbitrum.io/rpc")
+    assert validate_rpc_url("https://arb1.arbitrum.io/rpc")
     with pytest.raises(ConfigError):
         validate_rpc_url("http://sepolia-rollup.arbitrum.io/rpc")
     with pytest.raises(ConfigError):
+        validate_rpc_url("http://arb1.arbitrum.io/rpc")
+    with pytest.raises(ConfigError):
         validate_rpc_url("https://sepolia-rollup.arbitrum.io/rpc?api_key=SECRET")
     with pytest.raises(ConfigError):
+        validate_rpc_url("https://arb1.arbitrum.io/rpc?api_key=SECRET")
+    with pytest.raises(ConfigError):
+        validate_rpc_url("https://user:pass@arb1.arbitrum.io/rpc")
+    with pytest.raises(ConfigError):
         validate_rpc_url("https://example.invalid/rpc")
+    monkeypatch.setenv("BLOCKCHAIN_RPC_HOST_ALLOWLIST", "rpc.custom.example")
+    assert validate_rpc_url("https://rpc.custom.example/v1")
+    with pytest.raises(ConfigError):
+        validate_rpc_url("https://arb1.arbitrum.io/rpc")
+    monkeypatch.delenv("BLOCKCHAIN_RPC_HOST_ALLOWLIST", raising=False)
     secret_url = "https://sepolia-rollup.arbitrum.io/v3/VERYSECRET?key=ALSOSECRET"
     redacted = redact_url(secret_url)
     assert "VERYSECRET" not in redacted and "ALSOSECRET" not in redacted
@@ -329,3 +374,40 @@ def test_live_script_has_no_hardcoded_contract_or_deployer_key():
     assert "0x244353C23f4922D174E6D95995021dc103ff7F5a" not in source
     assert "DEPLOYER_PRIVATE_KEY" not in source
     assert "ALLOW_LIVE_ANCHOR" in source
+
+    live = load_script("test_live_anchor.py")
+    options = [
+        option
+        for action in live.build_parser()._actions
+        for option in action.option_strings
+    ]
+    assert "--local" in options
+    assert "--confirmations" in options
+    assert live.require_allowed_chain(ARBITRUM_ONE_CHAIN_ID, local=False) == ARBITRUM_ONE_CHAIN_ID
+    assert live.require_allowed_chain(ARBITRUM_SEPOLIA_CHAIN_ID, local=False) == ARBITRUM_SEPOLIA_CHAIN_ID
+    assert live.require_allowed_chain(LOCAL_ANVIL_CHAIN_ID, local=True) == LOCAL_ANVIL_CHAIN_ID
+    with pytest.raises(ConfigError):
+        live.require_allowed_chain(LOCAL_ANVIL_CHAIN_ID, local=False)
+
+
+def test_confirmations_required_defaults_and_overrides(monkeypatch):
+    for env_name in (
+        "ANCHOR_CONFIRMATIONS_REQUIRED",
+        "BLOCKCHAIN_CONFIRMATIONS_REQUIRED",
+        "BATCH_CONFIRMATIONS_REQUIRED",
+    ):
+        monkeypatch.delenv(env_name, raising=False)
+
+    assert resolve_confirmations_required(ARBITRUM_ONE_CHAIN_ID) == 12
+    assert resolve_confirmations_required(ARBITRUM_SEPOLIA_CHAIN_ID) == 3
+    assert resolve_confirmations_required(LOCAL_ANVIL_CHAIN_ID) == 3
+    assert resolve_confirmations_required(ARBITRUM_ONE_CHAIN_ID, 6) == 6
+    assert require_allowed_chain(ARBITRUM_ONE_CHAIN_ID, local=False) == ARBITRUM_ONE_CHAIN_ID
+
+    monkeypatch.setenv("ANCHOR_CONFIRMATIONS_REQUIRED", "15")
+    assert resolve_confirmations_required(ARBITRUM_SEPOLIA_CHAIN_ID) == 15
+    assert resolve_confirmations_required(ARBITRUM_SEPOLIA_CHAIN_ID, 5) == 5
+
+    for bad in (0, -1, True, "abc"):
+        with pytest.raises(ConfigError):
+            resolve_confirmations_required(ARBITRUM_ONE_CHAIN_ID, bad)

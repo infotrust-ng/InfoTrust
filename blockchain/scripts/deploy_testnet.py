@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Deploy ReportIntegrityAnchor to the approved Arbitrum Sepolia testnet.
+"""Deploy ReportIntegrityAnchor to an approved Arbitrum network (One or Sepolia).
 
 Signer material is accepted only from an injected environment variable or an
 encrypted keystore path. No key material is read from argv or written to logs.
 
 Usage:
-    python scripts/deploy_testnet.py [--local]
+    python scripts/deploy_testnet.py [--local] [--confirmations N]
 """
 
 from __future__ import annotations
@@ -20,38 +20,38 @@ from pathlib import Path
 
 from web3 import Web3
 
-from integrity.chains import LOCAL_ANVIL_CHAIN_ID, chain_label
+from integrity.chains import chain_label
 from integrity.opsconfig import (
     ConfigError,
     checksum_address,
     load_env_file,
     normalise_tx_hash,
+    require_allowed_chain,
+    resolve_confirmations_required,
     resolve_signer,
     validate_rpc_url,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
 ARTIFACT = ROOT / "contracts" / "out" / "ReportIntegrityAnchor.sol" / "ReportIntegrityAnchor.json"
-ARBITRUM_SEPOLIA_CHAIN_ID = 421614
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Deploy ReportIntegrityAnchor to the approved testnet"
+        description="Deploy ReportIntegrityAnchor to an approved Arbitrum network"
     )
     parser.add_argument(
         "--local",
         action="store_true",
         help="Explicit isolated-local mode: loopback RPC, chain 31337 only",
     )
+    parser.add_argument(
+        "--confirmations",
+        type=int,
+        default=None,
+        help="Required confirmation depth override (defaults: 12 on 42161, 3 on 421614/31337)",
+    )
     return parser
-
-
-def require_allowed_chain(chain_id: object, *, local: bool) -> int:
-    expected = LOCAL_ANVIL_CHAIN_ID if local else ARBITRUM_SEPOLIA_CHAIN_ID
-    if type(chain_id) is not int or chain_id != expected:
-        raise ConfigError(f"chain id {chain_id!r} is not the approved deployment chain")
-    return chain_id
 
 
 def resolve_role_addresses(
@@ -90,6 +90,9 @@ def run_deployment(args: argparse.Namespace) -> None:
     if not w3.is_connected():
         raise ConfigError("cannot connect to the configured RPC endpoint")
     chain_id = require_allowed_chain(w3.eth.chain_id, local=args.local)
+    confirmations_required = resolve_confirmations_required(
+        chain_id, getattr(args, "confirmations", None)
+    )
     deployer_address = signer.address
     admin_addr, relayer_addr = resolve_role_addresses(
         os.getenv("ADMIN_ADDRESS"),
@@ -111,6 +114,7 @@ def run_deployment(args: argparse.Namespace) -> None:
     print(f"Deployer Balance: {w3.from_wei(balance_wei, 'ether'):.6f} ETH")
     print(f"Initial Admin:    {admin_addr}")
     print(f"Initial Relayer:  {relayer_addr}")
+    print(f"Confirmations:    {confirmations_required}")
     print("=" * 70)
 
     if balance_wei == 0:
@@ -160,6 +164,7 @@ def run_deployment(args: argparse.Namespace) -> None:
         "deployer": deployer_address,
         "admin": admin_addr,
         "relayer": relayer_addr,
+        "confirmations_required": confirmations_required,
         "deployed_at": datetime.now(timezone.utc).isoformat(),
     }
     record_file.write_text(json.dumps(record, indent=2), encoding="utf-8")
@@ -171,6 +176,7 @@ def run_deployment(args: argparse.Namespace) -> None:
     print("Set BLOCKCHAIN_RPC_URL in the backend secret store (value redacted).")
     print(f"BLOCKCHAIN_CHAIN_ID={chain_id}")
     print(f"BLOCKCHAIN_CONTRACT_ADDRESS=\"{deployed_address}\"")
+    print(f"BATCH_CONFIRMATIONS_REQUIRED={confirmations_required}")
 
 
 def main() -> None:
