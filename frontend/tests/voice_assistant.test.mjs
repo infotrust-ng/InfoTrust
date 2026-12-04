@@ -7,6 +7,10 @@ import {
   isLikelyEcho,
   matchWakePhrase,
   parseCommand,
+  visibleStatus,
+  packPolicy,
+  isMetered,
+  PLAIN_STATUS,
 } from '../src/services/voiceAssistant.ts';
 
 // --- wake word -------------------------------------------------------------
@@ -93,7 +97,7 @@ test('only validated display blocks are spoken, sources announced', () => {
 
 // --- engine with a fake microphone and speaker ------------------------------
 
-function makeHarness({ online = true, available = 'available', confidence = 0.95, local = true, cached = !online } = {}) {
+function makeHarness({ online = true, available = 'available', confidence = 0.95, local = true, cached = !online, installs = true } = {}) {
   const spoken = [];
   const cues = [];
   let feedReads = 0;
@@ -130,7 +134,7 @@ function makeHarness({ online = true, available = 'available', confidence = 0.95
     createRecognition: () => new FakeRecognition(),
     recognitionStatic: {
       available: async ({ langs }) => (langs[0] === 'en-NG' ? 'unavailable' : available),
-      install: async () => true,
+      install: async () => installs,
     },
     speak: (text, _lang, onEnd, onError, rate, onStart) => {
       starts.push({ rate, onStart });
@@ -231,10 +235,16 @@ test('wake word -> question -> read-back -> spoken answer -> follow-up', async (
   assert.strictEqual(h.engine.getSnapshot().state, 'listening');
   assert.deepStrictEqual(h.cues, ['listen', 'listen']);
 
+  // Wake turns behave like the search-field mic: question-shaped speech asks which, then waits for yes.
   h.hear('when is the Anambra election');
+  assert.strictEqual(h.engine.getSnapshot().state, 'choosing');
+  await h.finishSpeaking();
+  h.hear('question');
+  assert.match(h.spoken.at(-1), /^You said: when is the Anambra election\. Should I answer it\?$/);
+  await h.finishSpeaking();
+  assert.deepStrictEqual(h.asked, [], 'never sent without a yes');
+  h.hear('yes');
   await h.settle();
-  assert.deepStrictEqual(h.asked, []);
-  assert.match(h.spoken[0], /I heard: when is the Anambra election/);
   await h.finishSpeaking();
   assert.deepEqual(h.asked, ['when is the Anambra election']);
   assert.ok(h.spoken.includes('Checking.'));
@@ -612,4 +622,129 @@ test('late QA completion cannot replace a stopped turn or a new draft', async ()
   assert.deepEqual(h.engine.getSnapshot().blocks, []);
   assert.deepEqual(h.claims, ['PVC collection']);
   assert.deepEqual(h.asked, []);
+});
+
+// --- search-field voice (owner redesign, 4 Dec 2026) -----------------------
+
+test('visible status uses only the approved plain wording', () => {
+  const allowed = new Set(Object.values(PLAIN_STATUS));
+  const states = ['checking', 'unsupported', 'needs_download', 'downloading', 'idle', 'sleeping', 'listening', 'choosing', 'confirming', 'thinking', 'speaking'];
+  for (const state of states) for (const micBlocked of [false, true]) for (const requested of [false, true])
+    for (const declined of [false, true]) for (const justReady of [false, true]) {
+      const text = visibleStatus({ state, micBlocked }, { requested, declined, justReady });
+      assert.ok(text === null || allowed.has(text), `${state}: ${text}`);
+      if (text) assert.doesNotMatch(text, /pack|MB|on-device|capabilit|mic (on|off)|wake/i);
+    }
+  assert.equal(visibleStatus({ state: 'listening', micBlocked: false }), 'Listening… say your claim');
+  assert.equal(visibleStatus({ state: 'thinking', micBlocked: false }), 'Checking…');
+  assert.equal(visibleStatus({ state: 'downloading', micBlocked: false }), 'Getting voice ready — you can type for now');
+  assert.equal(visibleStatus({ state: 'idle', micBlocked: false }, { justReady: true }), 'Voice is ready');
+  assert.equal(visibleStatus({ state: 'unsupported', micBlocked: false }, { requested: true }), "Voice isn't available on this phone — please type");
+  assert.equal(visibleStatus({ state: 'idle', micBlocked: false }), null, 'nothing extra shows while voice is unused');
+});
+
+test('speech pack is requested once, never on metered links', () => {
+  assert.equal(packPolicy({ declined: false, metered: false, onlineVoice: false }), 'install');
+  assert.equal(packPolicy({ declined: false, metered: true, onlineVoice: true }), 'online');
+  assert.equal(packPolicy({ declined: false, metered: true, onlineVoice: false }), 'type', 'no download on save-data or mobile data');
+  assert.equal(packPolicy({ declined: true, metered: false, onlineVoice: false }), 'type');
+  assert.equal(packPolicy({ declined: true, metered: false, onlineVoice: true }), 'online');
+  assert.ok(isMetered({ saveData: true }));
+  assert.ok(isMetered({ type: 'cellular' }));
+  assert.ok(!isMetered({ type: 'wifi', saveData: false }));
+  assert.ok(!isMetered(undefined));
+});
+
+test('a completed background install plays the rising cue; a declined one reports false', async () => {
+  const ok = makeHarness({ available: 'downloadable' });
+  await ok.engine.init();
+  assert.equal(await ok.engine.installLanguagePack(), true);
+  assert.deepEqual(ok.cues, ['listen']);
+  assert.equal(ok.engine.getSnapshot().state, 'idle');
+  const no = makeHarness({ available: 'downloadable', installs: false });
+  await no.engine.init();
+  assert.equal(await no.engine.installLanguagePack(), false);
+  assert.equal(no.engine.getSnapshot().state, 'needs_download');
+  assert.equal(await no.engine.installLanguagePack(), false);
+});
+
+test('the search field checks a claim by default and asks only for question-shaped speech', async () => {
+  const h = makeHarness({ confidence: .4 });
+  await h.engine.init();
+  h.engine.startListening('claim', { field: true });
+  h.hear('INEC postponed the Anambra election');
+  assert.equal(h.engine.getSnapshot().state, 'confirming');
+  assert.equal(h.engine.getSnapshot().intent, 'claim');
+
+  const q = makeHarness({ confidence: .4 });
+  await q.engine.init();
+  q.engine.startListening('claim', { field: true });
+  q.hear('Did INEC postpone the Anambra election');
+  assert.equal(q.engine.getSnapshot().state, 'choosing');
+});
+
+test('“check it” confirms the spoken claim, and the field turn rests after one answer', async () => {
+  const h = makeHarness({ confidence: .4 });
+  await h.engine.init();
+  h.engine.startListening('claim', { field: true });
+  h.hear('PVC collection was extended in Lagos');
+  await h.finishSpeaking();
+  assert.deepEqual(h.claims, []);
+  h.hear('check it');
+  assert.deepEqual(h.claims, ['PVC collection was extended in Lagos']);
+  await h.settle();
+  await h.finishSpeaking();
+  assert.equal(h.engine.getSnapshot().state, 'idle', 'mic closes after the answer');
+  assert.equal(h.cues.at(-1), 'done');
+});
+
+test('field read-back says “You said … Should I check it?” and never sends without a yes', async () => {
+  const h = makeHarness({ confidence: .99 });
+  await h.engine.init();
+  h.engine.startListening('claim', { field: true });
+  h.hear('PVC collection was extended in Lagos');
+  assert.equal(h.spoken.at(-1), 'You said: PVC collection was extended in Lagos. Should I check it?');
+  await h.finishSpeaking();
+  h.runTimers();
+  assert.deepEqual(h.claims, [], 'high confidence still waits for an explicit yes');
+  h.hear('no');
+  await h.finishSpeaking();
+  assert.equal(h.engine.getSnapshot().state, 'listening');
+  h.hear('PVC collection was extended in Kano');
+  await h.finishSpeaking();
+  h.engine.confirmQuestion();
+  assert.deepEqual(h.claims, ['PVC collection was extended in Kano']);
+});
+
+test('CHECK CLAIM while listening reads the words back first; from the choice prompt it sends a claim', async () => {
+  const h = makeHarness({ confidence: .4 });
+  await h.engine.init();
+  h.engine.startListening('claim', { field: true });
+  h.hear('INEC moved the', { isFinal: false });
+  h.engine.finishListening();
+  assert.equal(h.engine.getSnapshot().state, 'confirming');
+  assert.deepEqual(h.claims, []);
+
+  const c = makeHarness({ confidence: .4 });
+  await c.engine.init();
+  c.engine.startListening('claim', { field: true });
+  c.hear('Did INEC move the election');
+  assert.equal(c.engine.getSnapshot().state, 'choosing');
+  c.engine.confirmQuestion();
+  assert.deepEqual(c.claims, ['Did INEC move the election']);
+});
+
+test('the calm wave follows real speech, and only read updates marks the panel', async () => {
+  const h = makeHarness({ confidence: .4 });
+  await h.engine.init();
+  h.engine.startListening('claim', { field: true });
+  h.hear('PVC collection was extended');
+  assert.equal(h.engine.getSnapshot().talking, true);
+  await h.finishSpeaking();
+  assert.equal(h.engine.getSnapshot().talking, false);
+  assert.equal(h.engine.getSnapshot().updates, false);
+  h.engine.stop(false);
+  h.engine.startListening();
+  h.hear('read updates');
+  assert.equal(h.engine.getSnapshot().updates, true);
 });

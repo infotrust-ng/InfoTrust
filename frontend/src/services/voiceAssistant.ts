@@ -29,13 +29,17 @@ export const SPEECH_RATES = [0.85, 1, 1.25, 1.5, 1.75, 2] as const;
 export type ReaderIntent = 'claim' | 'question' | 'auto';
 type ResolvedIntent = Exclude<ReaderIntent, 'auto'>;
 
-function resolveIntent(text: string, preferred: ReaderIntent) {
+const QUESTION_SHAPE = /^(?:(?:actually|please|wait|instead)[, ]+)?(?:who|what|where|when|why|how|which|can|could|does|did|do|is|are|has|have|will)\b/i;
+
+/** With `soft`, a preferred claim yields to the choice prompt only for question-shaped speech. */
+function resolveIntent(text: string, preferred: ReaderIntent, soft = false) {
   const claim = /^(?:please )?(?:check|verify) (?:this |the |my )?claim(?: that)?[,:. ]+/i;
   const question = /^(?:ask (?:a |this )?question|my question is)[,:. ]+/i;
   if (claim.test(text)) return { kind: 'claim' as const, text: text.replace(claim, '').trim() };
   if (question.test(text)) return { kind: 'question' as const, text: text.replace(question, '').trim() };
-  if (preferred !== 'auto') return { kind: preferred, text };
-  if (/\?$/.test(text) || /^(?:(?:actually|please|wait|instead)[, ]+)?(?:who|what|where|when|why|how|which|can|could|does|did|do|is|are|has|have|will)\b/i.test(text)) {
+  const questionShaped = /\?$/.test(text) || QUESTION_SHAPE.test(text);
+  if (preferred !== 'auto' && !(soft && preferred === 'claim' && questionShaped)) return { kind: preferred, text };
+  if (preferred === 'auto' && questionShaped) {
     return { kind: 'question' as const, text };
   }
   return { kind: 'auto' as const, text };
@@ -53,7 +57,7 @@ const COMMANDS: Array<[VoiceCommand, RegExp]> = [
   ['next', /^(next|next one|next update|go on|continue|carry on|another one)$/],
   ['previous', /^(previous|back|go back|last one|previous one|previous update)$/],
   ['read_updates', /^(read|read (the )?(latest )?(updates|news)|(the )?latest updates|what'?s new|whats new|any updates|news|updates|wetin dey happen|wetin dey sup)$/],
-  ['yes', /^(yes|yeah|yep|yup|correct|right|that'?s right|thats right|sure|go ahead|ok|okay|send|send it|na so|ehen|exactly)$/],
+  ['yes', /^(yes|yeah|yep|yup|correct|right|that'?s right|thats right|sure|go ahead|ok|okay|send|send it|na so|ehen|exactly|check it|check|check am|check that|check this|check claim|check the claim|check my claim)$/],
   ['no', /^(no|nope|nah|wrong|that'?s wrong|thats wrong|not that|no be so|incorrect)$/],
 ];
 
@@ -129,6 +133,44 @@ export function savedAgeNotice(syncedAt: string | null, online: boolean): string
   return `${reason} Reading saved data. ${age}`;
 }
 
+/** The only status wording shown on screen. Precise states go to screen readers. */
+export const PLAIN_STATUS = {
+  listening: 'Listening… say your claim',
+  checking: 'Checking…',
+  preparing: 'Getting voice ready — you can type for now',
+  ready: 'Voice is ready',
+  unavailable: "Voice isn't available on this phone — please type",
+} as const;
+
+export function visibleStatus(
+  snap: Pick<VoiceSnapshot, 'state' | 'micBlocked'>,
+  ui: { requested?: boolean; declined?: boolean; justReady?: boolean } = {},
+): string | null {
+  if (snap.micBlocked) return PLAIN_STATUS.unavailable;
+  switch (snap.state) {
+    case 'listening': return PLAIN_STATUS.listening;
+    case 'thinking': return PLAIN_STATUS.checking;
+    case 'downloading': return PLAIN_STATUS.preparing;
+    case 'checking': return ui.requested ? PLAIN_STATUS.preparing : null;
+    case 'unsupported': return ui.requested ? PLAIN_STATUS.unavailable : null;
+    case 'needs_download': return ui.requested && ui.declined ? PLAIN_STATUS.unavailable : null;
+    case 'idle': return ui.justReady ? PLAIN_STATUS.ready : null;
+    default: return null;
+  }
+}
+
+/** Speech-pack choice on a mic tap: ask Chrome once, prefer online voice on metered links. */
+export function packPolicy(o: { declined: boolean; metered: boolean; onlineVoice: boolean }): 'install' | 'online' | 'type' {
+  if (o.declined) return o.onlineVoice ? 'online' : 'type';
+  if (o.metered) return o.onlineVoice ? 'online' : 'type';
+  return 'install';
+}
+
+/** Save-data or a cellular link, where available. */
+export function isMetered(connection: { saveData?: boolean; type?: string } | undefined | null): boolean {
+  return !!connection && (connection.saveData === true || connection.type === 'cellular');
+}
+
 export interface SpeakableUpdate {
   claim: string;
   report_id?: string;
@@ -196,6 +238,12 @@ export interface VoiceSnapshot {
   lang: string | null;
   message: string | null;
   pendingQuestion: string | null;
+  /** The last start failed for a reason other than a missing speech pack. */
+  micBlocked: boolean;
+  /** InfoTrust is producing speech right now (drives the calm wave). */
+  talking: boolean;
+  /** The current playback is the public updates list (the only Reader panel use). */
+  updates: boolean;
 }
 
 export type Cue = 'listen' | 'done' | 'input' | 'error' | 'saved';
@@ -237,6 +285,9 @@ export class VoiceAssistant {
     lang: null,
     message: null,
     pendingQuestion: null,
+    micBlocked: false,
+    talking: false,
+    updates: false,
   };
   private listeners = new Set<() => void>();
   private recognition: RecognitionLike | null = null;
@@ -257,6 +308,9 @@ export class VoiceAssistant {
   private wakeResultIndex = -1;
   private updates: SpeakableUpdate[] = [];
   private updateIndex = -1;
+  /** Field turns prefer a claim and rest after one answer. */
+  private oneShot = false;
+  private softIntent = false;
 
   constructor(deps: VoiceDeps) {
     this.deps = {
@@ -327,10 +381,11 @@ export class VoiceAssistant {
     });
   }
 
-  async installLanguagePack(): Promise<void> {
+  /** Calls Chrome's install(), which shows its own prompt. Resolves true once voice is ready. */
+  async installLanguagePack(): Promise<boolean> {
     const lang = this.snap.lang;
     const install = this.deps.recognitionStatic?.install;
-    if (!lang || !install) return;
+    if (!lang || !install || this.snap.state !== 'needs_download') return false;
     this.set({ state: 'downloading', message: 'Downloading the English speech pack...' });
     let ok = false;
     try {
@@ -338,8 +393,11 @@ export class VoiceAssistant {
     } catch {
       ok = false;
     }
-    if (ok) this.set({ state: 'idle', message: null });
-    else this.set({ state: 'needs_download', message: "The speech pack didn't download. Check your connection and try again." });
+    if (ok) {
+      this.set({ state: 'idle', message: 'Voice is ready.' });
+      this.deps.cue('listen');
+    } else this.set({ state: 'needs_download', message: "The English speech pack wasn't installed. Type your claim instead." });
+    return ok;
   }
 
   get ready(): boolean {
@@ -349,11 +407,13 @@ export class VoiceAssistant {
   // --- public controls ---
 
   /** Push-to-talk: start listening for one question now. */
-  startListening(intent: ReaderIntent = 'auto') {
+  startListening(intent: ReaderIntent = 'auto', opts: { field?: boolean } = {}) {
     if (!this.ready) return;
     this.requestSeq++;
     this.misses = 0;
-    this.set({ intent, pendingQuestion: null, message: null });
+    this.oneShot = !!opts.field;
+    this.softIntent = !!opts.field && intent === 'claim';
+    this.set({ intent, pendingQuestion: null, message: null, micBlocked: false, blocks: [], savedNotice: null, transcript: '', updates: false });
     this.interruptSpeech();
     this.deps.cue('listen');
     this.toListening();
@@ -363,6 +423,8 @@ export class VoiceAssistant {
   stop(disableWake = true, cue = true) {
     if (!this.ready) return;
     this.requestSeq++;
+    this.oneShot = false;
+    this.softIntent = false;
     this.set({ pendingQuestion: null, wakeEnabled: !disableWake && this.snap.wakeEnabled, message: disableWake ? null : 'Turn stopped.' });
     this.interruptSpeech();
     if (cue) this.deps.cue('done');
@@ -499,6 +561,7 @@ export class VoiceAssistant {
     const pack = code === 'service-not-allowed' || code === 'language-not-supported';
     this.set({
       state: pack ? 'needs_download' : 'idle',
+      micBlocked: !pack,
       message: pack ? 'An English speech pack is needed to listen privately.'
         : 'Microphone unavailable. Check microphone access or type your question.',
     });
@@ -523,7 +586,10 @@ export class VoiceAssistant {
         const wake = matchWakePhrase(text);
         if (!wake.matched) continue;
         this.wakeResultIndex = i;
-        this.set({ intent: 'auto', message: null });
+        // A wake-word turn behaves like a tap on the search-field mic.
+        this.oneShot = true;
+        this.softIntent = true;
+        this.set({ intent: 'claim', message: null, blocks: [], savedNotice: null, transcript: '', updates: false });
         this.deps.cue('listen');
         this.toListening();
         text = wake.remainder;
@@ -554,7 +620,8 @@ export class VoiceAssistant {
         else if (/^(?:answer (?:the |this |my |a )?)?question$/i.test(text.trim())) this.chooseIntent('question');
         else {
           this.interruptSpeech();
-          this.startListening();
+          const field = this.oneShot;
+          this.startListening(field ? 'claim' : 'auto', { field });
           this.handleUtterance(text.trim(), confidence);
         }
         return;
@@ -668,7 +735,7 @@ export class VoiceAssistant {
     }
 
     this.misses = 0;
-    const draft = resolveIntent(text, this.snap.intent);
+    const draft = resolveIntent(text, this.snap.intent, this.softIntent);
     this.set({ pendingQuestion: draft.text, transcript: draft.text, intent: draft.kind, message: null,
       blocks: [], savedNotice: null });
     this.deps.cue('input');
@@ -688,6 +755,14 @@ export class VoiceAssistant {
   private readBack(confidence: number) {
     const kind = this.snap.intent;
     const text = this.snap.pendingQuestion;
+    if (this.oneShot) {
+      // Search-field turns: one spoken read-back, then wait for an explicit yes.
+      this.autoConfirm = false;
+      this.say([`You said: ${text}. Should I ${kind === 'question' ? 'answer' : 'check'} it?`], () => {
+        this.set({ readingBack: false });
+      }, { state: 'confirming', readBack: true });
+      return;
+    }
     this.autoConfirm = !this.snap.muted && confidence >= this.deps.confidenceThreshold && this.recognitionRunning;
     const prompt = this.autoConfirm
       ? `Say no to change the ${kind}. I heard: ${text}`
@@ -699,6 +774,14 @@ export class VoiceAssistant {
     }, { state: 'confirming', readBack: true });
   }
 
+  /** CHECK CLAIM while still listening: treat the words so far as finished, then read them back. */
+  finishListening() {
+    if (this.snap.state !== 'listening') return;
+    const words = this.snap.interim.trim();
+    this.set({ interim: '' });
+    if (words) this.handleUtterance(words, 0);
+  }
+
   /** Starting an edit immediately holds the draft for explicit confirmation. */
   editQuestion(text: string) {
     if (this.snap.state !== 'confirming') return;
@@ -707,9 +790,12 @@ export class VoiceAssistant {
     this.set({ pendingQuestion: text, transcript: text });
   }
 
+  /** Explicit send. From the choice prompt, CHECK CLAIM means a claim. */
   confirmQuestion() {
     const question = this.snap.pendingQuestion?.trim();
-    if (!question || question.length < 3 || question.length > 1000 || this.snap.state !== 'confirming') return;
+    if (!question || question.length < 3 || question.length > 1000) return;
+    if (this.snap.state === 'choosing') this.set({ intent: 'claim' });
+    else if (this.snap.state !== 'confirming') return;
     this.autoConfirm = false;
     this.set({ pendingQuestion: null, message: null });
     void this.askQuestion(question);
@@ -734,7 +820,7 @@ export class VoiceAssistant {
   private async readUpdates(index: number, useLoadedFeed = false) {
     const seq = ++this.requestSeq;
     this.interruptSpeech();
-    this.set({ state: 'thinking', blocks: [], savedNotice: null });
+    this.set({ state: 'thinking', blocks: [], savedNotice: null, updates: true });
     if ((!useLoadedFeed && index === 0) || this.updates.length === 0) {
       try {
         const feed = await this.deps.loadUpdates();
@@ -808,9 +894,12 @@ export class VoiceAssistant {
 
   /** Resume the opted-in wake listener or keep the active conversation open. */
   private afterAnswer() {
-    this.deps.cue(this.snap.wakeEnabled ? 'done' : 'listen');
+    const rest = this.snap.wakeEnabled || this.oneShot;
+    this.oneShot = false;
+    this.softIntent = false;
+    this.deps.cue(rest ? 'done' : 'listen');
     this.set({ intent: 'auto' });
-    if (this.snap.wakeEnabled) this.toRest();
+    if (rest) this.toRest();
     else this.toListening();
   }
 
@@ -842,13 +931,14 @@ export class VoiceAssistant {
     const next = this.speechQueue.shift();
     if (next === undefined) {
       this.speakingText = '';
-      this.set({ activeBlock: null });
+      this.set({ activeBlock: null, talking: false });
       const then = this.afterSpeech;
       this.afterSpeech = null;
       then?.();
       return;
     }
     this.speakingText = next;
+    if (!this.snap.talking) this.set({ talking: true });
     const index = this.blockOrder.shift() ?? -1;
     const token = ++this.speechToken;
     const lang = this.snap.blocks[index]?.lang || this.snap.lang || 'en-NG';
@@ -877,6 +967,7 @@ export class VoiceAssistant {
     this.speechToken++;
     if (this.snap.readingBack) this.set({ readingBack: false });
     if (this.snap.activeBlock !== null) this.set({ activeBlock: null });
+    if (this.snap.talking) this.set({ talking: false });
     this.speechQueue = [];
     this.speakingText = '';
     this.afterSpeech = null;

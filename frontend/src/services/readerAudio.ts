@@ -39,20 +39,7 @@ export function makeSpeaker() {
   let current: SpeechSynthesisUtterance | null = null;
   return {
     speak(text: string, lang: string, end: () => void, fail: () => void, rate: number, start: () => void) {
-      const synth = window.speechSynthesis;
-      const local = synth?.getVoices().filter(v => v.localService) ?? [];
-      const voice = local.find(v => v.lang === lang) ?? local.find(v => v.lang.split('-')[0] === lang.split('-')[0]);
-      if (!voice) { fail(); return; }
-      const u = new SpeechSynthesisUtterance(text);
-      u.voice = voice;
-      u.lang = voice.lang;
-      u.rate = rate;
-      let started = false;
-      u.onstart = () => { if (current === u) { started = true; start(); } };
-      u.onend = () => { if (current === u) (started ? end : fail)(); };
-      u.onerror = () => { if (current === u) fail(); };
-      current = u;
-      try { synth.speak(u); } catch { fail(); }
+      try { speakLocally(text, lang, end, fail, rate, start); } catch { fail(); }
     },
     cancel() {
       if (!current) return;
@@ -60,4 +47,20 @@ export function makeSpeaker() {
       window.speechSynthesis?.cancel();
     },
   };
+  function speakLocally(text: string, lang: string, end: () => void, fail: () => void, rate: number, start: () => void) {
+    const synth = window.speechSynthesis;
+    const local = synth?.getVoices().filter(v => v.localService) ?? [];
+    const voice = local.find(v => v.lang === lang) ?? local.find(v => v.lang.split('-')[0] === lang.split('-')[0]);
+    if (!voice) { fail(); return; }
+    const u = new SpeechSynthesisUtterance(text);
+    u.voice = voice;
+    u.lang = voice.lang;
+    u.rate = rate;
+    let started = false;
+    u.onstart = () => { if (current === u) { started = true; start(); } };
+    u.onend = () => { if (current === u) (started ? end : fail)(); };
+    u.onerror = () => { if (current === u) fail(); };
+    current = u;
+    synth.speak(u);
+  }
 }

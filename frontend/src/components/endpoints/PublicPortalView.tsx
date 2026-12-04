@@ -1,5 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
-import type { CheckClaim } from '../common/VoiceAssistantPanel';
+import { useReader, type CheckClaim } from '../common/ReaderContext';
+import { VoiceWave } from '../common/VoiceWave';
+import { Drawer } from 'vaul';
 import { useApi } from '../../context/ApiContext';
 import { savedAgeNotice } from '../../services/voiceAssistant';
 import { useAccessibility } from '../../context/AccessibilityContext';
@@ -16,6 +18,8 @@ import {
   Search,
   Mic,
   X,
+  RotateCcw,
+  Square,
   Plus,
   Compass,
   FileCheck2,
@@ -87,8 +91,6 @@ const GithubIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' })
 );
 
 interface PublicPortalViewProps {
-  readerMount: (el: HTMLDivElement | null) => void;
-  claimAction: React.RefObject<CheckClaim | null>;
   typedDraft: { text: string } | null;
   onSelectReport: (reportId: string) => void;
   onOpenWorkspace: () => void;
@@ -101,7 +103,7 @@ type VerificationType = 'text' | 'link' | 'media' | 'audio';
 
 export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   onSelectReport,
-  readerMount, claimAction, typedDraft,
+  typedDraft,
   onOpenWorkspace,
   onOpenAuth,
   onSubmitClaim,
@@ -414,19 +416,72 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
     }
   }, [typedDraft]);
 
+  const reader = useReader();
+  const { snap: voice, fieldActive: voiceActive, registerClaim } = reader;
+  /** The current answer came from a spoken claim. */
+  const [voiceCheck, setVoiceCheck] = useState(false);
+  /** The words that were checked, shown once above the answer. */
+  const [voiceClaimText, setVoiceClaimText] = useState('');
+  const [isPhone, setIsPhone] = useState(() => matchMedia('(max-width: 639px)').matches);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  useEffect(() => {
+    const media = matchMedia('(max-width: 639px)');
+    const update = () => setIsPhone(media.matches);
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+
+  const scrollToResults = () => setTimeout(() => {
+    document.getElementById('search-results-section')?.scrollIntoView({ behavior: 'smooth' });
+  }, 100);
+
   const checkClaim: CheckClaim = body => {
     setSearchQuery(body.text);
     setHasSearched(true);
     return askQaAction(body);
   };
-  React.useImperativeHandle(claimAction, () => body => {
+
+  // A claim confirmed by voice: the field never shows the words; the answer area does, once.
+  const voiceClaim = useRef<CheckClaim>(null!);
+  voiceClaim.current = async body => {
+    setVoiceCheck(true);
+    setVoiceClaimText(body.text);
+    setHasSearched(true);
     setQaResponse(null);
     setQaError(null);
-    return checkClaim(body);
-  });
+    setQaLoading(true);
+    if (matchMedia('(max-width: 639px)').matches) setSheetOpen(true);
+    else scrollToResults();
+    try {
+      const qa = await askQaAction(body);
+      setQaResponse(qa);
+      return qa;
+    } catch (err) {
+      setQaError('unavailable');
+      throw err;
+    } finally {
+      setQaLoading(false);
+    }
+  };
+  useEffect(() => {
+    registerClaim(body => voiceClaim.current(body));
+    return () => registerClaim(null);
+  }, [registerClaim]);
+
+  const handleMicClick = () => {
+    reader.tapFieldMic();
+  };
 
   const handleSearchSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (voiceActive) {
+      // CHECK CLAIM during voice: finish listening (read-back follows) or send the read-back words.
+      if (voice.state === 'listening') { reader.engine.finishListening(); return; }
+      if (voice.state === 'confirming' || voice.state === 'choosing') { reader.engine.confirmQuestion(); return; }
+      reader.engine.stop(false, false);
+      if (!searchQuery.trim()) return;
+    }
+    setVoiceCheck(false);
     setHasSearched(true);
     setTimeout(() => {
       const resultsEl = document.getElementById('search-results-section');
@@ -440,13 +495,10 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       setQaLoading(true);
       setQaError(null);
       try {
-        const qa = await checkClaim({
-          text: query,
-          entered_by: 'keyboard',
-        });
+        const qa = await checkClaim({ text: query, entered_by: 'keyboard' });
         setQaResponse(qa);
-      } catch (err: any) {
-        setQaError(err.message || 'Grounded QA service is on standby on this node.');
+      } catch {
+        setQaError('unavailable');
         setQaResponse(null);
       } finally {
         setQaLoading(false);
@@ -570,6 +622,181 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
     return matchesDomain && matchesQuery;
   });
+
+  // The answer area for a check. Inline in the results; on phones a spoken claim's answer
+  // opens in a bottom sheet instead.
+  const checkedAnswer = !!qaResponse && (qaResponse.outcome === 'answered' || qaResponse.outcome === 'partially_answered');
+  const showVoiceControl = voiceCheck && !!qaResponse && voice.blocks.length > 0;
+  // One Stop icon while reading, one Listen-again icon after. “Read sources” works by voice.
+  const voiceControl = voice.talking ? (
+    <button type="button" onClick={() => reader.engine.stop(false)} aria-label="Stop reading" title="Stop reading"
+      className="w-10 h-10 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white flex items-center justify-center transition-all cursor-pointer flex-shrink-0">
+      <Square className="w-4 h-4" fill="currentColor" aria-hidden="true" />
+    </button>
+  ) : (
+    <button type="button" onClick={() => reader.engine.replay()} aria-label="Listen again" title="Listen again"
+      className="w-10 h-10 rounded-full bg-neutral-100 hover:bg-emerald-50 text-neutral-700 hover:text-emerald-800 flex items-center justify-center transition-all cursor-pointer flex-shrink-0">
+      <RotateCcw className="w-4 h-4" aria-hidden="true" />
+    </button>
+  );
+
+  const qaBlock = (
+    <>
+      {voiceCheck && voiceClaimText && (
+        <div className="bg-white border border-neutral-200 rounded-2xl px-4 py-3 shadow-xs">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">Your claim</div>
+          <p className="text-sm font-semibold text-neutral-900 mt-0.5">{voiceClaimText}</p>
+        </div>
+      )}
+
+      {qaLoading && (
+        <div className="bg-emerald-50/80 border border-emerald-200/90 rounded-2xl p-4 text-emerald-950 flex items-center gap-3 shadow-xs">
+          <Cpu className="w-5 h-5 text-emerald-700 animate-spin" aria-hidden="true" />
+          <div className="text-sm font-bold text-emerald-900">Checking…</div>
+        </div>
+      )}
+
+          {qaResponse && (qaResponse.outcome === 'answered' || qaResponse.outcome === 'partially_answered') && (
+            <div className="bg-white border-2 border-emerald-600/30 rounded-2xl p-5 sm:p-6 shadow-sm space-y-3.5 animate-in fade-in duration-200">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-neutral-100">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
+                  <span className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-900">
+                    Grounded Electoral Intelligence
+                  </span>
+                  <span className="text-[10px] bg-emerald-100 text-emerald-800 font-semibold px-2 py-0.5 rounded-full border border-emerald-300">
+                    {qaResponse.outcome === 'partially_answered' ? 'Partially Answered from Records' : 'Grounded in Official Records'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="text-[11px] font-mono text-neutral-500">
+                    Strict Evidence Guardrail
+                  </div>
+                  {showVoiceControl && <div className="hidden sm:block">{voiceControl}</div>}
+                </div>
+              </div>
+
+              {/* Headline */}
+              <div className="text-base sm:text-lg font-extrabold text-neutral-950 tracking-tight">
+                {extractPlainText(qaResponse.headline)}
+              </div>
+
+              {/* Statements */}
+              <div className="space-y-2">
+                {qaResponse.statements.map((stmt, idx) => (
+                  <div key={idx} className="text-xs sm:text-sm text-neutral-800 leading-relaxed bg-neutral-50 p-3 rounded-xl border border-neutral-200/80 flex items-start gap-2">
+                    <span className="text-emerald-700 font-bold font-mono text-xs mt-0.5">[{idx + 1}]</span>
+                    <div>
+                      <span>{extractPlainText(stmt.text)}</span>
+                      {stmt.translation && (
+                        <p className="text-xs text-neutral-500 mt-1 italic">
+                          Translation: {extractPlainText(stmt.translation)}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Cited Sources */}
+              {qaResponse.sources.length > 0 && (
+                <div className="space-y-2 pt-2 border-t border-neutral-100">
+                  <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-500 flex items-center gap-1.5">
+                    <FileSearch className="w-3.5 h-3.5 text-emerald-700" />
+                    Primary Document Citations ({qaResponse.sources.length})
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {qaResponse.sources.map((src, idx) => (
+                      <a
+                        key={src.evidence_id || idx}
+                        href={src.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-2.5 bg-neutral-50 hover:bg-emerald-50/50 border border-neutral-200 rounded-xl flex items-center justify-between text-xs transition-colors group"
+                      >
+                        <div className="min-w-0 pr-2">
+                          <div className="font-bold text-neutral-900 group-hover:text-emerald-800 truncate">
+                            {src.publisher || 'Official Electoral Registry'}
+                          </div>
+                          <div className="text-[10px] text-neutral-500 font-mono truncate">
+                            {src.kind === 'official_source' ? 'Government Gazette / Record' : 'Published Verified Report'}
+                          </div>
+                        </div>
+                        <ExternalLink className="w-3.5 h-3.5 text-neutral-400 group-hover:text-emerald-700 flex-shrink-0" />
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Caveats */}
+              {qaResponse.caveats.length > 0 && (
+                <div className="p-3 bg-amber-50/80 border border-amber-200/80 rounded-xl text-amber-950 text-xs space-y-1">
+                  {qaResponse.caveats.map((c, idx) => (
+                    <div key={idx} className="flex items-start gap-1.5">
+                      <span className="font-bold uppercase tracking-wider text-[10px] text-amber-800">Notice:</span>
+                      <span>{extractPlainText(c.text)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {qaResponse && qaResponse.outcome !== 'answered' && qaResponse.outcome !== 'partially_answered' && (
+            <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-5 shadow-sm space-y-3 animate-in fade-in duration-200">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+                <span className="text-xs font-mono font-bold uppercase tracking-wider text-amber-900">
+                  {qaResponse.outcome === 'needs_clarification' || qaResponse.outcome === 'clarification_needed'
+                    ? 'Clarification Needed'
+                    : qaResponse.outcome === 'under_review'
+                    ? 'Under Review'
+                    : qaResponse.outcome === 'conflicting_evidence'
+                    ? 'Conflicting Evidence'
+                    : qaResponse.outcome === 'out_of_scope' || qaResponse.outcome === 'abstain_not_electoral'
+                    ? 'Out of Electoral Scope'
+                    : 'Insufficient Official Evidence'}
+                </span>
+              </div>
+              <p className="text-sm text-neutral-800 font-medium">
+                {extractPlainText(qaResponse.headline)}
+              </p>
+              {qaResponse.clarifications && qaResponse.clarifications.length > 0 && (
+                <div className="space-y-1.5 pt-2 border-t border-amber-200/60">
+                  {qaResponse.clarifications.map((cl, idx) => (
+                    <p key={idx} className="text-xs text-amber-900 italic">
+                      • {extractPlainText(cl.prompt)}
+                    </p>
+                  ))}
+                </div>
+              )}
+              {qaResponse.caveats.length > 0 && (
+                <div className="space-y-1 pt-2 border-t border-amber-200/60">
+                  {qaResponse.caveats.map((c, idx) => (
+                    <p key={idx} className="text-xs text-amber-950">
+                      <span className="font-bold text-[10px] uppercase text-amber-800">Notice: </span>
+                      {extractPlainText(c.text)}
+                    </p>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+      {qaError && (
+        <div className="p-3 bg-neutral-100 border border-neutral-200 rounded-xl text-neutral-600 text-xs flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-neutral-400" />
+          <span>We couldn't check that right now. Please try again.</span>
+        </div>
+      )}
+
+      {/* Spoken answer control. Desktop: inside the answer card (top-right). Phones and other outcomes: below. */}
+      {showVoiceControl && (
+        <div className={`flex items-center gap-2 ${checkedAnswer ? 'sm:hidden' : ''}`}>{voiceControl}</div>
+      )}
+    </>
+  );
 
   return (
     <div className="min-h-screen flex flex-col justify-between bg-[#fafafa] font-sans">
@@ -754,7 +981,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       {/* =========================================================================
           HERO & MEDIA CAROUSEL WRAPPER: Both fit inside the same initial 100vh fold
           ========================================================================= */}
-      <div className="relative w-full min-h-screen flex flex-col justify-between text-white overflow-hidden shadow-md">
+      <div className="relative w-full min-h-screen lg:h-screen lg:max-h-screen flex flex-col justify-between text-white overflow-hidden shadow-md">
         {/* Realistic Background Image */}
         <div className="absolute inset-0 z-0">
           <img
@@ -1135,14 +1362,23 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   </span>
                 )}
 
+                {/* While voice is active the field shows a waveform, never the words */}
+                {voiceActive && (
+                  <div className="flex-1 min-w-0 px-1">
+                    <VoiceWave mode={voice.talking || voice.state === 'thinking' ? 'speak' : 'listen'} />
+                  </div>
+                )}
+
                 <input
                   ref={searchInput}
+                  hidden={voiceActive}
                   aria-label="Claim to check"
                   id="search-input"
                   type="text"
                   value={searchQuery}
                   onChange={(e) => {
                     const val = e.target.value;
+                    if (voiceActive) reader.engine.stop(false, false);
                     setSearchQuery(val);
                     if (val.trim().length > 0) setHasSearched(true);
                   }}
@@ -1155,7 +1391,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 />
 
                 {/* Clear input button */}
-                {searchQuery && (
+                {searchQuery && !voiceActive && (
                   <button
                     type="button"
                     onClick={() => {
@@ -1169,6 +1405,28 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   </button>
                 )}
 
+                {/* Speech mic button: the field itself becomes the voice input */}
+                <button
+                  type="button"
+                  onClick={handleMicClick}
+                  className={`relative p-1.5 sm:p-2 rounded-full cursor-pointer transition-colors flex-shrink-0 ${
+                    voiceActive
+                      ? 'reader-mic-active'
+                      : 'hover:bg-neutral-100 text-neutral-400 hover:text-neutral-700'
+                  }`}
+                  title={voiceActive ? 'Stop voice' : 'Voice speech input'}
+                  aria-label={voiceActive ? 'Stop voice'
+                    : voice.state === 'sleeping' ? 'Voice search input. The microphone is listening for “InfoTrust” in the background.'
+                    : 'Voice search input'}
+                  aria-pressed={voiceActive}
+                  aria-keyshortcuts="Alt+V"
+                >
+                  <Mic className="w-4 h-4" />
+                  {/* Honest microphone indicator: the background wake word is listening */}
+                  {voice.state === 'sleeping' && !voiceActive && (
+                    <span aria-hidden="true" className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white" />
+                  )}
+                </button>
               </div>
 
               {/* Action CTA Button */}
@@ -1181,8 +1439,6 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               </button>
             </form>
           </div>
-          <div ref={readerMount} />
-
 
         </div>
 
@@ -1199,7 +1455,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         <section
           id="search-results-section"
           aria-label="Search Results"
-          className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 w-full py-8 space-y-4"
+          className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 w-full py-8 space-y-4 scroll-mt-24"
         >
           <div className="flex items-center justify-between text-xs text-neutral-500 pb-2 border-b border-neutral-200">
             <span className="font-semibold text-neutral-800">
@@ -1215,6 +1471,9 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 setQaResponse(null);
                 setQaError(null);
                 stopSpeaking();
+                setVoiceCheck(false);
+                setSheetOpen(false);
+                if (voiceActive) reader.engine.stop(false, false);
               }}
               className="text-emerald-700 hover:underline cursor-pointer font-medium"
             >
@@ -1222,158 +1481,33 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             </button>
           </div>
 
-          {/* Grounded Electoral Intelligence (POST /api/v1/qa/ask) */}
-          {qaLoading && (
-            <div className="bg-emerald-50/80 border border-emerald-200/90 rounded-2xl p-4 text-emerald-950 flex items-center gap-3 animate-pulse shadow-xs">
-              <Cpu className="w-5 h-5 text-emerald-700 animate-spin" />
-              <div className="text-xs">
-                <div className="font-bold text-emerald-900">Querying Grounded Electoral Intelligence (POST /api/v1/qa/ask)...</div>
-                <div className="text-emerald-700 text-[11px]">
-                  Synthesizing verified official gazettes and published human-reviewed electoral findings.
-                </div>
-              </div>
-            </div>
-          )}
+          {!(voiceCheck && isPhone) && qaBlock}
 
-          {qaResponse && (qaResponse.outcome === 'answered' || qaResponse.outcome === 'partially_answered') && (
-            <div className="bg-white border-2 border-emerald-600/30 rounded-2xl p-5 sm:p-6 shadow-sm space-y-3.5 animate-in fade-in duration-200">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-neutral-100">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
-                  <span className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-900">
-                    Grounded Electoral Intelligence
-                  </span>
-                  <span className="text-[10px] bg-emerald-100 text-emerald-800 font-semibold px-2 py-0.5 rounded-full border border-emerald-300">
-                    {qaResponse.outcome === 'partially_answered' ? 'Partially Answered from Records' : 'Grounded in Official Records'}
-                  </span>
-                </div>
-                <div className="text-[11px] font-mono text-neutral-500">
-                  Strict Evidence Guardrail
-                </div>
-              </div>
-
-              {/* Headline */}
-              <div className="text-base sm:text-lg font-extrabold text-neutral-950 tracking-tight">
-                {extractPlainText(qaResponse.headline)}
-              </div>
-
-              {/* Statements */}
-              <div className="space-y-2">
-                {qaResponse.statements.map((stmt, idx) => (
-                  <div key={idx} className="text-xs sm:text-sm text-neutral-800 leading-relaxed bg-neutral-50 p-3 rounded-xl border border-neutral-200/80 flex items-start gap-2">
-                    <span className="text-emerald-700 font-bold font-mono text-xs mt-0.5">[{idx + 1}]</span>
-                    <div>
-                      <span>{extractPlainText(stmt.text)}</span>
-                      {stmt.translation && (
-                        <p className="text-xs text-neutral-500 mt-1 italic">
-                          Translation: {extractPlainText(stmt.translation)}
-                        </p>
-                      )}
-                    </div>
+          {/* Phones: a spoken claim's answer opens in a bottom sheet (Vaul) styled like the site */}
+          {isPhone && voiceCheck && (
+            <Drawer.Root open={sheetOpen} onOpenChange={open => {
+              setSheetOpen(open);
+              if (!open && voice.talking) reader.engine.stop(false);
+            }}>
+              <Drawer.Portal>
+                <Drawer.Overlay className="fixed inset-0 z-[65] bg-black/40" />
+                <Drawer.Content aria-describedby={undefined}
+                  className="fixed inset-x-0 bottom-0 z-[70] max-h-[85dvh] flex flex-col bg-[#fafafa] rounded-t-3xl border-t border-neutral-200 shadow-2xl font-sans outline-none">
+                  <div className="mx-auto mt-2.5 mb-1 h-1.5 w-12 rounded-full bg-neutral-300" aria-hidden="true" />
+                  <Drawer.Title className="sr-only">Answer</Drawer.Title>
+                  <div className="overflow-y-auto overscroll-contain px-4 pt-2 pb-6 space-y-4">
+                    {qaBlock}
                   </div>
-                ))}
-              </div>
-
-              {/* Cited Sources */}
-              {qaResponse.sources.length > 0 && (
-                <div className="space-y-2 pt-2 border-t border-neutral-100">
-                  <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-500 flex items-center gap-1.5">
-                    <FileSearch className="w-3.5 h-3.5 text-emerald-700" />
-                    Primary Document Citations ({qaResponse.sources.length})
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {qaResponse.sources.map((src, idx) => (
-                      <a
-                        key={src.evidence_id || idx}
-                        href={src.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="p-2.5 bg-neutral-50 hover:bg-emerald-50/50 border border-neutral-200 rounded-xl flex items-center justify-between text-xs transition-colors group"
-                      >
-                        <div className="min-w-0 pr-2">
-                          <div className="font-bold text-neutral-900 group-hover:text-emerald-800 truncate">
-                            {src.publisher || 'Official Electoral Registry'}
-                          </div>
-                          <div className="text-[10px] text-neutral-500 font-mono truncate">
-                            {src.kind === 'official_source' ? 'Government Gazette / Record' : 'Published Verified Report'}
-                          </div>
-                        </div>
-                        <ExternalLink className="w-3.5 h-3.5 text-neutral-400 group-hover:text-emerald-700 flex-shrink-0" />
-                      </a>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Caveats */}
-              {qaResponse.caveats.length > 0 && (
-                <div className="p-3 bg-amber-50/80 border border-amber-200/80 rounded-xl text-amber-950 text-xs space-y-1">
-                  {qaResponse.caveats.map((c, idx) => (
-                    <div key={idx} className="flex items-start gap-1.5">
-                      <span className="font-bold uppercase tracking-wider text-[10px] text-amber-800">Notice:</span>
-                      <span>{extractPlainText(c.text)}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {qaResponse && qaResponse.outcome !== 'answered' && qaResponse.outcome !== 'partially_answered' && (
-            <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-5 shadow-sm space-y-3 animate-in fade-in duration-200">
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-                <span className="text-xs font-mono font-bold uppercase tracking-wider text-amber-900">
-                  {qaResponse.outcome === 'needs_clarification' || qaResponse.outcome === 'clarification_needed'
-                    ? 'Clarification Needed'
-                    : qaResponse.outcome === 'under_review'
-                    ? 'Under Review'
-                    : qaResponse.outcome === 'conflicting_evidence'
-                    ? 'Conflicting Evidence'
-                    : qaResponse.outcome === 'out_of_scope' || qaResponse.outcome === 'abstain_not_electoral'
-                    ? 'Out of Electoral Scope'
-                    : 'Insufficient Official Evidence'}
-                </span>
-              </div>
-              <p className="text-sm text-neutral-800 font-medium">
-                {extractPlainText(qaResponse.headline)}
-              </p>
-              {qaResponse.clarifications && qaResponse.clarifications.length > 0 && (
-                <div className="space-y-1.5 pt-2 border-t border-amber-200/60">
-                  {qaResponse.clarifications.map((cl, idx) => (
-                    <p key={idx} className="text-xs text-amber-900 italic">
-                      • {extractPlainText(cl.prompt)}
-                    </p>
-                  ))}
-                </div>
-              )}
-              {qaResponse.caveats.length > 0 && (
-                <div className="space-y-1 pt-2 border-t border-amber-200/60">
-                  {qaResponse.caveats.map((c, idx) => (
-                    <p key={idx} className="text-xs text-amber-950">
-                      <span className="font-bold text-[10px] uppercase text-amber-800">Notice: </span>
-                      {extractPlainText(c.text)}
-                    </p>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {qaError && (
-            <div className="p-3 bg-neutral-100 border border-neutral-200 rounded-xl text-neutral-600 text-xs flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-neutral-400" />
-                <span>Grounded AI QA provider is in standby on this node. Displaying verified published reports from live database.</span>
-              </div>
-            </div>
+                </Drawer.Content>
+              </Drawer.Portal>
+            </Drawer.Root>
           )}
 
           {loading ? (
             <div className="text-center py-12 text-xs text-neutral-400">
               Searching verified cryptographic registry...
             </div>
-          ) : filteredReports.length === 0 ? (
+          ) : filteredReports.length === 0 ? (checkedAnswer ? null : (
             <div className="text-center py-12 bg-white rounded-2xl border border-neutral-200 p-8 space-y-3">
               <FileCheck2 className="w-8 h-8 text-neutral-400 mx-auto" />
               <div className="text-sm font-bold text-neutral-900">No verified reports matching query</div>
@@ -1388,7 +1522,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 <span>Submit for Verification</span>
               </button>
             </div>
-          ) : (
+          )) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredReports.map((report) => {
                 const narration = `Claim: ${report.claim}. Verdict: ${report.label}. Summary: ${report.summary}`;

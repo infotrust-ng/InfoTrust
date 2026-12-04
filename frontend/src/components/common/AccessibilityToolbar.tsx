@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { useAccessibility, FontSizeOption } from '../../context/AccessibilityContext';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { VoiceSettingsSection } from './ReaderContext';
 import {
   Eye,
   Type,
@@ -297,6 +298,11 @@ export const AccessibilityToolbar: React.FC<AccessibilityToolbarProps> = ({ isOp
               </button>
             </div>
           </div>
+
+          <hr className="border-neutral-100" />
+
+          {/* Section 7: Voice input, reading speed and the background wake word */}
+          <VoiceSettingsSection />
         </div>
 
         {/* Footer */}

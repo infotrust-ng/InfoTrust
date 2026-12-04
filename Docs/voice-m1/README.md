@@ -1,5 +1,7 @@
 # InfoTrust Reader · M1 review
 
+> **Superseded presentation.** The owner rejected the hero voice bar and approved [revision 2](revision-2/README.md), which puts voice inside the existing search bar. The engine behaviour below still applies. Screenshots in this folder show the rejected layout.
+
 Branch `agent/voice-experience` starts at the Phase 0 handoff `38d5375`, whose product implementation is `96578fc`. The owner retains the Phase 0 laptop microphone test and merge decision. M1 is ready for milestone review.
 
 ## What to try

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { ApiProvider, useApi } from './context/ApiContext';
 import { AccessibilityProvider } from './context/AccessibilityContext';
 import { AccessibilityToolbar } from './components/common/AccessibilityToolbar';
@@ -20,12 +20,11 @@ import { PublicPortalView } from './components/endpoints/PublicPortalView';
 import { AuthPageView } from './components/endpoints/AuthPageView';
 import { AuthModal } from './components/common/AuthModal';
 import { OfflineNotice } from './components/common/OfflineNotice';
-import { VoiceAssistantPanel, type CheckClaim } from './components/common/VoiceAssistantPanel';
+import { VoiceAssistantPanel } from './components/common/VoiceAssistantPanel';
+import { ReaderProvider } from './components/common/ReaderContext';
 import { X, ArrowLeft } from 'lucide-react';
 
 const AppContent: React.FC = () => {
-  const claimAction = useRef<CheckClaim | null>(null);
-  const [readerHero, setReaderHero] = useState<HTMLDivElement | null>(null);
   const [typedDraft, setTypedDraft] = useState<{ text: string } | null>(null);
   const { currentUser } = useApi();
   const [viewMode, setViewMode] = useState<'portal' | 'auth' | 'submissions' | 'report' | 'expert'>('portal');
@@ -123,17 +122,17 @@ const AppContent: React.FC = () => {
     setViewMode('expert');
   };
 
+  const showField = React.useCallback(() => setViewMode('portal'), []);
+
   return (
+    <ReaderProvider onType={text => { setViewMode('portal'); setTypedDraft({ text }); }} onShowField={showField}>
     <div className="min-h-screen bg-[#fafafa] flex flex-col text-neutral-900 font-sans relative overflow-x-hidden">
       <OfflineNotice />
-      <VoiceAssistantPanel hero={readerHero} claimAction={claimAction} onType={text => {
-        if (!readerHero) setViewMode('portal');
-        setTypedDraft({ text });
-      }} />
+      <VoiceAssistantPanel />
       {/* View Mode Router */}
       {viewMode === 'portal' && (
         <PublicPortalView
-          readerMount={setReaderHero} claimAction={claimAction} typedDraft={typedDraft}
+          typedDraft={typedDraft}
           onSelectReport={handleSelectReport}
           onOpenWorkspace={() => setViewMode('expert')}
           onOpenA11y={() => setA11yOpen(true)}
@@ -259,7 +258,7 @@ const AppContent: React.FC = () => {
             <main className="flex-1 min-w-0">
               {activeTab === 'portal' && (
                 <PublicPortalView
-          readerMount={setReaderHero} claimAction={claimAction} typedDraft={typedDraft}
+          typedDraft={typedDraft}
                   onSelectReport={handleSelectReport}
                   onOpenWorkspace={() => setViewMode('expert')}
                   onOpenAuth={() => setViewMode('auth')}
@@ -353,6 +352,7 @@ const AppContent: React.FC = () => {
         intent={authIntent}
       />
     </div>
+    </ReaderProvider>
   );
 };
 

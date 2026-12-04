@@ -1,41 +1,21 @@
-.reader-desk,.reader-entry,.reader-launcher { font-family: Roboto,system-ui,sans-serif; color:#192722; text-align:left; }
-.reader-desk { background:#fffefa; border:1px solid #74847c; border-radius:1rem; overflow:auto; overscroll-behavior:contain; overflow-wrap:anywhere; }
-.reader-compact,.reader-launcher { position:fixed; right:1rem; bottom:5.5rem; z-index:55; box-shadow:0 8px 32px #15282229; }
-.reader-compact { width:min(29rem,calc(100vw - 2rem)); max-height:calc(100dvh - 7rem); }
-.reader-hero { max-width:49rem; }
-.reader-desk header,.reader-desk header div,.reader-actions,.reader-settings,.reader-entry,.reader-entry button,.reader-launcher { display:flex; align-items:center; gap:.65rem; }
-.reader-desk header { justify-content:space-between; padding:.35rem .9rem; border-bottom:1px solid #c8d0c8; }
-.reader-desk h2 { font:600 1.3rem/1.3 Georgia,serif; }
-.reader-desk h3,.reader-transcript label { font-weight:650; }
-.reader-content { display:grid; gap:.85rem; padding:1rem; }
-.reader-desk button,.reader-entry button,.reader-launcher { min-height:48px; cursor:pointer; }
-.reader-desk button,.reader-entry button { border-radius:.6rem; padding:.55rem .85rem; font-weight:600; }
-.reader-desk svg,.reader-entry svg,.reader-launcher svg { width:1.15rem; height:1.15rem; flex:none; }
-.reader-actions,.reader-settings,.reader-entry { flex-wrap:wrap; }
-.reader-actions button,.reader-settings select { display:inline-flex; align-items:center; gap:.5rem; background:white; border:1px solid #78877f; }
-.reader-desk .reader-main,.reader-entry button:first-child,.reader-launcher { background:#14503e; color:white; }
-.reader-desk button:disabled { opacity:.6; cursor:default; }
-.reader-state { font-size:.875rem; font-weight:650; }
-.reader-state > span { display:inline-block; width:.65rem; height:.65rem; border:2px solid #476056; border-radius:50%; margin-right:.5rem; }
-.reader-state .mic-on { background:#14503e; }
-.reader-settings { font-size:.875rem; padding-top:.6rem; border-top:1px solid #c8d0c8; }
-.reader-settings label { display:inline-flex; align-items:center; gap:.4rem; min-height:2.25rem; }
-.reader-settings select { padding:.25rem; border-radius:.25rem; }
-.reader-settings input { accent-color:#14503e; }
-.reader-transcript textarea { display:block; background:#fff; width:100%; min-height:4rem; padding:.5rem; margin:.4rem 0; border:1px solid #74847c; border-radius:.4rem; }
-.reader-answer ol { max-height:36dvh; overflow:auto; margin:.5rem 0; padding:0; list-style:none; }
-.reader-answer li { padding:.45rem .7rem; border-left:4px solid transparent; }
-.reader-answer li[aria-current=true] { background:#e1eee6; border-color:#14503e; }
-.reader-answer small,.reader-entry small,.reader-launcher small { display:block; font-size:.78rem; }
-.reader-answer small { font-weight:700; }
-.reader-saved,.reader-message { background:#f2eee2; padding:.6rem .8rem; border-radius:.4rem; }
-.reader-hint { font-size:.84rem; color:#41554a; }
-.reader-entry { background:#fffefa; padding:.65rem; border-radius:1rem; width:fit-content; }
-.reader-entry button:first-child { min-height:80px; gap:.8rem; padding:.7rem 1.25rem; }
-.reader-entry button:first-child svg { width:1.75rem; height:1.75rem; }
-.reader-entry small { font-weight:400; }
-.reader-launcher { padding:.65rem .9rem; border-radius:1rem; max-width:calc(100vw - 2rem); }
-:is(.reader-desk,.reader-entry,.reader-launcher) :focus-visible,.reader-launcher:focus-visible,.reader-desk:focus-visible { outline:3px solid #165d9b; outline-offset:2px; }
-@media(min-width:640px) { .reader-compact,.reader-launcher { bottom:1rem; } }
+/* Voice presentation on top of the site's Tailwind styles. */
+.reader-panel:focus-visible, .reader-panel :focus-visible { outline: 3px solid #047857; outline-offset: 2px; }
+.reader-block { border-left: 4px solid transparent; }
+.reader-block[aria-current=true] { background: #ecfdf5; border-left-color: #047857; }
+.reader-dot { width: .5rem; height: .5rem; border-radius: 9999px; background: #059669; animation: reader-pulse 1.6s ease-in-out infinite; }
 
-.reader-desk { user-select:text; }
+/* Search-field mic while voice is active: solid green with a subtle pulse. */
+.reader-mic-active { background: #047857; color: #fff; animation: reader-pulse 1.6s ease-in-out infinite; }
+.reader-mic-active:hover { background: #065f46; color: #fff; }
+@keyframes reader-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(5 150 105 / .45); }
+  50% { box-shadow: 0 0 0 6px rgb(5 150 105 / 0); }
+}
+@media (prefers-reduced-motion: reduce) { .reader-mic-active, .reader-dot { animation: none; } }
+html.reduced-motion .reader-mic-active, html.reduced-motion .reader-dot { animation: none; }
+
+/* Sonner-style toast entry. */
+.reader-toast { animation: reader-toast-in .22s ease-out; }
+@keyframes reader-toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .reader-toast { animation: none; } }
+html.reduced-motion .reader-toast { animation: none; }
