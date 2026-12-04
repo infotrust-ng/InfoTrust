@@ -12,8 +12,8 @@
  */
 
 const DB_NAME = 'infotrust-offline';
-const DB_VERSION = 1;
-const STORES = ['feed', 'reports', 'manifests', 'meta'] as const;
+const DB_VERSION = 2;
+const STORES = ['feed', 'reports', 'manifests', 'meta', 'readerUpdates'] as const;
 type StoreName = (typeof STORES)[number];
 
 /** Cap on cached report payloads, oldest-synced evicted first. */
@@ -82,13 +82,13 @@ async function get<T>(store: StoreName, key: string): Promise<Cached<T> | null> 
   });
 }
 
-async function pruneReports(): Promise<void> {
+async function pruneReports(storeName: 'reports' | 'readerUpdates' = 'reports'): Promise<void> {
   const db = await openDb();
   if (!db) return;
   await new Promise<void>((resolve) => {
     try {
-      const tx = db.transaction('reports', 'readwrite');
-      const store = tx.objectStore('reports');
+      const tx = db.transaction(storeName, 'readwrite');
+      const store = tx.objectStore(storeName);
       const entries: { key: IDBValidKey; syncedAt: string }[] = [];
       const cursorReq = store.openCursor();
       cursorReq.onsuccess = () => {
@@ -146,6 +146,18 @@ export const offlineCache = {
 
   loadReport<T>(reportId: string): Promise<Cached<T> | null> {
     return get<T>('reports', reportId);
+  },
+
+  // Only public report lookups initiated by Read updates belong in this store.
+  async saveReaderUpdate<T>(key: string, display: T): Promise<string> {
+    const syncedAt = nowIso();
+    await put('readerUpdates', key, { data: display, syncedAt });
+    await pruneReports('readerUpdates');
+    return syncedAt;
+  },
+
+  loadReaderUpdate<T>(key: string): Promise<Cached<T> | null> {
+    return get<T>('readerUpdates', key);
   },
 
   async saveManifest<T>(reportId: string, manifest: T): Promise<void> {

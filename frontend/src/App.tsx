@@ -20,11 +20,13 @@ import { PublicPortalView } from './components/endpoints/PublicPortalView';
 import { AuthPageView } from './components/endpoints/AuthPageView';
 import { AuthModal } from './components/common/AuthModal';
 import { OfflineNotice } from './components/common/OfflineNotice';
-import { VoiceAssistantPanel } from './components/common/VoiceAssistantPanel';
+import { VoiceAssistantPanel, type CheckClaim } from './components/common/VoiceAssistantPanel';
 import { X, ArrowLeft } from 'lucide-react';
 
 const AppContent: React.FC = () => {
-  const voice = useRef<{ talk: () => void }>(null);
+  const claimAction = useRef<CheckClaim | null>(null);
+  const [readerHero, setReaderHero] = useState<HTMLDivElement | null>(null);
+  const [typedDraft, setTypedDraft] = useState<{ text: string } | null>(null);
   const { currentUser } = useApi();
   const [viewMode, setViewMode] = useState<'portal' | 'auth' | 'submissions' | 'report' | 'expert'>('portal');
   const [authIntent, setAuthIntent] = useState<'submit' | 'general'>('general');
@@ -124,11 +126,14 @@ const AppContent: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#fafafa] flex flex-col text-neutral-900 font-sans relative overflow-x-hidden">
       <OfflineNotice />
-      <VoiceAssistantPanel ref={voice} />
+      <VoiceAssistantPanel hero={readerHero} claimAction={claimAction} onType={text => {
+        if (!readerHero) setViewMode('portal');
+        setTypedDraft({ text });
+      }} />
       {/* View Mode Router */}
       {viewMode === 'portal' && (
         <PublicPortalView
-          onVoice={() => voice.current?.talk()}
+          readerMount={setReaderHero} claimAction={claimAction} typedDraft={typedDraft}
           onSelectReport={handleSelectReport}
           onOpenWorkspace={() => setViewMode('expert')}
           onOpenA11y={() => setA11yOpen(true)}
@@ -254,7 +259,7 @@ const AppContent: React.FC = () => {
             <main className="flex-1 min-w-0">
               {activeTab === 'portal' && (
                 <PublicPortalView
-          onVoice={() => voice.current?.talk()}
+          readerMount={setReaderHero} claimAction={claimAction} typedDraft={typedDraft}
                   onSelectReport={handleSelectReport}
                   onOpenWorkspace={() => setViewMode('expert')}
                   onOpenAuth={() => setViewMode('auth')}

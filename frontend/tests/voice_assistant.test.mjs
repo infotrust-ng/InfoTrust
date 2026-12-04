@@ -11,7 +11,7 @@ import {
 
 // --- wake word -------------------------------------------------------------
 
-test('wake word accepts accented spellings of "InfoTrust" and "Info"', () => {
+test('wake word accepts accented spellings of the full name', () => {
   const heard = [
     'InfoTrust',
     'info trust',
@@ -22,11 +22,6 @@ test('wake word accepts accented spellings of "InfoTrust" and "Info"', () => {
     'info tros',
     'infotrus',
     'hey infotrust',
-    'Oya info trust',
-    'ok info',
-    'info',
-    'Infor',
-    'abeg info trust',
   ];
   for (const h of heard) assert.ok(matchWakePhrase(h).matched, `should wake on "${h}"`);
 });
@@ -36,12 +31,13 @@ test('wake word keeps a question said in the same breath', () => {
     matchWakePhrase('Info Trust when is the Anambra election').remainder,
     'when is the anambra election'.replace('anambra', 'Anambra')
   );
-  assert.strictEqual(matchWakePhrase('hey info, read updates').remainder, 'read updates');
+  assert.strictEqual(matchWakePhrase('hey InfoTrust, read updates').remainder, 'read updates');
   assert.strictEqual(matchWakePhrase('InfoTrust, is BVAS used in Kano?').remainder, 'is BVAS used in Kano?');
 });
 
 test('wake word ignores ordinary speech', () => {
   const heard = [
+    'info', 'hey info', 'Infor', 'ok info', 'abeg info trust', 'Oya info trust',
     'information about the election',
     'I need info about PVC',
     'in front of the house',
@@ -100,7 +96,11 @@ test('only validated display blocks are spoken, sources announced', () => {
 function makeHarness({ online = true, available = 'available', confidence = 0.95, local = true, cached = !online } = {}) {
   const spoken = [];
   const cues = [];
+  let feedReads = 0;
   const asked = [];
+  const claims = [];
+  const rates = [];
+  const starts = [];
   let pendingSpeech = null;
   let speechError;
   const timers = new Map();
@@ -132,7 +132,8 @@ function makeHarness({ online = true, available = 'available', confidence = 0.95
       available: async ({ langs }) => (langs[0] === 'en-NG' ? 'unavailable' : available),
       install: async () => true,
     },
-    speak: (text, _lang, onEnd, onError) => {
+    speak: (text, _lang, onEnd, onError, rate, onStart) => {
+      starts.push({ rate, onStart });
       speechError = onError;
       spoken.push(text);
       pendingSpeech = onEnd;
@@ -140,6 +141,8 @@ function makeHarness({ online = true, available = 'available', confidence = 0.95
     cancelSpeech: () => {
       pendingSpeech = null;
     },
+    checkClaim: async text => { claims.push(text); return { display: [{ role: 'headline', text: 'Claim fixture.' }] }; },
+    saveRate: rate => rates.push(rate),
     ask: async (text) => {
       asked.push(text);
       return {
@@ -152,8 +155,9 @@ function makeHarness({ online = true, available = 'available', confidence = 0.95
         ],
       };
     },
-    loadUpdates: async () => ({ cached, syncedAt: new Date(Date.now() - 18 * 60000).toISOString(), items: [
+    loadUpdates: async () => { feedReads++; return { cached, syncedAt: new Date(Date.now() - 18 * 60000).toISOString(), items: [
       {
+        display: [{ role: 'headline', text: 'Public fixture.' }, { role: 'source', text: 'Fixture source.' }],
         claim: 'INEC moved the election',
         label: 'false',
         summary: 'No change was announced.',
@@ -161,13 +165,14 @@ function makeHarness({ online = true, available = 'available', confidence = 0.95
         last_checked_at: '2026-11-29T09:00:00Z',
       },
       {
+        display: [{ role: 'headline', text: 'Public fixture.' }, { role: 'source', text: 'Fixture source.' }],
         claim: 'PVC collection extended',
         label: 'true',
         summary: 'INEC extended collection.',
         published_at: '2026-11-21T10:00:00Z',
         last_checked_at: '2026-11-29T09:00:00Z',
       },
-    ] }),
+    ] }; },
     isOnline: () => online,
     lastSyncedAt: () => new Date(Date.now() - 90 * 60000).toISOString(),
     cue: (c) => cues.push(c),
@@ -194,7 +199,7 @@ function makeHarness({ online = true, available = 'available', confidence = 0.95
     }
   };
   const settle = () => new Promise((r) => setImmediate(r));
-  return { engine, spoken, cues, asked, hear, finishSpeaking, settle, rec: () => rec,
+  return { engine, spoken, cues, asked, claims, rates, starts, feedReads: () => feedReads, hear, finishSpeaking, settle, rec: () => rec,
     end: () => pendingSpeech, failSpeech: () => speechError(),
     runTimers: () => { for (const fn of [...timers.values()]) fn(); },
   };
@@ -224,7 +229,7 @@ test('wake word -> question -> read-back -> spoken answer -> follow-up', async (
 
   h.hear('info trust', { isFinal: false });
   assert.strictEqual(h.engine.getSnapshot().state, 'listening');
-  assert.deepStrictEqual(h.cues, ['listen', 'wake']);
+  assert.deepStrictEqual(h.cues, ['listen', 'listen']);
 
   h.hear('when is the Anambra election');
   await h.settle();
@@ -235,7 +240,7 @@ test('wake word -> question -> read-back -> spoken answer -> follow-up', async (
   assert.ok(h.spoken.includes('Checking.'));
   assert.ok(h.spoken.includes('Test headline.'));
   assert.ok(h.spoken.includes('Source: fixture.'));
-  assert.strictEqual(h.engine.getSnapshot().state, 'listening', 'follow-up without the wake word');
+  assert.strictEqual(h.engine.getSnapshot().state, 'sleeping', 'resume opted-in wake mode');
 });
 
 test('user can interrupt (barge-in) and the assistant follows the new topic', async () => {
@@ -417,11 +422,11 @@ test('online cache fallback announces the feed timestamp for each navigation and
   }
 });
 
-test('a spoken stop closes the wake mic without a wake phrase', async () => {
+test('turn off voice closes the wake mic without a wake phrase', async () => {
   const h = makeHarness();
   await h.engine.init();
   h.engine.setWakeEnabled(true);
-  h.hear('stop', { isFinal: false });
+  h.hear('turn off voice', { isFinal: false });
   assert.equal(h.engine.getSnapshot().state, 'idle');
   assert.equal(h.rec().running, false);
 });
@@ -439,4 +444,172 @@ test('repeat during confirmation reads the draft again and waits for consent', a
   assert.deepEqual(h.asked, []);
   h.hear('send');
   assert.deepEqual(h.asked, ['Which polling unit?']);
+});
+
+test('hero claim uses Check claim exactly once after read-back, including a corrected draft', async () => {
+  const h = makeHarness();
+  await h.engine.init();
+  h.engine.startListening('claim');
+  h.hear('PVC collection in Lagos');
+  const obsolete = h.end();
+  assert.deepEqual(h.claims, []);
+  h.engine.editQuestion('PVC collection details');
+  obsolete();
+  assert.deepEqual(h.claims, []);
+  h.hear('yes');
+  h.engine.confirmQuestion();
+  assert.deepEqual(h.claims, ['PVC collection details']);
+  assert.deepEqual(h.asked, []);
+});
+
+test('ambiguous speech asks for its destination while explicit question and claim cues route directly', async () => {
+  for (const [phrase, choice, expected] of [
+    ['PVC collection', 'claim', 'PVC collection'],
+    ['Check this claim: PVC collection', null, 'PVC collection'],
+    ['Where can I check PVC collection?', null, 'Where can I check PVC collection?'],
+  ]) {
+    const h = makeHarness({ confidence: .4 });
+    await h.engine.init();
+    h.engine.startListening();
+    h.hear(phrase);
+    if (choice) {
+      assert.equal(h.engine.getSnapshot().state, 'choosing');
+      await h.finishSpeaking();
+      h.hear(choice);
+    }
+    assert.equal(h.engine.getSnapshot().state, 'confirming');
+    assert.deepEqual([...h.asked, ...h.claims], []);
+    await h.finishSpeaking();
+    h.hear('send');
+    assert.deepEqual(phrase.startsWith('Where') ? h.asked : h.claims, [expected]);
+  }
+});
+
+test('spoken stop ends the turn and preserves wake opt-in; turn off voice aborts capture', async () => {
+  const h = makeHarness();
+  await h.engine.init();
+  h.engine.setWakeEnabled(true);
+  h.hear('Hey InfoTrust, check this claim: PVC collection');
+  const late = h.end();
+  h.hear('stop');
+  late();
+  assert.equal(h.engine.getSnapshot().state, 'sleeping');
+  assert.equal(h.rec().running, true);
+  assert.deepEqual(h.claims, []);
+  h.hear('turn off voice');
+  assert.equal(h.rec().running, false);
+  assert.equal(h.engine.getSnapshot().wakeEnabled, false);
+});
+
+test('all six speed presets, spoken steps, and invalid settings', async () => {
+  const h = makeHarness();
+  await h.engine.init();
+  h.engine.startListening();
+  h.hear('slower');
+  for (let i = 0; i < 5; i++) h.hear('faster');
+  h.engine.setRate(5);
+  assert.deepEqual(h.rates, [.85, 1, 1.25, 1.5, 1.75, 2]);
+  h.hear('Where can I check PVC collection?');
+  assert.equal(h.starts.at(-1).rate, 2);
+});
+
+test('highlight tracks actual utterance start and rejects late callbacks after stop', async () => {
+  const h = makeHarness();
+  await h.engine.init();
+  h.engine.startListening('question');
+  h.hear('Where can I check PVC collection?');
+  h.end()();
+  await h.settle();
+  assert.equal(h.engine.getSnapshot().activeBlock, null);
+  h.starts.at(-1).onStart();
+  assert.equal(h.engine.getSnapshot().activeBlock, 0);
+  h.end()();
+  const source = h.starts.at(-1);
+  source.onStart();
+  assert.equal(h.engine.getSnapshot().activeBlock, 1);
+  h.engine.stop(false);
+  source.onStart();
+  assert.equal(h.engine.getSnapshot().activeBlock, null);
+  assert.equal(h.engine.getSnapshot().blocks[1].text, 'Source: fixture.');
+});
+
+test('mute, stop and pending read-back never send a claim implicitly', async () => {
+  const h = makeHarness();
+  await h.engine.init();
+  h.engine.startListening('claim');
+  h.hear('PVC collection');
+  const end = h.end();
+  h.engine.setMuted(true);
+  end();
+  assert.deepEqual(h.claims, []);
+  h.runTimers();
+  assert.equal(h.engine.getSnapshot().state, 'confirming');
+  h.engine.confirmQuestion();
+  assert.deepEqual(h.claims, ['PVC collection']);
+});
+
+test('cached public updates read exact display blocks and never narrate raw report fields', async () => {
+  const h = makeHarness({ online: false });
+  await h.engine.init();
+  h.engine.startListening();
+  h.hear('read updates');
+  await h.finishSpeaking();
+  await h.settle();
+  await h.finishSpeaking();
+  assert.ok(h.spoken.includes('Fixture source.'));
+  assert.ok(h.cues.includes('saved'));
+  assert.ok(!h.spoken.some(line => /Verdict|INEC moved/.test(line)));
+});
+
+test('replay of saved blocks keeps their source and age without another lookup', async () => {
+  const h = makeHarness({ cached: true });
+  await h.engine.init();
+  h.engine.startListening();
+  h.hear('read updates');
+  await h.settle();
+  await h.finishSpeaking();
+  for (const sourcesOnly of [true, false]) {
+    const start = h.spoken.length;
+    h.engine.replay(sourcesOnly);
+    await h.finishSpeaking();
+    const replay = h.spoken.slice(start);
+    assert.match(replay[0], /Last synced 18 minutes ago/);
+    assert.ok(replay.includes('Fixture source.'));
+    assert.equal(replay.includes('Public fixture.'), !sourcesOnly);
+    assert.equal(h.feedReads(), 1);
+  }
+});
+
+test('no-speech and no-match provide distinct bounded prompts and leave the mic available', async () => {
+  for (const silence of [true, false]) {
+    const h = makeHarness();
+    await h.engine.init();
+    h.engine.startListening();
+    const miss = () => silence ? h.rec().onerror({ error: 'no-speech' }) : h.rec().onnomatch();
+    miss();
+    assert.match(h.spoken.at(-1), silence ? /didn’t hear/ : /make out/);
+    await h.finishSpeaking();
+    miss();
+    assert.match(h.spoken.at(-1), /Type instead/);
+    await h.finishSpeaking();
+    miss();
+    assert.equal(h.spoken.length, 2);
+    assert.equal(h.engine.getSnapshot().state, 'listening');
+  }
+});
+
+test('late QA completion cannot replace a stopped turn or a new draft', async () => {
+  const h = makeHarness();
+  await h.engine.init();
+  h.engine.startListening('claim');
+  h.hear('PVC collection');
+  h.engine.confirmQuestion();
+  h.engine.stop(false);
+  h.engine.startListening('question');
+  h.hear('Where can I check PVC collection?');
+  await h.settle();
+  assert.equal(h.engine.getSnapshot().state, 'confirming');
+  assert.deepEqual(h.engine.getSnapshot().blocks, []);
+  assert.deepEqual(h.claims, ['PVC collection']);
+  assert.deepEqual(h.asked, []);
 });

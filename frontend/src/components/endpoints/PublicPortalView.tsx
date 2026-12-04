@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
+import type { CheckClaim } from '../common/VoiceAssistantPanel';
 import { useApi } from '../../context/ApiContext';
 import { savedAgeNotice } from '../../services/voiceAssistant';
 import { useAccessibility } from '../../context/AccessibilityContext';
@@ -86,7 +87,9 @@ const GithubIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' })
 );
 
 interface PublicPortalViewProps {
-  onVoice: () => void;
+  readerMount: (el: HTMLDivElement | null) => void;
+  claimAction: React.RefObject<CheckClaim | null>;
+  typedDraft: { text: string } | null;
   onSelectReport: (reportId: string) => void;
   onOpenWorkspace: () => void;
   onOpenAuth: (intent?: 'submit' | 'general') => void;
@@ -98,7 +101,7 @@ type VerificationType = 'text' | 'link' | 'media' | 'audio';
 
 export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   onSelectReport,
-  onVoice,
+  readerMount, claimAction, typedDraft,
   onOpenWorkspace,
   onOpenAuth,
   onSubmitClaim,
@@ -403,6 +406,25 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
     if (isOnline && usingCachedData) loadFeed();
   }, [isOnline]);
 
+  const searchInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (typedDraft) {
+      if (typedDraft.text) setSearchQuery(typedDraft.text);
+      searchInput.current?.focus();
+    }
+  }, [typedDraft]);
+
+  const checkClaim: CheckClaim = body => {
+    setSearchQuery(body.text);
+    setHasSearched(true);
+    return askQaAction(body);
+  };
+  React.useImperativeHandle(claimAction, () => body => {
+    setQaResponse(null);
+    setQaError(null);
+    return checkClaim(body);
+  });
+
   const handleSearchSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     setHasSearched(true);
@@ -418,7 +440,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       setQaLoading(true);
       setQaError(null);
       try {
-        const qa = await askQaAction({
+        const qa = await checkClaim({
           text: query,
           entered_by: 'keyboard',
         });
@@ -732,7 +754,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       {/* =========================================================================
           HERO & MEDIA CAROUSEL WRAPPER: Both fit inside the same initial 100vh fold
           ========================================================================= */}
-      <div className="relative w-full min-h-screen lg:h-screen lg:max-h-screen flex flex-col justify-between text-white overflow-hidden shadow-md">
+      <div className="relative w-full min-h-screen flex flex-col justify-between text-white overflow-hidden shadow-md">
         {/* Realistic Background Image */}
         <div className="absolute inset-0 z-0">
           <img
@@ -1114,6 +1136,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 )}
 
                 <input
+                  ref={searchInput}
+                  aria-label="Claim to check"
                   id="search-input"
                   type="text"
                   value={searchQuery}
@@ -1145,15 +1169,6 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   </button>
                 )}
 
-                {/* Speech mic button */}
-                <button
-                  type="button"
-                  onClick={onVoice}
-                  className="min-h-12 min-w-12 rounded-full text-emerald-800 hover:bg-emerald-50 flex items-center justify-center"
-                  aria-label="Talk to the voice assistant"
-                >
-                  <Mic className="w-4 h-4" />
-                </button>
               </div>
 
               {/* Action CTA Button */}
@@ -1166,6 +1181,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               </button>
             </form>
           </div>
+          <div ref={readerMount} />
 
 
         </div>

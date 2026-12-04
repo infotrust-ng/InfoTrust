@@ -1,29 +1,4 @@
-/**
- * infoTrust voice assistant engine (English, on-device).
- *
- * Talk to infoTrust, hear the answer, interrupt it at any time, and wake it by
- * saying "InfoTrust" or "Info". The engine is UI-free and receives everything
- * it touches (speech recognition, speech output, the QA API, cached updates)
- * as dependencies, so it can be tested without a microphone.
- *
- * Privacy rules (see backend/app/modules/ai/VOICE_ASSISTANT.md):
- * - Speech recognition must run ON THE DEVICE (`processLocally = true`). If the
- *   browser can't do that, voice is unavailable; audio is never sent to a
- *   cloud speech service.
- * - The wake word is opt-in, off by default, and also on-device only.
- * - Voice questions reach the QA API with `transcript_confirmed: true` only
- *   after the user confirmed the transcript: either explicitly ("yes"), or by
- *   hearing it read back in full without objecting.
- * - Only the backend's validated `display` blocks are spoken, never raw model
- *   output.
- *
- * Wake words: the on-device recogniser writes accented pronunciations of
- * "InfoTrust" in many ways ("info trust", "infor trust", "imfo trust",
- * "in for trust"...). `matchWakePhrase` accepts these with fuzzy matching. A
- * dedicated wake-word model trained on Nigerian voices can replace it later
- * behind the same interface.
- */
-
+/** On-device English recognition, confirmation and validated Reader playback. */
 // ---------------------------------------------------------------------------
 // Pure text helpers (exported for tests)
 // ---------------------------------------------------------------------------
@@ -38,75 +13,43 @@ export function normalize(text: string): string {
     .trim();
 }
 
-export function editDistance(a: string, b: string): number {
-  const dp = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    let prev = dp[0];
-    dp[0] = i;
-    for (let j = 1; j <= b.length; j++) {
-      const tmp = dp[j];
-      dp[j] = Math.min(dp[j] + 1, dp[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
-      prev = tmp;
-    }
-  }
-  return dp[b.length];
-}
-
-const WAKE_PREFIXES = new Set(['hey', 'hi', 'ok', 'okay', 'oya', 'abeg', 'please', 'hello', 'yo', 'e', 'eh']);
-const FULL_WAKE = 'infotrust';
-/** Single words the recogniser produces for a short "info" in Nigerian accents. */
-const SHORT_WAKE = new Set(['info', 'infor', 'imfo', 'enfo', 'infoh', 'infoo', 'infos']);
-
 export interface WakeMatch {
   matched: boolean;
   /** Words spoken after the wake phrase, e.g. a question in the same breath. */
   remainder: string;
 }
 
-/**
- * Detects "InfoTrust" / "Info" at the start of an utterance (optionally after
- * "hey", "ok", "oya"...). Matching only at the start keeps false triggers
- * from ordinary conversation low.
- */
+/** Accept only the full name, including common local recognition spellings. */
 export function matchWakePhrase(text: string): WakeMatch {
-  // Keep the original words so a question said after the wake word keeps its
-  // capitals and punctuation; match on the normalized form.
-  const tokens = text
-    .trim()
-    .split(/\s+/)
-    .map((orig) => ({ orig, norm: normalize(orig).replace(/ /g, '') }))
-    .filter((t) => t.norm);
-  const words = tokens.map((t) => t.norm);
-  const rest = (from: number) =>
-    tokens
-      .slice(from)
-      .map((t) => t.orig)
-      .join(' ')
-      .replace(/^[,.:;!?\s]+/, '');
-  let start = 0;
-  while (start < words.length && start < 2 && WAKE_PREFIXES.has(words[start])) start++;
-  // "infotrust" may arrive as 1-3 words ("in for trust"). Pick the closest
-  // match, preferring fewer words so the next word isn't swallowed.
-  let best: { span: number; dist: number } | null = null;
-  for (const span of [1, 2, 3]) {
-    if (start + span > words.length) continue;
-    const joined = words.slice(start, start + span).join('');
-    if (joined.length < 7) continue;
-    const dist = editDistance(joined, FULL_WAKE);
-    if (dist <= 2 && (!best || dist < best.dist)) best = { span, dist };
-  }
-  if (best) return { matched: true, remainder: rest(start + best.span) };
-  if (start < words.length && SHORT_WAKE.has(words[start])) {
-    return { matched: true, remainder: rest(start + 1) };
-  }
-  return { matched: false, remainder: '' };
+  const match = /^(?:hey[ ,]+)?(?:infotrust|info[ -]+trust|infor trust|imfo trust|in for trust|info tros|infotrus)\b[,.!? ]*/i.exec(text.trim());
+  return { matched: !!match, remainder: match ? text.trim().slice(match[0].length) : '' };
 }
 
-export type VoiceCommand = 'stop' | 'repeat' | 'next' | 'previous' | 'read_updates' | 'yes' | 'no';
+export const SPEECH_RATES = [0.85, 1, 1.25, 1.5, 1.75, 2] as const;
+export type ReaderIntent = 'claim' | 'question' | 'auto';
+type ResolvedIntent = Exclude<ReaderIntent, 'auto'>;
+
+function resolveIntent(text: string, preferred: ReaderIntent) {
+  const claim = /^(?:please )?(?:check|verify) (?:this |the |my )?claim(?: that)?[,:. ]+/i;
+  const question = /^(?:ask (?:a |this )?question|my question is)[,:. ]+/i;
+  if (claim.test(text)) return { kind: 'claim' as const, text: text.replace(claim, '').trim() };
+  if (question.test(text)) return { kind: 'question' as const, text: text.replace(question, '').trim() };
+  if (preferred !== 'auto') return { kind: preferred, text };
+  if (/\?$/.test(text) || /^(?:(?:actually|please|wait|instead)[, ]+)?(?:who|what|where|when|why|how|which|can|could|does|did|do|is|are|has|have|will)\b/i.test(text)) {
+    return { kind: 'question' as const, text };
+  }
+  return { kind: 'auto' as const, text };
+}
+
+export type VoiceCommand = 'stop' | 'off' | 'faster' | 'slower' | 'sources' | 'repeat' | 'next' | 'previous' | 'read_updates' | 'yes' | 'no';
 
 const COMMANDS: Array<[VoiceCommand, RegExp]> = [
+  ['off', /^turn off voice$/],
+  ['sources', /^read (?:the )?sources?$/],
+  ['faster', /^(?:faster|speak faster|speed up)$/],
+  ['slower', /^(?:slower|speak slower|slow down)$/],
   ['stop', /^(stop|cancel|quiet|be quiet|shut up|enough|pause|abeg stop|make you stop|stop it|thats enough|that's enough|okay stop|ok stop)$/],
-  ['repeat', /^(repeat|say (it|that) again|again|come again|what did you say|pardon|i didn'?t (hear|get) (it|that))$/],
+  ['repeat', /^(replay|repeat|say (it|that) again|again|come again|what did you say|pardon|i didn'?t (hear|get) (it|that))$/],
   ['next', /^(next|next one|next update|go on|continue|carry on|another one)$/],
   ['previous', /^(previous|back|go back|last one|previous one|previous update)$/],
   ['read_updates', /^(read|read (the )?(latest )?(updates|news)|(the )?latest updates|what'?s new|whats new|any updates|news|updates|wetin dey happen|wetin dey sup)$/],
@@ -134,14 +77,6 @@ export function isLikelyEcho(heard: string, speaking: string): boolean {
   return overlap / h.length >= 0.6;
 }
 
-export function splitSentences(text: string): string[] {
-  return text
-    .replace(/\s+/g, ' ')
-    .split(/(?<=[.!?])\s+(?=[A-Z0-9"'(])/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
-
 type TextLike = string | { text: string; lang?: string } | null | undefined;
 export interface SpeakableAnswer {
   outcome: string;
@@ -153,21 +88,26 @@ export interface SpeakableAnswer {
 
 const DISPLAY_ROLES = new Set(['headline', 'clarification', 'statement', 'translation', 'caveat', 'source']);
 
-/** Keep each supported display block intact, including its punctuation and source wording. */
-export function answerToSentences(answer: SpeakableAnswer): string[] {
-  const failure = ["I couldn't get a checked answer for that. Please try again."];
-  if (!Array.isArray(answer?.display) || !answer.display.length) return failure;
-  const blocks: string[] = [];
-  for (const block of answer.display) {
-    if (!block || !DISPLAY_ROLES.has(block.role)) return failure;
+export interface ReaderBlock { role: string; text: string; lang?: string }
+const NO_ANSWER = "I couldn't get a checked answer for that. Please try again.";
+
+export function readerBlocks(display: SpeakableAnswer['display']): ReaderBlock[] {
+  if (!Array.isArray(display) || !display.length) return [];
+  const blocks: ReaderBlock[] = [];
+  for (const block of display) {
+    if (!block || !DISPLAY_ROLES.has(block.role)) return [];
     const text = typeof block.text === 'string' ? block.text : block.text?.text;
-    if (typeof text !== 'string' || !text.trim() || text.length > 2000) return failure;
-    if (typeof block.text === 'object' && block.text?.lang !== undefined && typeof block.text.lang !== 'string') {
-      return failure;
-    }
-    blocks.push(text);
+    const lang = typeof block.text === 'object' ? block.text?.lang : undefined;
+    if (typeof text !== 'string' || !text.trim() || text.length > 2000 ||
+        (lang !== undefined && typeof lang !== 'string')) return [];
+    blocks.push({ role: block.role, text, lang });
   }
   return blocks;
+}
+
+export function answerToSentences(answer: SpeakableAnswer): string[] {
+  const blocks = readerBlocks(answer?.display);
+  return blocks.length ? blocks.map(block => block.text) : [NO_ANSWER];
 }
 
 export function describeAge(iso: string, now: number = Date.now()): string {
@@ -191,24 +131,9 @@ export function savedAgeNotice(syncedAt: string | null, online: boolean): string
 
 export interface SpeakableUpdate {
   claim: string;
-  label: string;
-  summary: string;
-  published_at: string;
-  last_checked_at: string;
-}
-
-const spokenDate = (iso: string) =>
-  new Date(iso).toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric' });
-
-export function updateToSentences(u: SpeakableUpdate, index: number, total: number): string[] {
-  const verdict = u.label.replace(/_/g, ' ');
-  return [
-    `Update ${index + 1} of ${total}.`,
-    ...splitSentences(`Claim: ${u.claim}`),
-    `Verdict: ${verdict}.`,
-    ...splitSentences(u.summary),
-    `Published ${spokenDate(u.published_at)}. Last checked ${spokenDate(u.last_checked_at)}.`,
-  ];
+  report_id?: string;
+  version?: number;
+  display?: SpeakableAnswer['display'];
 }
 
 // ---------------------------------------------------------------------------
@@ -221,6 +146,7 @@ export interface RecognitionLike {
   continuous: boolean;
   interimResults: boolean;
   processLocally?: boolean;
+  onnomatch?: (() => void) | null;
   onspeechstart?: (() => void) | null;
   onresult: ((event: any) => void) | null;
   onerror: ((event: any) => void) | null;
@@ -243,6 +169,7 @@ export type VoiceState =
   | 'idle'
   | 'sleeping'
   | 'listening'
+  | 'choosing'
   | 'confirming'
   | 'thinking'
   | 'speaking';
@@ -254,6 +181,14 @@ export interface VoiceTurn {
 }
 
 export interface VoiceSnapshot {
+  intent: ReaderIntent;
+  rate: number;
+  muted: boolean;
+  readingBack: boolean;
+  blocks: ReaderBlock[];
+  activeBlock: number | null;
+  savedNotice: string | null;
+  transcript: string;
   state: VoiceState;
   interim: string;
   turns: VoiceTurn[];
@@ -263,14 +198,18 @@ export interface VoiceSnapshot {
   pendingQuestion: string | null;
 }
 
-export type Cue = 'wake' | 'listen' | 'done' | 'error';
+export type Cue = 'listen' | 'done' | 'input' | 'error' | 'saved';
 
 export interface VoiceDeps {
   createRecognition: () => RecognitionLike | null;
   recognitionStatic: RecognitionStatic | null;
-  speak: (text: string, lang: string, onEnd: () => void, onError: () => void) => void;
+  speak: (text: string, lang: string, onEnd: () => void, onError: () => void, rate: number, onStart: () => void) => void;
   cancelSpeech: () => void;
   ask: (text: string) => Promise<SpeakableAnswer>;
+  checkClaim: (text: string) => Promise<SpeakableAnswer>;
+  loadUpdateDisplay?: (update: SpeakableUpdate, cached: boolean) => Promise<{ display: SpeakableAnswer['display']; syncedAt: string | null; cached: boolean }>;
+  initialRate?: number;
+  saveRate?: (rate: number) => void;
   loadUpdates: () => Promise<SpeakableUpdate[] | {
     items: SpeakableUpdate[];
     cached: boolean;
@@ -281,18 +220,16 @@ export interface VoiceDeps {
   cue: (cue: Cue) => void;
   /** Recogniser confidence (0..1) at or above which a read-back is enough confirmation. */
   confidenceThreshold?: number;
-  /** How long to wait for a follow-up after the assistant finishes speaking. */
-  followUpMs?: number;
   setTimer?: (fn: () => void, ms: number) => unknown;
-  clearTimer?: (id: unknown) => void;
 }
 
 /** English variants to try for on-device recognition, Nigerian English first. */
 export const CANDIDATE_LANGS = ['en-NG', 'en-GB', 'en-US'];
 
 export class VoiceAssistant {
-  private deps: Required<Pick<VoiceDeps, 'confidenceThreshold' | 'followUpMs'>> & VoiceDeps;
+  private deps: Required<Pick<VoiceDeps, 'confidenceThreshold'>> & VoiceDeps;
   private snap: VoiceSnapshot = {
+    intent: 'auto', rate: 1, muted: false, readingBack: false, blocks: [], activeBlock: null, savedNotice: null, transcript: '',
     state: 'checking',
     interim: '',
     turns: [],
@@ -308,13 +245,14 @@ export class VoiceAssistant {
   private turnId = 0;
   private speechQueue: string[] = [];
   private speakingText = '';
-  private lastSpoken: string[] = [];
   private afterSpeech: (() => void) | null = null;
-  private timer: unknown = null;
+  private blockOrder: number[] = [];
+  private speechToken = 0;
+  private misses = 0;
   private autoConfirm = false;
   private cachedUpdates = false;
   private updatesSyncedAt: string | null = null;
-  private replayUpdate = false;
+  private playbackOrigin: { syncedAt: string | null; cached: boolean } | null = null;
   private requestSeq = 0;
   private wakeResultIndex = -1;
   private updates: SpeakableUpdate[] = [];
@@ -323,11 +261,10 @@ export class VoiceAssistant {
   constructor(deps: VoiceDeps) {
     this.deps = {
       confidenceThreshold: 0.85,
-      followUpMs: 8000,
       setTimer: (fn, ms) => setTimeout(fn, ms),
-      clearTimer: (id) => clearTimeout(id as ReturnType<typeof setTimeout>),
       ...deps,
     };
+    this.snap.rate = SPEECH_RATES.find(rate => rate === deps.initialRate) ?? 1;
   }
 
   // --- subscription (works with React's useSyncExternalStore) ---
@@ -380,7 +317,7 @@ export class VoiceAssistant {
       this.set({
         state: 'needs_download',
         lang: downloadable,
-        message: 'To listen privately on your device, Chrome needs to download an English speech pack once (about 60 MB). Use Wi-Fi if you can.',
+        message: 'To listen privately on your device, Chrome needs to download an English speech pack once. The size depends on your browser. Use Wi-Fi if you can.',
       });
       return;
     }
@@ -412,23 +349,23 @@ export class VoiceAssistant {
   // --- public controls ---
 
   /** Push-to-talk: start listening for one question now. */
-  startListening() {
+  startListening(intent: ReaderIntent = 'auto') {
     if (!this.ready) return;
     this.requestSeq++;
-    this.set({ pendingQuestion: null, message: null });
+    this.misses = 0;
+    this.set({ intent, pendingQuestion: null, message: null });
     this.interruptSpeech();
     this.deps.cue('listen');
     this.toListening();
   }
 
   /** Stop voice, including wake-word listening. */
-  stop() {
+  stop(disableWake = true, cue = true) {
     if (!this.ready) return;
     this.requestSeq++;
-    this.set({ pendingQuestion: null, wakeEnabled: false, message: null });
+    this.set({ pendingQuestion: null, wakeEnabled: !disableWake && this.snap.wakeEnabled, message: disableWake ? null : 'Turn stopped.' });
     this.interruptSpeech();
-    this.clearTimer();
-    this.deps.cue('done');
+    if (cue) this.deps.cue('done');
     this.toRest();
   }
 
@@ -439,13 +376,12 @@ export class VoiceAssistant {
       this.deps.cue('listen');
       this.toRest();
     }
-    if (!on && this.snap.state === 'sleeping') this.toRest();
+    if (!on && this.snap.state === 'sleeping') { this.deps.cue('done'); this.toRest(); }
   }
 
   dispose() {
     this.requestSeq++;
     this.stopRecognition();
-    this.clearTimer();
     this.interruptSpeech();
     this.listeners.clear();
   }
@@ -463,15 +399,24 @@ export class VoiceAssistant {
     }
   }
 
-  private toListening(timeoutMs = 10000) {
+  private toListening() {
     this.set({ state: 'listening', interim: '' });
     this.ensureRecognition();
-    this.startTimer(timeoutMs, () => {
-      if (this.snap.state === 'listening') {
-        this.deps.cue('done');
-        this.toRest();
-      }
-    });
+  }
+
+  setRate(rate: number) {
+    if (!SPEECH_RATES.some(r => r === rate)) return;
+    this.set({ rate });
+    this.deps.saveRate?.(rate);
+  }
+
+  setMuted(muted: boolean) {
+    this.autoConfirm = false;
+    this.set({ muted });
+    if (muted) {
+      this.interruptSpeech();
+      if (this.snap.state === 'speaking') this.toRest();
+    }
   }
 
   // --- recognition plumbing ---
@@ -497,7 +442,8 @@ export class VoiceAssistant {
       }
       // Speech can begin before the recogniser produces an interim transcript.
       rec.onspeechstart = () => { this.autoConfirm = false; };
-      rec.onresult = (e) => this.onResult(e);
+      rec.onnomatch = () => this.reprompt(false);
+      rec.onresult = (e) => { if (this.recognition === rec) this.onResult(e); };
       rec.onerror = (e) => this.onError(e);
       rec.onend = () => {
         this.recognitionRunning = false;
@@ -522,6 +468,7 @@ export class VoiceAssistant {
     this.wantRecognition = false;
     const rec = this.recognition;
     if (!rec) return;
+    rec.onnomatch = null;
     rec.onspeechstart = null;
     rec.onresult = null;
     rec.onerror = null;
@@ -532,13 +479,23 @@ export class VoiceAssistant {
     try { rec.abort(); } catch { /* already ended */ }
   }
 
+  private reprompt(silence: boolean) {
+    if (this.snap.state !== 'listening' || this.misses >= 2) return;
+    this.misses++;
+    const prompt = this.misses === 2 ? 'Try “read updates”, or choose Type instead.'
+      : silence ? 'I didn’t hear anything. Speak when you’re ready.' : 'I couldn’t make out the words. Please say them again.';
+    this.deps.cue('input');
+    this.say([prompt], () => this.toListening());
+  }
+
   private onError(e: { error?: string }) {
     const code = e?.error;
     if (code === 'no-speech' || code === 'aborted') {
+      if (code === 'no-speech') this.reprompt(true);
       this.autoConfirm = false;
       return;
     }
-    this.stop();
+    this.stop(true, false);
     const pack = code === 'service-not-allowed' || code === 'language-not-supported';
     this.set({
       state: pack ? 'needs_download' : 'idle',
@@ -549,6 +506,7 @@ export class VoiceAssistant {
   }
 
   private onResult(event: any) {
+    if (!this.wantRecognition) return;
     for (let i = event.resultIndex; i < event.results.length; i++) {
       const result = event.results[i];
       const alt = result[0];
@@ -558,14 +516,15 @@ export class VoiceAssistant {
       const state = this.snap.state;
 
       if (state === 'sleeping') {
-        if (parseCommand(text) === 'stop') {
+        if (parseCommand(text) === 'off') {
           this.stop();
           return;
         }
         const wake = matchWakePhrase(text);
         if (!wake.matched) continue;
         this.wakeResultIndex = i;
-        this.deps.cue('wake');
+        this.set({ intent: 'auto', message: null });
+        this.deps.cue('listen');
         this.toListening();
         text = wake.remainder;
         if (!text) continue;
@@ -577,11 +536,29 @@ export class VoiceAssistant {
       }
 
       const command = parseCommand(text);
-      if (command === 'stop') {
-        this.stop();
+      if (command === 'stop' || command === 'off') {
+        this.stop(command === 'off');
         return;
       }
       const echo = this.speakingText !== '' && isLikelyEcho(text, this.speakingText);
+      if ((command === 'faster' || command === 'slower') && !echo) {
+        if (result.isFinal) {
+          const pos = SPEECH_RATES.findIndex(rate => rate === this.snap.rate);
+          this.setRate(SPEECH_RATES[Math.max(0, Math.min(SPEECH_RATES.length - 1, pos + (command === 'faster' ? 1 : -1)))]);
+        }
+        continue;
+      }
+      if (this.snap.state === 'choosing') {
+        if (!result.isFinal || normalize(text) === normalize(this.speakingText)) continue;
+        if (/^(?:(?:check|verify) (?:the |this |my |a )?)?claim$/i.test(text.trim())) this.chooseIntent('claim');
+        else if (/^(?:answer (?:the |this |my |a )?)?question$/i.test(text.trim())) this.chooseIntent('question');
+        else {
+          this.interruptSpeech();
+          this.startListening();
+          this.handleUtterance(text.trim(), confidence);
+        }
+        return;
+      }
       if (this.snap.state === 'confirming') {
         // Any possible correction holds automatic send, even before a final result.
         // Ignore fragments of our own utterance, but allow an explicit objection.
@@ -599,7 +576,7 @@ export class VoiceAssistant {
         }
         // Barge-in: the user started talking over the assistant.
         const words = normalize(text).split(' ').filter(Boolean).length;
-        if (words < 2 || echo) continue;
+        if ((!command && words < 2) || echo) continue;
         this.requestSeq++;
         this.interruptSpeech();
         this.deps.cue('listen');
@@ -612,9 +589,6 @@ export class VoiceAssistant {
 
       if (!result.isFinal) {
         this.set({ interim: text });
-        if (this.snap.state === 'listening') this.startTimer(10000, () => {
-          if (this.snap.state === 'listening') this.toRest();
-        });
         continue;
       }
       this.set({ interim: '' });
@@ -625,7 +599,6 @@ export class VoiceAssistant {
   // --- conversation logic ---
 
   private handleUtterance(text: string, confidence: number) {
-    this.clearTimer();
     const command = parseCommand(text);
 
     if (this.snap.state === 'confirming' && this.snap.pendingQuestion !== null) {
@@ -642,7 +615,7 @@ export class VoiceAssistant {
       if (command === 'no') {
         this.addTurn('user', text);
         this.set({ pendingQuestion: null });
-        this.say(['Please say your question again.'], () => this.toListening());
+        this.say([`Please say your ${this.snap.intent} again.`], () => this.toListening());
         return;
       }
       this.set({ pendingQuestion: null });
@@ -651,13 +624,16 @@ export class VoiceAssistant {
     this.addTurn('user', text);
 
     switch (command) {
+      case 'off':
       case 'stop':
-        this.stop();
+        this.stop(command === 'off');
         return;
       case 'repeat':
-        if (this.replayUpdate) this.readUpdates(this.updateIndex, true);
-        else if (this.lastSpoken.length) this.say(this.lastSpoken, () => this.afterAnswer());
+        if (this.snap.blocks.length) this.replay();
         else this.say(["I haven't said anything yet. Ask me about the election."], () => this.afterAnswer());
+        return;
+      case 'sources':
+        this.replay(true);
         return;
       case 'read_updates':
         this.readUpdates(0);
@@ -674,12 +650,13 @@ export class VoiceAssistant {
         return;
     }
 
-    if (normalize(text).split(' ').length < 2) {
-      this.say(["Sorry, I didn't catch that. Please ask again."], () => this.toListening());
+    if (text.trim().length < 3) {
+      this.say(["Please say a little more, or choose Type instead."], () => this.toListening());
       return;
     }
 
     if (!this.deps.isOnline()) {
+      this.set({ blocks: [], savedNotice: null, transcript: text });
       this.say(
         [
           "You're offline, so I can't check new questions right now.",
@@ -690,15 +667,36 @@ export class VoiceAssistant {
       return;
     }
 
-    this.set({ pendingQuestion: text, message: null });
-    this.autoConfirm = confidence >= this.deps.confidenceThreshold && this.recognitionRunning;
+    this.misses = 0;
+    const draft = resolveIntent(text, this.snap.intent);
+    this.set({ pendingQuestion: draft.text, transcript: draft.text, intent: draft.kind, message: null,
+      blocks: [], savedNotice: null });
+    this.deps.cue('input');
+    if (draft.kind === 'auto') {
+      this.say(['Do you want me to check this claim, or answer a question?'], () => {}, { state: 'choosing' });
+      return;
+    }
+    this.readBack(confidence);
+  }
+
+  chooseIntent(intent: ResolvedIntent) {
+    if (this.snap.state !== 'choosing' || !this.snap.pendingQuestion) return;
+    this.set({ intent });
+    this.readBack(0);
+  }
+
+  private readBack(confidence: number) {
+    const kind = this.snap.intent;
+    const text = this.snap.pendingQuestion;
+    this.autoConfirm = !this.snap.muted && confidence >= this.deps.confidenceThreshold && this.recognitionRunning;
     const prompt = this.autoConfirm
-      ? `Say no to change the question. I heard: ${text}`
-      : `I heard: ${text}`;
+      ? `Say no to change the ${kind}. I heard: ${text}`
+      : `Your ${kind}. I heard: ${text}`;
     this.say([prompt], () => {
+      this.set({ readingBack: false });
       if (this.autoConfirm) this.confirmQuestion();
-      else this.say(['Send this question, or say it again.'], () => {}, { state: 'confirming' });
-    }, { state: 'confirming' });
+      else this.say([`Send this ${kind}, or say it again.`], () => {}, { state: 'confirming' });
+    }, { state: 'confirming', readBack: true });
   }
 
   /** Starting an edit immediately holds the draft for explicit confirmation. */
@@ -706,12 +704,12 @@ export class VoiceAssistant {
     if (this.snap.state !== 'confirming') return;
     this.autoConfirm = false;
     this.interruptSpeech();
-    this.set({ pendingQuestion: text });
+    this.set({ pendingQuestion: text, transcript: text });
   }
 
   confirmQuestion() {
     const question = this.snap.pendingQuestion?.trim();
-    if (!question || this.snap.state !== 'confirming') return;
+    if (!question || question.length < 3 || question.length > 1000 || this.snap.state !== 'confirming') return;
     this.autoConfirm = false;
     this.set({ pendingQuestion: null, message: null });
     void this.askQuestion(question);
@@ -720,21 +718,23 @@ export class VoiceAssistant {
   private async askQuestion(question: string) {
     const seq = ++this.requestSeq;
     try {
-      const response = this.deps.ask(question);
+      const response = this.snap.intent === 'claim' ? this.deps.checkClaim(question) : this.deps.ask(question);
       this.say(['Checking.'], () => {}, { state: 'thinking' });
       const answer = await response;
       if (seq !== this.requestSeq) return;
-      this.replayUpdate = false;
-      this.say(answerToSentences(answer), () => this.afterAnswer(), { remember: true });
+      this.playbackOrigin = { cached: false, syncedAt: new Date().toISOString() };
+      this.present(readerBlocks(answer?.display));
     } catch {
       if (seq !== this.requestSeq) return;
+      this.deps.cue('error');
       this.say(["I couldn't reach InfoTrust. You can say read updates."], () => this.afterAnswer());
     }
   }
 
   private async readUpdates(index: number, useLoadedFeed = false) {
     const seq = ++this.requestSeq;
-    this.set({ state: 'thinking' });
+    this.interruptSpeech();
+    this.set({ state: 'thinking', blocks: [], savedNotice: null });
     if ((!useLoadedFeed && index === 0) || this.updates.length === 0) {
       try {
         const feed = await this.deps.loadUpdates();
@@ -745,10 +745,10 @@ export class VoiceAssistant {
       } catch {
         if (seq !== this.requestSeq) return;
         this.updates = [];
-        this.replayUpdate = false;
       }
     }
     if (this.updates.length === 0) {
+      this.set({ blocks: [], savedNotice: null });
       this.say(['There are no election updates saved yet. Connect to the internet once to save them.'], () => this.afterAnswer());
       return;
     }
@@ -757,21 +757,61 @@ export class VoiceAssistant {
       return;
     }
     this.updateIndex = index;
-    const intro: string[] = [];
-    this.replayUpdate = true;
-    if (this.cachedUpdates || !this.deps.isOnline()) {
-      intro.push(savedAgeNotice(this.updatesSyncedAt, this.deps.isOnline()));
+    const item = this.updates[index];
+    let display = item.display;
+    let cached = this.cachedUpdates || !this.deps.isOnline();
+    let syncedAt = this.updatesSyncedAt;
+    if (!display && this.deps.loadUpdateDisplay) {
+      try {
+        const saved = await this.deps.loadUpdateDisplay(item, cached);
+        if (seq !== this.requestSeq) return;
+        display = saved.display;
+        cached = saved.cached;
+        syncedAt = saved.syncedAt;
+      } catch {
+        if (seq !== this.requestSeq) return;
+      }
     }
-    const more = index + 1 < this.updates.length ? ['Say next for the next update, or ask me a question.'] : [];
-    this.say([...intro, ...updateToSentences(this.updates[index], index, this.updates.length), ...more], () => this.afterAnswer(), {
-      remember: true,
-    });
+    const notice = cached ? savedAgeNotice(syncedAt, this.deps.isOnline()) : null;
+    this.playbackOrigin = { cached, syncedAt };
+    this.set({ savedNotice: notice, transcript: 'Read updates' });
+    if (notice) this.deps.cue('saved');
+    const intro = notice ? [notice] : [];
+    this.present(readerBlocks(display), [...intro, `Update ${index + 1} of ${this.updates.length}.`]);
   }
 
-  /** After answering, listen for a follow-up without needing the wake word. */
+  private present(blocks: ReaderBlock[], intro: string[] = []) {
+    this.set({ blocks, intent: 'auto' });
+    if (!blocks.length) {
+      this.deps.cue('error');
+      this.say([...intro, NO_ANSWER], () => this.afterAnswer());
+      return;
+    }
+    const indices = blocks.map((_, i) => i);
+    this.say([...intro, ...blocks.map(b => b.text)], () => this.afterAnswer(),
+      { indices: [...intro.map(() => -1), ...indices] });
+  }
+
+  replay(sourcesOnly = false) {
+    if (!this.ready) return;
+    this.requestSeq++;
+    this.set({ pendingQuestion: null, message: null });
+    const blocks = this.snap.blocks;
+    const indices = blocks.flatMap((b, i) => !sourcesOnly || b.role === 'source' ? [i] : []);
+    const intro = this.playbackOrigin && (this.playbackOrigin.cached || !this.deps.isOnline())
+      ? [savedAgeNotice(this.playbackOrigin.syncedAt, this.deps.isOnline())] : [];
+    this.set({ savedNotice: intro[0] ?? null });
+    if (intro.length) this.deps.cue('saved');
+    this.say(indices.length ? [...intro, ...indices.map(i => blocks[i].text)] : ['There is no checked source to read.'],
+      () => this.afterAnswer(), { indices: [...intro.map(() => -1), ...indices] });
+  }
+
+  /** Resume the opted-in wake listener or keep the active conversation open. */
   private afterAnswer() {
-    this.deps.cue('listen');
-    this.toListening(this.deps.followUpMs);
+    this.deps.cue(this.snap.wakeEnabled ? 'done' : 'listen');
+    this.set({ intent: 'auto' });
+    if (this.snap.wakeEnabled) this.toRest();
+    else this.toListening();
   }
 
   // --- speech output ---
@@ -779,17 +819,22 @@ export class VoiceAssistant {
   private say(
     sentences: string[],
     then: () => void,
-    opts: { remember?: boolean; state?: VoiceState } = {}
+    opts: { readBack?: boolean; state?: VoiceState; indices?: number[] } = {}
   ) {
     this.interruptSpeech();
-    this.clearTimer();
     const clean = sentences.filter((s) => s.trim());
-    if (opts.remember) this.lastSpoken = clean;
     this.addTurn('assistant', clean.join(' '));
     this.speechQueue = [...clean];
+    this.blockOrder = opts.indices ?? [];
     this.afterSpeech = then;
-    this.set({ state: opts.state ?? 'speaking', interim: '' });
+    this.set({ state: opts.state ?? 'speaking', interim: '', readingBack: !!opts.readBack && !this.snap.muted });
     this.ensureRecognition(); // keep listening so the user can interrupt
+    if (!this.ready) return;
+    if (this.snap.muted) {
+      this.interruptSpeech();
+      if (this.snap.state === 'speaking') then();
+      return;
+    }
     this.speakNext();
   }
 
@@ -797,45 +842,45 @@ export class VoiceAssistant {
     const next = this.speechQueue.shift();
     if (next === undefined) {
       this.speakingText = '';
+      this.set({ activeBlock: null });
       const then = this.afterSpeech;
       this.afterSpeech = null;
       then?.();
       return;
     }
     this.speakingText = next;
-    const token = this.afterSpeech;
-    this.deps.speak(next, this.snap.lang || 'en-NG', () => {
-      if (this.afterSpeech !== token) return; // interrupted
+    const index = this.blockOrder.shift() ?? -1;
+    const token = ++this.speechToken;
+    const lang = this.snap.blocks[index]?.lang || this.snap.lang || 'en-NG';
+    this.deps.speak(next, lang, () => {
+      if (this.speechToken !== token) return; // interrupted
+      if (this.snap.activeBlock !== null) this.set({ activeBlock: null });
       this.speakNext();
     }, () => {
-      if (this.afterSpeech !== token) return;
+      if (this.speechToken !== token) return;
       this.interruptSpeech();
-      if (this.snap.state === 'confirming') {
+      if (this.snap.state === 'choosing') {
+        this.set({ message: 'Choose Check claim or Answer a question.' });
+      } else if (this.snap.state === 'confirming') {
         this.autoConfirm = false;
-        this.set({ message: 'Read-back unavailable. Review your question and choose Send, or say it again.' });
+        this.set({ message: 'Read-back unavailable. Review your words and choose Send, or say it again.' });
       } else {
         this.set({ message: 'Speech unavailable. Read the conversation on screen.' });
         if (this.snap.state !== 'thinking') this.toRest();
       }
+    }, this.snap.rate, () => {
+      if (this.speechToken === token) this.set({ activeBlock: index >= 0 ? index : null });
     });
   }
 
   private interruptSpeech() {
+    this.speechToken++;
+    if (this.snap.readingBack) this.set({ readingBack: false });
+    if (this.snap.activeBlock !== null) this.set({ activeBlock: null });
     this.speechQueue = [];
     this.speakingText = '';
     this.afterSpeech = null;
     this.deps.cancelSpeech();
   }
 
-  // --- timers ---
-
-  private startTimer(ms: number, fn: () => void) {
-    this.clearTimer();
-    this.timer = this.deps.setTimer!(fn, ms);
-  }
-
-  private clearTimer() {
-    if (this.timer !== null) this.deps.clearTimer!(this.timer);
-    this.timer = null;
-  }
 }
