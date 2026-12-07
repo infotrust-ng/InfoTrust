@@ -1,4 +1,4 @@
-import {
+import type {
   AskQaInput,
   AuthMe,
   ClaimDetailResponse,
@@ -38,6 +38,7 @@ export class ApiError extends Error {
 }
 
 export interface RequestOptions {
+  signal?: AbortSignal;
   headers?: Record<string, string>;
   token?: string | null;
 }

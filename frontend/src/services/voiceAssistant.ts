@@ -1,3 +1,5 @@
+import { WakeGate, wakeSettings, type WakeSettings } from './wakeDetection.ts';
+
 /** On-device English recognition, confirmation and validated Reader playback. */
 // ---------------------------------------------------------------------------
 // Pure text helpers (exported for tests)
@@ -251,6 +253,12 @@ export type Cue = 'listen' | 'done' | 'input' | 'error' | 'saved';
 export interface VoiceDeps {
   createRecognition: () => RecognitionLike | null;
   recognitionStatic: RecognitionStatic | null;
+  /** Optional adult-demo host. The ordinary Talk path remains available when it declines. */
+  conversation?: (signal: AbortSignal, events: {
+    speaking: (active: boolean) => void; end: () => void; fallback: () => void;
+  }) => void;
+  listenForWake?: (signal: AbortSignal, onScore: (score: number) => void, onFailure: () => void) => void;
+  wakeSettings?: WakeSettings;
   speak: (text: string, lang: string, onEnd: () => void, onError: () => void, rate: number, onStart: () => void) => void;
   cancelSpeech: () => void;
   ask: (text: string) => Promise<SpeakableAnswer>;
@@ -306,6 +314,11 @@ export class VoiceAssistant {
   private playbackOrigin: { syncedAt: string | null; cached: boolean } | null = null;
   private requestSeq = 0;
   private wakeResultIndex = -1;
+  private conversation?: AbortController;
+  private wakeSession: AbortController | null = null;
+  private modelScoring = false;
+  private stripModelWake = false;
+  private wakeGate: WakeGate;
   private updates: SpeakableUpdate[] = [];
   private updateIndex = -1;
   /** Field turns prefer a claim and rest after one answer. */
@@ -313,6 +326,7 @@ export class VoiceAssistant {
   private softIntent = false;
 
   constructor(deps: VoiceDeps) {
+    this.wakeGate = new WakeGate(deps.wakeSettings ?? wakeSettings());
     this.deps = {
       confidenceThreshold: 0.85,
       setTimer: (fn, ms) => setTimeout(fn, ms),
@@ -328,6 +342,7 @@ export class VoiceAssistant {
   };
   getSnapshot = () => this.snap;
   private set(patch: Partial<VoiceSnapshot>) {
+    if (patch.state && patch.state !== 'sleeping') this.stopWakeModel();
     this.snap = { ...this.snap, ...patch };
     this.listeners.forEach((fn) => fn());
   }
@@ -409,10 +424,45 @@ export class VoiceAssistant {
   /** Push-to-talk: start listening for one question now. */
   startListening(intent: ReaderIntent = 'auto', opts: { field?: boolean } = {}) {
     if (!this.ready) return;
+    if (opts.field && this.deps.conversation && this.deps.isOnline()) {
+      this.endConversation();
+      this.stopRecognition();
+      this.interruptSpeech();
+      const session = new AbortController();
+      this.conversation = session;
+      this.requestSeq++;
+      this.set({ state: 'listening', intent, pendingQuestion: null, message: null, micBlocked: false,
+        blocks: [], savedNotice: null, interim: '', transcript: '', updates: false });
+      this.deps.cue('listen');
+      const fallback = () => {
+        if (session.signal.aborted) return;
+        this.endConversation();
+        this.startLocalListening(intent, true);
+      };
+      try {
+        this.deps.conversation(session.signal, {
+          speaking: active => { if (!session.signal.aborted) this.set({ talking: active }); },
+          end: () => { if (!session.signal.aborted) this.stop(false); },
+          fallback,
+        });
+      } catch { fallback(); }
+      return;
+    }
+    this.startLocalListening(intent, !!opts.field);
+  }
+
+  private endConversation() {
+    this.conversation?.abort();
+    this.conversation = undefined;
+  }
+
+  private startLocalListening(intent: ReaderIntent, field: boolean) {
+    this.endConversation();
     this.requestSeq++;
     this.misses = 0;
-    this.oneShot = !!opts.field;
-    this.softIntent = !!opts.field && intent === 'claim';
+    this.stripModelWake = false;
+    this.oneShot = field;
+    this.softIntent = field && intent === 'claim';
     this.set({ intent, pendingQuestion: null, message: null, micBlocked: false, blocks: [], savedNotice: null, transcript: '', updates: false });
     this.interruptSpeech();
     this.deps.cue('listen');
@@ -422,6 +472,7 @@ export class VoiceAssistant {
   /** Stop voice, including wake-word listening. */
   stop(disableWake = true, cue = true) {
     if (!this.ready) return;
+    this.endConversation();
     this.requestSeq++;
     this.oneShot = false;
     this.softIntent = false;
@@ -442,7 +493,9 @@ export class VoiceAssistant {
   }
 
   dispose() {
+    this.endConversation();
     this.requestSeq++;
+    this.stopWakeModel();
     this.stopRecognition();
     this.interruptSpeech();
     this.listeners.clear();
@@ -450,11 +503,35 @@ export class VoiceAssistant {
 
   // --- states ---
 
+  private stopWakeModel() {
+    if (!this.wakeSession) return;
+    this.wakeSession.abort();
+    this.wakeSession = null;
+    this.modelScoring = false;
+    this.wakeGate.resetFrames();
+  }
+
+  private startWakeModel() {
+    if (!this.deps.listenForWake || this.wakeSession) return;
+    const session = new AbortController();
+    this.wakeSession = session;
+    this.deps.listenForWake(session.signal, score => {
+      if (session.signal.aborted) return;
+      this.modelScoring = true;
+      if (this.wakeGate.acceptScore(score, performance.now())) {
+        this.startListening('claim', { field: true });
+        this.stripModelWake = !this.conversation;
+      }
+    }, () => { if (!session.signal.aborted) this.stopWakeModel(); });
+  }
+
   private toRest() {
+    this.stripModelWake = false;
     this.set({ interim: '' });
     if (this.snap.wakeEnabled) {
       this.set({ state: 'sleeping' });
       this.ensureRecognition();
+      if (this.snap.state === 'sleeping') this.startWakeModel();
     } else {
       this.set({ state: 'idle' });
       this.stopRecognition();
@@ -583,18 +660,19 @@ export class VoiceAssistant {
           this.stop();
           return;
         }
+        if (this.modelScoring) continue;
         const wake = matchWakePhrase(text);
-        if (!wake.matched) continue;
+        if (!wake.matched || !this.wakeGate.acceptWake(performance.now())) continue;
         this.wakeResultIndex = i;
-        // A wake-word turn behaves like a tap on the search-field mic.
-        this.oneShot = true;
-        this.softIntent = true;
-        this.set({ intent: 'claim', message: null, blocks: [], savedNotice: null, transcript: '', updates: false });
-        this.deps.cue('listen');
-        this.toListening();
+        this.startListening('claim', { field: true });
+        if (this.conversation) return;
         text = wake.remainder;
         if (!text) continue;
-      } else if (i === this.wakeResultIndex) {
+      } else if (this.stripModelWake || i === this.wakeResultIndex) {
+        if (this.stripModelWake) {
+          this.wakeResultIndex = i;
+          this.stripModelWake = false;
+        }
         // Same breath as the wake word: drop the wake word from the text.
         const wake = matchWakePhrase(text);
         if (wake.matched) text = wake.remainder;

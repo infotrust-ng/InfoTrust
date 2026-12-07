@@ -97,7 +97,7 @@ test('only validated display blocks are spoken, sources announced', () => {
 
 // --- engine with a fake microphone and speaker ------------------------------
 
-function makeHarness({ online = true, available = 'available', confidence = 0.95, local = true, cached = !online, installs = true } = {}) {
+function makeHarness({ online = true, available = 'available', confidence = 0.95, local = true, cached = !online, installs = true, listenForWake, conversation } = {}) {
   const spoken = [];
   const cues = [];
   let feedReads = 0;
@@ -132,6 +132,7 @@ function makeHarness({ online = true, available = 'available', confidence = 0.95
 
   const engine = new VoiceAssistant({
     createRecognition: () => new FakeRecognition(),
+    listenForWake, conversation,
     recognitionStatic: {
       available: async ({ langs }) => (langs[0] === 'en-NG' ? 'unavailable' : available),
       install: async () => installs,
@@ -747,4 +748,77 @@ test('the calm wave follows real speech, and only read updates marks the panel',
   h.engine.startListening();
   h.hear('read updates');
   assert.equal(h.engine.getSnapshot().updates, true);
+});
+
+test('model scores wake a field turn once and keep a same-breath claim', async () => {
+  let listener;
+  const h = makeHarness({ listenForWake: (signal, score, fail) => { listener = { signal, score, fail }; } });
+  await h.engine.init();
+  assert.equal(listener, undefined);
+  h.engine.setWakeEnabled(true);
+  listener.score(0.9);
+  h.hear('info trust', { isFinal: false });
+  assert.equal(h.engine.getSnapshot().state, 'sleeping');
+  for (const score of [0.9, 0.4, 0.99, 0.99]) listener.score(score);
+  assert.equal(h.engine.getSnapshot().state, 'sleeping');
+  listener.score(0.99);
+  assert.ok(listener.signal.aborted);
+  h.hear('info trust PVC collection extended');
+  assert.equal(h.engine.getSnapshot().pendingQuestion, 'PVC collection extended');
+  assert.deepEqual(h.claims, []);
+  const previous = listener;
+  h.engine.stop(false);
+  previous.score(1);
+  previous.fail();
+  for (let i = 0; i < 4; i++) listener.score(1);
+  assert.equal(h.engine.getSnapshot().state, 'sleeping');
+  h.engine.startListening('claim', { field: true });
+  assert.equal(h.engine.getSnapshot().state, 'listening');
+  assert.ok(listener.signal.aborted);
+});
+
+test('failure restores transcript waking and disposal ignores late scores', async () => {
+  let listener;
+  const h = makeHarness({ listenForWake: (signal, score, fail) => { listener = { signal, score, fail }; } });
+  await h.engine.init();
+  h.engine.setWakeEnabled(true);
+  listener.score(0.01);
+  listener.fail();
+  assert.ok(listener.signal.aborted);
+  h.hear('InfoTrust');
+  assert.equal(h.engine.getSnapshot().state, 'listening');
+  h.engine.stop(false);
+  h.engine.dispose();
+  assert.ok(listener.signal.aborted);
+  listener.score(1);
+  assert.equal(h.rec().running, false);
+});
+
+test('wake hands off once, Stop returns to wake, and quota fallback starts local Talk', async () => {
+  let detector, host;
+  let starts = 0;
+  const h = makeHarness({
+    listenForWake: (signal, score) => { detector = { signal, score }; },
+    conversation: (signal, events) => { starts++; host = { signal, ...events }; },
+  });
+  await h.engine.init();
+  h.engine.setWakeEnabled(true);
+  const wake = detector;
+  for (let i = 0; i < 4; i++) wake.score(.95);
+  assert.equal(starts, 1);
+  assert.equal(wake.signal.aborted, true);
+  assert.equal(h.rec().running, false);
+  host.speaking(true);
+  assert.equal(h.engine.getSnapshot().talking, true);
+  h.engine.stop(false);
+  assert.equal(host.signal.aborted, true);
+  assert.equal(h.engine.getSnapshot().state, 'sleeping');
+  host.speaking(true);
+  assert.equal(h.engine.getSnapshot().talking, false);
+  h.engine.startListening('claim', { field: true });
+  host.fallback();
+  assert.equal(starts, 2);
+  assert.equal(h.engine.getSnapshot().state, 'listening');
+  assert.equal(h.rec().running, true);
+  h.engine.dispose();
 });

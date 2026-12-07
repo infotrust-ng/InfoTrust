@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>InfoTrust local audio check</title>
+<button id="run">Run five local audio interruptions</button>
+<p>Uses the microphone and plays five soft tones. Audio stays on this device.</p>
+<output id="result" aria-live="polite"></output>
+<script type="module">
+import { openConversationAudio } from '../../src/services/conversationAudio.ts';
+const result = document.querySelector('#result');
+const button = document.querySelector('#run');
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function until(check) {
+  const start = performance.now();
+  while (!check()) {
+    if (performance.now() - start >= 5000) throw Error('Timed out waiting for audio');
+    await sleep(4);
+  }
+}
+button.onclick = async () => {
+  button.disabled = true;
+  const cancel = new AbortController();
+  const Native = window.AudioContext;
+  let tap;
+  // Install a meter at the output of the production graph. Its destination is the speaker.
+  window.AudioContext = class extends Native {
+    constructor(options) {
+      super(options);
+      if (options.sampleRate !== 24000) return;
+      tap = this.createAnalyser();
+      tap.fftSize = 256;
+      tap.connect(this.destination);
+      Object.defineProperty(this, 'destination', { value: tap });
+    }
+  };
+  const samples = new Float32Array(256);
+  const audible = () => {
+    tap.getFloatTimeDomainData(samples);
+    return samples.some(x => Math.abs(x) > 0.001);
+  };
+  let frames = 0, badFrames = 0, failed = false;
+  try {
+    const audio = await openConversationAudio(cancel.signal, frame => {
+      frames++;
+      if (!(frame instanceof Int16Array) || frame.length !== 480) badFrames++;
+    }, () => {}, () => { failed = true; });
+    await until(() => frames >= 3);
+    const tone = Int16Array.from({ length: 24000 }, (_, i) => 1200 * Math.sin(2 * Math.PI * 330 * i / 24000));
+    const renderStopMs = [];
+    for (let i = 0; i < 5; i++) {
+      audio.play([tone, tone]);
+      await until(audible);
+      const start = performance.now();
+      audio.clearPlayback();
+      await until(() => !audible());
+      renderStopMs.push(Math.round(performance.now() - start));
+      await sleep(100);
+      if (audible()) throw Error('Old audio resumed');
+    }
+    if (failed || badFrames) throw Error('Audio graph or capture format failed');
+    result.value = JSON.stringify({ frames, badFrames, renderStopMs });
+  } catch (error) { result.value = 'Failed: ' + error.message; }
+  finally { cancel.abort(); window.AudioContext = Native; button.disabled = false; }
+};
+</script>
+</html>

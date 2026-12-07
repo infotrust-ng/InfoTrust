@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useApi } from '../../context/ApiContext';
 import type { AskQaInput, QADisplayBlock, QAResponse } from '../../types/api';
 import { offlineCache, isUnreachable } from '../../services/offlineCache';
+import { listenForWake } from '../../services/wakeMicrophone';
+import { wakeSettings } from '../../services/wakeDetection';
 import { makeCuePlayer, makeSpeaker } from '../../services/readerAudio';
 import { PLAIN_STATUS, SPEECH_RATES, VoiceAssistant, isMetered, packPolicy, readerBlocks } from '../../services/voiceAssistant';
 import type { RecognitionLike, RecognitionStatic, VoiceSnapshot, VoiceState } from '../../services/voiceAssistant';
@@ -85,6 +87,7 @@ export function ReaderProvider({ children, onType, onShowField }: {
     const input = (text: string): AskQaInput => ({ text, entered_by: 'voice', selected_language: 'en', transcript_confirmed: true });
     return new VoiceAssistant({
       createRecognition: () => Ctor ? new Ctor() : null, recognitionStatic: Ctor ?? null,
+      listenForWake, wakeSettings: wakeSettings(import.meta.env),
       speak: speaker.speak, cancelSpeech: speaker.cancel, cue: makeCuePlayer(),
       ask: text => live.current.askQaAction(input(text)),
       checkClaim: text => (claim.current ?? live.current.askQaAction)(input(text)),

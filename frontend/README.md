@@ -127,3 +127,21 @@ frontend/src/
 ├── main.tsx                     # React root mount
 └── index.css                    # Tailwind CSS v4 styling & custom scrollbars
 ```
+
+### M3 wake word
+
+Enable **Start when I say “InfoTrust”** in the accessibility menu. The browser loads
+the local model and listens for the full name. The search-field mic (Talk) also
+starts a turn directly. Local speech recognition handles spoken commands and acts
+as the wake fallback during model startup or failure. Typing remains available.
+
+The detector uses 16 kHz mono audio and scores a frame every 80 ms. Set
+`VITE_WAKE_THRESHOLD` (default 0.8), `VITE_WAKE_PATIENCE` (3 consecutive scores
+above threshold), and `VITE_WAKE_COOLDOWN_MS` (2000) in `.env.local` before
+starting Vite or building. The three models are served from `public/`. The two
+feature models are from [openWakeWord v0.5.1](https://github.com/dscripka/openWakeWord/releases/tag/v0.5.1).
+
+The supplied classifier is demo-grade. Its evaluation measured 87% detection on
+held-out speakers and 2.8 false wakes per hour on a synthetic mixed-speech and
+noise stream. Public launch targets are under 5% misses and under 0.5 false wakes
+per hour. Browser and device performance needs separate measurement.
