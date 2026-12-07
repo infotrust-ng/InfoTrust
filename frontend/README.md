@@ -135,13 +135,26 @@ the local model and listens for the full name. The search-field mic (Talk) also
 starts a turn directly. Local speech recognition handles spoken commands and acts
 as the wake fallback during model startup or failure. Typing remains available.
 
-The detector uses 16 kHz mono audio and scores a frame every 80 ms. Set
-`VITE_WAKE_THRESHOLD` (default 0.8), `VITE_WAKE_PATIENCE` (3 consecutive scores
-above threshold), and `VITE_WAKE_COOLDOWN_MS` (2000) in `.env.local` before
-starting Vite or building. The three models are served from `public/`. The two
+The v2 classifier, `infotrust.onnx`, was trained on 60 real utterances of “InfoTrust”.
+The original 11 speakers contributed one each, and 36 new recordings supplied 49 more.
+The detector uses 16 kHz mono audio and scores a frame every 80 ms. The recommended
+defaults are `VITE_WAKE_THRESHOLD=0.8`, `VITE_WAKE_PATIENCE=3` (three consecutive
+scores above threshold), and `VITE_WAKE_COOLDOWN_MS=2000` (a 2-second cool-down).
+To override them, set the values in `.env.local` before starting Vite or building.
+The three models are served from `public/`. The two
 feature models are from [openWakeWord v0.5.1](https://github.com/dscripka/openWakeWord/releases/tag/v0.5.1).
 
-The supplied classifier is demo-grade. Its evaluation measured 87% detection on
-held-out speakers and 2.8 false wakes per hour on a synthetic mixed-speech and
-noise stream. Public launch targets are under 5% misses and under 0.5 false wakes
-per hour. Browser and device performance needs separate measurement.
+Each v2 recording batch was left out of training when testing detection on that batch.
+False wakes were measured separately on a 130-minute stream of synthetic speech,
+silence, and noise.
+
+| Model | Threshold | Patience | Wakes detected | False wakes per hour |
+| --- | ---: | ---: | ---: | ---: |
+| **v2 (recommended)** | **0.8** | **3** | **73%** | **0.9** |
+| v2 | 0.7 | 3 | 76% | 2.3 |
+| v2 | 0.9 | 3 | 66% | 0.5 |
+| v1 (new voices) | 0.8 | 3 | 53% | 2.8 |
+
+The false-wake rate in real Nigerian conversation remains unmeasured. Use the Talk
+button as backup for demos. At the recommended settings, v2 still falls short of
+the launch targets of under 5% missed wakes and under 0.5 false wakes per hour.
