@@ -1,6 +1,6 @@
 # M2 voice review
 
-The voice-experience worktree contains the local audio, confirmation and session components. The normal homepage still opens the existing Talk flow. The optional conversation host was exercised with a simulated transport. A FastAPI token issuer, a direct Gemini connection and an eligible adult demo host are outstanding. The source model remains the v2 wake model.
+The voice-experience worktree contains the local audio, confirmation and session components. The normal homepage still opens the existing Talk flow. The conversation host now connects to Gemini Live through `POST /api/v1/voice/token` and a browser WebSocket when the frontend is built with `VITE_GEMINI_LIVE=on`. Setup, the automatic log and the phone checklist are in [live-checks.md](live-checks.md). All tests still use simulated sockets and a mocked Google client. No live session has been measured yet. The source model remains the v2 wake model.
 
 ## Local evidence
 

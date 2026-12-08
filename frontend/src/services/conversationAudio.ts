@@ -54,25 +54,41 @@ export async function openConversationAudio(
     input.onprocessorerror = fail;
     input.port.onmessage = ({ data }) => { if (!closed) onCapture(data); };
     capture.createMediaStreamSource(stream).connect(input).connect(capture.destination);
+    function node(start?: () => void, end?: () => void, overflow: () => void = fail) {
+      clearPlayback();
+      if (closed || !output) return undefined;
+      const created = new AudioWorkletNode(output, 'infotrust-conversation-playback', {
+        numberOfInputs: 0, outputChannelCount: [1],
+      });
+      player = created;
+      created.onprocessorerror = fail;
+      created.port.onmessage = ({ data }) => {
+        if (closed || player !== created) return;
+        if (data === 'started') { onPlaybackStart(); start?.(); }
+        if (data === 'ended') end?.();
+        if (data === 'overflow') overflow();
+      };
+      created.connect(output.destination);
+      return created;
+    }
     return {
       close, clearPlayback,
+      /** A complete, already verified sentence. */
       play(frames: Int16Array[], start?: () => void, end?: () => void) {
-        clearPlayback();
-        if (closed || !output) return;
-        const node = new AudioWorkletNode(output, 'infotrust-conversation-playback', {
-          numberOfInputs: 0, outputChannelCount: [1],
-        });
-        player = node;
-        node.onprocessorerror = fail;
-        node.port.onmessage = ({ data }) => {
-          if (closed || player !== node) return;
-          if (data === 'started') { onPlaybackStart(); start?.(); }
-          if (data === 'ended') end?.();
-          if (data === 'overflow') fail();
+        const created = node(start, end);
+        if (!created) return;
+        for (const frame of frames) created.port.postMessage(frame);
+        created.port.postMessage('finish');
+      },
+      /** The model's own conversational turn, played as it arrives. Facts never use this path. */
+      stream(start?: () => void, end?: () => void) {
+        let ended = false;
+        const stop = () => { if (!ended) { ended = true; end?.(); } };
+        const created = node(start, stop, () => { if (player === created) clearPlayback(); stop(); });
+        return {
+          push(frame: Int16Array) { if (created && player === created) created.port.postMessage(frame); },
+          finish() { if (created && player === created) created.port.postMessage('finish'); else stop(); },
         };
-        node.connect(output.destination);
-        for (const frame of frames) node.port.postMessage(frame);
-        node.port.postMessage('finish');
       },
     };
   } catch (error) { close(); throw error; }

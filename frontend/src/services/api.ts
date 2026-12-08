@@ -55,7 +55,7 @@ export interface ReportVerificationResult {
   independently_verified: boolean;
 }
 
-function resolveDefaultApiBaseUrl(): string {
+export function resolveDefaultApiBaseUrl(): string {
   try {
     const envUrl = (import.meta as unknown as { env?: Record<string, string | undefined> })?.env?.VITE_API_URL;
     if (envUrl) {

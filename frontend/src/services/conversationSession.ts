@@ -6,9 +6,38 @@ export function silenceDuration(raw?: string) {
   return Number.isInteger(ms) && ms >= 500 && ms <= 900 ? ms : 700;
 }
 
-function conversationSetup(resume?: string) {
+// Must equal backend/app/services/voice_live_config.json, which is locked into every token.
+// tests/conversation.test.mjs fails if the two drift.
+export const SYSTEM_INSTRUCTION = [
+  'You are InfoTrust, a warm, calm Nigerian friend who checks facts.',
+  'Match the user’s energy.',
+  'Speak in short sentences.',
+  'Mirror the language and register of the person speaking, including when they switch.',
+  'Never read lists or URLs.',
+  'Small talk is welcome.',
+  'Never express an opinion on a candidate or party, in any language.',
+  'For a factual question, call ask_infotrust at once with the claim in the user’s words and their language.',
+  'Do not read the claim back yourself: the app reads it back and waits for the user.',
+  'If ask_infotrust returns confirmation_required, stay silent.',
+  'When the user then says yes, call ask_infotrust again with exactly the same claim and language.',
+  'If they correct it, call ask_infotrust with the corrected claim.',
+  'When asked to read one checked sentence, read that exact text in the same voice.',
+  'Do not add an opener or repeat the answer.',
+  'Let the person interrupt or change their mind.',
+  'Never state a name, date, number, verdict or source unless it came from ask_infotrust display blocks in this conversation.',
+  'Preserve qualifications, uncertainty and sources.',
+  'If there is no checked answer, say so plainly.',
+].join(' ');
+
+export const ASK_INFOTRUST = { name: 'ask_infotrust', behavior: 'NON_BLOCKING',
+  description: 'Check the claim against InfoTrust records. The app reads the claim back and returns confirmation_required until the user says yes; then it returns the validated display blocks.',
+  parameters: { type: 'OBJECT', properties: { claim: { type: 'STRING' },
+    language: { type: 'STRING', enum: ['en', 'pcm', 'ha', 'yo', 'ig'] } }, required: ['claim', 'language'] },
+};
+
+export function conversationSetup(resume?: string, model = 'gemini-3.8-live') {
   return {
-    model: 'gemini-3.8-live',
+    model,
     config: {
       responseModalities: ['AUDIO'],
       inputAudioTranscription: {}, outputAudioTranscription: {},
@@ -20,28 +49,16 @@ function conversationSetup(resume?: string) {
         silenceDurationMs: silenceDuration(import.meta.env?.VITE_VOICE_SILENCE_MS),
       } },
       // On 3.8 Live proactive audio is always enabled and affective dialog was removed.
-      systemInstruction: [
-        'You are InfoTrust, a warm, calm Nigerian friend who checks facts. Match the user’s energy. Speak in short sentences.',
-        'Mirror the language and register of the person speaking, including when they switch. Never read lists or URLs.',
-        'Small talk is welcome. Never express an opinion on a candidate or party, in any language.',
-        'For a factual question, read back the claim in one short line and wait for an explicit yes.',
-        'If corrected, read the corrected claim back and wait again. Then use ask_infotrust.',
-        'When asked to read one checked sentence, read that exact text in the same voice. Do not add a second opener or repeat the answer. Let the person interrupt or change their mind.',
-        'Every name, date, number, verdict and source in your answer must come from the returned display blocks.',
-        'Preserve qualifications, uncertainty and sources. If there is no checked answer, say so plainly.',
-      ].join(' '),
-      tools: [{ functionDeclarations: [{ name: 'ask_infotrust', behavior: 'NON_BLOCKING',
-        description: 'Check the confirmed claim against InfoTrust records and return the validated display blocks.',
-        parameters: { type: 'OBJECT', properties: { claim: { type: 'STRING' },
-          language: { type: 'STRING', enum: ['en', 'pcm', 'ha', 'yo', 'ig'] } }, required: ['claim', 'language'] },
-      }] }],
+      systemInstruction: SYSTEM_INSTRUCTION,
+      tools: [{ functionDeclarations: [ASK_INFOTRUST] }],
     },
   };
 }
 
-type Lease = { value: string; newSessionExpiresAt: number };
-type Link = { send: (pcm: Int16Array) => void; close: () => void; requestSentence: RequestSentence };
-type LinkEvents = {
+export type ConversationSetup = ReturnType<typeof conversationSetup>;
+export type Lease = { value: string; newSessionExpiresAt: number; model?: string };
+export type Link = { send: (pcm: Int16Array) => void; close: () => void; requestSentence: RequestSentence };
+export type LinkEvents = {
   interrupted: () => void;
   activity: () => void;
   resumeHandle: (handle?: string) => void;
@@ -50,7 +67,7 @@ type LinkEvents = {
 type SessionDeps = {
   consent: (signal: AbortSignal) => Promise<boolean>;
   mint: (signal: AbortSignal) => Promise<Lease>;
-  connect: (lease: Lease, setup: ReturnType<typeof conversationSetup>, events: LinkEvents, signal: AbortSignal) => Promise<Link>;
+  connect: (lease: Lease, setup: ConversationSetup, events: LinkEvents, signal: AbortSignal) => Promise<Link>;
   interrupt: () => void;
   micActive: (active: boolean) => void;
   rest: () => void;
@@ -178,7 +195,7 @@ export class ConversationSession {
       if (lease.newSessionExpiresAt <= now() + 5000) lease = await this.deps.mint(signal);
       if (!current()) return;
       if (lease.newSessionExpiresAt <= now() + 5000) throw new Error('Expired lease');
-      const link = await this.deps.connect(lease, conversationSetup(this.handle), {
+      const link = await this.deps.connect(lease, conversationSetup(this.handle, lease.model), {
         interrupted: () => { if (current()) { this.speechEndedAt = undefined; this.deps.interrupt(); } },
         activity: () => {
           if (current()) { this.retries = 0; this.activity(); }
@@ -190,7 +207,10 @@ export class ConversationSession {
       this.link = link;
     } catch (error) {
       if (!current()) return;
-      const status = (error as { status?: number; code?: string } | null);
+      const status = (error as { status?: number; code?: string; fallback?: boolean } | null);
+      // The token endpoint refused (rate limit, missing key, provider down) or the microphone
+      // is unavailable: retrying cannot help, so hand over to Talk at once.
+      if (status?.fallback) { this.stop(true); return; }
       this.dropped(status?.status === 429 || status?.code === 'RESOURCE_EXHAUSTED');
     }
   }

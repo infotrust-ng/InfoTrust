@@ -34,6 +34,11 @@ class Settings(BaseSettings):
     jev_model: str = "jev-system-one-v1"
     gemini_api_key: str = ""
     gemini_model: str = Field(default="gemini-2.0-flash", pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+    # Browser voice: model locked into each Gemini Live ephemeral token, per-IP token budget,
+    # and how many trusted proxies (Render's load balancer = 1) append to X-Forwarded-For.
+    gemini_live_model: str = Field(default="gemini-3.8-live", pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+    voice_token_hourly_limit: int = Field(default=10, ge=1, le=1000)
+    trusted_proxy_hops: int = Field(default=1, ge=0, le=5)
     blockchain_rpc_url: str = "https://sepolia-rollup.arbitrum.io/rpc"
     blockchain_chain_id: int = 421614
     blockchain_contract_address: str = "0x244353C23f4922D174E6D95995021dc103ff7F5a"

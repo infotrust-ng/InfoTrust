@@ -28,17 +28,21 @@ export class ConfirmedVoiceClaim {
     this.heard = this.confirmed = false;
   }
 
-  async readBack(claim: string, language: QALanguage, speak: (line: string) => Promise<void>) {
+  /** `speak` may resolve false when the line was not voiced; the claim then cannot be confirmed. */
+  async readBack(claim: string, language: QALanguage, speak: (line: string) => Promise<boolean | void>) {
     this.reset();
     const revision = this.revision;
     claim = claim.trim();
     if (claim.length < 3 || claim.length > 1000 || !languages.has(language)) return;
     this.draft = { claim, language };
-    await speak(`You're asking whether “${claim}”, right?`);
-    if (this.revision === revision) this.heard = true;
+    const voiced = await speak(readBackLine(claim, language));
+    if (this.revision === revision && voiced !== false) this.heard = true;
   }
 
   yes() { this.confirmed = this.heard; }
+
+  /** The claim awaiting the user's answer, once its read-back has finished. */
+  awaiting(): Draft | undefined { return this.heard && !this.confirmed ? this.draft : undefined; }
 
   async ask_infotrust(claim: string, language: QALanguage,
     ask: (body: AskQaInput, signal: AbortSignal) => Promise<{ display?: Display }> =
@@ -82,10 +86,22 @@ type Output = ReturnType<typeof makeSpeaker> & {
   route?: (index: number, reason: Fallback | 'matched') => void;
   firstCheckedSpeech?: (ms: number) => void;
   unavailable?: () => void;
+  /** The last line of a checked answer finished playing. */
+  finished?: () => void;
 };
 
+// Compare spoken words, not typography: transcripts rarely reproduce quotes, ellipses or
+// capitals. Every letter and digit must still match in order, so “5” versus “50” or a
+// changed name falls back.
 function canonical(text: string) {
-  return text.normalize('NFC').replace(/\s+/gu, ' ').trim();
+  return text.normalize('NFKC').toLocaleLowerCase('en').replace(/[\p{P}\s]+/gu, ' ').trim();
+}
+
+const readBackLines: Partial<Record<QALanguage, (claim: string) => string>> = {
+  pcm: claim => `You dey ask whether “${claim}”, abi?`,
+};
+export function readBackLine(claim: string, language: QALanguage) {
+  return (readBackLines[language] ?? (c => `You're asking whether “${c}”, right?`))(claim);
 }
 
 const sentenceSplitter = typeof Intl.Segmenter === 'function'
@@ -110,8 +126,13 @@ export class CheckedVoicePlayback {
 
   constructor(output: Output) { this.output = output; }
 
+  private interruptWaiters = new Set<() => void>();
+
   interrupted() {
     this.epoch++;
+    const waiters = [...this.interruptWaiters];
+    this.interruptWaiters.clear();
+    waiters.forEach(fn => fn());
     this.playPrepared = undefined;
     this.request?.abort();
     this.output.clearPlayback();
@@ -164,6 +185,32 @@ export class CheckedVoicePlayback {
     } catch { finish('render_error'); }
   }
 
+  /**
+   * One verified line outside an answer (the read-back). Resolves true once it has played,
+   * false if it was interrupted or could not be voiced either way.
+   */
+  say(text: string, lang = 'en-NG') {
+    this.interrupted();
+    const epoch = this.epoch;
+    return new Promise<boolean>(resolve => {
+      let done = false;
+      const finish = (voiced = true) => { if (!done) { done = true; resolve(voiced && this.epoch === epoch); } };
+      const onInterrupt = () => { if (this.epoch !== epoch) finish(false); };
+      this.interruptWaiters.add(onInterrupt);
+      this.render(text, result => {
+        if (this.epoch !== epoch) return finish(false);
+        const reason = Array.isArray(result) ? 'matched' : result;
+        if (this.output.route) this.output.route(-1, reason);
+        else console.info('voice.sentence_route', { index: -1, reason });
+        if (Array.isArray(result)) this.output.play(result, () => {}, () => finish());
+        else this.output.speak(text, lang, () => finish(), () => {
+          finish(false);
+          if (this.output.unavailable) this.output.unavailable();
+        }, 1, () => {});
+      });
+    });
+  }
+
   begin(display: Display, returnedAt = performance.now()) {
     this.interrupted();
     const epoch = this.epoch;
@@ -195,6 +242,7 @@ export class CheckedVoicePlayback {
         const prepared = this.playPrepared;
         this.playPrepared = undefined;
         if (prepared) prepared();
+        else if (index + 1 >= lines.length) this.output.finished?.();
         else prepare(index + 1); // Also handles audio backends that omit the start event.
       };
       const fail = () => {

@@ -5,6 +5,8 @@ import { offlineCache, isUnreachable } from '../../services/offlineCache';
 import { listenForWake } from '../../services/wakeMicrophone';
 import { wakeSettings } from '../../services/wakeDetection';
 import { makeCuePlayer, makeSpeaker } from '../../services/readerAudio';
+import { makeConversationHost } from '../../services/conversationHost';
+import { makeVoiceMetrics } from '../../services/voiceMetrics';
 import { PLAIN_STATUS, SPEECH_RATES, VoiceAssistant, isMetered, packPolicy, readerBlocks } from '../../services/voiceAssistant';
 import type { RecognitionLike, RecognitionStatic, VoiceSnapshot, VoiceState } from '../../services/voiceAssistant';
 
@@ -15,6 +17,11 @@ const RATE = 'infotrust_reader_rate';
 const DECLINED = 'infotrust_voice_pack_declined';
 /** Online voice (Gemini Live) is pending owner approval; typing is the fallback until then. */
 const ONLINE_VOICE = false;
+/**
+ * Gemini Live conversation for the adult-operated demo. Off unless VITE_GEMINI_LIVE=on.
+ * Any refusal (consent, token, quota, microphone) silently continues with Talk.
+ */
+const GEMINI_LIVE = import.meta.env?.VITE_GEMINI_LIVE === 'on';
 const BUSY: VoiceState[] = ['listening', 'choosing', 'confirming', 'thinking', 'speaking'];
 
 function read(store: Storage | undefined, key: string) { try { return store?.getItem(key) ?? null; } catch { return null; } }
@@ -85,7 +92,17 @@ export function ReaderProvider({ children, onType, onShowField }: {
     const Ctor = (window as unknown as { SpeechRecognition?: (new () => RecognitionLike) & RecognitionStatic }).SpeechRecognition;
     const speaker = makeSpeaker();
     const input = (text: string): AskQaInput => ({ text, entered_by: 'voice', selected_language: 'en', transcript_confirmed: true });
+    let conversation;
+    if (GEMINI_LIVE) {
+      const metrics = makeVoiceMetrics(local());
+      // Live-check readout from a remote-debugging console. Timings and reasons only, no words.
+      Object.assign(window, {
+        infotrustVoiceReport: metrics.report, infotrustVoiceEvents: metrics.events, infotrustVoiceClear: metrics.clear,
+      });
+      conversation = makeConversationHost({ eligible: true, metrics, storage: local() });
+    }
     return new VoiceAssistant({
+      conversation,
       createRecognition: () => Ctor ? new Ctor() : null, recognitionStatic: Ctor ?? null,
       listenForWake, wakeSettings: wakeSettings(import.meta.env),
       speak: speaker.speak, cancelSpeech: speaker.cancel, cue: makeCuePlayer(),
