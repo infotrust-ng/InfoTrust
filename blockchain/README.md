@@ -51,7 +51,8 @@ forge script script/Deploy.s.sol --rpc-url "$BLOCKCHAIN_RPC_URL" --broadcast --k
 The Foundry script and the Python deployment script only accept chain 421614;
 `--local` / `LOCAL_DEPLOYMENT=true` enable chain 31337 for isolated tests. Admin
 and relayer addresses must be configured and distinct outside local mode.
-Never commit keys. RPC endpoints and signer material are redacted from output.
+Never commit keys. RPC endpoints and signer material are redacted from output.'
+
 
 ## Layout
 
