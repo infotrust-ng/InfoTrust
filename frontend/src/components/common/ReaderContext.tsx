@@ -7,7 +7,7 @@ import { wakeSettings } from '../../services/wakeDetection';
 import { makeCuePlayer, makeSpeaker } from '../../services/readerAudio';
 import { makeConversationHost } from '../../services/conversationHost';
 import { makeVoiceMetrics } from '../../services/voiceMetrics';
-import { PLAIN_STATUS, SPEECH_RATES, VoiceAssistant, isMetered, packPolicy, readerBlocks } from '../../services/voiceAssistant';
+import { ONLINE_SPEECH_ERROR, PLAIN_STATUS, SPEECH_RATES, VoiceAssistant, isMetered, packPolicy, readerBlocks } from '../../services/voiceAssistant';
 import type { RecognitionLike, RecognitionStatic, VoiceSnapshot, VoiceState } from '../../services/voiceAssistant';
 
 export type CheckClaim = (body: AskQaInput) => Promise<QAResponse>;
@@ -89,7 +89,10 @@ export function ReaderProvider({ children, onType, onShowField }: {
   const claim = useRef<CheckClaim | null>(null);
 
   const engine = useMemo(() => {
-    const Ctor = (window as unknown as { SpeechRecognition?: (new () => RecognitionLike) & RecognitionStatic }).SpeechRecognition;
+    type SpeechConstructor = (new () => RecognitionLike) & RecognitionStatic;
+    const browser = window as Window & { SpeechRecognition?: SpeechConstructor; webkitSpeechRecognition?: SpeechConstructor };
+    const Ctor = browser.SpeechRecognition;
+    const OnlineCtor = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
     const speaker = makeSpeaker();
     const input = (text: string): AskQaInput => ({ text, entered_by: 'voice', selected_language: 'en', transcript_confirmed: true });
     let conversation;
@@ -103,6 +106,7 @@ export function ReaderProvider({ children, onType, onShowField }: {
     }
     return new VoiceAssistant({
       conversation,
+      createOnlineRecognition: OnlineCtor && window.isSecureContext ? () => new OnlineCtor() : undefined,
       createRecognition: () => Ctor ? new Ctor() : null, recognitionStatic: Ctor ?? null,
       listenForWake, wakeSettings: wakeSettings(import.meta.env),
       speak: speaker.speak, cancelSpeech: speaker.cancel, cue: makeCuePlayer(),
@@ -151,6 +155,7 @@ export function ReaderProvider({ children, onType, onShowField }: {
       const now = engine.getSnapshot();
       if (wake !== now.wakeEnabled) write(local(), WAKE, now.wakeEnabled ? 'on' : 'off');
       wake = now.wakeEnabled;
+      if (now.message === ONLINE_SPEECH_ERROR) toast(now.message);
       if (now.micBlocked && !blocked) toast(TOAST.micBlocked);
       blocked = now.micBlocked;
     });
@@ -166,11 +171,27 @@ export function ReaderProvider({ children, onType, onShowField }: {
     if (busy && !snap.updates && !panelOpen && !document.getElementById('search-input')) onShowField();
   }, [busy, snap.updates, panelOpen, onShowField]);
 
+  useEffect(() => {
+    const stopHidden = () => { if (document.hidden) engine.stopOnlineField(); };
+    document.addEventListener('visibilitychange', stopHidden);
+    return () => document.removeEventListener('visibilitychange', stopHidden);
+  }, [engine]);
+
   const tapFieldMic = useCallback((): FieldTap => {
     const s = engine.getSnapshot();
     if (BUSY.includes(s.state)) {
       engine.stop(false);
       return 'stopped';
+    }
+    if ((!GEMINI_LIVE || !engine.ready) && engine.canStartOnlineField) {
+      if (window.confirm("Use online voice for this turn? Your browser may send microphone audio to its speech service. You’ll confirm the words before InfoTrust checks them.")) {
+        if (engine.startOnlineField()) {
+          setPanelOpen(false);
+          return 'listening';
+        }
+      } else {
+        return 'type';
+      }
     }
     if (engine.ready) {
       setPanelOpen(false);

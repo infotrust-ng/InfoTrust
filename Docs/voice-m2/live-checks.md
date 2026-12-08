@@ -1,6 +1,8 @@
 # Gemini Live: setup and phone checks
 
-The homepage Talk button opens a Gemini Live conversation when the frontend is built with `VITE_GEMINI_LIVE=on`. Otherwise it keeps the on-device Talk flow. A refused token, a rate limit, exhausted quota, a declined consent or an unavailable microphone all fall back to Talk without showing a message.
+In the normal HTTPS build, tapping the homepage mic offers the browser's online speech service for that turn. This works in a browser tab or an installed app when the browser provides speech recognition. Audio can leave the phone only after the user accepts the disclosure. The Reader asks for confirmation before submitting the claim. Wake-word recognition stays local. Offline Talk needs a supported on-device English pack.
+
+The separately configured adult demo uses Gemini Live when built with `VITE_GEMINI_LIVE=on` and local Talk is ready. If local recognition is unavailable, a foreground tap can still offer browser speech. A refused Live token, a rate limit, exhausted quota, declined Live consent or an unavailable microphone falls back to local Talk.
 
 ## How the connection works
 

@@ -253,6 +253,7 @@ export type Cue = 'listen' | 'done' | 'input' | 'error' | 'saved';
 export interface VoiceDeps {
   createRecognition: () => RecognitionLike | null;
   recognitionStatic: RecognitionStatic | null;
+  createOnlineRecognition?: () => RecognitionLike;
   /** Optional adult-demo host. The ordinary Talk path remains available when it declines. */
   conversation?: (signal: AbortSignal, events: {
     speaking: (active: boolean) => void; end: () => void; fallback: () => void;
@@ -280,6 +281,8 @@ export interface VoiceDeps {
 }
 
 /** English variants to try for on-device recognition, Nigerian English first. */
+export const ONLINE_SPEECH_ERROR = 'Online speech could not start. Check microphone access and your connection.';
+
 export const CANDIDATE_LANGS = ['en-NG', 'en-GB', 'en-US'];
 
 export class VoiceAssistant {
@@ -300,6 +303,8 @@ export class VoiceAssistant {
   private listeners = new Set<() => void>();
   private recognition: RecognitionLike | null = null;
   private recognitionRunning = false;
+  // Restoring this state also switches a previously enabled wake listener back to local.
+  private onlineTurn?: Pick<VoiceSnapshot, 'state' | 'lang' | 'message'>;
   private wantRecognition = false;
   private turnId = 0;
   private speechQueue: string[] = [];
@@ -419,12 +424,30 @@ export class VoiceAssistant {
     return !['checking', 'unsupported', 'needs_download', 'downloading'].includes(this.snap.state);
   }
 
+  // Only a foreground mic gesture invokes this path, after the browser-service disclosure.
+  get canStartOnlineField(): boolean {
+    return !!this.deps.createOnlineRecognition && this.deps.isOnline() &&
+      ['idle', 'sleeping', 'unsupported', 'needs_download'].includes(this.snap.state);
+  }
+
+  startOnlineField(): boolean {
+    if (!this.canStartOnlineField) return false;
+    this.onlineTurn = { state: this.snap.state, lang: this.snap.lang, message: this.snap.message };
+    this.stopRecognition();
+    this.startLocalListening('claim', true);
+    return true;
+  }
+
+  stopOnlineField() {
+    if (this.onlineTurn) this.stop(false);
+  }
+
   // --- public controls ---
 
   /** Push-to-talk: start listening for one question now. */
   startListening(intent: ReaderIntent = 'auto', opts: { field?: boolean } = {}) {
     if (!this.ready) return;
-    if (opts.field && this.deps.conversation && this.deps.isOnline()) {
+    if (!this.onlineTurn && opts.field && this.deps.conversation && this.deps.isOnline()) {
       this.endConversation();
       this.stopRecognition();
       this.interruptSpeech();
@@ -526,6 +549,16 @@ export class VoiceAssistant {
   }
 
   private toRest() {
+    if (this.onlineTurn) {
+      this.stopRecognition();
+      const previous = this.onlineTurn;
+      this.onlineTurn = undefined;
+      this.set({ lang: previous.lang });
+      if (previous.state === 'unsupported' || previous.state === 'needs_download') {
+        this.set({ state: previous.state, wakeEnabled: false, message: previous.message, interim: '' });
+        return;
+      }
+    }
     this.stripModelWake = false;
     this.set({ interim: '' });
     if (this.snap.wakeEnabled) {
@@ -564,8 +597,8 @@ export class VoiceAssistant {
     this.wantRecognition = true;
     if (this.recognitionRunning) return;
     if (!this.recognition) {
-      const rec = this.deps.createRecognition();
-      if (!rec || !('processLocally' in rec)) {
+      const rec = this.onlineTurn ? this.deps.createOnlineRecognition?.() : this.deps.createRecognition();
+      if (!rec || (!this.onlineTurn && !('processLocally' in rec))) {
         this.wantRecognition = false;
         this.set({ state: 'unsupported', wakeEnabled: false, message: 'Private voice input is unavailable. Type your question.' });
         return;
@@ -573,8 +606,8 @@ export class VoiceAssistant {
       rec.lang = this.snap.lang || 'en-US';
       rec.continuous = true;
       rec.interimResults = true;
-      rec.processLocally = true;
-      if (rec.processLocally !== true) {
+      if ('processLocally' in rec) rec.processLocally = !this.onlineTurn;
+      if (!this.onlineTurn && rec.processLocally !== true) {
         this.wantRecognition = false;
         this.set({ state: 'unsupported', wakeEnabled: false, message: 'Private voice input is unavailable. Type your question.' });
         return;
@@ -632,6 +665,12 @@ export class VoiceAssistant {
     if (code === 'no-speech' || code === 'aborted') {
       if (code === 'no-speech') this.reprompt(true);
       this.autoConfirm = false;
+      return;
+    }
+    if (this.onlineTurn) {
+      this.stop(false, false);
+      this.set({ message: ONLINE_SPEECH_ERROR });
+      this.deps.cue('error');
       return;
     }
     this.stop(true, false);

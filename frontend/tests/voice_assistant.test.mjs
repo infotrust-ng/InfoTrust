@@ -97,7 +97,7 @@ test('only validated display blocks are spoken, sources announced', () => {
 
 // --- engine with a fake microphone and speaker ------------------------------
 
-function makeHarness({ online = true, available = 'available', confidence = 0.95, local = true, cached = !online, installs = true, listenForWake, conversation } = {}) {
+function makeHarness({ online = true, available = 'available', confidence = 0.95, local = true, cached = !online, installs = true, listenForWake, conversation, browserVoice = false } = {}) {
   const spoken = [];
   const cues = [];
   let feedReads = 0;
@@ -132,6 +132,7 @@ function makeHarness({ online = true, available = 'available', confidence = 0.95
 
   const engine = new VoiceAssistant({
     createRecognition: () => new FakeRecognition(),
+    createOnlineRecognition: browserVoice ? () => new FakeRecognition() : undefined,
     listenForWake, conversation,
     recognitionStatic: {
       available: async ({ langs }) => (langs[0] === 'en-NG' ? 'unavailable' : available),
@@ -821,4 +822,44 @@ test('wake hands off once, Stop returns to wake, and quota fallback starts local
   assert.equal(h.engine.getSnapshot().state, 'listening');
   assert.equal(h.rec().running, true);
   h.engine.dispose();
+});
+
+
+test('foreground online voice works without a local pack and checks only after confirmation', async () => {
+  const h = makeHarness({ local: false, browserVoice: true });
+  await h.engine.init();
+  assert.equal(h.engine.getSnapshot().state, 'unsupported');
+  assert.equal(h.rec().running, false);
+  assert.equal(h.engine.startOnlineField(), true);
+  assert.equal(h.rec().running, true);
+  h.hear('Polling opens at eight');
+  await h.finishSpeaking();
+  assert.equal(h.engine.getSnapshot().state, 'confirming');
+  assert.deepEqual(h.claims, []);
+  h.hear('yes');
+  await h.settle();
+  assert.deepEqual(h.claims, ['Polling opens at eight']);
+  await h.finishSpeaking();
+  assert.equal(h.rec().running, false);
+  assert.equal(h.engine.getSnapshot().state, 'unsupported');
+  assert.equal(h.engine.canStartOnlineField, true);
+});
+
+test('online mic stops before returning to local wake listening', async () => {
+  const h = makeHarness({ browserVoice: true });
+  await h.engine.init();
+  h.engine.setWakeEnabled(true);
+  const wake = h.rec();
+  assert.equal(wake.processLocally, true);
+  h.engine.startOnlineField();
+  const foreground = h.rec();
+  assert.equal(wake.running, false);
+  assert.equal(foreground.processLocally, false);
+  h.engine.stopOnlineField();
+  assert.equal(foreground.running, false);
+  assert.equal(h.rec().processLocally, true);
+  assert.equal(h.engine.getSnapshot().state, 'sleeping');
+  const offline = makeHarness({ browserVoice: true, online: false });
+  await offline.engine.init();
+  assert.equal(offline.engine.startOnlineField(), false);
 });
