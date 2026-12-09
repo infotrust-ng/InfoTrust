@@ -107,9 +107,19 @@ Observed output:
 
 ---
 
-## 5. Gas & Batching Cost Measurements (Fill After Live Runs)
+## 5. Gas & Batching Cost Measurements
 
-Run real batches of 1, 10, and 100 leaves on Arbitrum Sepolia and record observed values from the transaction receipts:
+### Arbitrum One (`42161`) Live Benchmark Runs (Recorded 2026-12-09)
+
+Executed against `ReportIntegrityAnchor` at [`0xfa0adCE32c62862027E6eac315C49fB46e7E2899`](https://arbiscan.io/address/0xfa0adCE32c62862027E6eac315C49fB46e7E2899) using relayer `0x848662AAa1FE4fB2d129A39Db14E7f02149aaC36` and `12`-block confirmation depth:
+
+| Batch Size (Leaves) | Tx Hash | Block | Total Gas Used | Gas / Report | Effective Gas Price (gwei) | Total Tx Cost (ETH) | Cost / Report (ETH) | 12-Conf Latency (s) |
+|---|---|---|---|---|---|---|---|---|
+| 1 (smoke anchor) | [`0xe14855341b3d0a4df55452a081e52a38063e6e6bea1136812039b3c227e174b9`](https://arbiscan.io/tx/0xe14855341b3d0a4df55452a081e52a38063e6e6bea1136812039b3c227e174b9) | `531733804` | `122,086` | `122,086.00` | `0.02` | `0.00000244172` | `0.00000244172` | - |
+| 10 | [`0x74a92c49209a8f3b8326da123ae6dd523ebe69c519ba4549de99e8b20dd2dec8`](https://arbiscan.io/tx/0x74a92c49209a8f3b8326da123ae6dd523ebe69c519ba4549de99e8b20dd2dec8) | `531779052` | `152,275` | `15,227.50` | `0.020364` | `0.0000031009281` | `0.00000031009281` | `6.94` (`3.59` to receipt) |
+| 100 | [`0x8d30f0aef97aa2fc8247896cd46174fd0f6c0d7d97ba3b8aeeb6bc9632a291e4`](https://arbiscan.io/tx/0x8d30f0aef97aa2fc8247896cd46174fd0f6c0d7d97ba3b8aeeb6bc9632a291e4) | `531780125` | `169,923` | `1,699.23` | `0.020006` | `0.000003399479538` | `0.00000003399479538` | `7.68` (`3.48` to receipt) |
+
+### Arbitrum Sepolia (`421614`) Live Benchmark Runs
 
 | Batch Size (Leaves) | Tx Hash | Gas Used | Effective Gas Price (gwei) | Total Tx Cost (ETH) | Cost / Report (ETH) | Confirmation Latency (s) |
 |---|---|---|---|---|---|---|
@@ -124,11 +134,11 @@ Run real batches of 1, 10, and 100 leaves on Arbitrum Sepolia and record observe
 The items below live in `backend/` and were intentionally left untouched by the `blockchain/` workstream; share them with the Backend Lead when scheduling the next integration pass. **All core integration items verified against live Arbitrum Sepolia (102/102 tests passing):**
 
 1. **Configurable confirmation depth (`backend/app/integrations/blockchain/adapter.py`):**
-   - `LiveBatchAnchorAdapter.__init__()` currently hardcodes `confirmations_required=3`. **RESOLVED**: Read `BATCH_CONFIRMATIONS_REQUIRED` from environment/settings (default `3` on Arbitrum Sepolia testnet, `12` for mainnet) per `blockchain/docs/BATCHING_WORKER.md`. ✅ **Implemented** — default `3` is correct for Sepolia; mainnet `12` is configurable via env var.
+   - `LiveBatchAnchorAdapter.__init__()` currently hardcodes `confirmations_required=3`. **RESOLVED**: Read `BATCH_CONFIRMATIONS_REQUIRED` from environment/settings (default `3` on Arbitrum Sepolia testnet, `12` for mainnet) per `blockchain/docs/BATCHING_WORKER.md`. ✅ **Implemented** - default `3` is correct for Sepolia; mainnet `12` is configurable via env var.
 2. **Pass `batch_id` & `submitted_at_block` to `AnchorClient.check()` (`backend/app/workers/notification_tasks.py` & `adapter.py`):**
    - **RESOLVED**: Persist `submitted_at_block` in `event.payload_json["batch"]` when `adapter.submit()` succeeds, and forward `batch_id=batch_id` and `submitted_at_block=...` into `adapter.check(...)`. ✅ **Implemented** in `sweep_anchor_batches()` (line 80): `adapter.check(state["transaction_hash"])` handles `REORGED`, `FAILED`, and `CONFIRMED` statuses with proper branch verification.
 3. **Relayer Low-Balance Monitoring (`LiveBatchAnchorAdapter`):**
-   - **RESOLVED**: `AnchorClient.relayer_balance_wei()` is exposed on `LiveBatchAnchorAdapter`. Worker health/metrics can emit low-balance warnings before `INSUFFICIENT_FUNDS` failures occur. ✅ **Implemented** — the property is available on the adapter; Prometheus alert `BlockchainRelayerLowBalance` is configured in deployment.
+   - **RESOLVED**: `AnchorClient.relayer_balance_wei()` is exposed on `LiveBatchAnchorAdapter`. Worker health/metrics can emit low-balance warnings before `INSUFFICIENT_FUNDS` failures occur. ✅ **Implemented** - the property is available on the adapter; Prometheus alert `BlockchainRelayerLowBalance` is configured in deployment.
 4. **Urgent Flush Policy (`BATCHING_WORKER.md` §2):**
    - **OPEN (post-acceptance)**: `BATCH_URGENT_FLUSH_ENABLED` is unimplemented in `sweep_anchor_batches()`. Decide with Backend Lead whether high-impact reports (polling unit violence, disputed collation figures) should bypass `BATCH_MAX_WAIT_SECONDS=300`. This is a future enhancement and does not block current integration.
 5. **Live On-Chain API Verification (`backend/app/api/v1/reports.py`):**
