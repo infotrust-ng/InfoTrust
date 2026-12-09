@@ -168,7 +168,7 @@ trusted root/leaf count from `AnchorClient.lookup`; package-supplied transaction
 metadata is checked against that evidence, never trusted alone. `OFFLINE_CONSISTENT`
 means only internal hash/proof consistency and must be displayed with
 `verified=false`. Offline verification rejects packages that carry transaction,
-block, chain or contract claims. Chain 421614 is the approved testnet; 31337 is
+block, chain or contract claims. Chain 42161 (Arbitrum One) is the approved mainnet and chain 421614 (Arbitrum Sepolia) is the approved testnet; 31337 is
 accepted only with `allow_local_chain=True` for isolated tests.
 
 CLI exit codes: `VERIFIED=0`, offline-consistent `=5`, invalid data `=1`, anchor

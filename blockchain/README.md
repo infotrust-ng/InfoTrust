@@ -48,7 +48,7 @@ export DEPLOYER_KEYSTORE_PATH=/path/to/encrypted-keystore
 forge script script/Deploy.s.sol --rpc-url "$BLOCKCHAIN_RPC_URL" --broadcast --keystore "$DEPLOYER_KEYSTORE_PATH"
 ```
 
-The Foundry script and the Python deployment script only accept chain 421614;
+Approved chains are 42161 (Arbitrum One mainnet) and 421614 (Arbitrum Sepolia testnet);
 `--local` / `LOCAL_DEPLOYMENT=true` enable chain 31337 for isolated tests. Admin
 and relayer addresses must be configured and distinct outside local mode.
 Never commit keys. RPC endpoints and signer material are redacted from output.'
@@ -59,7 +59,7 @@ Never commit keys. RPC endpoints and signer material are redacted from output.'
 ```
 integrity/    canonical.py chains.py hashing.py identifiers.py merkle.py opsconfig.py proof.py redaction.py anchor.py verify.py __main__.py vectors/
 contracts/    src/ test/ script/ foundry.toml
-deployments/  deployment_421614.json sample_report/ (committed Arbitrum Sepolia manifest & proof package)
+deployments/  deployment_42161.json deployment_421614.json sample_report/ (committed sample manifest & proof package)
 tests/        test_integrity.py test_verify_cli.py test_anchor_client.py test_security_regressions.py test_anchor_e2e.py
 scripts/      make_vectors.py deploy_testnet.py test_live_anchor.py gas_benchmark.py
 docs/         INTEGRITY_CONTRACT.md OPERATIONS.md BATCHING_WORKER.md OPERATIONS_AND_COSTS.md

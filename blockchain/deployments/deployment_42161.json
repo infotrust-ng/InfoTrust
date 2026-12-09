@@ -1,0 +1,12 @@
+{
+  "chain_id": 42161,
+  "network": "Arbitrum One",
+  "contract_address": "0xfa0adCE32c62862027E6eac315C49fB46e7E2899",
+  "transaction_hash": "0x81b13bf217d82c9894d9ff248c4ebb12c3ab6fef4fe0dcb6ed969e8986690c3a",
+  "block_number": 531727741,
+  "deployer": "0xe970d6D285cC6ad588de951120eCC4ddA87d0eC4",
+  "admin": "0x847533cc57E4Cd4a676F3a1b7e7Ae9C57a5485FB",
+  "relayer": "0x848662AAa1FE4fB2d129A39Db14E7f02149aaC36",
+  "confirmations_required": 12,
+  "deployed_at": "2026-12-09T12:53:37.797000+00:00"
+}

@@ -1,22 +1,15 @@
 {
   "schema_version": "1.0",
-  "report_id": "976ac4b3-2523-4e08-b59c-d5ba11d2ae33",
+  "report_id": "252ab09a-1c1c-4307-86d1-5cbdb804ab3b",
   "report_version": 1,
   "status": "PUBLISHED",
   "classification": "SUPPORTED",
-  "claim": "INEC deployed Bimodal Voter Accreditation System (BVAS) nationwide.",
-  "summary": "Independent electoral observers confirmed official BVAS deployment protocols.",
-  "evidence_references": [
-    {
-      "evidence_id": "00000000-0000-4000-9000-000000000001",
-      "url": "https://inecnigeria.org/elections/bvas-protocol",
-      "publisher": "INEC Nigeria",
-      "direction": "supports"
-    }
-  ],
+  "claim": "Synthetic integrity fixture; not a factual election claim.",
+  "summary": "Synthetic fixture generated solely to exercise the anchor flow.",
+  "evidence_references": [],
   "review": {
-    "decision": "approved",
-    "reviewed_at": "2026-11-16T14:36:36Z"
+    "decision": "APPROVED",
+    "reviewed_at": "2026-12-09T13:19:13Z"
   },
-  "published_at": "2026-11-16T14:36:36Z"
+  "published_at": "2026-12-09T13:19:13Z"
 }

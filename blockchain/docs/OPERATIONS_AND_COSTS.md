@@ -5,7 +5,40 @@
 
 ---
 
-## 1. Testnet Deployment Record (Arbitrum Sepolia)
+## 1. Mainnet Deployment Record (Arbitrum One)
+
+| Field | Value |
+|---|---|
+| Network | Arbitrum One |
+| Chain ID | `42161` |
+| Contract (`ReportIntegrityAnchor`) | [`0xfa0adCE32c62862027E6eac315C49fB46e7E2899`](https://arbiscan.io/address/0xfa0adCE32c62862027E6eac315C49fB46e7E2899) |
+| Deployment Record | `blockchain/deployments/deployment_42161.json` |
+| Deploy Tx / Arbiscan | [`0x81b13bf217d82c9894d9ff248c4ebb12c3ab6fef4fe0dcb6ed969e8986690c3a`](https://arbiscan.io/tx/0x81b13bf217d82c9894d9ff248c4ebb12c3ab6fef4fe0dcb6ed969e8986690c3a) |
+| Deploy Block / Timestamp | Block `531727741` (`2026-12-09T12:53:37.797000+00:00`) |
+| Deploy Gas / Fee | `536,305` gas @ `0.02` gwei (`0.0000107261 ETH`) |
+| Deployer Address | `0xe970d6D285cC6ad588de951120eCC4ddA87d0eC4` |
+| `DEFAULT_ADMIN_ROLE` Holder | `0x847533cc57E4Cd4a676F3a1b7e7Ae9C57a5485FB` |
+| `ANCHOR_ROLE` Relayer Address | `0x848662AAa1FE4fB2d129A39Db14E7f02149aaC36` |
+| Confirmation Policy | `12` blocks (`BATCH_CONFIRMATIONS_REQUIRED=12`) |
+| Live Smoke Anchor Report ID | `252ab09a-1c1c-4307-86d1-5cbdb804ab3b` (v1, synthetic fixture) |
+| Live Smoke Anchor Tx Hash | [`0xe14855341b3d0a4df55452a081e52a38063e6e6bea1136812039b3c227e174b9`](https://arbiscan.io/tx/0xe14855341b3d0a4df55452a081e52a38063e6e6bea1136812039b3c227e174b9) |
+| Live Smoke Block / Timestamp | Block `531733804` (`2026-12-09T13:19:13Z`) |
+| Live Smoke Gas / Fee | `122,086` gas @ `0.02` gwei (`0.00000244172 ETH`) |
+
+### Mainnet Verification Evidence (Recorded 2026-12-09)
+
+- **Live Arbitrum One Anchor Check (`scripts/test_live_anchor.py`):**
+  - Outcome: `[VERIFIED] Independently confirmed on-chain (report integrity only).`
+  - Report ID: `252ab09a-1c1c-4307-86d1-5cbdb804ab3b` (v1)
+  - Computed / Package Hash: `0x32eb722181fd1f2f7d2f544fb1c7ad33367ec99f4e6b2baae52c3c6c414c46ec`
+  - Merkle Root: `0x105f7028dae762f38123af1fa0aa9109dde07e335dd96f15a359a413d7f78b58`
+  - Batch ID: `0xe4b51843b0a4a83f1d63daf333443d4d6f2371623f13b23558248aa5059faae9`
+  - Chain ID / Contract: `42161` / `0xfa0adCE32c62862027E6eac315C49fB46e7E2899`
+  - Transaction Hash: `0xe14855341b3d0a4df55452a081e52a38063e6e6bea1136812039b3c227e174b9`
+
+---
+
+## 2. Testnet Deployment Record (Arbitrum Sepolia)
 
 | Field | Value |
 |---|---|
@@ -48,7 +81,7 @@ Observed output:
 
 ---
 
-## 2. Key Management & `ANCHOR_ROLE` Rotation
+## 3. Key Management & `ANCHOR_ROLE` Rotation
 
 1. **Separation of Roles:**
    - `DEFAULT_ADMIN_ROLE` must NOT be the hot relayer key; use a multisig outside testnet.
@@ -63,7 +96,7 @@ Observed output:
 
 ---
 
-## 3. Monitoring & Failure Recovery
+## 4. Monitoring & Failure Recovery
 
 - **Relayer Balance (`AnchorClient.relayer_balance_wei()`):** Alert when the relayer balance drops below operational gas threshold (`BlockchainRelayerLowBalance`).
 - **Stuck / Replaced / Reorged Transactions:**
@@ -74,7 +107,7 @@ Observed output:
 
 ---
 
-## 4. Gas & Batching Cost Measurements (Fill After Live Runs)
+## 5. Gas & Batching Cost Measurements (Fill After Live Runs)
 
 Run real batches of 1, 10, and 100 leaves on Arbitrum Sepolia and record observed values from the transaction receipts:
 
@@ -86,7 +119,7 @@ Run real batches of 1, 10, and 100 leaves on Arbitrum Sepolia and record observe
 
 ---
 
-## 5. Backend Integration Handoff Notes ✅ ACCEPTED
+## 6. Backend Integration Handoff Notes ✅ ACCEPTED
 
 The items below live in `backend/` and were intentionally left untouched by the `blockchain/` workstream; share them with the Backend Lead when scheduling the next integration pass. **All core integration items verified against live Arbitrum Sepolia (102/102 tests passing):**
 

@@ -2,7 +2,7 @@
 
 **Status**: ACTIVE
 **Audience**: Blockchain Engineers, DevOps, Election Observers
-**Target Contract**: `ReportIntegrityAnchor.sol` on the approved Arbitrum Sepolia testnet
+**Target Contract**: `ReportIntegrityAnchor.sol` on Arbitrum One (`42161`, `0xfa0adCE32c62862027E6eac315C49fB46e7E2899`) and Arbitrum Sepolia (`421614`)
 **Reference**: [`Docs/BLOCKCHAIN.md`](../../Docs/BLOCKCHAIN.md), [`INTEGRITY_CONTRACT.md`](INTEGRITY_CONTRACT.md)
 
 ## 1. Implemented controls and non-goals
@@ -12,7 +12,7 @@ Implemented in this package:
 - RFC 8785 canonicalisation, domain-separated SHA-256, Merkle proofs and strict proof-shape validation.
 - A Solidity contract with `DEFAULT_ADMIN_ROLE` and `ANCHOR_ROLE`, a pinned `0.8.24` pragma, and rejection of zero batch id, zero root, zero leaf count and zero schema hash.
 - Single-RPC connection checks, receipt-status checks, confirmation-depth checks and canonical-block hash comparison for reorg detection.
-- Chain allowlisting: 421614 only for deployment/live work; 31337 only with explicit local-test opt-in.
+- Chain allowlisting: 42161 (Arbitrum One) and 421614 (Arbitrum Sepolia) for deployment/live work; 31337 only with explicit local-test opt-in.
 - Signer configuration from an injected environment variable or an encrypted keystore path. No private-key CLI argument exists in the deployment scripts or Foundry usage.
 - Redaction of RPC URLs, embedded credentials and exception details in script and CLI output.
 

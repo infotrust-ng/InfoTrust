@@ -4,7 +4,7 @@
 **Frontend Host:** Vercel  
 **Backend & Workers Host:** Render  
 **Object Storage:** Cloudflare R2 / AWS S3  
-**Blockchain Network:** Arbitrum Sepolia Testnet (`Chain ID: 421614`)
+**Blockchain Network:** Arbitrum One (`Chain ID: 42161`, Contract: `0xfa0adCE32c62862027E6eac315C49fB46e7E2899`)
 
 ---
 
