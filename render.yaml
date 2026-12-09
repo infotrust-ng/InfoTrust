@@ -17,6 +17,23 @@ services:
     preDeployCommand: alembic upgrade head
     envVars:
       - fromGroup: election-shared-env
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: election-redis
+          property: connectionString
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: S3_ENDPOINT_URL
+        sync: false
+      - key: S3_ACCESS_KEY
+        sync: false
+      - key: S3_SECRET_KEY
+        sync: false
+      - key: BLOCKCHAIN_PRIVATE_KEY
+        sync: false
       - key: CORS_ORIGINS
         value: https://infotrust.ng,https://www.infotrust.ng,http://localhost:5173
       - key: CORS_ORIGIN_REGEX
@@ -40,6 +57,23 @@ services:
     dockerCommand: celery -A app.workers.celery_app:celery_app worker -Q default,notifications --loglevel=info
     envVars:
       - fromGroup: election-shared-env
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: election-redis
+          property: connectionString
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: S3_ENDPOINT_URL
+        sync: false
+      - key: S3_ACCESS_KEY
+        sync: false
+      - key: S3_SECRET_KEY
+        sync: false
+      - key: BLOCKCHAIN_PRIVATE_KEY
+        sync: false
 
   # 4. Celery Crawler Worker (Approved Nigerian Electoral Sources)
   - type: worker
@@ -51,6 +85,23 @@ services:
     dockerCommand: celery -A app.workers.celery_app:celery_app worker -Q crawl --loglevel=info
     envVars:
       - fromGroup: election-shared-env
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: election-redis
+          property: connectionString
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: S3_ENDPOINT_URL
+        sync: false
+      - key: S3_ACCESS_KEY
+        sync: false
+      - key: S3_SECRET_KEY
+        sync: false
+      - key: BLOCKCHAIN_PRIVATE_KEY
+        sync: false
 
   # 5. Celery Media Worker (Uploads & Extraction)
   - type: worker
@@ -62,6 +113,23 @@ services:
     dockerCommand: celery -A app.workers.celery_app:celery_app worker -Q media --loglevel=info
     envVars:
       - fromGroup: election-shared-env
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: election-redis
+          property: connectionString
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: S3_ENDPOINT_URL
+        sync: false
+      - key: S3_ACCESS_KEY
+        sync: false
+      - key: S3_SECRET_KEY
+        sync: false
+      - key: BLOCKCHAIN_PRIVATE_KEY
+        sync: false
 
   # 6. Celery Beat Scheduler (Periodic Crawls & 15s Blockchain Batch Sweep)
   - type: worker
@@ -73,18 +141,29 @@ services:
     dockerCommand: celery -A app.workers.celery_app:celery_app beat --loglevel=info
     envVars:
       - fromGroup: election-shared-env
-
-envVarGroups:
-  - name: election-shared-env
-    envVars:
-      # Set DATABASE_URL in this environment group in Render using the Supabase connection string.
-      - key: APP_ENV
-        value: production
       - key: REDIS_URL
         fromService:
           type: redis
           name: election-redis
           property: connectionString
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: S3_ENDPOINT_URL
+        sync: false
+      - key: S3_ACCESS_KEY
+        sync: false
+      - key: S3_SECRET_KEY
+        sync: false
+      - key: BLOCKCHAIN_PRIVATE_KEY
+        sync: false
+
+envVarGroups:
+  - name: election-shared-env
+    envVars:
+      - key: APP_ENV
+        value: production
       - key: AI_TEXT_TRIAGE_ENABLED
         value: "true"
       - key: AI_MOCK_MODE
@@ -93,24 +172,14 @@ envVarGroups:
         value: gemini
       - key: GEMINI_MODEL
         value: gemini-2.0-flash
-      - key: GEMINI_API_KEY
-        sync: false
-      - key: S3_ENDPOINT_URL
-        sync: false
       - key: S3_BUCKET
         value: election-private
-      - key: S3_ACCESS_KEY
-        sync: false
-      - key: S3_SECRET_KEY
-        sync: false
       - key: BLOCKCHAIN_RPC_URL
         value: https://sepolia-rollup.arbitrum.io/rpc
       - key: BLOCKCHAIN_CHAIN_ID
         value: "421614"
       - key: BLOCKCHAIN_CONTRACT_ADDRESS
         value: "0x244353C23f4922D174E6D95995021dc103ff7F5a"
-      - key: BLOCKCHAIN_PRIVATE_KEY
-        sync: false
       - key: BATCH_MAX_LEAVES
         value: "100"
       - key: BATCH_MAX_WAIT_SECONDS
