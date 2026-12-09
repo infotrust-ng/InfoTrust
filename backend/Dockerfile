@@ -14,4 +14,5 @@ COPY backend/migrations ./migrations
 RUN pip install --no-cache-dir .
 
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Free Render services can opt in to migrations during startup.
+CMD ["/bin/sh", "-c", "if [ \"${RUN_DB_MIGRATIONS:-false}\" = true ]; then alembic upgrade head || exit 1; fi; exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
