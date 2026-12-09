@@ -257,9 +257,9 @@ def test_committed_sample_report_metadata_rejected_offline():
     res = verify_manifest_and_package(manifest, pkg, offline=True)
     assert res.outcome == Outcome.INVALID_ANCHOR_METADATA
     assert res.to_dict()["verified"] is False
-    assert res.report_id == "976ac4b3-2523-4e08-b59c-d5ba11d2ae33"
+    assert res.report_id == pkg["report_id"]
     assert res.report_version == 1
-    assert pkg["chain_id"] == 421614
-    assert pkg["contract_address"] == "0x244353C23f4922D174E6D95995021dc103ff7F5a"
-    assert pkg["transaction_hash"] == "0xbd96c2de5f75d871a3c74f0beb4327d082908c872071717a2ffc0e772e4fded4"
+    assert pkg["chain_id"] == 42161
+    assert pkg["contract_address"] == "0xfa0adce32c62862027e6eac315c49fb46e7e2899"
+    assert pkg["transaction_hash"] == "0xe14855341b3d0a4df55452a081e52a38063e6e6bea1136812039b3c227e174b9"
 
