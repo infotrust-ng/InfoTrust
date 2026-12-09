@@ -48,7 +48,11 @@ def decode_access_token(token: str, settings: Settings) -> Principal:
         subject = claims["sub"]
         if not isinstance(subject, str) or not subject.strip():
             raise ValueError("invalid subject")
-        return Principal(subject=subject, role=Role(claims.get("role", Role.PUBLIC_USER)))
+        role = claims.get("role", Role.PUBLIC_USER)
+        if settings.jwt_jwks_url and settings.jwt_audience == "authenticated" and role == "authenticated":
+            # Supabase's authenticated database role grants ordinary InfoTrust access only.
+            role = Role.PUBLIC_USER
+        return Principal(subject=subject, role=Role(role))
     except (jwt.PyJWTError, ValueError, KeyError) as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
