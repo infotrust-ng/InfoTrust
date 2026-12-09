@@ -2,7 +2,6 @@
 
 Python 3.11+ FastAPI modular monolith. See `../Docs/BACKEND.md` for domain and API contracts.
 
-
 ## Local setup
 
 ```bash
