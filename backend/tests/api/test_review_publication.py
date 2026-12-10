@@ -173,8 +173,8 @@ def test_public_manifest_and_offline_verification(api):
     manifest = response.json()
     batch = build_batch(["0x" + published.json()["data"]["integrity"]["hash"]])
     package = build_proof_package(
-        manifest=manifest, batch=batch, leaf_index=0, chain_id=421614,
-        contract_address="0x244353C23f4922D174E6D95995021dc103ff7F5a",
+        manifest=manifest, batch=batch, leaf_index=0, chain_id=42161,
+        contract_address="0xfa0adCE32c62862027E6eac315C49fB46e7E2899",
         transaction_hash="0x" + "1" * 64, block_number=123,
         block_hash="0x" + "2" * 64,
     )
