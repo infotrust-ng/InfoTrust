@@ -34,9 +34,10 @@ class Settings(BaseSettings):
     jev_model: str = "jev-system-one-v1"
     gemini_api_key: str = ""
     gemini_model: str = Field(default="gemini-2.0-flash", pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
-    blockchain_rpc_url: str = "https://sepolia-rollup.arbitrum.io/rpc"
-    blockchain_chain_id: int = 421614
-    blockchain_contract_address: str = "0x244353C23f4922D174E6D95995021dc103ff7F5a"
+    blockchain_rpc_url: str = "https://arb1.arbitrum.io/rpc"
+    blockchain_chain_id: int = 42161
+    blockchain_contract_address: str = "0xfa0adCE32c62862027E6eac315C49fB46e7E2899"
+    batch_confirmations_required: int = Field(default=12, gt=0)
     cors_origins: str = "https://infotrust.ng,https://www.infotrust.ng,http://localhost:5173"
     cors_origin_regex: str | None = r"^https://([a-zA-Z0-9-]+\.)?vercel\.app$"
 

@@ -38,9 +38,9 @@
             ┌───────────────────────────┴──────────────────────────┐
             ▼                                                      ▼
 ┌───────────────────────┐                            ┌─────────────────────────────┐
-│ Cloudflare R2 / S3    │                            │ Arbitrum Sepolia Testnet    │
+│ Cloudflare R2 / S3    │                            │ Arbitrum One (42161)        │
 │ (Private Media Bucket)│                            │ ReportIntegrityAnchor.sol   │
-└───────────────────────┘                            │ 0x244353C23...03ff7F5a      │
+└───────────────────────┘                            │ 0xfa0adCE3...e7E2899        │
                                                      └─────────────────────────────┘
 ```
 
@@ -61,7 +61,8 @@ Before deploying to production, ensure the following checks pass:
    - `JWT_JWKS_URL` and `JWT_ISSUER` **must** be configured for real authentication.
    - `GEMINI_API_KEY` **must** be set when `AI_TEXT_TRIAGE_ENABLED=true`.
 4. **Blockchain Relayer Gas**:
-   - The relayer wallet corresponding to `BLOCKCHAIN_PRIVATE_KEY` holds `ANCHOR_ROLE` on `0x244353C23f4922D174E6D95995021dc103ff7F5a` and is funded with Arbitrum Sepolia ETH (`> 0.1 ETH` recommended).
+   - The relayer wallet corresponding to `BLOCKCHAIN_PRIVATE_KEY` holds `ANCHOR_ROLE` on `0xfa0adCE32c62862027E6eac315C49fB46e7E2899` (Arbitrum One, chain `42161`) and is funded with Arbitrum One ETH. Set a low-balance alert for a 20–50 batch runway.
+   - `BATCH_CONFIRMATIONS_REQUIRED` is `12` for Arbitrum One.
 5. **Secrets Hygiene**:
    - Never commit `.env` files. Only commit `.env.example` templates ([backend/.env.example](../backend/.env.example), [frontend/.env.example](../frontend/.env.example), [blockchain/.env.example](../blockchain/.env.example)).
 
@@ -80,7 +81,8 @@ The root [render.yaml](../render.yaml) provisions PostgreSQL 16, Redis 7, the Fa
 5. Fill in the prompted secret environment variables in the `election-shared-env` group and `election-api` service:
    - `GEMINI_API_KEY`
    - `S3_ENDPOINT_URL`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` (from Cloudflare R2 or AWS S3)
-   - `BLOCKCHAIN_PRIVATE_KEY` (`0x...` relayer key with `ANCHOR_ROLE` on Arbitrum Sepolia)
+   - `BLOCKCHAIN_RPC_URL` (dedicated RPC provider URL; treat as a secret)
+   - `BLOCKCHAIN_PRIVATE_KEY` (`0x...` dedicated relayer key with `ANCHOR_ROLE` on Arbitrum One)
    - `JWT_ISSUER` and `JWT_JWKS_URL`
 
 ### Option B: Manual Dashboard Setup

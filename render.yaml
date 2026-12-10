@@ -174,13 +174,16 @@ envVarGroups:
         value: gemini-2.0-flash
       - key: S3_BUCKET
         value: election-private
+      # Dedicated RPC provider URL (secret); do not rely on the public endpoint in production.
       - key: BLOCKCHAIN_RPC_URL
-        value: https://sepolia-rollup.arbitrum.io/rpc
+        sync: false
       - key: BLOCKCHAIN_CHAIN_ID
-        value: "421614"
+        value: "42161"
       - key: BLOCKCHAIN_CONTRACT_ADDRESS
-        value: "0x244353C23f4922D174E6D95995021dc103ff7F5a"
+        value: "0xfa0adCE32c62862027E6eac315C49fB46e7E2899"
       - key: BATCH_MAX_LEAVES
         value: "100"
       - key: BATCH_MAX_WAIT_SECONDS
         value: "300"
+      - key: BATCH_CONFIRMATIONS_REQUIRED
+        value: "12"

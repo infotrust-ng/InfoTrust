@@ -273,8 +273,8 @@ def test_batch_sweep_waits_submits_and_confirms_proofs(database):
         ids = (first.id, second.id)
 
     class Adapter:
-        chain_id = 421614
-        contract_address = "0x244353C23f4922D174E6D95995021dc103ff7F5a"
+        chain_id = 42161
+        contract_address = "0xfa0adCE32c62862027E6eac315C49fB46e7E2899"
         submitted = []
 
         def submit(self, batch_id, root, count):

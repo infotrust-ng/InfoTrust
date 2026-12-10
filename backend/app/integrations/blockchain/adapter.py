@@ -104,7 +104,7 @@ class LiveBatchAnchorAdapter:
             Web3(Web3.HTTPProvider(settings.blockchain_rpc_url)),
             contract_address=settings.blockchain_contract_address,
             private_key=private_key,
-            confirmations_required=3,
+            confirmations_required=settings.batch_confirmations_required,
         )
         if self.client.chain_id != settings.blockchain_chain_id:
             raise RuntimeError("Blockchain RPC chain ID does not match configuration")
