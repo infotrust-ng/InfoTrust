@@ -176,6 +176,7 @@ def test_public_manifest_and_offline_verification(api):
         manifest=manifest, batch=batch, leaf_index=0, chain_id=421614,
         contract_address="0x244353C23f4922D174E6D95995021dc103ff7F5a",
         transaction_hash="0x" + "1" * 64, block_number=123,
+        block_hash="0x" + "2" * 64,
     )
     with sessions() as db:
         version = db.scalar(select(ReportVersion))

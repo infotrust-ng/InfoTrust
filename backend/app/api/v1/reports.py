@@ -19,6 +19,13 @@ from app.services.report_publication import (
 router = APIRouter(prefix="/reports", tags=["reports"])
 Database = Annotated[Session, Depends(get_db)]
 
+# Chain/transaction metadata cannot be validated offline; the verifier checks it
+# only against trusted on-chain evidence, never the package itself.
+_OFFLINE_METADATA_FIELDS = frozenset({
+    "chain_id", "contract_address", "transaction_hash", "block_number",
+    "block_hash", "confirmations", "confirmation_status", "confirmed_at",
+})
+
 
 def _public_version(db: Session, report_id: uuid.UUID, version: int | None) -> ReportVersion:
     statement = (select(ReportVersion).join(Report, ReportVersion.report_id == Report.id)
@@ -67,8 +74,19 @@ def verify_report(report_id: uuid.UUID, body: VerifyReportInput, request: Reques
             from integrity import verify_proof_package
         except ImportError:
             from blockchain.integrity import verify_proof_package
-        proof_outcome = verify_proof_package(body.manifest, package, offline=True).value
-        outcome = "PROOF_VALID_OFFLINE" if proof_outcome == "VERIFIED" else proof_outcome
+        # Offline verification never trusts package-supplied chain metadata, so
+        # verify the hash/Merkle proof on a metadata-free copy. On-chain evidence
+        # is checked separately when a verifier is available.
+        offline_package = {
+            key: value for key, value in package.items()
+            if key not in _OFFLINE_METADATA_FIELDS
+        }
+        proof_outcome = verify_proof_package(body.manifest, offline_package, offline=True).value
+        outcome = (
+            "PROOF_VALID_OFFLINE"
+            if proof_outcome in {"VERIFIED", "OFFLINE_CONSISTENT"}
+            else proof_outcome
+        )
     return {"data": {
         "outcome": outcome,
         "report_id": str(report_id),
