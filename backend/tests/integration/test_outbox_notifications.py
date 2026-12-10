@@ -306,8 +306,17 @@ def test_batch_sweep_waits_submits_and_confirms_proofs(database):
             version = db.get(ReportVersion, identifier)
             integrity = version.public_payload_json["integrity"]
             assert integrity["status"] == "CONFIRMED"
-            assert verify_proof_package(build_manifest(version.public_payload_json),
-                                        integrity["proof_package"], offline=True).value == "VERIFIED"
+            package = integrity["proof_package"]
+            manifest = build_manifest(version.public_payload_json)
+            # Package metadata is only meaningful with trusted on-chain evidence.
+            assert verify_proof_package(manifest, package, offline=True).value == "INVALID_ANCHOR_METADATA"
+            offline_package = {
+                key: value for key, value in package.items()
+                if key not in {"chain_id", "contract_address", "transaction_hash",
+                               "block_number", "block_hash", "confirmations",
+                               "confirmation_status", "confirmed_at"}
+            }
+            assert verify_proof_package(manifest, offline_package, offline=True).value == "OFFLINE_CONSISTENT"
         assert sweep_anchor_batches(db, adapter, now=now + timedelta(seconds=303))["confirmed_reports"] == 0
 
 

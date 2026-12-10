@@ -36,6 +36,13 @@ def _status(value) -> str:
     return getattr(value, "value", value)
 
 
+def _utc_timestamp(value: datetime) -> str:
+    """Format an instant as whole-second UTC (the integrity metadata contract)."""
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def _anchor_target(db, event: OutboxEvent) -> tuple[ReportVersion, dict]:
     version = db.get(ReportVersion, event.aggregate_id)
     report = db.get(Report, version.report_id) if version else None
@@ -113,7 +120,7 @@ def sweep_anchor_batches(db, adapter, *, now: datetime | None = None,
                     chain_id=adapter.chain_id, contract_address=adapter.contract_address,
                     transaction_hash=state["transaction_hash"],
                     block_number=confirmation.block_number, block_hash=confirmation.block_hash,
-                    confirmation_status="CONFIRMED", confirmed_at=now.isoformat(),
+                    confirmation_status="CONFIRMED", confirmed_at=_utc_timestamp(now),
                 )
                 payload = dict(version.public_payload_json)
                 payload["integrity"] = {"status": "CONFIRMED", "proof_package": package}
