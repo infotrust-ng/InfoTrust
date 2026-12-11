@@ -125,10 +125,10 @@ backend approval.
 
 ## Known limits
 
-- Negation, modality and attribution heuristics cover English and Pidgin only. For
-  Hausa and Igbo, a claim that drops its negation ("Ba … ba", "-ghị") passes
-  validation. Two strict `xfail` tests record this; they will flag when native-reviewed
-  rules are added. Human review is the safeguard until then.
+- Extraction checks selected written negation cues in five languages. An omitted
+  Hausa frame or Standard Igbo marked verb can trigger a context-loss failure.
+  Modality and attribution checks retain their English/Pidgin scope. Native
+  evaluation of negation scope, dialects, and translation accuracy is pending.
 - All fixtures are synthetic and not native-reviewed. Tests check contracts, not
   language quality or readability.
 - No audio path exists. A transcript can be submitted as text, but nothing marks it

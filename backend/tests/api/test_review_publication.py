@@ -6,8 +6,6 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event, select
-from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from sqlalchemy.orm.attributes import flag_modified
@@ -20,18 +18,13 @@ except ImportError:
 from app.api.dependencies import current_principal, get_db
 from app.core.security import Principal, Role
 from app.db.base import Base
-from app.db.models import Assessment, AuditEvent, Claim, Document, EvidenceItem, OutboxEvent, Report, ReportVersion, Source, User
+from app.db.models import DocumentSupersession, Assessment, AuditEvent, Claim, Document, EvidenceItem, OutboxEvent, Report, ReportVersion, Source, User
 from app.main import app
 from app.services.integrity import build_manifest, canonical_hash, canonical_json_bytes
 from app.services.report_publication import publish
 
 
-@compiles(JSONB, "sqlite")
-def _sqlite_jsonb(_type, _compiler, **_kwargs):
-    return "JSON"
-
-
-TABLES = [User.__table__, Source.__table__, Document.__table__, Claim.__table__,
+TABLES = [User.__table__, Source.__table__, Document.__table__, DocumentSupersession.__table__, Claim.__table__,
           EvidenceItem.__table__, Assessment.__table__, Report.__table__,
           ReportVersion.__table__, AuditEvent.__table__, OutboxEvent.__table__]
 
@@ -55,9 +48,12 @@ def api():
                         is_enabled=True, approved_at=datetime.now(timezone.utc))
         db.add(source)
         db.flush()
+        reviewer = User(external_subject="document-reviewer-" + uuid.uuid4().hex, role="reviewer")
+        db.add(reviewer)
+        db.flush()
         document = Document(source_id=source.id, canonical_url="https://example.org/fact",
                             retrieved_at=datetime.now(timezone.utc), content_hash="a" * 64,
-                            normalisation_version="v1", is_public=True)
+                            normalisation_version="v1", reviewed_by=reviewer.id, reviewed_at=datetime.now(timezone.utc), is_public=True)
         db.add(document)
         db.flush()
         claim = Claim(document_id=document.id, claim_text="Polling starts tomorrow",

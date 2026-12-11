@@ -17,8 +17,6 @@ export const AuthView: React.FC = () => {
   const [devSubject, setDevSubject] = useState('citizen-kemi@lagos.ng');
   const [devRole, setDevRole] = useState<UserRole>('public_user');
   const [customJwt, setCustomJwt] = useState('');
-  const [customSubject, setCustomSubject] = useState('lead-reviewer@elections.ng');
-  const [customRole, setCustomRole] = useState<UserRole>('reviewer');
 
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -38,11 +36,15 @@ export const AuthView: React.FC = () => {
     }
   };
 
-  const handleApplyCustomToken = (e: React.FormEvent) => {
+  const handleApplyCustomToken = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!customJwt.trim()) return;
-    setCustomToken(customJwt.trim(), customSubject, customRole);
-    setMessage({ type: 'success', text: 'Custom token applied.' });
+    try {
+      const me = await setCustomToken(customJwt.trim());
+      setMessage({ type: 'success', text: `Signed in as ${me.subject} (${me.role}).` });
+    } catch (err: any) {
+      setMessage({ type: 'error', text: err.message || 'Token rejected' });
+    }
   };
 
   const handleCopy = () => {

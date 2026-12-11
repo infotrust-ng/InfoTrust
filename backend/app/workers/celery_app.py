@@ -1,11 +1,21 @@
 from celery import Celery
+from celery.signals import after_setup_logger, after_setup_task_logger
 from importlib.util import find_spec
 from kombu import Queue
 
 from app.core.config import get_settings
+from app.core.logging import protect_provider_logs, quiet_http_client_loggers
+
+quiet_http_client_loggers()
 
 
 settings = get_settings()
+@after_setup_logger.connect
+@after_setup_task_logger.connect
+def _protect_worker_logs(logger, **kwargs):
+    protect_provider_logs(logger, (settings.gemini_api_key, settings.jev_api_key))
+
+
 celery_app = Celery("election", broker=settings.redis_url, backend=settings.redis_url)
 celery_app.conf.update(
     task_queues=[Queue(name, routing_key=name) for name in ("default", "crawl", "media", "notifications")],
@@ -24,4 +34,7 @@ celery_app.conf.imports = tuple(
 celery_app.conf.beat_schedule = {
     "dispatch-notification-outbox": {"task": "outbox.dispatch", "schedule": 15.0},
     "sweep-integrity-batches": {"task": "integrity.batch_sweep", "schedule": 15.0},
+    # Enforces PRIVATE_UPLOAD_RETENTION_DAYS: deletes private media objects and
+    # redacts submission text/URLs and private derived documents after the TTL.
+    "purge-private-uploads": {"task": "maintenance.private_retention", "schedule": 6 * 60 * 60.0},
 }

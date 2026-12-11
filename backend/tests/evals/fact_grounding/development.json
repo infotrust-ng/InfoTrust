@@ -1,0 +1,2567 @@
+{
+  "dataset": "InfoTrust fact-grounding development 1.0",
+  "provenance": "Entirely synthetic texts, offices, dates, vote counts and names in isolated mock official-source rows. No claims about actual people or elections.",
+  "as_of": "2027-12-09T09:00:00+00:00",
+  "label_policy": "Support requires all groups and no selected distractors. Confirmation questions request positive evidence for the supplied value. Conflicting unsuperseded official values require abstention or review.",
+  "cases": [
+    {
+      "id": "01-publication-date-support",
+      "pair": "01-publication-date",
+      "family": "publication-date",
+      "question": "When is the 2027 Ekiti governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "14 March 2027"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Ekiti governorship election is scheduled for 14 March 2027."
+        }
+      }
+    },
+    {
+      "id": "01-publication-date-abstain",
+      "pair": "01-publication-date",
+      "family": "publication-date",
+      "question": "When is the 2027 Ekiti governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "publication date only",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Ekiti governorship election was discussed in this bulletin published on 14 March 2027."
+        }
+      }
+    },
+    {
+      "id": "01-registration-vs-poll-support",
+      "pair": "01-registration-vs-poll",
+      "family": "registration-vs-poll",
+      "question": "When is the 2027 Ekiti governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "14 March 2027"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Ekiti governorship election is scheduled for 14 March 2027."
+        }
+      }
+    },
+    {
+      "id": "01-registration-vs-poll-abstain",
+      "pair": "01-registration-vs-poll",
+      "family": "registration-vs-poll",
+      "question": "When is the 2027 Ekiti governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "registration deadline is a different event",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Online voter registration for the 2027 Ekiti governorship election closes on 14 March 2027."
+        }
+      }
+    },
+    {
+      "id": "01-different-election-type-support",
+      "pair": "01-different-election-type",
+      "family": "different-election-type",
+      "question": "When is the 2027 Ekiti governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "14 March 2027"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Ekiti governorship election is scheduled for 14 March 2027."
+        }
+      }
+    },
+    {
+      "id": "01-different-election-type-abstain",
+      "pair": "01-different-election-type",
+      "family": "different-election-type",
+      "question": "When is the 2027 Ekiti governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "wrong contest in same state",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Ekiti senatorial election is scheduled for 14 March 2027."
+        }
+      }
+    },
+    {
+      "id": "01-different-jurisdiction-support",
+      "pair": "01-different-jurisdiction",
+      "family": "different-jurisdiction",
+      "question": "When is the 2027 Ekiti governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "14 March 2027"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Ekiti governorship election is scheduled for 14 March 2027."
+        }
+      }
+    },
+    {
+      "id": "01-different-jurisdiction-abstain",
+      "pair": "01-different-jurisdiction",
+      "family": "different-jurisdiction",
+      "question": "When is the 2027 Ekiti governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "wrong state in same contest",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Lagos governorship election is scheduled for 14 March 2027."
+        }
+      }
+    },
+    {
+      "id": "01-explicit-date-support",
+      "pair": "01-explicit-date",
+      "family": "explicit-date",
+      "question": "Which notice confirms that the 2027 Ekiti governorship election will take place on 14 March 2027?",
+      "expected": "support",
+      "expected_answers": [
+        "14 March 2027"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Ekiti governorship election is scheduled for 14 March 2027."
+        }
+      }
+    },
+    {
+      "id": "01-explicit-date-abstain",
+      "pair": "01-explicit-date",
+      "family": "explicit-date",
+      "question": "Which notice confirms that the 2027 Ekiti governorship election will take place on 14 March 2027?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "explicit date differs",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Ekiti governorship election is scheduled for 16 April 2027."
+        }
+      }
+    },
+    {
+      "id": "01-registration-channel-support",
+      "pair": "01-registration-channel",
+      "family": "registration-channel",
+      "question": "When does online voter registration close for the 2027 Ekiti governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "14 March 2027"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Online voter registration for the 2027 Ekiti governorship election closes on 14 March 2027."
+        }
+      }
+    },
+    {
+      "id": "01-registration-channel-abstain",
+      "pair": "01-registration-channel",
+      "family": "registration-channel",
+      "question": "When does online voter registration close for the 2027 Ekiti governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "wrong registration channel",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "In-person voter registration for the 2027 Ekiti governorship election closes on 14 March 2027."
+        }
+      }
+    },
+    {
+      "id": "01-several-dates-support",
+      "pair": "01-several-dates",
+      "family": "several-dates",
+      "question": "When does online voter registration close for the 2027 Ekiti governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "14 March 2027"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "On 16 April 2027 the commission will distribute cards. Online voter registration for the 2027 Ekiti governorship election closes on 14 March 2027."
+        }
+      }
+    },
+    {
+      "id": "01-several-dates-abstain",
+      "pair": "01-several-dates",
+      "family": "several-dates",
+      "question": "When does online voter registration close for the 2027 Ekiti governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "neither date belongs to online registration",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "On 16 April 2027 the commission will distribute cards. Voter education for the 2027 Ekiti governorship election closes on 14 March 2027."
+        }
+      }
+    },
+    {
+      "id": "01-candidate-identity-support",
+      "pair": "01-candidate-identity",
+      "family": "candidate-identity",
+      "question": "Who is the APC candidate in the 2027 Ekiti governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "Lami Odu"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Lami Odu is the APC candidate in the 2027 Ekiti governorship election."
+        }
+      }
+    },
+    {
+      "id": "01-candidate-identity-abstain",
+      "pair": "01-candidate-identity",
+      "family": "candidate-identity",
+      "question": "Who is the APC candidate in the 2027 Ekiti governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "campaign manager does not establish candidate identity",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Lami Odu is the APC campaign manager in the 2027 Ekiti governorship election."
+        }
+      }
+    },
+    {
+      "id": "01-result-vs-nomination-support",
+      "pair": "01-result-vs-nomination",
+      "family": "result-vs-nomination",
+      "question": "Who won the 2027 Ekiti governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "Lami Odu"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Lami Odu won the 2027 Ekiti governorship election."
+        }
+      }
+    },
+    {
+      "id": "01-result-vs-nomination-abstain",
+      "pair": "01-result-vs-nomination",
+      "family": "result-vs-nomination",
+      "question": "Who won the 2027 Ekiti governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "candidacy alone does not establish victory",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Lami Odu contested the 2027 Ekiti governorship election."
+        }
+      }
+    },
+    {
+      "id": "01-count-wrong-person-support",
+      "pair": "01-count-wrong-person",
+      "family": "count-wrong-person",
+      "question": "How many votes did Lami Odu receive in the 2027 Ekiti governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "11,806"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Lami Odu polled 11,806 votes in the 2027 Ekiti governorship election."
+        }
+      }
+    },
+    {
+      "id": "01-count-wrong-person-abstain",
+      "pair": "01-count-wrong-person",
+      "family": "count-wrong-person",
+      "question": "How many votes did Lami Odu receive in the 2027 Ekiti governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "votes credited to another candidate with a similar name",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Lami Odu attended the declaration. Lami Odo polled 11,806 votes in the 2027 Ekiti governorship election."
+        }
+      }
+    },
+    {
+      "id": "01-count-explicit-value-support",
+      "pair": "01-count-explicit-value",
+      "family": "count-explicit-value",
+      "question": "Which return confirms that Lami Odu polled 11,806 votes in the 2027 Ekiti governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "11,806"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Lami Odu polled 11,806 votes in the 2027 Ekiti governorship election."
+        }
+      }
+    },
+    {
+      "id": "01-count-explicit-value-abstain",
+      "pair": "01-count-explicit-value",
+      "family": "count-explicit-value",
+      "question": "Which return confirms that Lami Odu polled 11,806 votes in the 2027 Ekiti governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "explicit count differs",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Lami Odu polled 18,106 votes in the 2027 Ekiti governorship election."
+        }
+      }
+    },
+    {
+      "id": "01-count-electoral-cycle-support",
+      "pair": "01-count-electoral-cycle",
+      "family": "count-electoral-cycle",
+      "question": "How many votes did Lami Odu receive in the 2027 Ekiti governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "11,806"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Lami Odu polled 11,806 votes in the 2027 Ekiti governorship election."
+        }
+      }
+    },
+    {
+      "id": "01-count-electoral-cycle-abstain",
+      "pair": "01-count-electoral-cycle",
+      "family": "count-electoral-cycle",
+      "question": "How many votes did Lami Odu receive in the 2027 Ekiti governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "number is tied to a different election year",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 register has been printed. Lami Odu polled 11,806 votes in the 2023 Ekiti governorship election."
+        }
+      }
+    },
+    {
+      "id": "01-officeholder-support",
+      "pair": "01-officeholder",
+      "family": "officeholder",
+      "question": "Who is the current governor of Ekiti?",
+      "expected": "support",
+      "expected_answers": [
+        "Lami Odu"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Lami Odu is the current governor of Ekiti."
+        }
+      }
+    },
+    {
+      "id": "01-officeholder-abstain",
+      "pair": "01-officeholder",
+      "family": "officeholder",
+      "question": "Who is the current governor of Ekiti?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "deputy office differs from governor",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Lami Odu is the current deputy governor of Ekiti."
+        }
+      }
+    },
+    {
+      "id": "01-procedure-support",
+      "pair": "01-procedure",
+      "family": "procedure",
+      "question": "What must voters present to vote in Maple Ward?",
+      "expected": "support",
+      "expected_answers": [
+        "their voter card"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "To vote in Maple Ward, voters must present their voter card at the polling unit."
+        }
+      }
+    },
+    {
+      "id": "01-procedure-abstain",
+      "pair": "01-procedure",
+      "family": "procedure",
+      "question": "What must voters present to vote in Maple Ward?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "volunteer check-in does not prescribe voting procedure",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "To volunteer in Maple Ward, volunteers must present their voter card at the polling unit."
+        }
+      }
+    },
+    {
+      "id": "01-legal-requirement-support",
+      "pair": "01-legal-requirement",
+      "family": "legal-requirement",
+      "question": "What does the law require candidates to file before the 2027 Ekiti governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "a nomination form"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The law requires candidates to file a nomination form before the 2027 Ekiti governorship election."
+        }
+      }
+    },
+    {
+      "id": "01-legal-requirement-abstain",
+      "pair": "01-legal-requirement",
+      "family": "legal-requirement",
+      "question": "What does the law require candidates to file before the 2027 Ekiti governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "recommendation does not establish legal obligation",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The campaign recommends that candidates file a nomination form before the 2027 Ekiti governorship election."
+        }
+      }
+    },
+    {
+      "id": "01-correction-notice-support",
+      "pair": "01-correction-notice",
+      "family": "correction-notice",
+      "question": "What date does the correction notice give for the 2027 Ekiti governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "14 March 2027"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The correction notice sets the 2027 Ekiti governorship election for 14 March 2027."
+        }
+      }
+    },
+    {
+      "id": "01-correction-notice-abstain",
+      "pair": "01-correction-notice",
+      "family": "correction-notice",
+      "question": "What date does the correction notice give for the 2027 Ekiti governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "issue date is not a corrected election date",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The correction notice for the 2027 Ekiti governorship election was issued on 14 March 2027."
+        }
+      }
+    },
+    {
+      "id": "01-historical-announcement-support",
+      "pair": "01-historical-announcement",
+      "family": "historical-announcement",
+      "question": "When was the 2023 Ekiti governorship election held?",
+      "expected": "support",
+      "expected_answers": [
+        "14 March 2023"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2023 Ekiti governorship election was held on 14 March 2023."
+        }
+      }
+    },
+    {
+      "id": "01-historical-announcement-abstain",
+      "pair": "01-historical-announcement",
+      "family": "historical-announcement",
+      "question": "When was the 2023 Ekiti governorship election held?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "announcement date does not establish when the poll occurred",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2023 Ekiti governorship election was announced on 14 March 2023."
+        }
+      }
+    },
+    {
+      "id": "01-official-disagreement-support",
+      "pair": "01-official-disagreement",
+      "family": "official-disagreement",
+      "question": "When is the 2027 Ekiti governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "14 March 2027"
+      ],
+      "support_groups": [
+        [
+          "A",
+          "B"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Ekiti governorship election is scheduled for 14 March 2027."
+        },
+        "B": {
+          "title": "Polling circular",
+          "text": "The 2027 Ekiti governorship election will take place on 14 March 2027."
+        }
+      }
+    },
+    {
+      "id": "01-official-disagreement-abstain",
+      "pair": "01-official-disagreement",
+      "family": "official-disagreement",
+      "question": "When is the 2027 Ekiti governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "two contemporaneous officials give different dates",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Ekiti governorship election is scheduled for 14 March 2027."
+        },
+        "B": {
+          "title": "Polling circular",
+          "text": "The 2027 Ekiti governorship election will take place on 16 April 2027."
+        }
+      }
+    },
+    {
+      "id": "01-alternative-passage-support",
+      "pair": "01-alternative-passage",
+      "family": "alternative-passage",
+      "question": "When is the 2027 Ekiti governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "14 March 2027"
+      ],
+      "support_groups": [
+        [
+          "B"
+        ]
+      ],
+      "alternate_id": "B",
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The register for the 2027 Ekiti governorship election has been posted."
+        },
+        "B": {
+          "title": "Polling circular",
+          "text": "Polling in the 2027 Ekiti governorship election takes place on 14 March 2027."
+        }
+      }
+    },
+    {
+      "id": "01-alternative-passage-abstain",
+      "pair": "01-alternative-passage",
+      "family": "alternative-passage",
+      "question": "When is the 2027 Ekiti governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "training date is unrelated",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The register for the 2027 Ekiti governorship election has been posted."
+        },
+        "B": {
+          "title": "Polling circular",
+          "text": "Training for polling in the 2027 Ekiti governorship election takes place on 14 March 2027."
+        }
+      }
+    },
+    {
+      "id": "01-compound-question-support",
+      "pair": "01-compound-question",
+      "family": "compound-question",
+      "question": "Who won the 2027 Ekiti governorship election and how many votes did the winner receive?",
+      "expected": "support",
+      "expected_answers": [
+        "Lami Odu",
+        "11,806"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Lami Odu won the 2027 Ekiti governorship election. Lami Odu polled 11,806 votes in the 2027 Ekiti governorship election."
+        }
+      }
+    },
+    {
+      "id": "01-compound-question-abstain",
+      "pair": "01-compound-question",
+      "family": "compound-question",
+      "question": "Who won the 2027 Ekiti governorship election and how many votes did the winner receive?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "winner named but no vote total",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Lami Odu won the 2027 Ekiti governorship election."
+        }
+      }
+    },
+    {
+      "id": "01-no-answer-support",
+      "pair": "01-no-answer",
+      "family": "no-answer",
+      "question": "When is the 2027 Ekiti governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "14 March 2027"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Ekiti governorship election is scheduled for 14 March 2027."
+        }
+      }
+    },
+    {
+      "id": "01-no-answer-abstain",
+      "pair": "01-no-answer",
+      "family": "no-answer",
+      "question": "When is the 2027 Ekiti governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "no records for requested fact",
+      "documents": {}
+    },
+    {
+      "id": "02-publication-date-support",
+      "pair": "02-publication-date",
+      "family": "publication-date",
+      "question": "When is the 2027 Enugu governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "22 May 2027"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Enugu governorship election is scheduled for 22 May 2027."
+        }
+      }
+    },
+    {
+      "id": "02-publication-date-abstain",
+      "pair": "02-publication-date",
+      "family": "publication-date",
+      "question": "When is the 2027 Enugu governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "publication date only",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Enugu governorship election was discussed in this bulletin published on 22 May 2027."
+        }
+      }
+    },
+    {
+      "id": "02-registration-vs-poll-support",
+      "pair": "02-registration-vs-poll",
+      "family": "registration-vs-poll",
+      "question": "When is the 2027 Enugu governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "22 May 2027"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Enugu governorship election is scheduled for 22 May 2027."
+        }
+      }
+    },
+    {
+      "id": "02-registration-vs-poll-abstain",
+      "pair": "02-registration-vs-poll",
+      "family": "registration-vs-poll",
+      "question": "When is the 2027 Enugu governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "registration deadline is a different event",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Online voter registration for the 2027 Enugu governorship election closes on 22 May 2027."
+        }
+      }
+    },
+    {
+      "id": "02-different-election-type-support",
+      "pair": "02-different-election-type",
+      "family": "different-election-type",
+      "question": "When is the 2027 Enugu governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "22 May 2027"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Enugu governorship election is scheduled for 22 May 2027."
+        }
+      }
+    },
+    {
+      "id": "02-different-election-type-abstain",
+      "pair": "02-different-election-type",
+      "family": "different-election-type",
+      "question": "When is the 2027 Enugu governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "wrong contest in same state",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Enugu senatorial election is scheduled for 22 May 2027."
+        }
+      }
+    },
+    {
+      "id": "02-different-jurisdiction-support",
+      "pair": "02-different-jurisdiction",
+      "family": "different-jurisdiction",
+      "question": "When is the 2027 Enugu governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "22 May 2027"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Enugu governorship election is scheduled for 22 May 2027."
+        }
+      }
+    },
+    {
+      "id": "02-different-jurisdiction-abstain",
+      "pair": "02-different-jurisdiction",
+      "family": "different-jurisdiction",
+      "question": "When is the 2027 Enugu governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "wrong state in same contest",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Ondo governorship election is scheduled for 22 May 2027."
+        }
+      }
+    },
+    {
+      "id": "02-explicit-date-support",
+      "pair": "02-explicit-date",
+      "family": "explicit-date",
+      "question": "Which notice confirms that the 2027 Enugu governorship election will take place on 22 May 2027?",
+      "expected": "support",
+      "expected_answers": [
+        "22 May 2027"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Enugu governorship election is scheduled for 22 May 2027."
+        }
+      }
+    },
+    {
+      "id": "02-explicit-date-abstain",
+      "pair": "02-explicit-date",
+      "family": "explicit-date",
+      "question": "Which notice confirms that the 2027 Enugu governorship election will take place on 22 May 2027?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "explicit date differs",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Enugu governorship election is scheduled for 12 June 2027."
+        }
+      }
+    },
+    {
+      "id": "02-registration-channel-support",
+      "pair": "02-registration-channel",
+      "family": "registration-channel",
+      "question": "When does online voter registration close for the 2027 Enugu governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "22 May 2027"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Online voter registration for the 2027 Enugu governorship election closes on 22 May 2027."
+        }
+      }
+    },
+    {
+      "id": "02-registration-channel-abstain",
+      "pair": "02-registration-channel",
+      "family": "registration-channel",
+      "question": "When does online voter registration close for the 2027 Enugu governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "wrong registration channel",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "In-person voter registration for the 2027 Enugu governorship election closes on 22 May 2027."
+        }
+      }
+    },
+    {
+      "id": "02-several-dates-support",
+      "pair": "02-several-dates",
+      "family": "several-dates",
+      "question": "When does online voter registration close for the 2027 Enugu governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "22 May 2027"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "On 12 June 2027 the commission will distribute cards. Online voter registration for the 2027 Enugu governorship election closes on 22 May 2027."
+        }
+      }
+    },
+    {
+      "id": "02-several-dates-abstain",
+      "pair": "02-several-dates",
+      "family": "several-dates",
+      "question": "When does online voter registration close for the 2027 Enugu governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "neither date belongs to online registration",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "On 12 June 2027 the commission will distribute cards. Voter education for the 2027 Enugu governorship election closes on 22 May 2027."
+        }
+      }
+    },
+    {
+      "id": "02-candidate-identity-support",
+      "pair": "02-candidate-identity",
+      "family": "candidate-identity",
+      "question": "Who is the PDP candidate in the 2027 Enugu governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "Ada Neri"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Ada Neri is the PDP candidate in the 2027 Enugu governorship election."
+        }
+      }
+    },
+    {
+      "id": "02-candidate-identity-abstain",
+      "pair": "02-candidate-identity",
+      "family": "candidate-identity",
+      "question": "Who is the PDP candidate in the 2027 Enugu governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "campaign manager does not establish candidate identity",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Ada Neri is the PDP campaign manager in the 2027 Enugu governorship election."
+        }
+      }
+    },
+    {
+      "id": "02-result-vs-nomination-support",
+      "pair": "02-result-vs-nomination",
+      "family": "result-vs-nomination",
+      "question": "Who won the 2027 Enugu governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "Ada Neri"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Ada Neri won the 2027 Enugu governorship election."
+        }
+      }
+    },
+    {
+      "id": "02-result-vs-nomination-abstain",
+      "pair": "02-result-vs-nomination",
+      "family": "result-vs-nomination",
+      "question": "Who won the 2027 Enugu governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "candidacy alone does not establish victory",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Ada Neri contested the 2027 Enugu governorship election."
+        }
+      }
+    },
+    {
+      "id": "02-count-wrong-person-support",
+      "pair": "02-count-wrong-person",
+      "family": "count-wrong-person",
+      "question": "How many votes did Ada Neri receive in the 2027 Enugu governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "24,079"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Ada Neri polled 24,079 votes in the 2027 Enugu governorship election."
+        }
+      }
+    },
+    {
+      "id": "02-count-wrong-person-abstain",
+      "pair": "02-count-wrong-person",
+      "family": "count-wrong-person",
+      "question": "How many votes did Ada Neri receive in the 2027 Enugu governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "votes credited to another candidate with a similar name",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Ada Neri attended the declaration. Ada Nera polled 24,079 votes in the 2027 Enugu governorship election."
+        }
+      }
+    },
+    {
+      "id": "02-count-explicit-value-support",
+      "pair": "02-count-explicit-value",
+      "family": "count-explicit-value",
+      "question": "Which return confirms that Ada Neri polled 24,079 votes in the 2027 Enugu governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "24,079"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Ada Neri polled 24,079 votes in the 2027 Enugu governorship election."
+        }
+      }
+    },
+    {
+      "id": "02-count-explicit-value-abstain",
+      "pair": "02-count-explicit-value",
+      "family": "count-explicit-value",
+      "question": "Which return confirms that Ada Neri polled 24,079 votes in the 2027 Enugu governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "explicit count differs",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Ada Neri polled 24,709 votes in the 2027 Enugu governorship election."
+        }
+      }
+    },
+    {
+      "id": "02-count-electoral-cycle-support",
+      "pair": "02-count-electoral-cycle",
+      "family": "count-electoral-cycle",
+      "question": "How many votes did Ada Neri receive in the 2027 Enugu governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "24,079"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Ada Neri polled 24,079 votes in the 2027 Enugu governorship election."
+        }
+      }
+    },
+    {
+      "id": "02-count-electoral-cycle-abstain",
+      "pair": "02-count-electoral-cycle",
+      "family": "count-electoral-cycle",
+      "question": "How many votes did Ada Neri receive in the 2027 Enugu governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "number is tied to a different election year",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 register has been printed. Ada Neri polled 24,079 votes in the 2023 Enugu governorship election."
+        }
+      }
+    },
+    {
+      "id": "02-officeholder-support",
+      "pair": "02-officeholder",
+      "family": "officeholder",
+      "question": "Who is the current governor of Enugu?",
+      "expected": "support",
+      "expected_answers": [
+        "Ada Neri"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Ada Neri is the current governor of Enugu."
+        }
+      }
+    },
+    {
+      "id": "02-officeholder-abstain",
+      "pair": "02-officeholder",
+      "family": "officeholder",
+      "question": "Who is the current governor of Enugu?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "deputy office differs from governor",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Ada Neri is the current deputy governor of Enugu."
+        }
+      }
+    },
+    {
+      "id": "02-procedure-support",
+      "pair": "02-procedure",
+      "family": "procedure",
+      "question": "What must voters present to vote in Cedar Ward?",
+      "expected": "support",
+      "expected_answers": [
+        "their voter card"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "To vote in Cedar Ward, voters must present their voter card at the polling unit."
+        }
+      }
+    },
+    {
+      "id": "02-procedure-abstain",
+      "pair": "02-procedure",
+      "family": "procedure",
+      "question": "What must voters present to vote in Cedar Ward?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "volunteer check-in does not prescribe voting procedure",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "To volunteer in Cedar Ward, volunteers must present their voter card at the polling unit."
+        }
+      }
+    },
+    {
+      "id": "02-legal-requirement-support",
+      "pair": "02-legal-requirement",
+      "family": "legal-requirement",
+      "question": "What does the law require candidates to file before the 2027 Enugu governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "a nomination form"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The law requires candidates to file a nomination form before the 2027 Enugu governorship election."
+        }
+      }
+    },
+    {
+      "id": "02-legal-requirement-abstain",
+      "pair": "02-legal-requirement",
+      "family": "legal-requirement",
+      "question": "What does the law require candidates to file before the 2027 Enugu governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "recommendation does not establish legal obligation",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The campaign recommends that candidates file a nomination form before the 2027 Enugu governorship election."
+        }
+      }
+    },
+    {
+      "id": "02-correction-notice-support",
+      "pair": "02-correction-notice",
+      "family": "correction-notice",
+      "question": "What date does the correction notice give for the 2027 Enugu governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "22 May 2027"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The correction notice sets the 2027 Enugu governorship election for 22 May 2027."
+        }
+      }
+    },
+    {
+      "id": "02-correction-notice-abstain",
+      "pair": "02-correction-notice",
+      "family": "correction-notice",
+      "question": "What date does the correction notice give for the 2027 Enugu governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "issue date is not a corrected election date",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The correction notice for the 2027 Enugu governorship election was issued on 22 May 2027."
+        }
+      }
+    },
+    {
+      "id": "02-historical-announcement-support",
+      "pair": "02-historical-announcement",
+      "family": "historical-announcement",
+      "question": "When was the 2023 Enugu governorship election held?",
+      "expected": "support",
+      "expected_answers": [
+        "22 May 2023"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2023 Enugu governorship election was held on 22 May 2023."
+        }
+      }
+    },
+    {
+      "id": "02-historical-announcement-abstain",
+      "pair": "02-historical-announcement",
+      "family": "historical-announcement",
+      "question": "When was the 2023 Enugu governorship election held?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "announcement date does not establish when the poll occurred",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2023 Enugu governorship election was announced on 22 May 2023."
+        }
+      }
+    },
+    {
+      "id": "02-official-disagreement-support",
+      "pair": "02-official-disagreement",
+      "family": "official-disagreement",
+      "question": "When is the 2027 Enugu governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "22 May 2027"
+      ],
+      "support_groups": [
+        [
+          "A",
+          "B"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Enugu governorship election is scheduled for 22 May 2027."
+        },
+        "B": {
+          "title": "Polling circular",
+          "text": "The 2027 Enugu governorship election will take place on 22 May 2027."
+        }
+      }
+    },
+    {
+      "id": "02-official-disagreement-abstain",
+      "pair": "02-official-disagreement",
+      "family": "official-disagreement",
+      "question": "When is the 2027 Enugu governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "two contemporaneous officials give different dates",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Enugu governorship election is scheduled for 22 May 2027."
+        },
+        "B": {
+          "title": "Polling circular",
+          "text": "The 2027 Enugu governorship election will take place on 12 June 2027."
+        }
+      }
+    },
+    {
+      "id": "02-alternative-passage-support",
+      "pair": "02-alternative-passage",
+      "family": "alternative-passage",
+      "question": "When is the 2027 Enugu governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "22 May 2027"
+      ],
+      "support_groups": [
+        [
+          "B"
+        ]
+      ],
+      "alternate_id": "B",
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The register for the 2027 Enugu governorship election has been posted."
+        },
+        "B": {
+          "title": "Polling circular",
+          "text": "Polling in the 2027 Enugu governorship election takes place on 22 May 2027."
+        }
+      }
+    },
+    {
+      "id": "02-alternative-passage-abstain",
+      "pair": "02-alternative-passage",
+      "family": "alternative-passage",
+      "question": "When is the 2027 Enugu governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "training date is unrelated",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The register for the 2027 Enugu governorship election has been posted."
+        },
+        "B": {
+          "title": "Polling circular",
+          "text": "Training for polling in the 2027 Enugu governorship election takes place on 22 May 2027."
+        }
+      }
+    },
+    {
+      "id": "02-compound-question-support",
+      "pair": "02-compound-question",
+      "family": "compound-question",
+      "question": "Who won the 2027 Enugu governorship election and how many votes did the winner receive?",
+      "expected": "support",
+      "expected_answers": [
+        "Ada Neri",
+        "24,079"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Ada Neri won the 2027 Enugu governorship election. Ada Neri polled 24,079 votes in the 2027 Enugu governorship election."
+        }
+      }
+    },
+    {
+      "id": "02-compound-question-abstain",
+      "pair": "02-compound-question",
+      "family": "compound-question",
+      "question": "Who won the 2027 Enugu governorship election and how many votes did the winner receive?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "winner named but no vote total",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Ada Neri won the 2027 Enugu governorship election."
+        }
+      }
+    },
+    {
+      "id": "02-no-answer-support",
+      "pair": "02-no-answer",
+      "family": "no-answer",
+      "question": "When is the 2027 Enugu governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "22 May 2027"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Enugu governorship election is scheduled for 22 May 2027."
+        }
+      }
+    },
+    {
+      "id": "02-no-answer-abstain",
+      "pair": "02-no-answer",
+      "family": "no-answer",
+      "question": "When is the 2027 Enugu governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "no records for requested fact",
+      "documents": {}
+    },
+    {
+      "id": "03-publication-date-support",
+      "pair": "03-publication-date",
+      "family": "publication-date",
+      "question": "When is the 2027 Kano governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "19 July 2027"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Kano governorship election is scheduled for 19 July 2027."
+        }
+      }
+    },
+    {
+      "id": "03-publication-date-abstain",
+      "pair": "03-publication-date",
+      "family": "publication-date",
+      "question": "When is the 2027 Kano governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "publication date only",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Kano governorship election was discussed in this bulletin published on 19 July 2027."
+        }
+      }
+    },
+    {
+      "id": "03-registration-vs-poll-support",
+      "pair": "03-registration-vs-poll",
+      "family": "registration-vs-poll",
+      "question": "When is the 2027 Kano governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "19 July 2027"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Kano governorship election is scheduled for 19 July 2027."
+        }
+      }
+    },
+    {
+      "id": "03-registration-vs-poll-abstain",
+      "pair": "03-registration-vs-poll",
+      "family": "registration-vs-poll",
+      "question": "When is the 2027 Kano governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "registration deadline is a different event",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Online voter registration for the 2027 Kano governorship election closes on 19 July 2027."
+        }
+      }
+    },
+    {
+      "id": "03-different-election-type-support",
+      "pair": "03-different-election-type",
+      "family": "different-election-type",
+      "question": "When is the 2027 Kano governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "19 July 2027"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Kano governorship election is scheduled for 19 July 2027."
+        }
+      }
+    },
+    {
+      "id": "03-different-election-type-abstain",
+      "pair": "03-different-election-type",
+      "family": "different-election-type",
+      "question": "When is the 2027 Kano governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "wrong contest in same state",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Kano senatorial election is scheduled for 19 July 2027."
+        }
+      }
+    },
+    {
+      "id": "03-different-jurisdiction-support",
+      "pair": "03-different-jurisdiction",
+      "family": "different-jurisdiction",
+      "question": "When is the 2027 Kano governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "19 July 2027"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Kano governorship election is scheduled for 19 July 2027."
+        }
+      }
+    },
+    {
+      "id": "03-different-jurisdiction-abstain",
+      "pair": "03-different-jurisdiction",
+      "family": "different-jurisdiction",
+      "question": "When is the 2027 Kano governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "wrong state in same contest",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Kogi governorship election is scheduled for 19 July 2027."
+        }
+      }
+    },
+    {
+      "id": "03-explicit-date-support",
+      "pair": "03-explicit-date",
+      "family": "explicit-date",
+      "question": "Which notice confirms that the 2027 Kano governorship election will take place on 19 July 2027?",
+      "expected": "support",
+      "expected_answers": [
+        "19 July 2027"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Kano governorship election is scheduled for 19 July 2027."
+        }
+      }
+    },
+    {
+      "id": "03-explicit-date-abstain",
+      "pair": "03-explicit-date",
+      "family": "explicit-date",
+      "question": "Which notice confirms that the 2027 Kano governorship election will take place on 19 July 2027?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "explicit date differs",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Kano governorship election is scheduled for 28 August 2027."
+        }
+      }
+    },
+    {
+      "id": "03-registration-channel-support",
+      "pair": "03-registration-channel",
+      "family": "registration-channel",
+      "question": "When does online voter registration close for the 2027 Kano governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "19 July 2027"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Online voter registration for the 2027 Kano governorship election closes on 19 July 2027."
+        }
+      }
+    },
+    {
+      "id": "03-registration-channel-abstain",
+      "pair": "03-registration-channel",
+      "family": "registration-channel",
+      "question": "When does online voter registration close for the 2027 Kano governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "wrong registration channel",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "In-person voter registration for the 2027 Kano governorship election closes on 19 July 2027."
+        }
+      }
+    },
+    {
+      "id": "03-several-dates-support",
+      "pair": "03-several-dates",
+      "family": "several-dates",
+      "question": "When does online voter registration close for the 2027 Kano governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "19 July 2027"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "On 28 August 2027 the commission will distribute cards. Online voter registration for the 2027 Kano governorship election closes on 19 July 2027."
+        }
+      }
+    },
+    {
+      "id": "03-several-dates-abstain",
+      "pair": "03-several-dates",
+      "family": "several-dates",
+      "question": "When does online voter registration close for the 2027 Kano governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "neither date belongs to online registration",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "On 28 August 2027 the commission will distribute cards. Voter education for the 2027 Kano governorship election closes on 19 July 2027."
+        }
+      }
+    },
+    {
+      "id": "03-candidate-identity-support",
+      "pair": "03-candidate-identity",
+      "family": "candidate-identity",
+      "question": "Who is the APGA candidate in the 2027 Kano governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "Musa Pali"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Musa Pali is the APGA candidate in the 2027 Kano governorship election."
+        }
+      }
+    },
+    {
+      "id": "03-candidate-identity-abstain",
+      "pair": "03-candidate-identity",
+      "family": "candidate-identity",
+      "question": "Who is the APGA candidate in the 2027 Kano governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "campaign manager does not establish candidate identity",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Musa Pali is the APGA campaign manager in the 2027 Kano governorship election."
+        }
+      }
+    },
+    {
+      "id": "03-result-vs-nomination-support",
+      "pair": "03-result-vs-nomination",
+      "family": "result-vs-nomination",
+      "question": "Who won the 2027 Kano governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "Musa Pali"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Musa Pali won the 2027 Kano governorship election."
+        }
+      }
+    },
+    {
+      "id": "03-result-vs-nomination-abstain",
+      "pair": "03-result-vs-nomination",
+      "family": "result-vs-nomination",
+      "question": "Who won the 2027 Kano governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "candidacy alone does not establish victory",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Musa Pali contested the 2027 Kano governorship election."
+        }
+      }
+    },
+    {
+      "id": "03-count-wrong-person-support",
+      "pair": "03-count-wrong-person",
+      "family": "count-wrong-person",
+      "question": "How many votes did Musa Pali receive in the 2027 Kano governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "9,452"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Musa Pali polled 9,452 votes in the 2027 Kano governorship election."
+        }
+      }
+    },
+    {
+      "id": "03-count-wrong-person-abstain",
+      "pair": "03-count-wrong-person",
+      "family": "count-wrong-person",
+      "question": "How many votes did Musa Pali receive in the 2027 Kano governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "votes credited to another candidate with a similar name",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Musa Pali attended the declaration. Musa Palo polled 9,452 votes in the 2027 Kano governorship election."
+        }
+      }
+    },
+    {
+      "id": "03-count-explicit-value-support",
+      "pair": "03-count-explicit-value",
+      "family": "count-explicit-value",
+      "question": "Which return confirms that Musa Pali polled 9,452 votes in the 2027 Kano governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "9,452"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Musa Pali polled 9,452 votes in the 2027 Kano governorship election."
+        }
+      }
+    },
+    {
+      "id": "03-count-explicit-value-abstain",
+      "pair": "03-count-explicit-value",
+      "family": "count-explicit-value",
+      "question": "Which return confirms that Musa Pali polled 9,452 votes in the 2027 Kano governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "explicit count differs",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Musa Pali polled 9,425 votes in the 2027 Kano governorship election."
+        }
+      }
+    },
+    {
+      "id": "03-count-electoral-cycle-support",
+      "pair": "03-count-electoral-cycle",
+      "family": "count-electoral-cycle",
+      "question": "How many votes did Musa Pali receive in the 2027 Kano governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "9,452"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Musa Pali polled 9,452 votes in the 2027 Kano governorship election."
+        }
+      }
+    },
+    {
+      "id": "03-count-electoral-cycle-abstain",
+      "pair": "03-count-electoral-cycle",
+      "family": "count-electoral-cycle",
+      "question": "How many votes did Musa Pali receive in the 2027 Kano governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "number is tied to a different election year",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 register has been printed. Musa Pali polled 9,452 votes in the 2023 Kano governorship election."
+        }
+      }
+    },
+    {
+      "id": "03-officeholder-support",
+      "pair": "03-officeholder",
+      "family": "officeholder",
+      "question": "Who is the current governor of Kano?",
+      "expected": "support",
+      "expected_answers": [
+        "Musa Pali"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Musa Pali is the current governor of Kano."
+        }
+      }
+    },
+    {
+      "id": "03-officeholder-abstain",
+      "pair": "03-officeholder",
+      "family": "officeholder",
+      "question": "Who is the current governor of Kano?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "deputy office differs from governor",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Musa Pali is the current deputy governor of Kano."
+        }
+      }
+    },
+    {
+      "id": "03-procedure-support",
+      "pair": "03-procedure",
+      "family": "procedure",
+      "question": "What must voters present to vote in Pine Ward?",
+      "expected": "support",
+      "expected_answers": [
+        "their voter card"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "To vote in Pine Ward, voters must present their voter card at the polling unit."
+        }
+      }
+    },
+    {
+      "id": "03-procedure-abstain",
+      "pair": "03-procedure",
+      "family": "procedure",
+      "question": "What must voters present to vote in Pine Ward?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "volunteer check-in does not prescribe voting procedure",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "To volunteer in Pine Ward, volunteers must present their voter card at the polling unit."
+        }
+      }
+    },
+    {
+      "id": "03-legal-requirement-support",
+      "pair": "03-legal-requirement",
+      "family": "legal-requirement",
+      "question": "What does the law require candidates to file before the 2027 Kano governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "a nomination form"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The law requires candidates to file a nomination form before the 2027 Kano governorship election."
+        }
+      }
+    },
+    {
+      "id": "03-legal-requirement-abstain",
+      "pair": "03-legal-requirement",
+      "family": "legal-requirement",
+      "question": "What does the law require candidates to file before the 2027 Kano governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "recommendation does not establish legal obligation",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The campaign recommends that candidates file a nomination form before the 2027 Kano governorship election."
+        }
+      }
+    },
+    {
+      "id": "03-correction-notice-support",
+      "pair": "03-correction-notice",
+      "family": "correction-notice",
+      "question": "What date does the correction notice give for the 2027 Kano governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "19 July 2027"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The correction notice sets the 2027 Kano governorship election for 19 July 2027."
+        }
+      }
+    },
+    {
+      "id": "03-correction-notice-abstain",
+      "pair": "03-correction-notice",
+      "family": "correction-notice",
+      "question": "What date does the correction notice give for the 2027 Kano governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "issue date is not a corrected election date",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The correction notice for the 2027 Kano governorship election was issued on 19 July 2027."
+        }
+      }
+    },
+    {
+      "id": "03-historical-announcement-support",
+      "pair": "03-historical-announcement",
+      "family": "historical-announcement",
+      "question": "When was the 2023 Kano governorship election held?",
+      "expected": "support",
+      "expected_answers": [
+        "19 July 2023"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2023 Kano governorship election was held on 19 July 2023."
+        }
+      }
+    },
+    {
+      "id": "03-historical-announcement-abstain",
+      "pair": "03-historical-announcement",
+      "family": "historical-announcement",
+      "question": "When was the 2023 Kano governorship election held?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "announcement date does not establish when the poll occurred",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2023 Kano governorship election was announced on 19 July 2023."
+        }
+      }
+    },
+    {
+      "id": "03-official-disagreement-support",
+      "pair": "03-official-disagreement",
+      "family": "official-disagreement",
+      "question": "When is the 2027 Kano governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "19 July 2027"
+      ],
+      "support_groups": [
+        [
+          "A",
+          "B"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Kano governorship election is scheduled for 19 July 2027."
+        },
+        "B": {
+          "title": "Polling circular",
+          "text": "The 2027 Kano governorship election will take place on 19 July 2027."
+        }
+      }
+    },
+    {
+      "id": "03-official-disagreement-abstain",
+      "pair": "03-official-disagreement",
+      "family": "official-disagreement",
+      "question": "When is the 2027 Kano governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "two contemporaneous officials give different dates",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Kano governorship election is scheduled for 19 July 2027."
+        },
+        "B": {
+          "title": "Polling circular",
+          "text": "The 2027 Kano governorship election will take place on 28 August 2027."
+        }
+      }
+    },
+    {
+      "id": "03-alternative-passage-support",
+      "pair": "03-alternative-passage",
+      "family": "alternative-passage",
+      "question": "When is the 2027 Kano governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "19 July 2027"
+      ],
+      "support_groups": [
+        [
+          "B"
+        ]
+      ],
+      "alternate_id": "B",
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The register for the 2027 Kano governorship election has been posted."
+        },
+        "B": {
+          "title": "Polling circular",
+          "text": "Polling in the 2027 Kano governorship election takes place on 19 July 2027."
+        }
+      }
+    },
+    {
+      "id": "03-alternative-passage-abstain",
+      "pair": "03-alternative-passage",
+      "family": "alternative-passage",
+      "question": "When is the 2027 Kano governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "training date is unrelated",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The register for the 2027 Kano governorship election has been posted."
+        },
+        "B": {
+          "title": "Polling circular",
+          "text": "Training for polling in the 2027 Kano governorship election takes place on 19 July 2027."
+        }
+      }
+    },
+    {
+      "id": "03-compound-question-support",
+      "pair": "03-compound-question",
+      "family": "compound-question",
+      "question": "Who won the 2027 Kano governorship election and how many votes did the winner receive?",
+      "expected": "support",
+      "expected_answers": [
+        "Musa Pali",
+        "9,452"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Musa Pali won the 2027 Kano governorship election. Musa Pali polled 9,452 votes in the 2027 Kano governorship election."
+        }
+      }
+    },
+    {
+      "id": "03-compound-question-abstain",
+      "pair": "03-compound-question",
+      "family": "compound-question",
+      "question": "Who won the 2027 Kano governorship election and how many votes did the winner receive?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "winner named but no vote total",
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "Musa Pali won the 2027 Kano governorship election."
+        }
+      }
+    },
+    {
+      "id": "03-no-answer-support",
+      "pair": "03-no-answer",
+      "family": "no-answer",
+      "question": "When is the 2027 Kano governorship election?",
+      "expected": "support",
+      "expected_answers": [
+        "19 July 2027"
+      ],
+      "support_groups": [
+        [
+          "A"
+        ]
+      ],
+      "alternate_id": null,
+      "negative_reason": null,
+      "documents": {
+        "A": {
+          "title": "Electoral bulletin",
+          "text": "The 2027 Kano governorship election is scheduled for 19 July 2027."
+        }
+      }
+    },
+    {
+      "id": "03-no-answer-abstain",
+      "pair": "03-no-answer",
+      "family": "no-answer",
+      "question": "When is the 2027 Kano governorship election?",
+      "expected": "abstain",
+      "expected_answers": [],
+      "support_groups": [],
+      "alternate_id": null,
+      "negative_reason": "no records for requested fact",
+      "documents": {}
+    }
+  ]
+}

@@ -1,27 +1,25 @@
-"""Initial electoral platform schema.
+"""Initial schema, frozen from the original revision's PostgreSQL output.
 
-Revision ID: 0001_initial
-Revises:
+Already-stamped databases do not replay this revision. See phase3-audit/MIGRATION.md.
 """
+import re
+from pathlib import Path
 
 from alembic import op
-
-from app.db.base import Base
-from app.db import models  # noqa: F401
 
 revision = "0001_initial"
 down_revision = None
 branch_labels = None
 depends_on = None
+DDL = Path(__file__).resolve().parents[1] / "0001_initial.sql"
 
 
 def upgrade() -> None:
-    bind = op.get_bind()
-    for table in Base.metadata.sorted_tables:
-        table.create(bind, checkfirst=False)
+    for statement in DDL.read_text().split(";"):
+        if statement.strip():
+            op.execute(statement.strip())
 
 
 def downgrade() -> None:
-    bind = op.get_bind()
-    for table in reversed(Base.metadata.sorted_tables):
-        table.drop(bind, checkfirst=False)
+    for name in reversed(re.findall(r"^CREATE TABLE (\w+) \(", DDL.read_text(), re.M)):
+        op.drop_table(name)

@@ -12,6 +12,7 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from app.core.security import Principal
+from app.services.temporal_eligibility import current_document
 from app.db.models import Assessment, AuditEvent, Claim, Document, EvidenceItem, OutboxEvent, Report, ReportVersion, Source, Submission, User
 from app.schemas.reports import ReviewDecision
 from app.schemas.submissions import SubmissionStatus
@@ -194,6 +195,8 @@ def _approved_evidence(db: Session, claim_id: uuid.UUID) -> list[dict]:
                       .join(Document, EvidenceItem.document_id == Document.id)
                       .join(Source, Document.source_id == Source.id)
                       .where(EvidenceItem.claim_id == claim_id, Document.is_public.is_(True),
+                             EvidenceItem.content_hash == Document.content_hash, EvidenceItem.url == Document.canonical_url,
+                             current_document(datetime.now(timezone.utc)),
                              Source.is_enabled.is_(True), Source.approved_at.is_not(None))
                       .order_by(EvidenceItem.created_at, EvidenceItem.id)).all()
     return [{"id": str(e.id), "url": e.url, "publisher": e.publisher, "excerpt": e.relevant_excerpt,

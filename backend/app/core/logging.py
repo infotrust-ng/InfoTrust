@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 from contextvars import ContextVar
 from datetime import datetime, timezone
 
@@ -16,14 +17,60 @@ class JSONFormatter(logging.Formatter):
             "message": record.getMessage(),
             "request_id": request_id_context.get(),
         }
+        if record.name == "app.api.v1.qa" and record.msg in {"qa.evidence.selected", "qa.provider.unavailable"}:
+            measurements = getattr(record, "qa", {})
+            allowed = ("retrieval_ms", "selection_ms", "candidate_count", "selected_count", "coverage",
+                       "temporal_interpretation", "superseded_exclusions", "conflict", "reasons",
+                       "knowledge_cutoff_applied", "applicability_required", "requirements_satisfied", "category")
+            payload["qa"] = {key: measurements[key] for key in allowed if key in measurements}
         if record.exc_info:
             payload["exception"] = self.formatException(record.exc_info)
         return json.dumps(payload, ensure_ascii=False)
 
 
+# Apply after exception and argument formatting, including Celery's own formatters.
+# The query match handles legacy URLs even when the old key is no longer configured.
+_PROVIDER_QUERY_KEY = re.compile(r"([?&](?:key|api_key)=)[A-Za-z0-9._~+/%=-]+", re.IGNORECASE)
+
+
+class ProviderSafeFormatter(logging.Formatter):
+    def __init__(self, delegate: logging.Formatter, secrets: tuple[str, ...]):
+        super().__init__()
+        self.delegate = delegate
+        self.secrets = tuple(value for value in secrets if value)
+
+    def format(self, record: logging.LogRecord) -> str:
+        rendered = self.delegate.format(record)
+        for secret in self.secrets:
+            rendered = rendered.replace(secret, "[REDACTED]")
+        return _PROVIDER_QUERY_KEY.sub(r"\1[REDACTED]", rendered)
+
+
+def protect_provider_logs(logger: logging.Logger, secrets: tuple[str, ...]) -> None:
+    for handler in logger.handlers:
+        formatter = handler.formatter or logging.Formatter()
+        if isinstance(formatter, ProviderSafeFormatter):
+            formatter = formatter.delegate
+        handler.setFormatter(ProviderSafeFormatter(formatter, secrets))
+
+
+def quiet_http_client_loggers() -> None:
+    """HTTP client INFO logs print full request URLs; keep them out of app logs."""
+    for name in ("httpx", "httpcore", "urllib3"):
+        logging.getLogger(name).setLevel(logging.WARNING)
+
+
 def configure_logging() -> None:
     root = logging.getLogger()
     root.setLevel(logging.INFO)
+    quiet_http_client_loggers()
     handler = logging.StreamHandler()
     handler.setFormatter(JSONFormatter())
     root.handlers = [handler]
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    secrets = (settings.gemini_api_key, settings.jev_api_key)
+    for logger in (root, logging.getLogger("uvicorn"), logging.getLogger("uvicorn.error"),
+                   logging.getLogger("uvicorn.access")):
+        protect_provider_logs(logger, secrets)

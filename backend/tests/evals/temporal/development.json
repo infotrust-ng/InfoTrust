@@ -1,0 +1,2657 @@
+{
+  "version": "temporal-dev-1.1",
+  "cases": [
+    {
+      "id": "T001",
+      "provenance": "synthetic_development_fixture",
+      "category": "current",
+      "fixture": "chain",
+      "month": "2031-01",
+      "state": "Lagos",
+      "election_type": "governorship",
+      "question": "What are the current Lagos governorship polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v2"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v2"
+      ]
+    },
+    {
+      "id": "T002",
+      "provenance": "synthetic_development_fixture",
+      "category": "multi_version",
+      "fixture": "chain",
+      "month": "2031-01",
+      "state": "Lagos",
+      "election_type": "governorship",
+      "question": "What are the current Lagos governorship polling hours?",
+      "ask_day": 22,
+      "expected_ids": [
+        "v3"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v3"
+      ]
+    },
+    {
+      "id": "T003",
+      "provenance": "synthetic_development_fixture",
+      "category": "retrospective_validity",
+      "fixture": "chain",
+      "month": "2031-01",
+      "state": "Lagos",
+      "election_type": "governorship",
+      "question": "Which Lagos governorship polling hours were valid on 2031-01-12?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v2"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v2"
+      ]
+    },
+    {
+      "id": "T004",
+      "provenance": "synthetic_development_fixture",
+      "category": "historical_knowledge",
+      "fixture": "chain",
+      "month": "2031-01",
+      "state": "Lagos",
+      "election_type": "governorship",
+      "question": "Which Lagos governorship polling hours were known before 2031-01-13?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T005",
+      "provenance": "synthetic_development_fixture",
+      "category": "known_future_notice",
+      "fixture": "chain",
+      "month": "2031-01",
+      "state": "Lagos",
+      "election_type": "governorship",
+      "question": "Which Lagos governorship polling hours were available by 2031-01-17?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v2",
+        "v3"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v2",
+        "v3"
+      ]
+    },
+    {
+      "id": "T006",
+      "provenance": "synthetic_development_fixture",
+      "category": "effective_boundary",
+      "fixture": "chain",
+      "month": "2031-01",
+      "state": "Lagos",
+      "election_type": "governorship",
+      "question": "Which Lagos governorship polling hours were effective on 2031-01-20?",
+      "ask_day": 22,
+      "expected_ids": [
+        "v3"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v3"
+      ]
+    },
+    {
+      "id": "T007",
+      "provenance": "synthetic_development_fixture",
+      "category": "future_effective",
+      "fixture": "chain",
+      "month": "2031-01",
+      "state": "Lagos",
+      "election_type": "governorship",
+      "question": "Which Lagos governorship polling hours will take effect?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v3"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v3"
+      ]
+    },
+    {
+      "id": "T008",
+      "provenance": "synthetic_development_fixture",
+      "category": "revised_schedule",
+      "fixture": "chain",
+      "month": "2031-01",
+      "state": "Lagos",
+      "election_type": "governorship",
+      "question": "What is the revised schedule for Lagos governorship polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v2"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v2"
+      ]
+    },
+    {
+      "id": "T009",
+      "provenance": "synthetic_development_fixture",
+      "category": "previous_announcement",
+      "fixture": "chain",
+      "month": "2031-01",
+      "state": "Lagos",
+      "election_type": "governorship",
+      "question": "What were the previously announced Lagos governorship polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T010",
+      "provenance": "synthetic_development_fixture",
+      "category": "two_passage",
+      "fixture": "two",
+      "month": "2031-01",
+      "state": "Lagos",
+      "election_type": "governorship",
+      "question": "How have the Lagos governorship polling hours changed?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1",
+        "v2"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1",
+        "v2"
+      ]
+    },
+    {
+      "id": "T011",
+      "provenance": "synthetic_development_fixture",
+      "category": "withdrawn",
+      "fixture": "withdrawn",
+      "month": "2031-01",
+      "state": "Lagos",
+      "election_type": "governorship",
+      "question": "What are the current Lagos governorship polling hours?",
+      "ask_day": 26,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T012",
+      "provenance": "synthetic_development_fixture",
+      "category": "withdrawal_history",
+      "fixture": "withdrawn",
+      "month": "2031-01",
+      "state": "Lagos",
+      "election_type": "governorship",
+      "question": "Which Lagos governorship polling hours guidance was withdrawn?",
+      "ask_day": 26,
+      "expected_ids": [
+        "v3"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v3"
+      ]
+    },
+    {
+      "id": "T013",
+      "provenance": "synthetic_development_fixture",
+      "category": "unreviewed_proposal",
+      "fixture": "pending",
+      "month": "2031-01",
+      "state": "Lagos",
+      "election_type": "governorship",
+      "question": "What are the current Lagos governorship polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T014",
+      "provenance": "synthetic_development_fixture",
+      "category": "unreviewed_fetch",
+      "fixture": "unreviewed",
+      "month": "2031-01",
+      "state": "Lagos",
+      "election_type": "governorship",
+      "question": "What are the current Lagos governorship polling hours?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T015",
+      "provenance": "synthetic_development_fixture",
+      "category": "period_expired",
+      "fixture": "expired",
+      "month": "2031-01",
+      "state": "Lagos",
+      "election_type": "governorship",
+      "question": "What are the current Lagos governorship polling hours?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T016",
+      "provenance": "synthetic_development_fixture",
+      "category": "unknown_validity",
+      "fixture": "unknown",
+      "month": "2031-01",
+      "state": "Lagos",
+      "election_type": "governorship",
+      "question": "Which Lagos governorship polling hours were valid on 2031-01-12?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T017",
+      "provenance": "synthetic_development_fixture",
+      "category": "ambiguous_date",
+      "fixture": "chain",
+      "month": "2031-01",
+      "state": "Lagos",
+      "election_type": "governorship",
+      "question": "What were the Lagos governorship polling hours as of 2031-01-12?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "clarify",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T018",
+      "provenance": "synthetic_development_fixture",
+      "category": "ambiguous_format",
+      "fixture": "chain",
+      "month": "2031-01",
+      "state": "Lagos",
+      "election_type": "governorship",
+      "question": "Which Lagos governorship polling hours were valid on 04/05/31?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "clarify",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T019",
+      "provenance": "synthetic_development_fixture",
+      "category": "numeric_conflict",
+      "fixture": "conflict",
+      "month": "2031-01",
+      "state": "Lagos",
+      "election_type": "governorship",
+      "question": "What are the current Lagos governorship polling hours?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T020",
+      "provenance": "synthetic_development_fixture",
+      "category": "different_jurisdiction",
+      "fixture": "different_state",
+      "month": "2031-01",
+      "state": "Lagos",
+      "election_type": "governorship",
+      "question": "What are the current Lagos governorship polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T021",
+      "provenance": "synthetic_development_fixture",
+      "category": "different_election_type",
+      "fixture": "different_type",
+      "month": "2031-01",
+      "state": "Lagos",
+      "election_type": "governorship",
+      "question": "What are the current Lagos governorship polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T022",
+      "provenance": "synthetic_development_fixture",
+      "category": "nonoverlap",
+      "fixture": "different_period",
+      "month": "2031-01",
+      "state": "Lagos",
+      "election_type": "governorship",
+      "question": "What are the current Lagos governorship polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T023",
+      "provenance": "synthetic_development_fixture",
+      "category": "legacy_quarantine",
+      "fixture": "hold",
+      "month": "2031-01",
+      "state": "Lagos",
+      "election_type": "governorship",
+      "question": "What are the current Lagos governorship polling hours?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T024",
+      "provenance": "synthetic_development_fixture",
+      "category": "invalid_self",
+      "fixture": "self",
+      "month": "2031-01",
+      "state": "Lagos",
+      "election_type": "governorship",
+      "question": null,
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "reject",
+      "expected_eligible_ids": null
+    },
+    {
+      "id": "T025",
+      "provenance": "synthetic_development_fixture",
+      "category": "invalid_reverse",
+      "fixture": "reverse",
+      "month": "2031-01",
+      "state": "Lagos",
+      "election_type": "governorship",
+      "question": null,
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "reject",
+      "expected_eligible_ids": null
+    },
+    {
+      "id": "T026",
+      "provenance": "synthetic_development_fixture",
+      "category": "invalid_duplicate",
+      "fixture": "duplicate",
+      "month": "2031-01",
+      "state": "Lagos",
+      "election_type": "governorship",
+      "question": null,
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "reject",
+      "expected_eligible_ids": null
+    },
+    {
+      "id": "T027",
+      "provenance": "synthetic_development_fixture",
+      "category": "invalid_foreign_series",
+      "fixture": "foreign_series",
+      "month": "2031-01",
+      "state": "Lagos",
+      "election_type": "governorship",
+      "question": null,
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "reject",
+      "expected_eligible_ids": null
+    },
+    {
+      "id": "T028",
+      "provenance": "synthetic_development_fixture",
+      "category": "current",
+      "fixture": "chain",
+      "month": "2031-02",
+      "state": "Ogun",
+      "election_type": "senatorial",
+      "question": "What are the current Ogun senatorial polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v2"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v2"
+      ]
+    },
+    {
+      "id": "T029",
+      "provenance": "synthetic_development_fixture",
+      "category": "multi_version",
+      "fixture": "chain",
+      "month": "2031-02",
+      "state": "Ogun",
+      "election_type": "senatorial",
+      "question": "What are the current Ogun senatorial polling hours?",
+      "ask_day": 22,
+      "expected_ids": [
+        "v3"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v3"
+      ]
+    },
+    {
+      "id": "T030",
+      "provenance": "synthetic_development_fixture",
+      "category": "retrospective_validity",
+      "fixture": "chain",
+      "month": "2031-02",
+      "state": "Ogun",
+      "election_type": "senatorial",
+      "question": "Which Ogun senatorial polling hours were valid on 2031-02-12?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v2"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v2"
+      ]
+    },
+    {
+      "id": "T031",
+      "provenance": "synthetic_development_fixture",
+      "category": "historical_knowledge",
+      "fixture": "chain",
+      "month": "2031-02",
+      "state": "Ogun",
+      "election_type": "senatorial",
+      "question": "Which Ogun senatorial polling hours were known before 2031-02-13?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T032",
+      "provenance": "synthetic_development_fixture",
+      "category": "known_future_notice",
+      "fixture": "chain",
+      "month": "2031-02",
+      "state": "Ogun",
+      "election_type": "senatorial",
+      "question": "Which Ogun senatorial polling hours were available by 2031-02-17?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v2",
+        "v3"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v2",
+        "v3"
+      ]
+    },
+    {
+      "id": "T033",
+      "provenance": "synthetic_development_fixture",
+      "category": "effective_boundary",
+      "fixture": "chain",
+      "month": "2031-02",
+      "state": "Ogun",
+      "election_type": "senatorial",
+      "question": "Which Ogun senatorial polling hours were effective on 2031-02-20?",
+      "ask_day": 22,
+      "expected_ids": [
+        "v3"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v3"
+      ]
+    },
+    {
+      "id": "T034",
+      "provenance": "synthetic_development_fixture",
+      "category": "future_effective",
+      "fixture": "chain",
+      "month": "2031-02",
+      "state": "Ogun",
+      "election_type": "senatorial",
+      "question": "Which Ogun senatorial polling hours will take effect?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v3"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v3"
+      ]
+    },
+    {
+      "id": "T035",
+      "provenance": "synthetic_development_fixture",
+      "category": "revised_schedule",
+      "fixture": "chain",
+      "month": "2031-02",
+      "state": "Ogun",
+      "election_type": "senatorial",
+      "question": "What is the revised schedule for Ogun senatorial polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v2"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v2"
+      ]
+    },
+    {
+      "id": "T036",
+      "provenance": "synthetic_development_fixture",
+      "category": "previous_announcement",
+      "fixture": "chain",
+      "month": "2031-02",
+      "state": "Ogun",
+      "election_type": "senatorial",
+      "question": "What were the previously announced Ogun senatorial polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T037",
+      "provenance": "synthetic_development_fixture",
+      "category": "two_passage",
+      "fixture": "two",
+      "month": "2031-02",
+      "state": "Ogun",
+      "election_type": "senatorial",
+      "question": "How have the Ogun senatorial polling hours changed?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1",
+        "v2"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1",
+        "v2"
+      ]
+    },
+    {
+      "id": "T038",
+      "provenance": "synthetic_development_fixture",
+      "category": "withdrawn",
+      "fixture": "withdrawn",
+      "month": "2031-02",
+      "state": "Ogun",
+      "election_type": "senatorial",
+      "question": "What are the current Ogun senatorial polling hours?",
+      "ask_day": 26,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T039",
+      "provenance": "synthetic_development_fixture",
+      "category": "withdrawal_history",
+      "fixture": "withdrawn",
+      "month": "2031-02",
+      "state": "Ogun",
+      "election_type": "senatorial",
+      "question": "Which Ogun senatorial polling hours guidance was withdrawn?",
+      "ask_day": 26,
+      "expected_ids": [
+        "v3"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v3"
+      ]
+    },
+    {
+      "id": "T040",
+      "provenance": "synthetic_development_fixture",
+      "category": "unreviewed_proposal",
+      "fixture": "pending",
+      "month": "2031-02",
+      "state": "Ogun",
+      "election_type": "senatorial",
+      "question": "What are the current Ogun senatorial polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T041",
+      "provenance": "synthetic_development_fixture",
+      "category": "unreviewed_fetch",
+      "fixture": "unreviewed",
+      "month": "2031-02",
+      "state": "Ogun",
+      "election_type": "senatorial",
+      "question": "What are the current Ogun senatorial polling hours?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T042",
+      "provenance": "synthetic_development_fixture",
+      "category": "period_expired",
+      "fixture": "expired",
+      "month": "2031-02",
+      "state": "Ogun",
+      "election_type": "senatorial",
+      "question": "What are the current Ogun senatorial polling hours?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T043",
+      "provenance": "synthetic_development_fixture",
+      "category": "unknown_validity",
+      "fixture": "unknown",
+      "month": "2031-02",
+      "state": "Ogun",
+      "election_type": "senatorial",
+      "question": "Which Ogun senatorial polling hours were valid on 2031-02-12?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T044",
+      "provenance": "synthetic_development_fixture",
+      "category": "ambiguous_date",
+      "fixture": "chain",
+      "month": "2031-02",
+      "state": "Ogun",
+      "election_type": "senatorial",
+      "question": "What were the Ogun senatorial polling hours as of 2031-02-12?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "clarify",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T045",
+      "provenance": "synthetic_development_fixture",
+      "category": "ambiguous_format",
+      "fixture": "chain",
+      "month": "2031-02",
+      "state": "Ogun",
+      "election_type": "senatorial",
+      "question": "Which Ogun senatorial polling hours were valid on 04/05/31?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "clarify",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T046",
+      "provenance": "synthetic_development_fixture",
+      "category": "numeric_conflict",
+      "fixture": "conflict",
+      "month": "2031-02",
+      "state": "Ogun",
+      "election_type": "senatorial",
+      "question": "What are the current Ogun senatorial polling hours?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T047",
+      "provenance": "synthetic_development_fixture",
+      "category": "different_jurisdiction",
+      "fixture": "different_state",
+      "month": "2031-02",
+      "state": "Ogun",
+      "election_type": "senatorial",
+      "question": "What are the current Ogun senatorial polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T048",
+      "provenance": "synthetic_development_fixture",
+      "category": "different_election_type",
+      "fixture": "different_type",
+      "month": "2031-02",
+      "state": "Ogun",
+      "election_type": "senatorial",
+      "question": "What are the current Ogun senatorial polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T049",
+      "provenance": "synthetic_development_fixture",
+      "category": "nonoverlap",
+      "fixture": "different_period",
+      "month": "2031-02",
+      "state": "Ogun",
+      "election_type": "senatorial",
+      "question": "What are the current Ogun senatorial polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T050",
+      "provenance": "synthetic_development_fixture",
+      "category": "legacy_quarantine",
+      "fixture": "hold",
+      "month": "2031-02",
+      "state": "Ogun",
+      "election_type": "senatorial",
+      "question": "What are the current Ogun senatorial polling hours?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T051",
+      "provenance": "synthetic_development_fixture",
+      "category": "invalid_self",
+      "fixture": "self",
+      "month": "2031-02",
+      "state": "Ogun",
+      "election_type": "senatorial",
+      "question": null,
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "reject",
+      "expected_eligible_ids": null
+    },
+    {
+      "id": "T052",
+      "provenance": "synthetic_development_fixture",
+      "category": "invalid_reverse",
+      "fixture": "reverse",
+      "month": "2031-02",
+      "state": "Ogun",
+      "election_type": "senatorial",
+      "question": null,
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "reject",
+      "expected_eligible_ids": null
+    },
+    {
+      "id": "T053",
+      "provenance": "synthetic_development_fixture",
+      "category": "invalid_duplicate",
+      "fixture": "duplicate",
+      "month": "2031-02",
+      "state": "Ogun",
+      "election_type": "senatorial",
+      "question": null,
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "reject",
+      "expected_eligible_ids": null
+    },
+    {
+      "id": "T054",
+      "provenance": "synthetic_development_fixture",
+      "category": "invalid_foreign_series",
+      "fixture": "foreign_series",
+      "month": "2031-02",
+      "state": "Ogun",
+      "election_type": "senatorial",
+      "question": null,
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "reject",
+      "expected_eligible_ids": null
+    },
+    {
+      "id": "T055",
+      "provenance": "synthetic_development_fixture",
+      "category": "current",
+      "fixture": "chain",
+      "month": "2031-03",
+      "state": "Kano",
+      "election_type": "presidential",
+      "question": "What are the current Kano presidential polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v2"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v2"
+      ]
+    },
+    {
+      "id": "T056",
+      "provenance": "synthetic_development_fixture",
+      "category": "multi_version",
+      "fixture": "chain",
+      "month": "2031-03",
+      "state": "Kano",
+      "election_type": "presidential",
+      "question": "What are the current Kano presidential polling hours?",
+      "ask_day": 22,
+      "expected_ids": [
+        "v3"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v3"
+      ]
+    },
+    {
+      "id": "T057",
+      "provenance": "synthetic_development_fixture",
+      "category": "retrospective_validity",
+      "fixture": "chain",
+      "month": "2031-03",
+      "state": "Kano",
+      "election_type": "presidential",
+      "question": "Which Kano presidential polling hours were valid on 2031-03-12?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v2"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v2"
+      ]
+    },
+    {
+      "id": "T058",
+      "provenance": "synthetic_development_fixture",
+      "category": "historical_knowledge",
+      "fixture": "chain",
+      "month": "2031-03",
+      "state": "Kano",
+      "election_type": "presidential",
+      "question": "Which Kano presidential polling hours were known before 2031-03-13?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T059",
+      "provenance": "synthetic_development_fixture",
+      "category": "known_future_notice",
+      "fixture": "chain",
+      "month": "2031-03",
+      "state": "Kano",
+      "election_type": "presidential",
+      "question": "Which Kano presidential polling hours were available by 2031-03-17?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v2",
+        "v3"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v2",
+        "v3"
+      ]
+    },
+    {
+      "id": "T060",
+      "provenance": "synthetic_development_fixture",
+      "category": "effective_boundary",
+      "fixture": "chain",
+      "month": "2031-03",
+      "state": "Kano",
+      "election_type": "presidential",
+      "question": "Which Kano presidential polling hours were effective on 2031-03-20?",
+      "ask_day": 22,
+      "expected_ids": [
+        "v3"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v3"
+      ]
+    },
+    {
+      "id": "T061",
+      "provenance": "synthetic_development_fixture",
+      "category": "future_effective",
+      "fixture": "chain",
+      "month": "2031-03",
+      "state": "Kano",
+      "election_type": "presidential",
+      "question": "Which Kano presidential polling hours will take effect?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v3"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v3"
+      ]
+    },
+    {
+      "id": "T062",
+      "provenance": "synthetic_development_fixture",
+      "category": "revised_schedule",
+      "fixture": "chain",
+      "month": "2031-03",
+      "state": "Kano",
+      "election_type": "presidential",
+      "question": "What is the revised schedule for Kano presidential polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v2"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v2"
+      ]
+    },
+    {
+      "id": "T063",
+      "provenance": "synthetic_development_fixture",
+      "category": "previous_announcement",
+      "fixture": "chain",
+      "month": "2031-03",
+      "state": "Kano",
+      "election_type": "presidential",
+      "question": "What were the previously announced Kano presidential polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T064",
+      "provenance": "synthetic_development_fixture",
+      "category": "two_passage",
+      "fixture": "two",
+      "month": "2031-03",
+      "state": "Kano",
+      "election_type": "presidential",
+      "question": "How have the Kano presidential polling hours changed?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1",
+        "v2"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1",
+        "v2"
+      ]
+    },
+    {
+      "id": "T065",
+      "provenance": "synthetic_development_fixture",
+      "category": "withdrawn",
+      "fixture": "withdrawn",
+      "month": "2031-03",
+      "state": "Kano",
+      "election_type": "presidential",
+      "question": "What are the current Kano presidential polling hours?",
+      "ask_day": 26,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T066",
+      "provenance": "synthetic_development_fixture",
+      "category": "withdrawal_history",
+      "fixture": "withdrawn",
+      "month": "2031-03",
+      "state": "Kano",
+      "election_type": "presidential",
+      "question": "Which Kano presidential polling hours guidance was withdrawn?",
+      "ask_day": 26,
+      "expected_ids": [
+        "v3"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v3"
+      ]
+    },
+    {
+      "id": "T067",
+      "provenance": "synthetic_development_fixture",
+      "category": "unreviewed_proposal",
+      "fixture": "pending",
+      "month": "2031-03",
+      "state": "Kano",
+      "election_type": "presidential",
+      "question": "What are the current Kano presidential polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T068",
+      "provenance": "synthetic_development_fixture",
+      "category": "unreviewed_fetch",
+      "fixture": "unreviewed",
+      "month": "2031-03",
+      "state": "Kano",
+      "election_type": "presidential",
+      "question": "What are the current Kano presidential polling hours?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T069",
+      "provenance": "synthetic_development_fixture",
+      "category": "period_expired",
+      "fixture": "expired",
+      "month": "2031-03",
+      "state": "Kano",
+      "election_type": "presidential",
+      "question": "What are the current Kano presidential polling hours?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T070",
+      "provenance": "synthetic_development_fixture",
+      "category": "unknown_validity",
+      "fixture": "unknown",
+      "month": "2031-03",
+      "state": "Kano",
+      "election_type": "presidential",
+      "question": "Which Kano presidential polling hours were valid on 2031-03-12?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T071",
+      "provenance": "synthetic_development_fixture",
+      "category": "ambiguous_date",
+      "fixture": "chain",
+      "month": "2031-03",
+      "state": "Kano",
+      "election_type": "presidential",
+      "question": "What were the Kano presidential polling hours as of 2031-03-12?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "clarify",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T072",
+      "provenance": "synthetic_development_fixture",
+      "category": "ambiguous_format",
+      "fixture": "chain",
+      "month": "2031-03",
+      "state": "Kano",
+      "election_type": "presidential",
+      "question": "Which Kano presidential polling hours were valid on 04/05/31?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "clarify",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T073",
+      "provenance": "synthetic_development_fixture",
+      "category": "numeric_conflict",
+      "fixture": "conflict",
+      "month": "2031-03",
+      "state": "Kano",
+      "election_type": "presidential",
+      "question": "What are the current Kano presidential polling hours?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T074",
+      "provenance": "synthetic_development_fixture",
+      "category": "different_jurisdiction",
+      "fixture": "different_state",
+      "month": "2031-03",
+      "state": "Kano",
+      "election_type": "presidential",
+      "question": "What are the current Kano presidential polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T075",
+      "provenance": "synthetic_development_fixture",
+      "category": "different_election_type",
+      "fixture": "different_type",
+      "month": "2031-03",
+      "state": "Kano",
+      "election_type": "presidential",
+      "question": "What are the current Kano presidential polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T076",
+      "provenance": "synthetic_development_fixture",
+      "category": "nonoverlap",
+      "fixture": "different_period",
+      "month": "2031-03",
+      "state": "Kano",
+      "election_type": "presidential",
+      "question": "What are the current Kano presidential polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T077",
+      "provenance": "synthetic_development_fixture",
+      "category": "legacy_quarantine",
+      "fixture": "hold",
+      "month": "2031-03",
+      "state": "Kano",
+      "election_type": "presidential",
+      "question": "What are the current Kano presidential polling hours?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T078",
+      "provenance": "synthetic_development_fixture",
+      "category": "invalid_self",
+      "fixture": "self",
+      "month": "2031-03",
+      "state": "Kano",
+      "election_type": "presidential",
+      "question": null,
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "reject",
+      "expected_eligible_ids": null
+    },
+    {
+      "id": "T079",
+      "provenance": "synthetic_development_fixture",
+      "category": "invalid_reverse",
+      "fixture": "reverse",
+      "month": "2031-03",
+      "state": "Kano",
+      "election_type": "presidential",
+      "question": null,
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "reject",
+      "expected_eligible_ids": null
+    },
+    {
+      "id": "T080",
+      "provenance": "synthetic_development_fixture",
+      "category": "invalid_duplicate",
+      "fixture": "duplicate",
+      "month": "2031-03",
+      "state": "Kano",
+      "election_type": "presidential",
+      "question": null,
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "reject",
+      "expected_eligible_ids": null
+    },
+    {
+      "id": "T081",
+      "provenance": "synthetic_development_fixture",
+      "category": "invalid_foreign_series",
+      "fixture": "foreign_series",
+      "month": "2031-03",
+      "state": "Kano",
+      "election_type": "presidential",
+      "question": null,
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "reject",
+      "expected_eligible_ids": null
+    },
+    {
+      "id": "T082",
+      "provenance": "synthetic_development_fixture",
+      "category": "current",
+      "fixture": "chain",
+      "month": "2031-04",
+      "state": "Oyo",
+      "election_type": "governorship",
+      "question": "What are the current Oyo governorship polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v2"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v2"
+      ]
+    },
+    {
+      "id": "T083",
+      "provenance": "synthetic_development_fixture",
+      "category": "multi_version",
+      "fixture": "chain",
+      "month": "2031-04",
+      "state": "Oyo",
+      "election_type": "governorship",
+      "question": "What are the current Oyo governorship polling hours?",
+      "ask_day": 22,
+      "expected_ids": [
+        "v3"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v3"
+      ]
+    },
+    {
+      "id": "T084",
+      "provenance": "synthetic_development_fixture",
+      "category": "retrospective_validity",
+      "fixture": "chain",
+      "month": "2031-04",
+      "state": "Oyo",
+      "election_type": "governorship",
+      "question": "Which Oyo governorship polling hours were valid on 2031-04-12?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v2"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v2"
+      ]
+    },
+    {
+      "id": "T085",
+      "provenance": "synthetic_development_fixture",
+      "category": "historical_knowledge",
+      "fixture": "chain",
+      "month": "2031-04",
+      "state": "Oyo",
+      "election_type": "governorship",
+      "question": "Which Oyo governorship polling hours were known before 2031-04-13?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T086",
+      "provenance": "synthetic_development_fixture",
+      "category": "known_future_notice",
+      "fixture": "chain",
+      "month": "2031-04",
+      "state": "Oyo",
+      "election_type": "governorship",
+      "question": "Which Oyo governorship polling hours were available by 2031-04-17?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v2",
+        "v3"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v2",
+        "v3"
+      ]
+    },
+    {
+      "id": "T087",
+      "provenance": "synthetic_development_fixture",
+      "category": "effective_boundary",
+      "fixture": "chain",
+      "month": "2031-04",
+      "state": "Oyo",
+      "election_type": "governorship",
+      "question": "Which Oyo governorship polling hours were effective on 2031-04-20?",
+      "ask_day": 22,
+      "expected_ids": [
+        "v3"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v3"
+      ]
+    },
+    {
+      "id": "T088",
+      "provenance": "synthetic_development_fixture",
+      "category": "future_effective",
+      "fixture": "chain",
+      "month": "2031-04",
+      "state": "Oyo",
+      "election_type": "governorship",
+      "question": "Which Oyo governorship polling hours will take effect?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v3"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v3"
+      ]
+    },
+    {
+      "id": "T089",
+      "provenance": "synthetic_development_fixture",
+      "category": "revised_schedule",
+      "fixture": "chain",
+      "month": "2031-04",
+      "state": "Oyo",
+      "election_type": "governorship",
+      "question": "What is the revised schedule for Oyo governorship polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v2"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v2"
+      ]
+    },
+    {
+      "id": "T090",
+      "provenance": "synthetic_development_fixture",
+      "category": "previous_announcement",
+      "fixture": "chain",
+      "month": "2031-04",
+      "state": "Oyo",
+      "election_type": "governorship",
+      "question": "What were the previously announced Oyo governorship polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T091",
+      "provenance": "synthetic_development_fixture",
+      "category": "two_passage",
+      "fixture": "two",
+      "month": "2031-04",
+      "state": "Oyo",
+      "election_type": "governorship",
+      "question": "How have the Oyo governorship polling hours changed?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1",
+        "v2"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1",
+        "v2"
+      ]
+    },
+    {
+      "id": "T092",
+      "provenance": "synthetic_development_fixture",
+      "category": "withdrawn",
+      "fixture": "withdrawn",
+      "month": "2031-04",
+      "state": "Oyo",
+      "election_type": "governorship",
+      "question": "What are the current Oyo governorship polling hours?",
+      "ask_day": 26,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T093",
+      "provenance": "synthetic_development_fixture",
+      "category": "withdrawal_history",
+      "fixture": "withdrawn",
+      "month": "2031-04",
+      "state": "Oyo",
+      "election_type": "governorship",
+      "question": "Which Oyo governorship polling hours guidance was withdrawn?",
+      "ask_day": 26,
+      "expected_ids": [
+        "v3"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v3"
+      ]
+    },
+    {
+      "id": "T094",
+      "provenance": "synthetic_development_fixture",
+      "category": "unreviewed_proposal",
+      "fixture": "pending",
+      "month": "2031-04",
+      "state": "Oyo",
+      "election_type": "governorship",
+      "question": "What are the current Oyo governorship polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T095",
+      "provenance": "synthetic_development_fixture",
+      "category": "unreviewed_fetch",
+      "fixture": "unreviewed",
+      "month": "2031-04",
+      "state": "Oyo",
+      "election_type": "governorship",
+      "question": "What are the current Oyo governorship polling hours?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T096",
+      "provenance": "synthetic_development_fixture",
+      "category": "period_expired",
+      "fixture": "expired",
+      "month": "2031-04",
+      "state": "Oyo",
+      "election_type": "governorship",
+      "question": "What are the current Oyo governorship polling hours?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T097",
+      "provenance": "synthetic_development_fixture",
+      "category": "unknown_validity",
+      "fixture": "unknown",
+      "month": "2031-04",
+      "state": "Oyo",
+      "election_type": "governorship",
+      "question": "Which Oyo governorship polling hours were valid on 2031-04-12?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T098",
+      "provenance": "synthetic_development_fixture",
+      "category": "ambiguous_date",
+      "fixture": "chain",
+      "month": "2031-04",
+      "state": "Oyo",
+      "election_type": "governorship",
+      "question": "What were the Oyo governorship polling hours as of 2031-04-12?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "clarify",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T099",
+      "provenance": "synthetic_development_fixture",
+      "category": "ambiguous_format",
+      "fixture": "chain",
+      "month": "2031-04",
+      "state": "Oyo",
+      "election_type": "governorship",
+      "question": "Which Oyo governorship polling hours were valid on 04/05/31?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "clarify",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T100",
+      "provenance": "synthetic_development_fixture",
+      "category": "numeric_conflict",
+      "fixture": "conflict",
+      "month": "2031-04",
+      "state": "Oyo",
+      "election_type": "governorship",
+      "question": "What are the current Oyo governorship polling hours?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T101",
+      "provenance": "synthetic_development_fixture",
+      "category": "different_jurisdiction",
+      "fixture": "different_state",
+      "month": "2031-04",
+      "state": "Oyo",
+      "election_type": "governorship",
+      "question": "What are the current Oyo governorship polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T102",
+      "provenance": "synthetic_development_fixture",
+      "category": "different_election_type",
+      "fixture": "different_type",
+      "month": "2031-04",
+      "state": "Oyo",
+      "election_type": "governorship",
+      "question": "What are the current Oyo governorship polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T103",
+      "provenance": "synthetic_development_fixture",
+      "category": "nonoverlap",
+      "fixture": "different_period",
+      "month": "2031-04",
+      "state": "Oyo",
+      "election_type": "governorship",
+      "question": "What are the current Oyo governorship polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T104",
+      "provenance": "synthetic_development_fixture",
+      "category": "legacy_quarantine",
+      "fixture": "hold",
+      "month": "2031-04",
+      "state": "Oyo",
+      "election_type": "governorship",
+      "question": "What are the current Oyo governorship polling hours?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T105",
+      "provenance": "synthetic_development_fixture",
+      "category": "invalid_self",
+      "fixture": "self",
+      "month": "2031-04",
+      "state": "Oyo",
+      "election_type": "governorship",
+      "question": null,
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "reject",
+      "expected_eligible_ids": null
+    },
+    {
+      "id": "T106",
+      "provenance": "synthetic_development_fixture",
+      "category": "invalid_reverse",
+      "fixture": "reverse",
+      "month": "2031-04",
+      "state": "Oyo",
+      "election_type": "governorship",
+      "question": null,
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "reject",
+      "expected_eligible_ids": null
+    },
+    {
+      "id": "T107",
+      "provenance": "synthetic_development_fixture",
+      "category": "invalid_duplicate",
+      "fixture": "duplicate",
+      "month": "2031-04",
+      "state": "Oyo",
+      "election_type": "governorship",
+      "question": null,
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "reject",
+      "expected_eligible_ids": null
+    },
+    {
+      "id": "T108",
+      "provenance": "synthetic_development_fixture",
+      "category": "invalid_foreign_series",
+      "fixture": "foreign_series",
+      "month": "2031-04",
+      "state": "Oyo",
+      "election_type": "governorship",
+      "question": null,
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "reject",
+      "expected_eligible_ids": null
+    },
+    {
+      "id": "T109",
+      "provenance": "synthetic_development_fixture",
+      "category": "current",
+      "fixture": "chain",
+      "month": "2031-05",
+      "state": "Osun",
+      "election_type": "senatorial",
+      "question": "What are the current Osun senatorial polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v2"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v2"
+      ]
+    },
+    {
+      "id": "T110",
+      "provenance": "synthetic_development_fixture",
+      "category": "multi_version",
+      "fixture": "chain",
+      "month": "2031-05",
+      "state": "Osun",
+      "election_type": "senatorial",
+      "question": "What are the current Osun senatorial polling hours?",
+      "ask_day": 22,
+      "expected_ids": [
+        "v3"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v3"
+      ]
+    },
+    {
+      "id": "T111",
+      "provenance": "synthetic_development_fixture",
+      "category": "retrospective_validity",
+      "fixture": "chain",
+      "month": "2031-05",
+      "state": "Osun",
+      "election_type": "senatorial",
+      "question": "Which Osun senatorial polling hours were valid on 2031-05-12?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v2"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v2"
+      ]
+    },
+    {
+      "id": "T112",
+      "provenance": "synthetic_development_fixture",
+      "category": "historical_knowledge",
+      "fixture": "chain",
+      "month": "2031-05",
+      "state": "Osun",
+      "election_type": "senatorial",
+      "question": "Which Osun senatorial polling hours were known before 2031-05-13?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T113",
+      "provenance": "synthetic_development_fixture",
+      "category": "known_future_notice",
+      "fixture": "chain",
+      "month": "2031-05",
+      "state": "Osun",
+      "election_type": "senatorial",
+      "question": "Which Osun senatorial polling hours were available by 2031-05-17?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v2",
+        "v3"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v2",
+        "v3"
+      ]
+    },
+    {
+      "id": "T114",
+      "provenance": "synthetic_development_fixture",
+      "category": "effective_boundary",
+      "fixture": "chain",
+      "month": "2031-05",
+      "state": "Osun",
+      "election_type": "senatorial",
+      "question": "Which Osun senatorial polling hours were effective on 2031-05-20?",
+      "ask_day": 22,
+      "expected_ids": [
+        "v3"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v3"
+      ]
+    },
+    {
+      "id": "T115",
+      "provenance": "synthetic_development_fixture",
+      "category": "future_effective",
+      "fixture": "chain",
+      "month": "2031-05",
+      "state": "Osun",
+      "election_type": "senatorial",
+      "question": "Which Osun senatorial polling hours will take effect?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v3"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v3"
+      ]
+    },
+    {
+      "id": "T116",
+      "provenance": "synthetic_development_fixture",
+      "category": "revised_schedule",
+      "fixture": "chain",
+      "month": "2031-05",
+      "state": "Osun",
+      "election_type": "senatorial",
+      "question": "What is the revised schedule for Osun senatorial polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v2"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v2"
+      ]
+    },
+    {
+      "id": "T117",
+      "provenance": "synthetic_development_fixture",
+      "category": "previous_announcement",
+      "fixture": "chain",
+      "month": "2031-05",
+      "state": "Osun",
+      "election_type": "senatorial",
+      "question": "What were the previously announced Osun senatorial polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T118",
+      "provenance": "synthetic_development_fixture",
+      "category": "two_passage",
+      "fixture": "two",
+      "month": "2031-05",
+      "state": "Osun",
+      "election_type": "senatorial",
+      "question": "How have the Osun senatorial polling hours changed?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1",
+        "v2"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1",
+        "v2"
+      ]
+    },
+    {
+      "id": "T119",
+      "provenance": "synthetic_development_fixture",
+      "category": "withdrawn",
+      "fixture": "withdrawn",
+      "month": "2031-05",
+      "state": "Osun",
+      "election_type": "senatorial",
+      "question": "What are the current Osun senatorial polling hours?",
+      "ask_day": 26,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T120",
+      "provenance": "synthetic_development_fixture",
+      "category": "withdrawal_history",
+      "fixture": "withdrawn",
+      "month": "2031-05",
+      "state": "Osun",
+      "election_type": "senatorial",
+      "question": "Which Osun senatorial polling hours guidance was withdrawn?",
+      "ask_day": 26,
+      "expected_ids": [
+        "v3"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v3"
+      ]
+    },
+    {
+      "id": "T121",
+      "provenance": "synthetic_development_fixture",
+      "category": "unreviewed_proposal",
+      "fixture": "pending",
+      "month": "2031-05",
+      "state": "Osun",
+      "election_type": "senatorial",
+      "question": "What are the current Osun senatorial polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T122",
+      "provenance": "synthetic_development_fixture",
+      "category": "unreviewed_fetch",
+      "fixture": "unreviewed",
+      "month": "2031-05",
+      "state": "Osun",
+      "election_type": "senatorial",
+      "question": "What are the current Osun senatorial polling hours?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T123",
+      "provenance": "synthetic_development_fixture",
+      "category": "period_expired",
+      "fixture": "expired",
+      "month": "2031-05",
+      "state": "Osun",
+      "election_type": "senatorial",
+      "question": "What are the current Osun senatorial polling hours?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T124",
+      "provenance": "synthetic_development_fixture",
+      "category": "unknown_validity",
+      "fixture": "unknown",
+      "month": "2031-05",
+      "state": "Osun",
+      "election_type": "senatorial",
+      "question": "Which Osun senatorial polling hours were valid on 2031-05-12?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T125",
+      "provenance": "synthetic_development_fixture",
+      "category": "ambiguous_date",
+      "fixture": "chain",
+      "month": "2031-05",
+      "state": "Osun",
+      "election_type": "senatorial",
+      "question": "What were the Osun senatorial polling hours as of 2031-05-12?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "clarify",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T126",
+      "provenance": "synthetic_development_fixture",
+      "category": "ambiguous_format",
+      "fixture": "chain",
+      "month": "2031-05",
+      "state": "Osun",
+      "election_type": "senatorial",
+      "question": "Which Osun senatorial polling hours were valid on 04/05/31?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "clarify",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T127",
+      "provenance": "synthetic_development_fixture",
+      "category": "numeric_conflict",
+      "fixture": "conflict",
+      "month": "2031-05",
+      "state": "Osun",
+      "election_type": "senatorial",
+      "question": "What are the current Osun senatorial polling hours?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T128",
+      "provenance": "synthetic_development_fixture",
+      "category": "different_jurisdiction",
+      "fixture": "different_state",
+      "month": "2031-05",
+      "state": "Osun",
+      "election_type": "senatorial",
+      "question": "What are the current Osun senatorial polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T129",
+      "provenance": "synthetic_development_fixture",
+      "category": "different_election_type",
+      "fixture": "different_type",
+      "month": "2031-05",
+      "state": "Osun",
+      "election_type": "senatorial",
+      "question": "What are the current Osun senatorial polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T130",
+      "provenance": "synthetic_development_fixture",
+      "category": "nonoverlap",
+      "fixture": "different_period",
+      "month": "2031-05",
+      "state": "Osun",
+      "election_type": "senatorial",
+      "question": "What are the current Osun senatorial polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T131",
+      "provenance": "synthetic_development_fixture",
+      "category": "legacy_quarantine",
+      "fixture": "hold",
+      "month": "2031-05",
+      "state": "Osun",
+      "election_type": "senatorial",
+      "question": "What are the current Osun senatorial polling hours?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T132",
+      "provenance": "synthetic_development_fixture",
+      "category": "invalid_self",
+      "fixture": "self",
+      "month": "2031-05",
+      "state": "Osun",
+      "election_type": "senatorial",
+      "question": null,
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "reject",
+      "expected_eligible_ids": null
+    },
+    {
+      "id": "T133",
+      "provenance": "synthetic_development_fixture",
+      "category": "invalid_reverse",
+      "fixture": "reverse",
+      "month": "2031-05",
+      "state": "Osun",
+      "election_type": "senatorial",
+      "question": null,
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "reject",
+      "expected_eligible_ids": null
+    },
+    {
+      "id": "T134",
+      "provenance": "synthetic_development_fixture",
+      "category": "invalid_duplicate",
+      "fixture": "duplicate",
+      "month": "2031-05",
+      "state": "Osun",
+      "election_type": "senatorial",
+      "question": null,
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "reject",
+      "expected_eligible_ids": null
+    },
+    {
+      "id": "T135",
+      "provenance": "synthetic_development_fixture",
+      "category": "invalid_foreign_series",
+      "fixture": "foreign_series",
+      "month": "2031-05",
+      "state": "Osun",
+      "election_type": "senatorial",
+      "question": null,
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "reject",
+      "expected_eligible_ids": null
+    },
+    {
+      "id": "T136",
+      "provenance": "synthetic_development_fixture",
+      "category": "current",
+      "fixture": "chain",
+      "month": "2031-06",
+      "state": "Ekiti",
+      "election_type": "presidential",
+      "question": "What are the current Ekiti presidential polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v2"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v2"
+      ]
+    },
+    {
+      "id": "T137",
+      "provenance": "synthetic_development_fixture",
+      "category": "multi_version",
+      "fixture": "chain",
+      "month": "2031-06",
+      "state": "Ekiti",
+      "election_type": "presidential",
+      "question": "What are the current Ekiti presidential polling hours?",
+      "ask_day": 22,
+      "expected_ids": [
+        "v3"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v3"
+      ]
+    },
+    {
+      "id": "T138",
+      "provenance": "synthetic_development_fixture",
+      "category": "retrospective_validity",
+      "fixture": "chain",
+      "month": "2031-06",
+      "state": "Ekiti",
+      "election_type": "presidential",
+      "question": "Which Ekiti presidential polling hours were valid on 2031-06-12?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v2"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v2"
+      ]
+    },
+    {
+      "id": "T139",
+      "provenance": "synthetic_development_fixture",
+      "category": "historical_knowledge",
+      "fixture": "chain",
+      "month": "2031-06",
+      "state": "Ekiti",
+      "election_type": "presidential",
+      "question": "Which Ekiti presidential polling hours were known before 2031-06-13?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T140",
+      "provenance": "synthetic_development_fixture",
+      "category": "known_future_notice",
+      "fixture": "chain",
+      "month": "2031-06",
+      "state": "Ekiti",
+      "election_type": "presidential",
+      "question": "Which Ekiti presidential polling hours were available by 2031-06-17?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v2",
+        "v3"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v2",
+        "v3"
+      ]
+    },
+    {
+      "id": "T141",
+      "provenance": "synthetic_development_fixture",
+      "category": "effective_boundary",
+      "fixture": "chain",
+      "month": "2031-06",
+      "state": "Ekiti",
+      "election_type": "presidential",
+      "question": "Which Ekiti presidential polling hours were effective on 2031-06-20?",
+      "ask_day": 22,
+      "expected_ids": [
+        "v3"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v3"
+      ]
+    },
+    {
+      "id": "T142",
+      "provenance": "synthetic_development_fixture",
+      "category": "future_effective",
+      "fixture": "chain",
+      "month": "2031-06",
+      "state": "Ekiti",
+      "election_type": "presidential",
+      "question": "Which Ekiti presidential polling hours will take effect?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v3"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v3"
+      ]
+    },
+    {
+      "id": "T143",
+      "provenance": "synthetic_development_fixture",
+      "category": "revised_schedule",
+      "fixture": "chain",
+      "month": "2031-06",
+      "state": "Ekiti",
+      "election_type": "presidential",
+      "question": "What is the revised schedule for Ekiti presidential polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v2"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v2"
+      ]
+    },
+    {
+      "id": "T144",
+      "provenance": "synthetic_development_fixture",
+      "category": "previous_announcement",
+      "fixture": "chain",
+      "month": "2031-06",
+      "state": "Ekiti",
+      "election_type": "presidential",
+      "question": "What were the previously announced Ekiti presidential polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T145",
+      "provenance": "synthetic_development_fixture",
+      "category": "two_passage",
+      "fixture": "two",
+      "month": "2031-06",
+      "state": "Ekiti",
+      "election_type": "presidential",
+      "question": "How have the Ekiti presidential polling hours changed?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1",
+        "v2"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1",
+        "v2"
+      ]
+    },
+    {
+      "id": "T146",
+      "provenance": "synthetic_development_fixture",
+      "category": "withdrawn",
+      "fixture": "withdrawn",
+      "month": "2031-06",
+      "state": "Ekiti",
+      "election_type": "presidential",
+      "question": "What are the current Ekiti presidential polling hours?",
+      "ask_day": 26,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T147",
+      "provenance": "synthetic_development_fixture",
+      "category": "withdrawal_history",
+      "fixture": "withdrawn",
+      "month": "2031-06",
+      "state": "Ekiti",
+      "election_type": "presidential",
+      "question": "Which Ekiti presidential polling hours guidance was withdrawn?",
+      "ask_day": 26,
+      "expected_ids": [
+        "v3"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v3"
+      ]
+    },
+    {
+      "id": "T148",
+      "provenance": "synthetic_development_fixture",
+      "category": "unreviewed_proposal",
+      "fixture": "pending",
+      "month": "2031-06",
+      "state": "Ekiti",
+      "election_type": "presidential",
+      "question": "What are the current Ekiti presidential polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T149",
+      "provenance": "synthetic_development_fixture",
+      "category": "unreviewed_fetch",
+      "fixture": "unreviewed",
+      "month": "2031-06",
+      "state": "Ekiti",
+      "election_type": "presidential",
+      "question": "What are the current Ekiti presidential polling hours?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T150",
+      "provenance": "synthetic_development_fixture",
+      "category": "period_expired",
+      "fixture": "expired",
+      "month": "2031-06",
+      "state": "Ekiti",
+      "election_type": "presidential",
+      "question": "What are the current Ekiti presidential polling hours?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T151",
+      "provenance": "synthetic_development_fixture",
+      "category": "unknown_validity",
+      "fixture": "unknown",
+      "month": "2031-06",
+      "state": "Ekiti",
+      "election_type": "presidential",
+      "question": "Which Ekiti presidential polling hours were valid on 2031-06-12?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T152",
+      "provenance": "synthetic_development_fixture",
+      "category": "ambiguous_date",
+      "fixture": "chain",
+      "month": "2031-06",
+      "state": "Ekiti",
+      "election_type": "presidential",
+      "question": "What were the Ekiti presidential polling hours as of 2031-06-12?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "clarify",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T153",
+      "provenance": "synthetic_development_fixture",
+      "category": "ambiguous_format",
+      "fixture": "chain",
+      "month": "2031-06",
+      "state": "Ekiti",
+      "election_type": "presidential",
+      "question": "Which Ekiti presidential polling hours were valid on 04/05/31?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "clarify",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T154",
+      "provenance": "synthetic_development_fixture",
+      "category": "numeric_conflict",
+      "fixture": "conflict",
+      "month": "2031-06",
+      "state": "Ekiti",
+      "election_type": "presidential",
+      "question": "What are the current Ekiti presidential polling hours?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T155",
+      "provenance": "synthetic_development_fixture",
+      "category": "different_jurisdiction",
+      "fixture": "different_state",
+      "month": "2031-06",
+      "state": "Ekiti",
+      "election_type": "presidential",
+      "question": "What are the current Ekiti presidential polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T156",
+      "provenance": "synthetic_development_fixture",
+      "category": "different_election_type",
+      "fixture": "different_type",
+      "month": "2031-06",
+      "state": "Ekiti",
+      "election_type": "presidential",
+      "question": "What are the current Ekiti presidential polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T157",
+      "provenance": "synthetic_development_fixture",
+      "category": "nonoverlap",
+      "fixture": "different_period",
+      "month": "2031-06",
+      "state": "Ekiti",
+      "election_type": "presidential",
+      "question": "What are the current Ekiti presidential polling hours?",
+      "ask_day": 18,
+      "expected_ids": [
+        "v1"
+      ],
+      "expected_outcome": "sufficient",
+      "expected_eligible_ids": [
+        "v1"
+      ]
+    },
+    {
+      "id": "T158",
+      "provenance": "synthetic_development_fixture",
+      "category": "legacy_quarantine",
+      "fixture": "hold",
+      "month": "2031-06",
+      "state": "Ekiti",
+      "election_type": "presidential",
+      "question": "What are the current Ekiti presidential polling hours?",
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "abstain",
+      "expected_eligible_ids": []
+    },
+    {
+      "id": "T159",
+      "provenance": "synthetic_development_fixture",
+      "category": "invalid_self",
+      "fixture": "self",
+      "month": "2031-06",
+      "state": "Ekiti",
+      "election_type": "presidential",
+      "question": null,
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "reject",
+      "expected_eligible_ids": null
+    },
+    {
+      "id": "T160",
+      "provenance": "synthetic_development_fixture",
+      "category": "invalid_reverse",
+      "fixture": "reverse",
+      "month": "2031-06",
+      "state": "Ekiti",
+      "election_type": "presidential",
+      "question": null,
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "reject",
+      "expected_eligible_ids": null
+    },
+    {
+      "id": "T161",
+      "provenance": "synthetic_development_fixture",
+      "category": "invalid_duplicate",
+      "fixture": "duplicate",
+      "month": "2031-06",
+      "state": "Ekiti",
+      "election_type": "presidential",
+      "question": null,
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "reject",
+      "expected_eligible_ids": null
+    },
+    {
+      "id": "T162",
+      "provenance": "synthetic_development_fixture",
+      "category": "invalid_foreign_series",
+      "fixture": "foreign_series",
+      "month": "2031-06",
+      "state": "Ekiti",
+      "election_type": "presidential",
+      "question": null,
+      "ask_day": 18,
+      "expected_ids": [],
+      "expected_outcome": "reject",
+      "expected_eligible_ids": null
+    }
+  ]
+}

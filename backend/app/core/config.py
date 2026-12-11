@@ -8,7 +8,7 @@ from app.modules.ai.config import KNOWN_RETIRED_MODELS
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     app_env: str = "development"
     database_url: str = "postgresql+psycopg://election:election@localhost:5432/election"
@@ -24,16 +24,59 @@ class Settings(BaseSettings):
     enable_dev_auth: bool = False
     max_upload_bytes: int = Field(default=20 * 1024 * 1024, gt=0)
     private_upload_retention_days: int = Field(default=30, gt=0)
+    retrieval_timeout_ms: int = Field(default=5000, ge=100, le=120000)
+    retrieval_max_attempts: int = Field(default=2, ge=1, le=3)
+    retrieval_candidate_limit: int = Field(default=24, ge=8, le=100)
     ai_text_triage_enabled: bool = False
+    ai_claim_extraction_enabled: bool = False
+    allow_live_claim_extraction_tests: bool = False
     ai_mock_mode: bool = False
     assessment_provider: str = "gemini"
     jev_enabled: bool = False
     jev_endpoint: str = ""
     jev_api_key: str = ""
-    jev_version: str = "jev-system-one-v1"
-    jev_model: str = "jev-system-one-v1"
+    jev_version: str = "jev-1.14.0"
+    jev_model: str = "jev-1.14.0"
     gemini_api_key: str = ""
-    gemini_model: str = Field(default="gemini-2.0-flash", pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+    gemini_model: str = Field(default="gemini-3.5-flash-lite", pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+    # Online-only voice (no offline/browser speech fallback). Model IDs verified
+    # against this project's live models.list; see VOICE_ASSISTANT.md.
+    voice_enabled: bool = True
+    gemini_transcribe_model: str = Field(default="gemini-3.5-transcribe", pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+    gemini_tts_model: str = Field(default="gemini-3.8-flash-tts", pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+    gemini_tts_voice: str = Field(default="Kore", pattern=r"^[A-Za-z][A-Za-z0-9_-]{0,63}$")
+    voice_token_secret: str = ""
+    voice_token_ttl_seconds: int = Field(default=3600, ge=60, le=86400)
+    voice_timeout_seconds: float = Field(default=30.0, gt=0, le=120)
+    voice_max_upload_bytes: int = Field(default=3 * 1024 * 1024, gt=0, le=20 * 1024 * 1024)
+    voice_max_duration_ms: int = Field(default=60_000, ge=1000, le=120_000)
+    voice_max_transcript_chars: int = Field(default=1000, ge=10, le=4000)
+    voice_max_speech_chars: int = Field(default=3000, ge=100, le=4000)
+    # Owner decision 2026-12-11: Hausa and Igbo voice failed round-trip checks and stay
+    # unsupported until verified; Pidgin and Yoruba are offered as experimental.
+    voice_speech_languages: list[str] = Field(default_factory=lambda: ["en", "pcm", "yo"])
+    voice_experimental_languages: list[str] = Field(default_factory=lambda: ["pcm", "yo"])
+    # Private submission storage. "s3" (production) or "local" (single-host demo:
+    # private directory, files 0600, never served statically).
+    storage_backend: str = Field(default="s3", pattern=r"^(s3|local)$")
+    local_storage_dir: str = ""
+    # Multimodal fact-check limits (decoded bytes / media duration).
+    media_max_image_bytes: int = Field(default=10 * 1024 * 1024, gt=0, le=20 * 1024 * 1024)
+    media_max_pdf_bytes: int = Field(default=15 * 1024 * 1024, gt=0, le=20 * 1024 * 1024)
+    media_max_pdf_pages: int = Field(default=30, ge=1, le=200)
+    media_max_audio_bytes: int = Field(default=10 * 1024 * 1024, gt=0, le=20 * 1024 * 1024)
+    media_max_audio_duration_ms: int = Field(default=300_000, ge=1000, le=600_000)
+    media_max_video_bytes: int = Field(default=14 * 1024 * 1024, gt=0, le=20 * 1024 * 1024)
+    media_max_video_duration_ms: int = Field(default=180_000, ge=1000, le=600_000)
+    media_extraction_model: str = Field(default="gemini-3.5-flash-lite", pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+    media_extraction_timeout_seconds: float = Field(default=90.0, gt=0, le=300)
+    media_max_claims: int = Field(default=12, ge=1, le=50)
+    # Bounded per-client rate limits (Redis fixed window; in-process fallback).
+    rate_limit_enabled: bool = True
+    rate_limit_qa_per_minute: int = Field(default=20, ge=1, le=10_000)
+    rate_limit_voice_per_minute: int = Field(default=10, ge=1, le=10_000)
+    rate_limit_submissions_per_hour: int = Field(default=20, ge=1, le=10_000)
+    rate_limit_provider_concurrency: int = Field(default=4, ge=1, le=256)
     blockchain_rpc_url: str = "https://sepolia-rollup.arbitrum.io/rpc"
     blockchain_chain_id: int = 421614
     blockchain_contract_address: str = "0x244353C23f4922D174E6D95995021dc103ff7F5a"
@@ -64,6 +107,8 @@ class Settings(BaseSettings):
             raise ValueError("JWT_JWKS_URL is required when development authentication is disabled")
         if self.jwt_jwks_url and not self.jwt_issuer:
             raise ValueError("JWT_ISSUER is required with JWT_JWKS_URL")
+        if self.ai_claim_extraction_enabled and not self.ai_mock_mode and not self.gemini_api_key.strip():
+            raise ValueError("GEMINI_API_KEY is required when AI claim extraction is enabled")
         if self.ai_text_triage_enabled and not self.gemini_api_key.strip():
             raise ValueError("GEMINI_API_KEY is required when AI text triage is enabled")
         if self.gemini_model in KNOWN_RETIRED_MODELS:
@@ -80,6 +125,13 @@ class Settings(BaseSettings):
             raise ValueError("AI_MOCK_MODE cannot be enabled in production; production must fail safely rather than serving mock assessments")
         if self.assessment_provider.lower() == "jev" and not self.jev_enabled:
             raise ValueError("ASSESSMENT_PROVIDER cannot be 'jev' when JEV_ENABLED is false; JEV must remain disabled until approved and live-tested")
+        if self.jev_enabled and self.jev_model in {"jev-latest", "jev-preview"}:
+            warnings.warn(
+                f"Configured JEV_MODEL '{self.jev_model}' is a moving alias. Pin a versioned model "
+                "such as 'jev-1.14.0' so tuned thresholds remain reproducible.",
+                UserWarning,
+                stacklevel=2,
+            )
         return self
 
 

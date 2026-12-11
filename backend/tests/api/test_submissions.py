@@ -12,20 +12,38 @@ from app.api.dependencies import current_principal, get_db
 from app.api.v1.submissions import get_submission_enqueue, get_submission_storage
 from app.core.security import Principal, Role
 from app.db.base import Base
-from app.db.models import Assessment, Claim, ClaimCluster, Document, Report, ReportVersion, Submission, User
+from app.core.config import Settings, get_settings
+from app.db.models import (
+    Assessment,
+    AuditEvent,
+    Claim,
+    ClaimCluster,
+    Document,
+    DocumentSupersession,
+    EvidenceItem,
+    Report,
+    ReportVersion,
+    Source,
+    Submission,
+    User,
+)
 from app.main import app
 from app.services.storage import InMemoryObjectStorage
 from app.workers import extraction_tasks
 
 TABLES = [
     User.__table__,
+    Source.__table__,
     Submission.__table__,
     Document.__table__,
+    DocumentSupersession.__table__,
     Claim.__table__,
     ClaimCluster.__table__,
+    EvidenceItem.__table__,
     Assessment.__table__,
     Report.__table__,
     ReportVersion.__table__,
+    AuditEvent.__table__,
 ]
 
 
@@ -50,6 +68,10 @@ def api():
     app.dependency_overrides[current_principal] = lambda: principal["value"]
     app.dependency_overrides[get_submission_storage] = lambda: storage
     app.dependency_overrides[get_submission_enqueue] = lambda: queued.append
+    # A fresh Settings per test gives each test its own rate-limit counters
+    # (limits stay enabled; these tests stay well below 20/hour).
+    test_settings = Settings()
+    app.dependency_overrides[get_settings] = lambda: test_settings
     try:
         with TestClient(app) as client:
             yield client, storage, queued, principal
@@ -88,7 +110,20 @@ def test_text_submission_replay_conflict_and_owner_scope(api):
     assert client.get(f"/api/v1/submissions/{data['id']}/result").json()["data"] == {
         "id": data["id"],
         "status": "queued",
+        "stage": "queued",
         "result": None,
+        "analysis": {
+            "media_kind": "text",
+            "language": None,
+            "extraction_status": None,
+            "extraction_note": None,
+            "authenticity_notice": (
+                "This check covers the factual claims only. It does not establish whether "
+                "the media is genuine, edited or AI-generated."
+            ),
+            "preliminary_notice": "Automated preliminary check — pending human review",
+            "claims": [],
+        },
     }
 
     principal["value"] = Principal(subject="someone-else", role=Role.PUBLIC_USER)
@@ -137,7 +172,9 @@ def test_media_spoofing_missing_idempotency_and_auth_are_rejected(api):
             "content_base64": base64.b64encode(b"%PDF-1.7\nnot an image").decode(),
         },
     )
-    assert spoofed.status_code == 422
+    # Contract: a format that does not match its declared type is 415.
+    assert spoofed.status_code == 415
+    assert spoofed.json()["error"]["message"] == "image submission does not contain a supported image"
     assert queued == []
     assert client.post("/api/v1/submissions", json={"type": "text", "text": "claim"}).status_code == 422
 

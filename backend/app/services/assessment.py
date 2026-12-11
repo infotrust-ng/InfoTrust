@@ -85,10 +85,10 @@ def apply_assessment_policy(
         EvidenceDirection.SUPPORTS,
         EvidenceDirection.CONTRADICTS,
     } <= directions
-    weak = not request.context_documents or all(
-        item.relevance_score is None or item.relevance_score < 0.5
-        for item in request.context_documents
-    )
+    # Sufficiency comes from the deterministic evidence gate (selection), not
+    # from search rank: ts_rank_cd values are unbounded/small and are not a
+    # relevance probability, so a fixed 0.5 cut-off rejected nearly all evidence.
+    weak = not request.context_documents or request.evidence_sufficient is False
 
     if request.impact_level in {"high", "critical"}:
         return _policy_output(
@@ -128,7 +128,7 @@ def apply_assessment_policy(
             provider_output,
             VerificationLabel.INSUFFICIENT_EVIDENCE,
             "There is insufficient relevant evidence for an assessment.",
-            "No evidence met the minimum relevance threshold.",
+            "No eligible evidence was selected for this claim.",
         )
     if provider_output.decision in {
         VerificationLabel.SUPPORTED, VerificationLabel.CONTRADICTED,
@@ -165,7 +165,19 @@ def assess_claim(
         logger.warning("assessment provider failed: %s", type(error).__name__)
         primary = _provider_failure(adapter)
     result = apply_assessment_policy(request, primary)
-    if jev_adapter is None or result.provider_status != ProviderStatus.SUCCESS:
+    if result.provider_status != ProviderStatus.SUCCESS:
+        return result
+    return apply_jev_advisory(request, result, primary.decision, jev_adapter)
+
+
+def apply_jev_advisory(
+    request: ClaimAssessmentInput,
+    result: ClaimAssessmentOutput,
+    primary_decision: VerificationLabel,
+    jev_adapter: AssessmentAdapter | None,
+) -> ClaimAssessmentOutput:
+    """Optional, advisory JEV: failure is ignored, disagreement routes to review."""
+    if jev_adapter is None:
         return result
     try:
         jev = ClaimAssessmentOutput.model_validate(jev_adapter.assess(request))
@@ -177,7 +189,7 @@ def assess_claim(
         return result
     if jev.provider_status != ProviderStatus.SUCCESS:
         return result
-    if jev.decision != primary.decision:
+    if jev.decision != primary_decision:
         return _policy_output(
             result, VerificationLabel.REVIEW_REQUIRED,
             "Assessment providers disagree and require human review.",

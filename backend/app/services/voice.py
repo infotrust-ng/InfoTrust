@@ -1,0 +1,326 @@
+"""Online-only voice service: transcription in, validated-answer speech out.
+
+Architecture (owner decision): microphone -> online transcription -> the
+existing grounded QA endpoint -> validated answer -> online speech of that
+exact answer text -> browser playback. There is no offline or browser speech
+fallback: when the online provider is missing or fails, callers get
+``VoiceUnavailable`` and the UI shows "Voice is unavailable".
+
+Speech is bound to validated QA output with an HMAC ``speech_token`` over the
+exact answer text and language. ``/voice/speak`` refuses any text without a
+valid token, so the TTS endpoint cannot be used to speak arbitrary text.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import io
+import struct
+import time
+import uuid
+import wave
+from dataclasses import dataclass
+from time import perf_counter
+
+from app.core.config import Settings
+from app.modules.ai.providers.voice import GeminiVoiceProvider, VoiceProviderError
+from app.modules.ai.qa_schemas import QAResponse
+from app.modules.ai.voice_policy import clarification_reasons
+from app.modules.ai.voice_schemas import SpeechSynthesisRequest, SpeechTranscription
+
+UNAVAILABLE_MESSAGE = "Voice is unavailable — online service required."
+VOICE_LANGUAGES = ("en", "pcm", "ha", "yo", "ig")
+TOKEN_VERSION = "v1"
+
+# MIME types browsers' MediaRecorder produce, plus plain uploads. Parameters
+# such as ";codecs=opus" are stripped before the check.
+ALLOWED_AUDIO_MIME = frozenset({
+    "audio/webm", "audio/ogg", "audio/wav", "audio/x-wav", "audio/wave",
+    "audio/flac", "audio/mpeg", "audio/mp4", "audio/aac",
+})
+_GEMINI_MIME = {"audio/x-wav": "audio/wav", "audio/wave": "audio/wav"}
+
+
+class VoiceUnavailable(Exception):
+    """The online speech service cannot serve this request (HTTP 503)."""
+
+    def __init__(self, code: str):
+        self.code = code
+        super().__init__(code)
+
+
+class VoiceRequestRejected(Exception):
+    """The request itself is not acceptable (4xx). ``code`` is stable for clients."""
+
+    def __init__(self, code: str, status_code: int, message: str):
+        self.code = code
+        self.status_code = status_code
+        self.message = message
+        super().__init__(code)
+
+
+_PROVIDER_CODE_MAP = {
+    "CONFIGURATION_ERROR": "VOICE_NOT_CONFIGURED",
+    "PROVIDER_TIMEOUT": "VOICE_PROVIDER_TIMEOUT",
+    "RATE_LIMIT": "VOICE_RATE_LIMITED",
+}
+
+
+def _unavailable(error: VoiceProviderError) -> VoiceUnavailable:
+    return VoiceUnavailable(_PROVIDER_CODE_MAP.get(error.code, "VOICE_PROVIDER_ERROR"))
+
+
+# --- configuration ---------------------------------------------------------
+
+
+def voice_configured(settings: Settings) -> bool:
+    return bool(settings.voice_enabled and settings.gemini_api_key.strip())
+
+
+def build_voice_provider(settings: Settings) -> GeminiVoiceProvider:
+    if not voice_configured(settings):
+        raise VoiceUnavailable("VOICE_NOT_CONFIGURED")
+    return GeminiVoiceProvider(
+        api_key=settings.gemini_api_key.strip(),
+        transcribe_model=settings.gemini_transcribe_model,
+        tts_model=settings.gemini_tts_model,
+        tts_voice=settings.gemini_tts_voice,
+        timeout_seconds=settings.voice_timeout_seconds,
+    )
+
+
+def voice_status(settings: Settings) -> dict:
+    available = voice_configured(settings)
+    return {
+        "available": available,
+        "mode": "online_only",
+        "code": None if available else "VOICE_NOT_CONFIGURED",
+        "message": None if available else UNAVAILABLE_MESSAGE,
+        "speech_languages": list(settings.voice_speech_languages) if available else [],
+        "experimental_languages": [
+            code for code in settings.voice_experimental_languages if code in settings.voice_speech_languages
+        ] if available else [],
+        "max_upload_bytes": settings.voice_max_upload_bytes,
+        "max_duration_ms": settings.voice_max_duration_ms,
+    }
+
+
+# --- speech token binding ----------------------------------------------------
+
+
+def _token_key(settings: Settings) -> bytes | None:
+    secret = settings.voice_token_secret.strip()
+    if secret:
+        return hashlib.sha256(b"infotrust-voice-token|" + secret.encode()).digest()
+    api_key = settings.gemini_api_key.strip()
+    if api_key:
+        # Derived one-way from the server-only provider key: never leaves the server.
+        return hmac.new(api_key.encode(), b"infotrust-voice-token-v1", hashlib.sha256).digest()
+    return None
+
+
+def _signature(key: bytes, text: str, language: str, expires: int) -> str:
+    message = f"{TOKEN_VERSION}\n{expires}\n{language}\n{text}".encode()
+    digest = hmac.new(key, message, hashlib.sha256).digest()
+    return base64.urlsafe_b64encode(digest).decode().rstrip("=")
+
+
+def mint_speech_token(
+    text: str, language: str, settings: Settings, *, now: float | None = None
+) -> str | None:
+    key = _token_key(settings)
+    if key is None:
+        return None
+    expires = int((now if now is not None else time.time()) + settings.voice_token_ttl_seconds)
+    return f"{TOKEN_VERSION}.{expires}.{_signature(key, text, language, expires)}"
+
+
+def verify_speech_token(
+    text: str, language: str, token: str, settings: Settings, *, now: float | None = None
+) -> bool:
+    key = _token_key(settings)
+    if key is None or not isinstance(token, str):
+        return False
+    version, _, rest = token.partition(".")
+    expires_raw, _, signature = rest.partition(".")
+    if version != TOKEN_VERSION or not expires_raw.isdigit() or not signature:
+        return False
+    expires = int(expires_raw)
+    if expires < (now if now is not None else time.time()):
+        return False
+    return hmac.compare_digest(signature, _signature(key, text, language, expires))
+
+
+def speech_binding(response: QAResponse, settings: Settings) -> dict | None:
+    """The exact validated answer text to speak, with its token; None if not speakable."""
+    if not voice_configured(settings):
+        return None
+    text = response.display_text
+    language = response.display[0].text.lang
+    if language not in settings.voice_speech_languages:
+        return None
+    if not text.strip() or len(text) > settings.voice_max_speech_chars:
+        return None
+    token = mint_speech_token(text, language, settings)
+    if token is None:
+        return None
+    return {"text": text, "language": language, "speech_token": token}
+
+
+# --- audio validation --------------------------------------------------------
+
+
+def normalize_mime(content_type: str | None) -> str:
+    return (content_type or "").split(";", 1)[0].strip().lower()
+
+
+def _wav_duration_ms(audio: bytes) -> int | None:
+    try:
+        with wave.open(io.BytesIO(audio)) as reader:
+            rate = reader.getframerate()
+            return int(reader.getnframes() * 1000 / rate) if rate else None
+    except (wave.Error, EOFError, struct.error):
+        return None
+
+
+def validate_audio(
+    audio: bytes, content_type: str | None, declared_duration_ms: int | None, settings: Settings
+) -> str:
+    """Returns the provider MIME type, or raises ``VoiceRequestRejected``."""
+    mime = normalize_mime(content_type)
+    if mime not in ALLOWED_AUDIO_MIME:
+        raise VoiceRequestRejected("UNSUPPORTED_AUDIO_TYPE", 415, "Unsupported audio format.")
+    if len(audio) > settings.voice_max_upload_bytes:
+        raise VoiceRequestRejected("AUDIO_TOO_LARGE", 413, "The recording is too large.")
+    if len(audio) < 64:
+        raise VoiceRequestRejected("AUDIO_EMPTY", 400, "The recording is empty.")
+    mime = _GEMINI_MIME.get(mime, mime)
+    duration = _wav_duration_ms(audio) if mime == "audio/wav" else None
+    if mime == "audio/wav" and duration is None:
+        raise VoiceRequestRejected("AUDIO_INVALID", 400, "The recording could not be read.")
+    if duration is None:
+        duration = declared_duration_ms
+    if duration is None:
+        raise VoiceRequestRejected(
+            "AUDIO_DURATION_REQUIRED", 400, "The recording duration is required."
+        )
+    if duration > settings.voice_max_duration_ms:
+        raise VoiceRequestRejected("AUDIO_TOO_LONG", 413, "The recording is too long.")
+    return mime
+
+
+# --- operations --------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class TranscriptionResult:
+    transcript: str
+    language: str | None
+    clarification_reasons: list[str]
+    model: str
+
+    def as_dict(self) -> dict:
+        # Transcript only. This service never answers; the client must show the
+        # transcript, let the user confirm it, then call the QA endpoint.
+        return {
+            "transcript": self.transcript,
+            "language": self.language,
+            "clarification_reasons": self.clarification_reasons,
+            "requires_confirmation": True,
+            "model": self.model,
+        }
+
+
+def transcribe(
+    provider: GeminiVoiceProvider,
+    audio: bytes,
+    content_type: str | None,
+    declared_duration_ms: int | None,
+    language: str | None,
+    settings: Settings,
+) -> TranscriptionResult:
+    if language is not None and language not in settings.voice_speech_languages:
+        raise VoiceRequestRejected(
+            "VOICE_LANGUAGE_UNSUPPORTED", 422, "Voice is not yet available in this language. Please type your question."
+        )
+    mime = validate_audio(audio, content_type, declared_duration_ms, settings)
+    started = perf_counter()
+    try:
+        result = provider.transcribe(audio, mime)
+    except VoiceProviderError as error:
+        raise _unavailable(error) from None
+    text = " ".join(result.text.split())[: settings.voice_max_transcript_chars]
+    record = SpeechTranscription(
+        request_id=uuid.uuid4(),
+        text=text,
+        language=language or "und",
+        language_source="user_selected" if language else "provider_detected",
+        provider=provider.provider,
+        model=result.model,
+        mock=False,
+        elapsed_ms=(perf_counter() - started) * 1000,
+    )
+    return TranscriptionResult(
+        transcript=record.text,
+        language=language,
+        clarification_reasons=list(clarification_reasons(record, selected_language=language)),
+        model=result.model,
+    )
+
+
+def pcm_to_wav(pcm: bytes, sample_rate_hz: int) -> bytes:
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as writer:
+        writer.setnchannels(1)
+        writer.setsampwidth(2)
+        writer.setframerate(sample_rate_hz)
+        writer.writeframes(pcm)
+    return buffer.getvalue()
+
+
+def synthesize(
+    provider: GeminiVoiceProvider,
+    text: str,
+    language: str,
+    speech_token: str,
+    settings: Settings,
+) -> bytes:
+    """Speak exactly ``text`` if it carries a valid token from the QA endpoint."""
+    if len(text) > settings.voice_max_speech_chars:
+        raise VoiceRequestRejected("SPEECH_TEXT_TOO_LONG", 413, "The answer is too long to speak.")
+    if not verify_speech_token(text, language, speech_token, settings):
+        raise VoiceRequestRejected(
+            "SPEECH_TOKEN_INVALID", 403, "Only validated InfoTrust answers can be spoken."
+        )
+    if language not in settings.voice_speech_languages:
+        raise VoiceRequestRejected(
+            "SPEECH_LANGUAGE_UNSUPPORTED", 422, "Speech is not available in this language."
+        )
+    # Audit contract: the synthesis request is for exactly the validated text.
+    SpeechSynthesisRequest(
+        request_id=uuid.uuid4(),
+        text=text,
+        text_sha256=hashlib.sha256(text.encode("utf-8")).hexdigest(),
+        language=language,
+        provider=provider.provider,
+        model=provider.tts_model,
+        voice=provider.tts_voice,
+        output_mime="audio/wav",
+        sample_rate_hz=24000,
+    )
+    try:
+        audio = provider.synthesize(text, language)
+    except VoiceProviderError as error:
+        raise _unavailable(error) from None
+    if not plausible_speech_duration(text, len(audio.pcm) / 2 / audio.sample_rate_hz):
+        # Much longer than the text warrants: the model likely spoke extra words
+        # (e.g. its own instruction). Never play unverified speech.
+        raise VoiceUnavailable("VOICE_OUTPUT_UNVERIFIED")
+    return pcm_to_wav(audio.pcm, audio.sample_rate_hz)
+
+
+def plausible_speech_duration(text: str, seconds: float) -> bool:
+    """Speech slower than ~7 characters/second (+3 s slack) is treated as padded."""
+    return seconds <= len(text) / 7 + 3

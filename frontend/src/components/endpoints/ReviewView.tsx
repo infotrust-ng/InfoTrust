@@ -9,6 +9,7 @@ import {
 } from '../../types/api';
 import { LabelBadge } from '../common/LabelBadge';
 import { EndpointPill } from '../common/EndpointPill';
+import { EvidenceDocumentsPanel } from './EvidenceDocumentsPanel';
 import {
   RefreshCw,
   CheckCircle,
@@ -21,6 +22,7 @@ import {
   FileText,
   Globe,
   Clock,
+  ShieldCheck,
 } from 'lucide-react';
 
 export const ReviewView: React.FC = () => {
@@ -37,7 +39,9 @@ export const ReviewView: React.FC = () => {
 
   const isAuthorized = currentUser.role === 'reviewer' || currentUser.role === 'admin';
 
-  const [queueTab, setQueueTab] = useState<'claims' | 'unextracted'>('claims');
+  const [queueTab, setQueueTab] = useState<'claims' | 'unextracted' | 'documents'>('claims');
+  const [documentsRefreshKey, setDocumentsRefreshKey] = useState(0);
+  const [documentsCount, setDocumentsCount] = useState(0);
   const [queue, setQueue] = useState<ReviewQueueItem[]>([]);
   const [unextractedQueue, setUnextractedQueue] = useState<UnextractedSubmissionItem[]>([]);
   const [selectedQueueItem, setSelectedQueueItem] = useState<ReviewQueueItem | null>(null);
@@ -61,6 +65,10 @@ export const ReviewView: React.FC = () => {
   const [publishing, setPublishing] = useState(false);
 
   const loadQueue = async () => {
+    if (queueTab === 'documents') {
+      setDocumentsRefreshKey(k => k + 1);
+      return;
+    }
     setLoadingQueue(true);
     setActionMessage(null);
     try {
@@ -96,7 +104,8 @@ export const ReviewView: React.FC = () => {
   };
 
   useEffect(() => {
-    loadQueue();
+    // The evidence documents panel loads its own queue on mount.
+    if (queueTab !== 'documents') loadQueue();
   }, [currentUser, queueTab]);
 
   const handleDecision = async (decision: ReviewDecision) => {
@@ -191,7 +200,13 @@ export const ReviewView: React.FC = () => {
             <h1 className="text-lg font-bold text-neutral-900 tracking-tight">Reviewer Desk</h1>
             <EndpointPill
               method="GET"
-              endpoint={queueTab === 'claims' ? '/api/v1/review/queue' : '/api/v1/review/unextracted'}
+              endpoint={
+                queueTab === 'claims'
+                  ? '/api/v1/review/queue'
+                  : queueTab === 'unextracted'
+                  ? '/api/v1/review/unextracted'
+                  : '/api/v1/review/evidence'
+              }
             />
           </div>
           <p className="text-xs text-neutral-500 mt-0.5">
@@ -254,6 +269,21 @@ export const ReviewView: React.FC = () => {
           <FileQuestion className="w-3.5 h-3.5 text-amber-600" />
           <span>Unextracted Submissions Queue ({unextractedQueue.length})</span>
         </button>
+
+        <button
+          onClick={() => {
+            setQueueTab('documents');
+            setActionMessage(null);
+          }}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+            queueTab === 'documents'
+              ? 'bg-white text-neutral-900 shadow-2xs font-semibold'
+              : 'text-neutral-600 hover:text-neutral-900'
+          }`}
+        >
+          <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
+          <span>Evidence documents ({documentsCount})</span>
+        </button>
       </div>
 
       {actionMessage && (
@@ -272,7 +302,13 @@ export const ReviewView: React.FC = () => {
       )}
 
       {/* Main Review Workspace */}
-      {queueTab === 'claims' ? (
+      {queueTab === 'documents' ? (
+        <EvidenceDocumentsPanel
+          isAuthorized={isAuthorized}
+          refreshKey={documentsRefreshKey}
+          onCountChange={setDocumentsCount}
+        />
+      ) : queueTab === 'claims' ? (
         /* ============ CLAIMS QUEUE VIEW ============ */
         <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
           {/* Left: Claims Queue */}

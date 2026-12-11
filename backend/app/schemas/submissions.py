@@ -15,6 +15,14 @@ class SubmissionType(StrEnum):
     URL = "url"
     IMAGE = "image"
     PDF = "pdf"
+    AUDIO = "audio"
+    VIDEO = "video"
+
+
+MEDIA_SUBMISSION_TYPES = frozenset(
+    {SubmissionType.IMAGE, SubmissionType.PDF, SubmissionType.AUDIO, SubmissionType.VIDEO}
+)
+TIMED_SUBMISSION_TYPES = frozenset({SubmissionType.AUDIO, SubmissionType.VIDEO})
 
 
 class SubmissionStatus(StrEnum):
@@ -70,6 +78,10 @@ class SubmissionCreate(BaseModel):
     # decoded-byte limit as well; this bound prevents an oversized JSON string
     # from consuming memory before that check runs.
     content_base64: str | None = Field(default=None, max_length=27_962_032)
+    # Browser-declared media duration for audio/video. The server measures the
+    # duration itself when ffprobe is available; otherwise this declared value
+    # is bounded and recorded as not server-verified.
+    duration_ms: int | None = Field(default=None, ge=0, le=24 * 60 * 60 * 1000)
 
     @model_validator(mode="after")
     def validate_shape(self) -> Self:
@@ -83,15 +95,19 @@ class SubmissionCreate(BaseModel):
             SubmissionType.URL: "url",
             SubmissionType.IMAGE: "content",
             SubmissionType.PDF: "content",
+            SubmissionType.AUDIO: "content",
+            SubmissionType.VIDEO: "content",
         }[self.submission_type]
         if not present[expected] or sum(present.values()) != 1:
             raise ValueError(f"{self.submission_type.value} submissions require only {expected}")
-        if self.submission_type in {SubmissionType.IMAGE, SubmissionType.PDF} and not self.filename:
+        if self.submission_type in MEDIA_SUBMISSION_TYPES and not self.filename:
             raise ValueError("media submissions require filename")
         if self.submission_type in {SubmissionType.TEXT, SubmissionType.URL} and (
-            self.filename is not None or self.media_type is not None
+            self.filename is not None or self.media_type is not None or self.duration_ms is not None
         ):
             raise ValueError("text and URL submissions cannot include media metadata")
+        if self.duration_ms is not None and self.submission_type not in TIMED_SUBMISSION_TYPES:
+            raise ValueError("duration_ms is only accepted for audio and video submissions")
         return self
 
     def media_bytes(self) -> bytes | None:
@@ -124,7 +140,27 @@ class SubmissionDetail(BaseModel):
     completed_at: str | None = None
 
 
+class SubmissionStage(StrEnum):
+    QUEUED = "queued"
+    EXTRACTING = "extracting"
+    RETRIEVING_EVIDENCE = "retrieving_evidence"
+    ASSESSING = "assessing"
+    AWAITING_REVIEW = "awaiting_review"
+    COMPLETED = "completed"
+    FAILED = "failed"
+
+
+AUTHENTICITY_NOTICE = (
+    "This check covers the factual claims only. It does not establish whether the media "
+    "is genuine, edited or AI-generated."
+)
+
+
 class SubmissionResult(BaseModel):
     id: str
     status: SubmissionStatus
+    stage: SubmissionStage | None = None
     result: dict[str, object] | None = None
+    # Private, unpublished pipeline analysis. Only returned to the submitter and
+    # reviewers/admins (same owner-scoped lookup as the rest of this resource).
+    analysis: dict[str, object] | None = None
