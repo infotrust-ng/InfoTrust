@@ -216,8 +216,13 @@ jobs:
       - name: Unit and bundle tests
         run: npm test
 
+      - name: Install Playwright system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libnspr4 libnss3 libglib2.0-0 libdrm2 libgbm1 libasound2t64 libatk1.0-0 libatk-bridge2.0-0 libdbus-1-3
+
       - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
 
       - name: Browser regression tests (service worker, offline, deploy upgrade, recovery UI)
         run: npx playwright test --project=chromium --project=mobile-android --project=mobile-ios-viewport
