@@ -141,23 +141,23 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({
                   RFC 8785 Deterministic Canonicalization Standard
                 </div>
                 <p className="text-xs text-emerald-800">
-                  All published reports generate a deterministic SHA-256 Merkle root committed to Arbitrum Sepolia (Chain ID: 421614).
+                  Published reports are hashed (SHA-256 over RFC 8785 canonical JSON) and queued for batched Merkle anchoring. Each report's proof states its network and anchor status; the current demonstration uses the Arbitrum Sepolia test network (chain ID 421614).
                 </p>
               </div>
 
               <h3 className="font-bold text-neutral-950 text-sm">1. Immutability vs. Factual Grounding</h3>
               <p>
-                Cryptographic integrity proves that a published report has not been retroactively altered or deleted. The hash guarantees tamper-evident provenance. Factual accuracy is established upstream through editorial rigor.
+                Cryptographic integrity proves that a published report has not been retroactively altered or deleted. The hash provides tamper-evident provenance. It does not establish factual accuracy, which comes from evidence review and approval by an authorised reviewer.
               </p>
 
               <h3 className="font-bold text-neutral-950 text-sm">2. Offline Independent Verification</h3>
               <p>
-                Citizens can verify any report offline using open-source tools:
+                Anyone can check a published report with the open-source verifier in the repository's <code>blockchain/</code> package:
                 <br />
                 <code className="block bg-neutral-950 text-emerald-400 p-2.5 rounded-xl font-mono text-[11px] my-2 overflow-x-auto">
-                  curl -s https://api.infotrust.ng/api/v1/reports/:id/manifest | jq -S . | shasum -a 256
+                  python -m integrity.verify manifest.json proof_package.json --rpc &lt;RPC URL for the proof's network&gt;
                 </code>
-                The result mathematically matches the on-chain Merkle leaf on Arbitrum Sepolia.
+                It recomputes the domain-separated report hash, checks the Merkle inclusion proof, and confirms the anchor on the network named in the proof. With <code>--offline</code> it checks only the hash and proof, and it does not accept transaction claims.
               </p>
             </div>
           )}
@@ -214,7 +214,7 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({
 
               <h3 className="font-bold text-neutral-950 text-sm">1. Secure Submissions</h3>
               <p>
-                Submissions over TLS 1.3 with client-side SHA-256 pre-hashing ensure zero intermediary tampering. Official communication can be conducted securely via <code>support@infotrust.org</code>.
+                Submissions over TLS 1.3 with client-side SHA-256 pre-hashing ensure zero intermediary tampering. Official communication can be conducted securely via <code>support@infotrust.ng</code>.
               </p>
             </div>
           )}
