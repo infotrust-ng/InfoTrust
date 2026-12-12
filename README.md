@@ -151,8 +151,9 @@ InfoTrust code and documentation: MIT (`LICENSE`). Third-party material keeps it
 and templates © Rise Networks (CC BY 4.0, per the organisers' README); Solidity libraries `forge-std` and OpenZeppelin
 Contracts (MIT, git submodules); Python and npm dependencies under their own licences (all permissive except psycopg,
 LGPL-3.0, used unmodified as a library); a few short INEC excerpts in test fixtures are quoted with attribution and
-source URL for evaluation only, and the full page text is not redistributed. The interface's only image is original
-artwork (an abstract SVG background) plus the favicon; earlier images of unconfirmed origin were removed.
+source URL for evaluation only, and the full page text is not redistributed. The homepage hero image
+(`frontend/public/hero_bg.jpg`, a scene with no real identifiable people) is redistributed with the repository owner's
+confirmation of rights (2026-12-12); the other earlier images of unconfirmed origin remain removed.
 **AI assistance disclosure:** large parts of the code, tests and documents were written with AI coding assistants
 (Claude Code and others) under human direction. Each change was checked with automated tests, evaluation runs and
 independent agent review, and the results are reported as measured. Agent-written evaluation labels are marked as such.

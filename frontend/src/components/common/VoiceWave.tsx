@@ -58,12 +58,18 @@ function reducedMotion() {
 
 interface Props {
   phase: WavePhase;
+  /** 'panel' (default): labelled pill for the voice assistant. 'inline': bars only, for the claim input bar. */
+  variant?: 'panel' | 'inline';
+  /** Canvas height in CSS pixels (default 32). */
+  height?: number;
+  testId?: string;
   /** Returns the analyser to draw from right now, or null. Called every frame, so it must be cheap. */
   getLevel: () => LevelSource | null;
   className?: string;
 }
 
-export const VoiceWave = memo(function VoiceWave({ phase, getLevel, className = '' }: Props) {
+export const VoiceWave = memo(function VoiceWave({ phase, getLevel, className = '', variant = 'panel', height = HEIGHT, testId = 'voice-wave' }: Props) {
+  const inline = variant === 'inline';
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const label = useRef<HTMLSpanElement>(null);
@@ -117,7 +123,7 @@ export const VoiceWave = memo(function VoiceWave({ phase, getLevel, className = 
       const ratio = devicePixelRatio || 1;
       width = Math.max(40, node.clientWidth);
       node.width = Math.round(width * ratio);
-      node.height = Math.round(HEIGHT * ratio);
+      node.height = Math.round(height * ratio);
       pen.setTransform(ratio, 0, 0, ratio, 0, 0);
       count = Math.floor((width + GAP) / (BAR + GAP));
       if (count % 2 === 0) count -= 1;
@@ -144,13 +150,13 @@ export const VoiceWave = memo(function VoiceWave({ phase, getLevel, className = 
     };
 
     const draw = (now: number, current: WavePhase) => {
-      pen.clearRect(0, 0, width, HEIGHT);
+      pen.clearRect(0, 0, width, height);
       const offset = (width - (count * (BAR + GAP) - GAP)) / 2;
       const sweep = current === 'transcribing' || current === 'processing';
       const t = now / 1000;
       for (let i = 0; i < count; i++) {
         const d = Math.abs(i - (half - 1)); // distance from centre
-        const h = MIN_H + bars[d] * (HEIGHT - MIN_H);
+        const h = MIN_H + bars[d] * (height - MIN_H);
         let alpha = 1;
         if (sweep && !reduced) {
           // Transcribing: a highlight travels left to right. Processing: a pulse spreads from the centre.
@@ -161,7 +167,7 @@ export const VoiceWave = memo(function VoiceWave({ phase, getLevel, className = 
         pen.globalAlpha = 1;
         pen.fillStyle = COLOR[current];
         const x = offset + i * (BAR + GAP);
-        const y = (HEIGHT - h) / 2;
+        const y = (height - h) / 2;
         pen.beginPath();
         pen.roundRect(x, y, BAR, h, BAR / 2);
         pen.fill();
@@ -175,6 +181,7 @@ export const VoiceWave = memo(function VoiceWave({ phase, getLevel, className = 
     };
 
     const setGlow = (g: number) => {
+      if (inline) return; // the claim bar has its own frame; no glow inside it
       const q = Math.round(g * 20) / 20;
       if (q === glow) return;
       glow = q;
@@ -278,13 +285,28 @@ export const VoiceWave = memo(function VoiceWave({ phase, getLevel, className = 
       frame = 0;
       source = null;
     };
-  }, [reduced]);
+  }, [reduced, height, inline]);
+
+  if (inline) {
+    return (
+      <div
+        ref={box}
+        aria-hidden="true"
+        data-testid={testId}
+        data-phase={phase}
+        data-variant="inline"
+        className={`flex items-center ${className}`}
+      >
+        <canvas ref={canvas} className="block min-w-0 flex-1" style={{ height }} />
+      </div>
+    );
+  }
 
   return (
     <div
       ref={box}
       aria-hidden="true"
-      data-testid="voice-wave"
+      data-testid={testId}
       data-phase={phase}
       className={`flex items-center gap-3 rounded-xl px-3 py-1.5 border transition-[background-color,border-color] duration-300 ${
         phase === 'error'
@@ -298,7 +320,7 @@ export const VoiceWave = memo(function VoiceWave({ phase, getLevel, className = 
         ref={label}
         className={`w-24 shrink-0 text-[11px] font-semibold ${phase === 'error' ? 'text-amber-900' : 'text-emerald-900'}`}
       />
-      <canvas ref={canvas} className="block min-w-0 flex-1" style={{ height: HEIGHT }} />
+      <canvas ref={canvas} className="block min-w-0 flex-1" style={{ height }} />
     </div>
   );
 });

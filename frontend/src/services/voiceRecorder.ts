@@ -40,6 +40,7 @@ export function createMicRecorder(): RecorderLike | null {
   let startedAt = 0;
   let meter: AudioContext | null = null;
   let level: LevelSource | null = null;
+  let cancelled = false;
 
   const release = () => {
     stream?.getTracks().forEach((t) => t.stop());
@@ -54,7 +55,13 @@ export function createMicRecorder(): RecorderLike | null {
       return level;
     },
     async start() {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+      const granted = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+      if (cancelled) {
+        // Cancelled while the permission prompt was open: release the microphone at once.
+        granted.getTracks().forEach((t) => t.stop());
+        throw new Error('cancelled');
+      }
+      stream = granted;
       try {
         const mimeType = PREFERRED_TYPES.find((t) => MediaRecorder.isTypeSupported(t));
         recorder = new MediaRecorder(stream, mimeType ? { mimeType, audioBitsPerSecond: 32000 } : undefined);
@@ -104,6 +111,7 @@ export function createMicRecorder(): RecorderLike | null {
       });
     },
     cancel() {
+      cancelled = true;
       try {
         if (recorder && recorder.state !== 'inactive') {
           recorder.onstop = null;
