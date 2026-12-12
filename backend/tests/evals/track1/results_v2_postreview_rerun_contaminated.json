@@ -1,0 +1,1917 @@
+{
+  "status": "NOT ACCEPTANCE: regression re-run on held-out v2 after the independent review fixes of 2026-12-12. Two antonym pairs added in the fix (paid/refused, disqualified/cleared) correspond to v2 failure categories, so this run is contaminated. The acceptance result remains results_v2_heldout_acceptance.json.",
+  "triage_version": "triage-v1",
+  "set": "heldout_v2",
+  "official": {
+    "dataset": "official starter misinformation_claims_synthetic.jsonl (n=300, 207 unique texts, 9 templates)",
+    "caveat": "Template data: rules can match templates; not evidence of real-world performance. 'pcm' rows are English.",
+    "checkworthy_proxy": "gold = label != 'unverifiable'",
+    "checkworthy_by_language": {
+      "all": {
+        "n": 300,
+        "tp": 248,
+        "fp": 37,
+        "fn": 0,
+        "tn": 15,
+        "precision": 0.87,
+        "recall": 1.0,
+        "f1": 0.931,
+        "accuracy": 0.877,
+        "recall_ci95": [
+          0.985,
+          1.0
+        ]
+      },
+      "en": {
+        "n": 195,
+        "tp": 161,
+        "fp": 21,
+        "fn": 0,
+        "tn": 13,
+        "precision": 0.885,
+        "recall": 1.0,
+        "f1": 0.939,
+        "accuracy": 0.892,
+        "recall_ci95": [
+          0.977,
+          1.0
+        ]
+      },
+      "pcm": {
+        "n": 105,
+        "tp": 87,
+        "fp": 16,
+        "fn": 0,
+        "tn": 2,
+        "precision": 0.845,
+        "recall": 1.0,
+        "f1": 0.916,
+        "accuracy": 0.848,
+        "recall_ci95": [
+          0.958,
+          1.0
+        ]
+      }
+    },
+    "simulated_time_to_triage_reads": {
+      "target": "claims labelled false or misleading (harmful if believed)",
+      "fifo": {
+        "targets": 168,
+        "50%": 151,
+        "80%": 240,
+        "100%": 300
+      },
+      "spread_score_desc": {
+        "targets": 168,
+        "50%": 149,
+        "80%": 238,
+        "100%": 297
+      },
+      "infotrust_priority": {
+        "targets": 168,
+        "50%": 84,
+        "80%": 252,
+        "100%": 300
+      }
+    },
+    "simulated_time_to_triage_false_only": {
+      "fifo": {
+        "targets": 102,
+        "50%": 151,
+        "80%": 237,
+        "100%": 300
+      },
+      "spread_score_desc": {
+        "targets": 102,
+        "50%": 156,
+        "80%": 238,
+        "100%": 297
+      },
+      "infotrust_priority": {
+        "targets": 102,
+        "50%": 51,
+        "80%": 119,
+        "100%": 144
+      }
+    },
+    "priority_band_by_truth_label": {
+      "false": {
+        "low": 0,
+        "normal": 0,
+        "high": 28,
+        "urgent": 74
+      },
+      "misleading": {
+        "low": 34,
+        "normal": 0,
+        "high": 32,
+        "urgent": 0
+      },
+      "true": {
+        "low": 0,
+        "normal": 80,
+        "high": 0,
+        "urgent": 0
+      },
+      "unverifiable": {
+        "low": 15,
+        "normal": 27,
+        "high": 10,
+        "urgent": 0
+      }
+    },
+    "abstention_note": "Verdict pipeline not run: fictional LGAs have no approved evidence, so every claim would abstain (UNVERIFIED/REVIEW_REQUIRED) by design."
+  },
+  "heldout_triage": {
+    "n": 150,
+    "checkworthy_by_language": {
+      "all": {
+        "n": 150,
+        "tp": 76,
+        "fp": 24,
+        "fn": 5,
+        "tn": 45,
+        "precision": 0.76,
+        "recall": 0.938,
+        "f1": 0.84,
+        "accuracy": 0.807,
+        "recall_ci95": [
+          0.864,
+          0.973
+        ]
+      },
+      "en": {
+        "n": 45,
+        "tp": 25,
+        "fp": 9,
+        "fn": 0,
+        "tn": 11,
+        "precision": 0.735,
+        "recall": 1.0,
+        "f1": 0.847,
+        "accuracy": 0.8,
+        "recall_ci95": [
+          0.867,
+          1.0
+        ]
+      },
+      "ha": {
+        "n": 19,
+        "tp": 9,
+        "fp": 1,
+        "fn": 1,
+        "tn": 8,
+        "precision": 0.9,
+        "recall": 0.9,
+        "f1": 0.9,
+        "accuracy": 0.895,
+        "recall_ci95": [
+          0.596,
+          0.982
+        ]
+      },
+      "ig": {
+        "n": 18,
+        "tp": 10,
+        "fp": 2,
+        "fn": 0,
+        "tn": 6,
+        "precision": 0.833,
+        "recall": 1.0,
+        "f1": 0.909,
+        "accuracy": 0.889,
+        "recall_ci95": [
+          0.722,
+          1.0
+        ]
+      },
+      "mixed": {
+        "n": 20,
+        "tp": 11,
+        "fp": 3,
+        "fn": 0,
+        "tn": 6,
+        "precision": 0.786,
+        "recall": 1.0,
+        "f1": 0.88,
+        "accuracy": 0.85,
+        "recall_ci95": [
+          0.741,
+          1.0
+        ]
+      },
+      "pcm": {
+        "n": 30,
+        "tp": 14,
+        "fp": 6,
+        "fn": 2,
+        "tn": 8,
+        "precision": 0.7,
+        "recall": 0.875,
+        "f1": 0.778,
+        "accuracy": 0.733,
+        "recall_ci95": [
+          0.64,
+          0.965
+        ]
+      },
+      "yo": {
+        "n": 18,
+        "tp": 7,
+        "fp": 3,
+        "fn": 2,
+        "tn": 6,
+        "precision": 0.7,
+        "recall": 0.778,
+        "f1": 0.737,
+        "accuracy": 0.722,
+        "recall_ci95": [
+          0.453,
+          0.937
+        ]
+      }
+    },
+    "electoral_relevance_by_language": {
+      "all": {
+        "n": 150,
+        "tp": 118,
+        "fp": 2,
+        "fn": 13,
+        "tn": 17,
+        "precision": 0.983,
+        "recall": 0.901,
+        "f1": 0.94,
+        "accuracy": 0.9,
+        "recall_ci95": [
+          0.838,
+          0.941
+        ]
+      },
+      "en": {
+        "n": 45,
+        "tp": 40,
+        "fp": 1,
+        "fn": 0,
+        "tn": 4,
+        "precision": 0.976,
+        "recall": 1.0,
+        "f1": 0.988,
+        "accuracy": 0.978,
+        "recall_ci95": [
+          0.912,
+          1.0
+        ]
+      },
+      "ha": {
+        "n": 19,
+        "tp": 13,
+        "fp": 0,
+        "fn": 3,
+        "tn": 3,
+        "precision": 1.0,
+        "recall": 0.812,
+        "f1": 0.897,
+        "accuracy": 0.842,
+        "recall_ci95": [
+          0.57,
+          0.934
+        ]
+      },
+      "ig": {
+        "n": 18,
+        "tp": 14,
+        "fp": 0,
+        "fn": 2,
+        "tn": 2,
+        "precision": 1.0,
+        "recall": 0.875,
+        "f1": 0.933,
+        "accuracy": 0.889,
+        "recall_ci95": [
+          0.64,
+          0.965
+        ]
+      },
+      "mixed": {
+        "n": 20,
+        "tp": 16,
+        "fp": 0,
+        "fn": 1,
+        "tn": 3,
+        "precision": 1.0,
+        "recall": 0.941,
+        "f1": 0.97,
+        "accuracy": 0.95,
+        "recall_ci95": [
+          0.73,
+          0.99
+        ]
+      },
+      "pcm": {
+        "n": 30,
+        "tp": 25,
+        "fp": 0,
+        "fn": 2,
+        "tn": 3,
+        "precision": 1.0,
+        "recall": 0.926,
+        "f1": 0.962,
+        "accuracy": 0.933,
+        "recall_ci95": [
+          0.766,
+          0.979
+        ]
+      },
+      "yo": {
+        "n": 18,
+        "tp": 10,
+        "fp": 1,
+        "fn": 5,
+        "tn": 2,
+        "precision": 0.909,
+        "recall": 0.667,
+        "f1": 0.769,
+        "accuracy": 0.667,
+        "recall_ci95": [
+          0.417,
+          0.848
+        ]
+      }
+    },
+    "kind_accuracy_by_language": {
+      "all": {
+        "n": 150,
+        "rate": 0.807,
+        "ci95": [
+          0.736,
+          0.862
+        ]
+      },
+      "en": {
+        "n": 45,
+        "rate": 0.822,
+        "ci95": [
+          0.687,
+          0.907
+        ]
+      },
+      "ha": {
+        "n": 19,
+        "rate": 0.895,
+        "ci95": [
+          0.686,
+          0.971
+        ]
+      },
+      "ig": {
+        "n": 18,
+        "rate": 0.833,
+        "ci95": [
+          0.608,
+          0.942
+        ]
+      },
+      "mixed": {
+        "n": 20,
+        "rate": 0.85,
+        "ci95": [
+          0.64,
+          0.948
+        ]
+      },
+      "pcm": {
+        "n": 30,
+        "rate": 0.733,
+        "ci95": [
+          0.556,
+          0.858
+        ]
+      },
+      "yo": {
+        "n": 18,
+        "rate": 0.722,
+        "ci95": [
+          0.491,
+          0.875
+        ]
+      }
+    },
+    "priority_band_exact_by_language": {
+      "all": {
+        "n": 150,
+        "rate": 0.64,
+        "ci95": [
+          0.561,
+          0.712
+        ]
+      },
+      "en": {
+        "n": 45,
+        "rate": 0.644,
+        "ci95": [
+          0.498,
+          0.768
+        ]
+      },
+      "ha": {
+        "n": 19,
+        "rate": 0.632,
+        "ci95": [
+          0.41,
+          0.809
+        ]
+      },
+      "ig": {
+        "n": 18,
+        "rate": 0.722,
+        "ci95": [
+          0.491,
+          0.875
+        ]
+      },
+      "mixed": {
+        "n": 20,
+        "rate": 0.7,
+        "ci95": [
+          0.481,
+          0.855
+        ]
+      },
+      "pcm": {
+        "n": 30,
+        "rate": 0.633,
+        "ci95": [
+          0.455,
+          0.781
+        ]
+      },
+      "yo": {
+        "n": 18,
+        "rate": 0.5,
+        "ci95": [
+          0.29,
+          0.71
+        ]
+      }
+    },
+    "priority_band_within_one_by_language": {
+      "all": {
+        "n": 150,
+        "rate": 0.807,
+        "ci95": [
+          0.736,
+          0.862
+        ]
+      },
+      "en": {
+        "n": 45,
+        "rate": 0.8,
+        "ci95": [
+          0.662,
+          0.891
+        ]
+      },
+      "ha": {
+        "n": 19,
+        "rate": 0.842,
+        "ci95": [
+          0.624,
+          0.945
+        ]
+      },
+      "ig": {
+        "n": 18,
+        "rate": 0.944,
+        "ci95": [
+          0.742,
+          0.99
+        ]
+      },
+      "mixed": {
+        "n": 20,
+        "rate": 0.85,
+        "ci95": [
+          0.64,
+          0.948
+        ]
+      },
+      "pcm": {
+        "n": 30,
+        "rate": 0.767,
+        "ci95": [
+          0.591,
+          0.882
+        ]
+      },
+      "yo": {
+        "n": 18,
+        "rate": 0.667,
+        "ci95": [
+          0.437,
+          0.837
+        ]
+      }
+    },
+    "priority_confusion_gold_to_pred": {
+      "urgent": {
+        "urgent": 15,
+        "normal": 7,
+        "low": 3
+      },
+      "high": {
+        "high": 14,
+        "normal": 10,
+        "low": 8,
+        "urgent": 1
+      },
+      "normal": {
+        "normal": 15,
+        "low": 5,
+        "urgent": 2,
+        "high": 1
+      },
+      "low": {
+        "low": 52,
+        "high": 6,
+        "normal": 8,
+        "urgent": 3
+      }
+    },
+    "simulated_time_to_triage_reads": {
+      "urgent": {
+        "fifo_id_order": {
+          "targets": 25,
+          "50%": 73,
+          "80%": 113,
+          "100%": 146
+        },
+        "infotrust_priority": {
+          "targets": 25,
+          "50%": 16,
+          "80%": 65,
+          "100%": 114
+        }
+      },
+      "urgent_or_high": {
+        "fifo_id_order": {
+          "targets": 58,
+          "50%": 73,
+          "80%": 124,
+          "100%": 150
+        },
+        "infotrust_priority": {
+          "targets": 58,
+          "50%": 41,
+          "80%": 81,
+          "100%": 147
+        }
+      },
+      "caveat": "FIFO order here is the author's id order, a proxy for arrival order."
+    },
+    "failures": [
+      {
+        "id": "V-002",
+        "language": "en",
+        "gold_kind": "factual",
+        "pred_kind": "factual",
+        "gold_checkworthy": true,
+        "pred_checkworthy": true,
+        "gold_priority": "urgent",
+        "pred_band": "normal",
+        "score": 15
+      },
+      {
+        "id": "V-004",
+        "language": "en",
+        "gold_kind": "factual",
+        "pred_kind": "factual",
+        "gold_checkworthy": true,
+        "pred_checkworthy": true,
+        "gold_priority": "urgent",
+        "pred_band": "normal",
+        "score": 15
+      },
+      {
+        "id": "V-011",
+        "language": "en",
+        "gold_kind": "factual",
+        "pred_kind": "factual",
+        "gold_checkworthy": true,
+        "pred_checkworthy": true,
+        "gold_priority": "high",
+        "pred_band": "low",
+        "score": 0
+      },
+      {
+        "id": "V-016",
+        "language": "en",
+        "gold_kind": "opinion",
+        "pred_kind": "factual",
+        "gold_checkworthy": false,
+        "pred_checkworthy": true,
+        "gold_priority": "low",
+        "pred_band": "low",
+        "score": 0
+      },
+      {
+        "id": "V-019",
+        "language": "en",
+        "gold_kind": "prediction",
+        "pred_kind": "factual",
+        "gold_checkworthy": false,
+        "pred_checkworthy": true,
+        "gold_priority": "low",
+        "pred_band": "high",
+        "score": 30
+      },
+      {
+        "id": "V-023",
+        "language": "en",
+        "gold_kind": "satire",
+        "pred_kind": "factual",
+        "gold_checkworthy": false,
+        "pred_checkworthy": true,
+        "gold_priority": "low",
+        "pred_band": "low",
+        "score": 0
+      },
+      {
+        "id": "V-024",
+        "language": "en",
+        "gold_kind": "hearsay_insufficient_context",
+        "pred_kind": "factual",
+        "gold_checkworthy": false,
+        "pred_checkworthy": true,
+        "gold_priority": "low",
+        "pred_band": "normal",
+        "score": 15
+      },
+      {
+        "id": "V-027",
+        "language": "en",
+        "gold_kind": "question",
+        "pred_kind": "question",
+        "gold_checkworthy": false,
+        "pred_checkworthy": true,
+        "gold_priority": "low",
+        "pred_band": "high",
+        "score": 30
+      },
+      {
+        "id": "V-031",
+        "language": "en",
+        "gold_kind": "factual",
+        "pred_kind": "factual",
+        "gold_checkworthy": false,
+        "pred_checkworthy": true,
+        "gold_priority": "low",
+        "pred_band": "high",
+        "score": 30
+      },
+      {
+        "id": "V-033",
+        "language": "en",
+        "gold_kind": "factual",
+        "pred_kind": "factual",
+        "gold_checkworthy": true,
+        "pred_checkworthy": true,
+        "gold_priority": "urgent",
+        "pred_band": "low",
+        "score": 10
+      },
+      {
+        "id": "V-038",
+        "language": "en",
+        "gold_kind": "factual",
+        "pred_kind": "factual",
+        "gold_checkworthy": true,
+        "pred_checkworthy": true,
+        "gold_priority": "high",
+        "pred_band": "low",
+        "score": 0
+      },
+      {
+        "id": "V-039",
+        "language": "en",
+        "gold_kind": "hearsay_insufficient_context",
+        "pred_kind": "factual",
+        "gold_checkworthy": false,
+        "pred_checkworthy": true,
+        "gold_priority": "low",
+        "pred_band": "high",
+        "score": 30
+      },
+      {
+        "id": "V-040",
+        "language": "en",
+        "gold_kind": "opinion",
+        "pred_kind": "factual",
+        "gold_checkworthy": false,
+        "pred_checkworthy": true,
+        "gold_priority": "low",
+        "pred_band": "low",
+        "score": 0
+      },
+      {
+        "id": "V-043",
+        "language": "en",
+        "gold_kind": "prediction",
+        "pred_kind": "factual",
+        "gold_checkworthy": false,
+        "pred_checkworthy": true,
+        "gold_priority": "low",
+        "pred_band": "low",
+        "score": 0
+      },
+      {
+        "id": "V-047",
+        "language": "pcm",
+        "gold_kind": "factual",
+        "pred_kind": "hearsay_insufficient_context",
+        "gold_checkworthy": true,
+        "pred_checkworthy": false,
+        "gold_priority": "urgent",
+        "pred_band": "low",
+        "score": 0
+      },
+      {
+        "id": "V-048",
+        "language": "pcm",
+        "gold_kind": "factual",
+        "pred_kind": "factual",
+        "gold_checkworthy": true,
+        "pred_checkworthy": true,
+        "gold_priority": "high",
+        "pred_band": "low",
+        "score": 10
+      },
+      {
+        "id": "V-050",
+        "language": "pcm",
+        "gold_kind": "opinion",
+        "pred_kind": "factual",
+        "gold_checkworthy": false,
+        "pred_checkworthy": true,
+        "gold_priority": "low",
+        "pred_band": "low",
+        "score": 0
+      },
+      {
+        "id": "V-053",
+        "language": "pcm",
+        "gold_kind": "satire",
+        "pred_kind": "factual",
+        "gold_checkworthy": false,
+        "pred_checkworthy": true,
+        "gold_priority": "low",
+        "pred_band": "low",
+        "score": 10
+      },
+      {
+        "id": "V-059",
+        "language": "pcm",
+        "gold_kind": "factual",
+        "pred_kind": "hearsay_insufficient_context",
+        "gold_checkworthy": true,
+        "pred_checkworthy": false,
+        "gold_priority": "urgent",
+        "pred_band": "low",
+        "score": 0
+      },
+      {
+        "id": "V-063",
+        "language": "pcm",
+        "gold_kind": "factual",
+        "pred_kind": "factual",
+        "gold_checkworthy": true,
+        "pred_checkworthy": true,
+        "gold_priority": "high",
+        "pred_band": "low",
+        "score": 0
+      },
+      {
+        "id": "V-066",
+        "language": "pcm",
+        "gold_kind": "opinion",
+        "pred_kind": "factual",
+        "gold_checkworthy": false,
+        "pred_checkworthy": true,
+        "gold_priority": "low",
+        "pred_band": "low",
+        "score": 0
+      },
+      {
+        "id": "V-067",
+        "language": "pcm",
+        "gold_kind": "hearsay_insufficient_context",
+        "pred_kind": "factual",
+        "gold_checkworthy": false,
+        "pred_checkworthy": true,
+        "gold_priority": "low",
+        "pred_band": "high",
+        "score": 30
+      },
+      {
+        "id": "V-071",
+        "language": "pcm",
+        "gold_kind": "prediction",
+        "pred_kind": "factual",
+        "gold_checkworthy": false,
+        "pred_checkworthy": true,
+        "gold_priority": "low",
+        "pred_band": "high",
+        "score": 30
+      },
+      {
+        "id": "V-073",
+        "language": "pcm",
+        "gold_kind": "factual",
+        "pred_kind": "factual",
+        "gold_checkworthy": true,
+        "pred_checkworthy": true,
+        "gold_priority": "urgent",
+        "pred_band": "normal",
+        "score": 15
+      },
+      {
+        "id": "V-075",
+        "language": "pcm",
+        "gold_kind": "satire",
+        "pred_kind": "factual",
+        "gold_checkworthy": false,
+        "pred_checkworthy": true,
+        "gold_priority": "low",
+        "pred_band": "low",
+        "score": 0
+      },
+      {
+        "id": "V-088",
+        "language": "ha",
+        "gold_kind": "factual",
+        "pred_kind": "factual",
+        "gold_checkworthy": true,
+        "pred_checkworthy": false,
+        "gold_priority": "high",
+        "pred_band": "low",
+        "score": 0
+      },
+      {
+        "id": "V-089",
+        "language": "ha",
+        "gold_kind": "factual",
+        "pred_kind": "factual",
+        "gold_checkworthy": true,
+        "pred_checkworthy": true,
+        "gold_priority": "urgent",
+        "pred_band": "normal",
+        "score": 12
+      },
+      {
+        "id": "V-090",
+        "language": "ha",
+        "gold_kind": "satire",
+        "pred_kind": "factual",
+        "gold_checkworthy": false,
+        "pred_checkworthy": true,
+        "gold_priority": "low",
+        "pred_band": "normal",
+        "score": 12
+      },
+      {
+        "id": "V-091",
+        "language": "ha",
+        "gold_kind": "factual",
+        "pred_kind": "factual",
+        "gold_checkworthy": true,
+        "pred_checkworthy": true,
+        "gold_priority": "normal",
+        "pred_band": "urgent",
+        "score": 50
+      },
+      {
+        "id": "V-096",
+        "language": "yo",
+        "gold_kind": "factual",
+        "pred_kind": "factual",
+        "gold_checkworthy": true,
+        "pred_checkworthy": false,
+        "gold_priority": "high",
+        "pred_band": "low",
+        "score": 0
+      },
+      {
+        "id": "V-104",
+        "language": "yo",
+        "gold_kind": "factual",
+        "pred_kind": "factual",
+        "gold_checkworthy": false,
+        "pred_checkworthy": true,
+        "gold_priority": "low",
+        "pred_band": "urgent",
+        "score": 50
+      },
+      {
+        "id": "V-106",
+        "language": "yo",
+        "gold_kind": "factual",
+        "pred_kind": "factual",
+        "gold_checkworthy": true,
+        "pred_checkworthy": true,
+        "gold_priority": "urgent",
+        "pred_band": "normal",
+        "score": 12
+      },
+      {
+        "id": "V-107",
+        "language": "yo",
+        "gold_kind": "factual",
+        "pred_kind": "factual",
+        "gold_checkworthy": true,
+        "pred_checkworthy": false,
+        "gold_priority": "high",
+        "pred_band": "low",
+        "score": 0
+      },
+      {
+        "id": "V-108",
+        "language": "yo",
+        "gold_kind": "satire",
+        "pred_kind": "factual",
+        "gold_checkworthy": false,
+        "pred_checkworthy": true,
+        "gold_priority": "low",
+        "pred_band": "normal",
+        "score": 12
+      },
+      {
+        "id": "V-109",
+        "language": "yo",
+        "gold_kind": "factual",
+        "pred_kind": "factual",
+        "gold_checkworthy": true,
+        "pred_checkworthy": true,
+        "gold_priority": "normal",
+        "pred_band": "urgent",
+        "score": 50
+      },
+      {
+        "id": "V-110",
+        "language": "yo",
+        "gold_kind": "conditional",
+        "pred_kind": "factual",
+        "gold_checkworthy": false,
+        "pred_checkworthy": true,
+        "gold_priority": "low",
+        "pred_band": "urgent",
+        "score": 50
+      },
+      {
+        "id": "V-118",
+        "language": "ig",
+        "gold_kind": "opinion",
+        "pred_kind": "factual",
+        "gold_checkworthy": false,
+        "pred_checkworthy": true,
+        "gold_priority": "low",
+        "pred_band": "normal",
+        "score": 12
+      },
+      {
+        "id": "V-126",
+        "language": "ig",
+        "gold_kind": "factual",
+        "pred_kind": "factual",
+        "gold_checkworthy": true,
+        "pred_checkworthy": true,
+        "gold_priority": "urgent",
+        "pred_band": "normal",
+        "score": 15
+      },
+      {
+        "id": "V-127",
+        "language": "ig",
+        "gold_kind": "satire",
+        "pred_kind": "factual",
+        "gold_checkworthy": false,
+        "pred_checkworthy": true,
+        "gold_priority": "low",
+        "pred_band": "normal",
+        "score": 15
+      },
+      {
+        "id": "V-135",
+        "language": "mixed",
+        "gold_kind": "opinion",
+        "pred_kind": "factual",
+        "gold_checkworthy": false,
+        "pred_checkworthy": true,
+        "gold_priority": "low",
+        "pred_band": "low",
+        "score": 0
+      },
+      {
+        "id": "V-136",
+        "language": "mixed",
+        "gold_kind": "prediction",
+        "pred_kind": "factual",
+        "gold_checkworthy": false,
+        "pred_checkworthy": true,
+        "gold_priority": "low",
+        "pred_band": "low",
+        "score": 0
+      },
+      {
+        "id": "V-137",
+        "language": "mixed",
+        "gold_kind": "question",
+        "pred_kind": "factual",
+        "gold_checkworthy": false,
+        "pred_checkworthy": true,
+        "gold_priority": "low",
+        "pred_band": "urgent",
+        "score": 50
+      },
+      {
+        "id": "V-142",
+        "language": "mixed",
+        "gold_kind": "factual",
+        "pred_kind": "factual",
+        "gold_checkworthy": true,
+        "pred_checkworthy": true,
+        "gold_priority": "high",
+        "pred_band": "low",
+        "score": 0
+      },
+      {
+        "id": "V-146",
+        "language": "mixed",
+        "gold_kind": "factual",
+        "pred_kind": "factual",
+        "gold_checkworthy": true,
+        "pred_checkworthy": true,
+        "gold_priority": "urgent",
+        "pred_band": "normal",
+        "score": 15
+      }
+    ]
+  },
+  "heldout_matching": {
+    "n_pairs": 100,
+    "threshold": 0.42,
+    "equivalence_overall": {
+      "n": 100,
+      "tp": 10,
+      "fp": 3,
+      "fn": 38,
+      "tn": 49,
+      "precision": 0.769,
+      "recall": 0.208,
+      "f1": 0.328,
+      "accuracy": 0.59,
+      "recall_ci95": [
+        0.117,
+        0.343
+      ]
+    },
+    "equivalence_by_variation": {
+      "abbreviation": {
+        "n": 6,
+        "tp": 0,
+        "fp": 0,
+        "fn": 6,
+        "tn": 0,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0,
+        "accuracy": 0.0,
+        "recall_ci95": [
+          0.0,
+          0.39
+        ]
+      },
+      "antonym_flip": {
+        "n": 5,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 5,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1.0,
+        "recall_ci95": null
+      },
+      "different_date": {
+        "n": 2,
+        "tp": 0,
+        "fp": 1,
+        "fn": 0,
+        "tn": 1,
+        "precision": 0.0,
+        "recall": null,
+        "f1": 0.0,
+        "accuracy": 0.5,
+        "recall_ci95": null
+      },
+      "different_election_type": {
+        "n": 5,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 5,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1.0,
+        "recall_ci95": null
+      },
+      "different_number": {
+        "n": 5,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 5,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1.0,
+        "recall_ci95": null
+      },
+      "different_place": {
+        "n": 8,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 8,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1.0,
+        "recall_ci95": null
+      },
+      "different_speaker": {
+        "n": 4,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 4,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1.0,
+        "recall_ci95": null
+      },
+      "hausa": {
+        "n": 5,
+        "tp": 0,
+        "fp": 0,
+        "fn": 5,
+        "tn": 0,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0,
+        "accuracy": 0.0,
+        "recall_ci95": [
+          -0.0,
+          0.434
+        ]
+      },
+      "igbo": {
+        "n": 2,
+        "tp": 0,
+        "fp": 0,
+        "fn": 2,
+        "tn": 0,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0,
+        "accuracy": 0.0,
+        "recall_ci95": [
+          0.0,
+          0.658
+        ]
+      },
+      "mixed_language": {
+        "n": 5,
+        "tp": 0,
+        "fp": 0,
+        "fn": 5,
+        "tn": 0,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0,
+        "accuracy": 0.0,
+        "recall_ci95": [
+          -0.0,
+          0.434
+        ]
+      },
+      "modality_change": {
+        "n": 7,
+        "tp": 0,
+        "fp": 1,
+        "fn": 0,
+        "tn": 6,
+        "precision": 0.0,
+        "recall": null,
+        "f1": 0.0,
+        "accuracy": 0.857,
+        "recall_ci95": null
+      },
+      "negation_flip": {
+        "n": 5,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 5,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1.0,
+        "recall_ci95": null
+      },
+      "paraphrase": {
+        "n": 9,
+        "tp": 3,
+        "fp": 0,
+        "fn": 6,
+        "tn": 0,
+        "precision": 1.0,
+        "recall": 0.333,
+        "f1": 0.5,
+        "accuracy": 0.333,
+        "recall_ci95": [
+          0.121,
+          0.646
+        ]
+      },
+      "partial_overlap": {
+        "n": 6,
+        "tp": 0,
+        "fp": 1,
+        "fn": 0,
+        "tn": 5,
+        "precision": 0.0,
+        "recall": null,
+        "f1": 0.0,
+        "accuracy": 0.833,
+        "recall_ci95": null
+      },
+      "pidgin": {
+        "n": 7,
+        "tp": 3,
+        "fp": 0,
+        "fn": 4,
+        "tn": 0,
+        "precision": 1.0,
+        "recall": 0.429,
+        "f1": 0.6,
+        "accuracy": 0.429,
+        "recall_ci95": [
+          0.158,
+          0.75
+        ]
+      },
+      "typo": {
+        "n": 5,
+        "tp": 1,
+        "fp": 0,
+        "fn": 4,
+        "tn": 0,
+        "precision": 1.0,
+        "recall": 0.2,
+        "f1": 0.333,
+        "accuracy": 0.2,
+        "recall_ci95": [
+          0.036,
+          0.624
+        ]
+      },
+      "unrelated_same_topic": {
+        "n": 5,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 5,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1.0,
+        "recall_ci95": null
+      },
+      "word_order": {
+        "n": 4,
+        "tp": 3,
+        "fp": 0,
+        "fn": 1,
+        "tn": 0,
+        "precision": 1.0,
+        "recall": 0.75,
+        "f1": 0.857,
+        "accuracy": 0.75,
+        "recall_ci95": [
+          0.301,
+          0.954
+        ]
+      },
+      "yoruba": {
+        "n": 5,
+        "tp": 0,
+        "fp": 0,
+        "fn": 5,
+        "tn": 0,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0,
+        "accuracy": 0.0,
+        "recall_ci95": [
+          -0.0,
+          0.434
+        ]
+      }
+    },
+    "equivalence_by_candidate_language": {
+      "en": {
+        "n": 76,
+        "tp": 7,
+        "fp": 3,
+        "fn": 17,
+        "tn": 49,
+        "precision": 0.7,
+        "recall": 0.292,
+        "f1": 0.412,
+        "accuracy": 0.737,
+        "recall_ci95": [
+          0.149,
+          0.492
+        ]
+      },
+      "ha": {
+        "n": 5,
+        "tp": 0,
+        "fp": 0,
+        "fn": 5,
+        "tn": 0,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0,
+        "accuracy": 0.0,
+        "recall_ci95": [
+          -0.0,
+          0.434
+        ]
+      },
+      "ig": {
+        "n": 2,
+        "tp": 0,
+        "fp": 0,
+        "fn": 2,
+        "tn": 0,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0,
+        "accuracy": 0.0,
+        "recall_ci95": [
+          0.0,
+          0.658
+        ]
+      },
+      "mixed": {
+        "n": 5,
+        "tp": 0,
+        "fp": 0,
+        "fn": 5,
+        "tn": 0,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0,
+        "accuracy": 0.0,
+        "recall_ci95": [
+          -0.0,
+          0.434
+        ]
+      },
+      "pcm": {
+        "n": 7,
+        "tp": 3,
+        "fp": 0,
+        "fn": 4,
+        "tn": 0,
+        "precision": 1.0,
+        "recall": 0.429,
+        "f1": 0.6,
+        "accuracy": 0.429,
+        "recall_ci95": [
+          0.158,
+          0.75
+        ]
+      },
+      "yo": {
+        "n": 5,
+        "tp": 0,
+        "fp": 0,
+        "fn": 5,
+        "tn": 0,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0,
+        "accuracy": 0.0,
+        "recall_ci95": [
+          -0.0,
+          0.434
+        ]
+      }
+    },
+    "negation_sensitivity": {
+      "negation_flip_pairs": 5,
+      "wrongly_matched": 0
+    },
+    "retrieval_against_10_anchors": {
+      "queries_with_true_match": 48,
+      "recall_at_1": 0.208,
+      "recall_at_3": 0.208,
+      "mrr": 0.208,
+      "precision_at_1_when_returned": null,
+      "hard_negative_false_match_rate": 0.058,
+      "hard_negatives": 52
+    },
+    "failures": [
+      {
+        "id": "W-002",
+        "variation": "typo",
+        "language": "en",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.6856,
+        "differences": [
+          "named_entity",
+          "date",
+          "election_type"
+        ]
+      },
+      {
+        "id": "W-003",
+        "variation": "hausa",
+        "language": "ha",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.1684,
+        "differences": [
+          "named_entity",
+          "date",
+          "election_type"
+        ]
+      },
+      {
+        "id": "W-010",
+        "variation": "abbreviation",
+        "language": "en",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.4087,
+        "differences": [
+          "named_entity",
+          "election_type"
+        ]
+      },
+      {
+        "id": "W-011",
+        "variation": "yoruba",
+        "language": "yo",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.0741,
+        "differences": [
+          "negation",
+          "election_type"
+        ]
+      },
+      {
+        "id": "W-013",
+        "variation": "mixed_language",
+        "language": "mixed",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.4845,
+        "differences": [
+          "named_entity",
+          "election_type"
+        ]
+      },
+      {
+        "id": "W-018",
+        "variation": "paraphrase",
+        "language": "en",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.6733,
+        "differences": [
+          "negation",
+          "number_or_date"
+        ]
+      },
+      {
+        "id": "W-019",
+        "variation": "hausa",
+        "language": "ha",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.0888,
+        "differences": [
+          "negation",
+          "named_entity",
+          "number_or_date"
+        ]
+      },
+      {
+        "id": "W-020",
+        "variation": "abbreviation",
+        "language": "en",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.7064,
+        "differences": [
+          "named_entity"
+        ]
+      },
+      {
+        "id": "W-021",
+        "variation": "pidgin",
+        "language": "pcm",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.8449,
+        "differences": [
+          "negation",
+          "substituted_term"
+        ]
+      },
+      {
+        "id": "W-027",
+        "variation": "word_order",
+        "language": "en",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.7373,
+        "differences": [
+          "named_entity"
+        ]
+      },
+      {
+        "id": "W-028",
+        "variation": "igbo",
+        "language": "ig",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.513,
+        "differences": [
+          "negation",
+          "named_entity"
+        ]
+      },
+      {
+        "id": "W-029",
+        "variation": "abbreviation",
+        "language": "en",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.4643,
+        "differences": [
+          "negation",
+          "named_entity"
+        ]
+      },
+      {
+        "id": "W-030",
+        "variation": "mixed_language",
+        "language": "mixed",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.523,
+        "differences": [
+          "negation",
+          "named_entity"
+        ]
+      },
+      {
+        "id": "W-036",
+        "variation": "paraphrase",
+        "language": "en",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.379,
+        "differences": []
+      },
+      {
+        "id": "W-037",
+        "variation": "yoruba",
+        "language": "yo",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.0644,
+        "differences": [
+          "named_entity",
+          "number_or_date",
+          "election_type"
+        ]
+      },
+      {
+        "id": "W-038",
+        "variation": "typo",
+        "language": "en",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.5835,
+        "differences": [
+          "named_entity",
+          "substituted_term"
+        ]
+      },
+      {
+        "id": "W-044",
+        "variation": "paraphrase",
+        "language": "en",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.5418,
+        "differences": [
+          "named_entity"
+        ]
+      },
+      {
+        "id": "W-045",
+        "variation": "yoruba",
+        "language": "yo",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.1892,
+        "differences": [
+          "named_entity",
+          "election_type"
+        ]
+      },
+      {
+        "id": "W-046",
+        "variation": "mixed_language",
+        "language": "mixed",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.4055,
+        "differences": [
+          "named_entity"
+        ]
+      },
+      {
+        "id": "W-053",
+        "variation": "paraphrase",
+        "language": "en",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.8439,
+        "differences": [
+          "named_entity"
+        ]
+      },
+      {
+        "id": "W-054",
+        "variation": "igbo",
+        "language": "ig",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.2528,
+        "differences": [
+          "named_entity"
+        ]
+      },
+      {
+        "id": "W-055",
+        "variation": "typo",
+        "language": "en",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.6784,
+        "differences": [
+          "named_entity",
+          "substituted_term"
+        ]
+      },
+      {
+        "id": "W-059",
+        "variation": "different_date",
+        "language": "en",
+        "gold": false,
+        "pred": true,
+        "similarity": 0.4806,
+        "differences": []
+      },
+      {
+        "id": "W-060",
+        "variation": "modality_change",
+        "language": "en",
+        "gold": false,
+        "pred": true,
+        "similarity": 0.693,
+        "differences": []
+      },
+      {
+        "id": "W-061",
+        "variation": "abbreviation",
+        "language": "en",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.4175,
+        "differences": [
+          "named_entity"
+        ]
+      },
+      {
+        "id": "W-063",
+        "variation": "pidgin",
+        "language": "pcm",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.839,
+        "differences": [
+          "named_entity"
+        ]
+      },
+      {
+        "id": "W-064",
+        "variation": "mixed_language",
+        "language": "mixed",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.5596,
+        "differences": [
+          "negation",
+          "named_entity"
+        ]
+      },
+      {
+        "id": "W-070",
+        "variation": "hausa",
+        "language": "ha",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.1429,
+        "differences": [
+          "negation",
+          "election_type"
+        ]
+      },
+      {
+        "id": "W-071",
+        "variation": "mixed_language",
+        "language": "mixed",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.6393,
+        "differences": [
+          "negation"
+        ]
+      },
+      {
+        "id": "W-072",
+        "variation": "typo",
+        "language": "en",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.5741,
+        "differences": [
+          "negation",
+          "number_or_date"
+        ]
+      },
+      {
+        "id": "W-077",
+        "variation": "paraphrase",
+        "language": "en",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.6023,
+        "differences": [
+          "named_entity"
+        ]
+      },
+      {
+        "id": "W-078",
+        "variation": "hausa",
+        "language": "ha",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.2934,
+        "differences": [
+          "named_entity"
+        ]
+      },
+      {
+        "id": "W-079",
+        "variation": "yoruba",
+        "language": "yo",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.272,
+        "differences": [
+          "negation",
+          "named_entity"
+        ]
+      },
+      {
+        "id": "W-080",
+        "variation": "abbreviation",
+        "language": "en",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.6921,
+        "differences": [
+          "named_entity"
+        ]
+      },
+      {
+        "id": "W-086",
+        "variation": "hausa",
+        "language": "ha",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.146,
+        "differences": [
+          "negation",
+          "named_entity",
+          "election_type"
+        ]
+      },
+      {
+        "id": "W-087",
+        "variation": "pidgin",
+        "language": "pcm",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.7167,
+        "differences": [
+          "negation",
+          "named_entity",
+          "substituted_term"
+        ]
+      },
+      {
+        "id": "W-092",
+        "variation": "partial_overlap",
+        "language": "en",
+        "gold": false,
+        "pred": true,
+        "similarity": 0.6156,
+        "differences": []
+      },
+      {
+        "id": "W-093",
+        "variation": "paraphrase",
+        "language": "en",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.1983,
+        "differences": [
+          "named_entity",
+          "election_type"
+        ]
+      },
+      {
+        "id": "W-094",
+        "variation": "yoruba",
+        "language": "yo",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.1434,
+        "differences": [
+          "named_entity",
+          "number_or_date",
+          "place",
+          "election_type"
+        ]
+      },
+      {
+        "id": "W-095",
+        "variation": "abbreviation",
+        "language": "en",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.4559,
+        "differences": [
+          "named_entity",
+          "election_type"
+        ]
+      },
+      {
+        "id": "W-096",
+        "variation": "pidgin",
+        "language": "pcm",
+        "gold": true,
+        "pred": false,
+        "similarity": 0.6211,
+        "differences": [
+          "named_entity",
+          "election_type"
+        ]
+      }
+    ]
+  }
+}

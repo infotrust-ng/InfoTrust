@@ -344,6 +344,13 @@ export const ReviewView: React.FC = () => {
                       <div className="text-xs font-semibold text-neutral-900 truncate">
                         Claim {item.claim_id.slice(0, 10)}...
                       </div>
+                      {item.priority && (
+                        <div className="text-[10.5px] text-neutral-600">
+                          <span className="font-semibold uppercase">Priority: {item.priority.band}</span>
+                          {' '}({item.priority.score}/100)
+                          {!item.priority.checkworthy && ' · not directly fact-checkable'}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -360,6 +367,33 @@ export const ReviewView: React.FC = () => {
                   <h2 className="text-sm sm:text-base font-semibold text-neutral-950">
                     "{claimDetail.claim}"
                   </h2>
+                  {selectedQueueItem.priority && (
+                    <details className="text-[11px] text-neutral-700">
+                      <summary className="cursor-pointer font-semibold">
+                        Why this priority ({selectedQueueItem.priority.band}, {selectedQueueItem.priority.score}/100)
+                      </summary>
+                      <ul className="list-disc pl-5 mt-1 space-y-0.5">
+                        {selectedQueueItem.priority.reasons.map((r, k) => <li key={k}>{r}</li>)}
+                      </ul>
+                      <p className="italic mt-1">{selectedQueueItem.priority.notice}</p>
+                    </details>
+                  )}
+                  {(claimDetail.previous_fact_checks?.matches || []).length > 0 && (
+                    <section aria-label="Earlier published fact-checks" className="mt-2 p-2 rounded-lg bg-sky-50 border border-sky-200 text-sky-950 text-[11px] space-y-1">
+                      <h3 className="font-semibold">Earlier published fact-checks that may be the same claim</h3>
+                      <ul className="space-y-1">
+                        {(claimDetail.previous_fact_checks?.matches || []).map((m) => (
+                          <li key={`${m.report_id}-${m.version}`}>
+                            <a className="underline font-medium" href={`/api/v1/reports/${encodeURIComponent(m.report_id)}`} target="_blank" rel="noreferrer">“{m.claim}”</a>
+                            {m.label ? <> · published label: <strong>{m.label}</strong></> : null}
+                            {m.published_at ? <> · {m.published_at.slice(0, 10)}</> : null}
+                            {m.stale ? <> · <strong>older than 30 days: re-check the evidence</strong></> : null}
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="italic">{claimDetail.previous_fact_checks?.notice}</p>
+                    </section>
+                  )}
                 </div>
 
                 {/* Evidence List */}

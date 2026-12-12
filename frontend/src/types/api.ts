@@ -221,6 +221,40 @@ export interface AnalysedClaim {
   structure?: ClaimStructure | null;
 }
 
+export interface PreviousFactCheckMatch {
+  report_id: string;
+  version: number;
+  claim: string;
+  label?: string | null;
+  published_at?: string | null;
+  age_days?: number | null;
+  similarity: number;
+  stale: boolean;
+  reuse: 'reviewer_must_confirm' | string;
+  public_url: string;
+}
+
+export interface PreviousFactChecks {
+  version: string;
+  matches: PreviousFactCheckMatch[];
+  notice: string;
+}
+
+/** Transparent review-queue priority. Not a verdict. */
+export interface TriagePriority {
+  score: number;
+  band: 'urgent' | 'high' | 'normal' | 'low' | string;
+  kind: string;
+  checkworthy: boolean;
+  electoral_relevant: boolean;
+  harm_categories: string[];
+  reasons: string[];
+  version: string;
+  notice: string;
+  /** Review-queue only: ordering points for time waiting; not part of score. */
+  waiting_bonus?: number;
+}
+
 export interface SubmissionAnalysis {
   media_kind: SubmissionType;
   language?: string | null;
@@ -238,6 +272,8 @@ export interface MediaAuthenticityReport {
   metadata?: { findings: { signal: string; detail?: string }[] } | null;
   limitations?: string[];
   notice?: string;
+  /** Steps a person can take to investigate the media (guidance, not a verdict). */
+  investigation_steps?: string[];
 }
 
 export interface SubmissionResult {
@@ -339,6 +375,7 @@ export interface ReviewQueueItem {
   label: string;
   status: string;
   created_at: string;
+  priority?: TriagePriority | null;
 }
 
 export interface ClaimAssessmentDetail {
@@ -355,6 +392,9 @@ export interface ClaimDetailResponse {
   claim: string;
   assessments: ClaimAssessmentDetail[];
   evidence: EvidenceItem[];
+  priority?: TriagePriority | null;
+  /** Reviewer-only: earlier published fact-checks that may state the same claim. Never a verdict on this claim. */
+  previous_fact_checks?: PreviousFactChecks | null;
 }
 
 export interface NotificationHistoryItem {

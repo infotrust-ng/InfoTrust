@@ -795,6 +795,14 @@ export const SubmissionTracker: React.FC<{ submissionId: string; mediaKind: Subm
             </ul>
           )}
           {analysis.authenticity.notice && <p className="text-[11px] italic">{analysis.authenticity.notice}</p>}
+          {(analysis.authenticity.investigation_steps || []).length > 0 && (
+            <div>
+              <h5 className="font-semibold text-[11px] mt-1">How to investigate this media yourself</h5>
+              <ol className="list-decimal pl-5 text-[11px] space-y-0.5">
+                {(analysis.authenticity.investigation_steps || []).map((step, i) => <li key={i}>{step}</li>)}
+              </ol>
+            </div>
+          )}
           <p className="text-[11px]">No deepfake or voice-clone detector is used: none has been validated for this service.</p>
         </section>
       )}

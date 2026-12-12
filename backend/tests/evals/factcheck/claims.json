@@ -15,12 +15,20 @@
     {
      "document_key": "calendar",
      "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
-     "quote": "5 Presidential / National Assembly Election Nationwide (36 States & FCT) General Election January 16, 2027 Upcoming"
+     "quote_ref": {
+      "start": 1005,
+      "length": 115,
+      "sha256": "5ffec3f3922667a53339675a71b81bcebce78cb3981bcab547c9d6892feac01f"
+     }
     },
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+     "quote_ref": {
+      "start": 6546,
+      "length": 182,
+      "sha256": "b0357a55819184ac3ffd4ea9b4977f13004b99a4f7cedd83c975aab9a580b98d"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -39,12 +47,20 @@
     {
      "document_key": "calendar",
      "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
-     "quote": "6 Governorship / State House Of Assembly Election Participating States & State Constituencies Governorship February 6, 2027 Upcoming"
+     "quote_ref": {
+      "start": 1129,
+      "length": 132,
+      "sha256": "7db5cf775c6658f2563e24d620aadc7547635606bb269582361ed9471098640c"
+     }
     },
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+     "quote_ref": {
+      "start": 6546,
+      "length": 182,
+      "sha256": "b0357a55819184ac3ffd4ea9b4977f13004b99a4f7cedd83c975aab9a580b98d"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -63,12 +79,20 @@
     {
      "document_key": "calendar",
      "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
-     "quote": "Accreditation and voting proceed simultaneously from 8:30 AM to 2:30 PM on scheduled election days."
+     "quote_ref": {
+      "start": 1316,
+      "length": 99,
+      "sha256": "ec74b15a7aeeb4a0dc02f07f5005aa0fc86d4d5ca69baa6130cc76e8fcf74e29"
+     }
     },
     {
      "document_key": "voter_education",
      "document_id": "5872c754-6268-4199-b964-8bac09d13798",
-     "quote": "Polling units open nationwide at 8:30 AM . Accreditation and voting commence simultaneously and conclude at 2:30 PM ."
+     "quote_ref": {
+      "start": 448,
+      "length": 117,
+      "sha256": "753344684ebf77809c51752fccbffda6af47a7ce62d2025b1e397645c4ae5598"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -87,7 +111,11 @@
     {
      "document_key": "voter_education",
      "document_id": "5872c754-6268-4199-b964-8bac09d13798",
-     "quote": "However, every voter on the queue on or before 2:30 PM is entitled to vote."
+     "quote_ref": {
+      "start": 566,
+      "length": 75,
+      "sha256": "edc37d70521901ec1b3748c8ed98f7348f55fe57ac1fe7d1a9517609d826ccd8"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -106,12 +134,20 @@
     {
      "document_key": "voter_education",
      "document_id": "5872c754-6268-4199-b964-8bac09d13798",
-     "quote": "Strict Policy: NO PVC, NO VOTING! All voters must be physically present and verified through the BVAS device."
+     "quote_ref": {
+      "start": 645,
+      "length": 109,
+      "sha256": "e46eaeab885496e0a7014602fd1a46ede6743382d6f5049ba3b6da203f417ad9"
+     }
     },
     {
      "document_key": "calendar",
      "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
-     "quote": "All voters must present their Permanent Voter Card (PVC) for verification via the Bimodal Voter Accreditation System (BVAS)."
+     "quote_ref": {
+      "start": 1416,
+      "length": 124,
+      "sha256": "7667122385e996976d94295488efee488048ef346b19ae1e7b35742360b4ef70"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -134,7 +170,11 @@
     {
      "document_key": "voter_education",
      "document_id": "5872c754-6268-4199-b964-8bac09d13798",
-     "quote": "If fingerprint capture fails, facial recognition authentication is instantly deployed."
+     "quote_ref": {
+      "start": 1187,
+      "length": 86,
+      "sha256": "8257ef9d2e6cc48cdd4439c6341273b85cad595733e8101d926447944a02b198"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -153,7 +193,11 @@
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "He added that the Commission has procured extra devices and reduced the maximum number of voters assigned to each BVAS machine from 1,250 to 850."
+     "quote_ref": {
+      "start": 3819,
+      "length": 145,
+      "sha256": "3449d3c241c19062268cc8217e49782870aac4b2c78c5948749ab2356086334a"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -172,7 +216,11 @@
     {
      "document_key": "parties",
      "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
-     "quote": "22 Recognized Parties Statutory INEC Register Showing 22 Political Parties"
+     "quote_ref": {
+      "start": 146,
+      "length": 74,
+      "sha256": "95f5a18e00b3e36500ca49f0fcc78ffb0c45f8614bb82b2e8745a912d5009d52"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -191,7 +239,11 @@
     {
      "document_key": "parties",
      "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
-     "quote": "ADC African Democratic Congress National Chairman Sen. David Mark National Secretary Ogbeni Rauf Aregbesola"
+     "quote_ref": {
+      "start": 1329,
+      "length": 107,
+      "sha256": "dd4d47f1d8048c0d3e28eef98ac135b14b7df726f801c20210a3b4b9939aff97"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -210,7 +262,11 @@
     {
      "document_key": "parties",
      "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
-     "quote": "APC All Progressives Congress National Chairman Prof. Nentawe Yilwatda Goshwe"
+     "quote_ref": {
+      "start": 1508,
+      "length": 77,
+      "sha256": "75c9d042a2b48585522351bf8387b777d551173b8e2a51905b2a99fe4f3eaca5"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -229,7 +285,11 @@
     {
      "document_key": "parties",
      "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
-     "quote": "PDP Peoples Democratic Party National Chairman Hon. Abdulrahman Mohammed"
+     "quote_ref": {
+      "start": 3495,
+      "length": 72,
+      "sha256": "51c2f7339e2293a6e6229c11f1c911185f8ce083d9eb4f530d0de76302a5d031"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -248,7 +308,11 @@
     {
      "document_key": "parties",
      "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
-     "quote": "LP Labour Party National Chairman Sen. Nenadi E. Usman"
+     "quote_ref": {
+      "start": 2498,
+      "length": 54,
+      "sha256": "5fca67fbe43b92e28880df94bf6beec0e73bc39e610c85bd6e3fcdbed3aff7b9"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -267,7 +331,11 @@
     {
      "document_key": "press_listing",
      "document_id": "ea83f96f-4a6d-4e6b-b07b-6c2c68590573",
-     "quote": "PVC collection will take place in all Registration Areas (Wards) nationwide for one week, from Monday, 7th to Sunday, 13th December, 2026, between 9.00am and 3.00pm daily."
+     "quote_ref": {
+      "start": 941,
+      "length": 171,
+      "sha256": "6c2578fed65db6c6465c5a99fa7973b02a1192b3e96fc44af834c660ccb5e7c9"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -286,7 +354,11 @@
     {
      "document_key": "press_listing",
      "document_id": "ea83f96f-4a6d-4e6b-b07b-6c2c68590573",
-     "quote": "After this period, PVC collection will return to the Commission's LGA offices nationwide and the Area Council offices in the Federal Capital Territory (FCT) from Monday, 14th to Thursday, 31st December, 2026, excluding public holidays."
+     "quote_ref": {
+      "start": 1113,
+      "length": 235,
+      "sha256": "f7db667b10c1e8b5be728fc36e081b276eba0f4336b123204940a094be7dfc65"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -305,7 +377,11 @@
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "the INEC Chairman announced a nationwide mock accreditation scheduled for November 28, 2026."
+     "quote_ref": {
+      "start": 4088,
+      "length": 92,
+      "sha256": "3e589d234125e1d4b897ceb55e0d6b8b267c5d2eb933b0e3ef546687d1226d30"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -324,12 +400,20 @@
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "He announced that INEC has built strict validation safeguards into its system to ensure that inaccurate results, or figures reflecting over-voting, cannot be uploaded to the INEC Result Viewing Portal (IReV)."
+     "quote_ref": {
+      "start": 2597,
+      "length": 208,
+      "sha256": "77e7b6110cf9c8dcdb528b809eb7992d8ff1244b5d547f4a7a9d9e9eb83d4936"
+     }
     },
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "if a result is not accurate at the polling unit, it will not go to IReV at all."
+     "quote_ref": {
+      "start": 3124,
+      "length": 79,
+      "sha256": "06a7f6b20774448ba4c8e98a27bb12158b79282b60d04db59081c3bd444a6710"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -352,12 +436,20 @@
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "Prof. Amupitan spoke on Thursday 12th November, 2026, at Chatham House, London"
+     "quote_ref": {
+      "start": 523,
+      "length": 78,
+      "sha256": "9d6cd1c431e1fa014bd3b4a9d2b2dd04cc9677a3f5f389e2df31c219cb914eb7"
+     }
     },
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "The Chairman of the Independent National Electoral Commission (INEC), Prof. Joash Amupitan, SAN,"
+     "quote_ref": {
+      "start": 165,
+      "length": 96,
+      "sha256": "d658bf549ab5e46c103cd43455f7234024d5493c1d9fc55e25404abd372e9433"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -376,22 +468,38 @@
     {
      "document_key": "calendar",
      "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
-     "quote": "1 GOMBE (Gombe/Kwami/Funakaye Federal Constituencies) Bye-Election Federal Constituency, Gombe State Bye-Election September 19, 2026 Concluded"
+     "quote_ref": {
+      "start": 446,
+      "length": 142,
+      "sha256": "782f1838516b31e1069359822733d026228ece0a583e3b37090be4d85d1e3641"
+     }
     },
     {
      "document_key": "calendar",
      "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
-     "quote": "2 BAUCHI (Disina and Sakwa State Constituencies) Bye-Election State Constituency, Bauchi State Bye-Election September 19, 2026 Concluded"
+     "quote_ref": {
+      "start": 597,
+      "length": 136,
+      "sha256": "56f298f56dc0df7998b6feea7fc5e64ba61d029f8233f76dd752b364f8c8a1eb"
+     }
     },
     {
      "document_key": "calendar",
      "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
-     "quote": "3 DELTA (Udu State Constituency) Bye-Election State Constituency, Delta State Bye-Election September 19, 2026 Concluded"
+     "quote_ref": {
+      "start": 742,
+      "length": 119,
+      "sha256": "2a5331e645368f4ad85059595c8e22f361fb795a02340955e3535479b16b80df"
+     }
     },
     {
      "document_key": "calendar",
      "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
-     "quote": "4 KANO (Dawakin Kudu State Constituency) Bye-Election State Constituency, Kano State Bye-Election September 19, 2026 Concluded"
+     "quote_ref": {
+      "start": 870,
+      "length": 126,
+      "sha256": "403486c0a90a655ab0ab88e4747ddeedeeca7a8afa93a2b03640c74fab39a55b"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -410,7 +518,11 @@
     {
      "document_key": "contact",
      "document_id": "fb46112c-768b-4170-b507-988caf992549",
-     "quote": "Dial 4632 0700-CALL-INEC +234 908 444 4333 +234 905 085 8629"
+     "quote_ref": {
+      "start": 583,
+      "length": 60,
+      "sha256": "6f9150bb99a9c0e1ba0ebc3aa1e4ccf913e91d38a31344e7b23afda0ff9ecec7"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -429,7 +541,11 @@
     {
      "document_key": "contact",
      "document_id": "fb46112c-768b-4170-b507-988caf992549",
-     "quote": "Headquarters National Secretariat Plot 436 Zambezi Crescent, Maitama District, Abuja, FCT, Nigeria"
+     "quote_ref": {
+      "start": 729,
+      "length": 98,
+      "sha256": "caa4a8b83545b58a061c5e24a21d9d9f85770a4fe0f49854399567e3fd618df5"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -448,7 +564,11 @@
     {
      "document_key": "state_offices",
      "document_id": "2bb41f83-267c-48ce-b5df-ea94635082eb",
-     "quote": "Lagos State Resident Electoral Commissioner Prof. Ayobami Salami"
+     "quote_ref": {
+      "start": 5276,
+      "length": 64,
+      "sha256": "c69c4b8c0d2cd19f62808a2aafac78e27317f5f3c748536c2ff920a09dd3eb60"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -467,7 +587,11 @@
     {
      "document_key": "state_offices",
      "document_id": "2bb41f83-267c-48ce-b5df-ea94635082eb",
-     "quote": "Kano State Resident Electoral Commissioner Amb. Abdu Abdussamadu Zango 44 LGAs"
+     "quote_ref": {
+      "start": 4277,
+      "length": 78,
+      "sha256": "c1029a299ad085d22f5ebbe1fbaa6890c11cab10865a95a35ac0017fb1df5122"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -486,7 +610,11 @@
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "Misinformation remains one of the greatest threats to our democracy."
+     "quote_ref": {
+      "start": 6371,
+      "length": 68,
+      "sha256": "cc29ddcfebdd69abb27c5f021997fc6be55146119e57ed878bd22c98ccf3139c"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -509,7 +637,11 @@
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "the INEC Chairman categorically stated that he never operated an X account."
+     "quote_ref": {
+      "start": 4941,
+      "length": 75,
+      "sha256": "cf8ff53a5977b607d0d35aa18962b8d1d628efccce2fa3e922de9401900f3aec"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -528,12 +660,20 @@
     {
      "document_key": "voter_education",
      "document_id": "5872c754-6268-4199-b964-8bac09d13798",
-     "quote": "Strict Policy: NO PVC, NO VOTING! All voters must be physically present and verified through the BVAS device."
+     "quote_ref": {
+      "start": 645,
+      "length": 109,
+      "sha256": "e46eaeab885496e0a7014602fd1a46ede6743382d6f5049ba3b6da203f417ad9"
+     }
     },
     {
      "document_key": "calendar",
      "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
-     "quote": "All voters must present their Permanent Voter Card (PVC) for verification via the Bimodal Voter Accreditation System (BVAS)."
+     "quote_ref": {
+      "start": 1416,
+      "length": 124,
+      "sha256": "7667122385e996976d94295488efee488048ef346b19ae1e7b35742360b4ef70"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -552,7 +692,11 @@
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "he said INEC is constructing climate-controlled storage facilities in all states."
+     "quote_ref": {
+      "start": 3737,
+      "length": 81,
+      "sha256": "edda7050c4c13adcef8955a9f70149dbb5de913f5c008132f6ec779b59a4f5a4"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -571,7 +715,11 @@
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "Polling units with more than 850 registered voters, he said, will be deployed with multiple devices."
+     "quote_ref": {
+      "start": 3965,
+      "length": 100,
+      "sha256": "d094ee1a0dbc426ac4913270aa4087231f26e11be4059acbe0ae37d87836045b"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -590,7 +738,11 @@
     {
      "document_key": "press_listing",
      "document_id": "ea83f96f-4a6d-4e6b-b07b-6c2c68590573",
-     "quote": "Commission complies with Federal High Court judgment regarding the inclusion of Social Democratic Party (SDP) candidate Dr. Francis Olugbenga Ajala on the ballot for the Osun State Governorship Election."
+     "quote_ref": {
+      "start": 4373,
+      "length": 203,
+      "sha256": "9f0081aec8a2d2b7d827f9a50a49daef35b8a221d9d4fdc329d2624acb28a886"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -609,7 +761,11 @@
     {
      "document_key": "voter_education",
      "document_id": "5872c754-6268-4199-b964-8bac09d13798",
-     "quote": "You may leave or remain at least 300 meters away to observe open counting and results announcement."
+     "quote_ref": {
+      "start": 1793,
+      "length": 99,
+      "sha256": "b14da2cc2b85b0d814d581796af2f7c2fc656f6115d30bfb62dbfe60329ad3aa"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -628,7 +784,11 @@
     {
      "document_key": "press_listing",
      "document_id": "ea83f96f-4a6d-4e6b-b07b-6c2c68590573",
-     "quote": "notifies the public of the restoration of four previously suppressed State House of Assembly constituencies in Delta and Kogi States pursuant to Court judgments."
+     "quote_ref": {
+      "start": 3726,
+      "length": 161,
+      "sha256": "3b490f73b780d167b4281d40d8b3b93653c1604e69e25616d88f164f8994aeb5"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -647,7 +807,11 @@
     {
      "document_key": "parties",
      "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
-     "quote": "AAC African Action Congress National Chairman Omoyele Sowore"
+     "quote_ref": {
+      "start": 1058,
+      "length": 60,
+      "sha256": "ba28ce0d05e1886f1e68c969da2f3b512c878a575a23eb92faab83ae0628f1ab"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -666,7 +830,11 @@
     {
      "document_key": "parties",
      "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
-     "quote": "NNPP New Nigeria Peoples Party National Chairman Dr. Agbo Gilbert Major"
+     "quote_ref": {
+      "start": 3060,
+      "length": 71,
+      "sha256": "722f3eff043520a3e1ffa582cd674a5a98d5a8bfefc8a8d8adaffd908e46ab50"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -685,12 +853,20 @@
     {
      "document_key": "calendar",
      "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
-     "quote": "5 Presidential / National Assembly Election Nationwide (36 States & FCT) General Election January 16, 2027 Upcoming"
+     "quote_ref": {
+      "start": 1005,
+      "length": 115,
+      "sha256": "5ffec3f3922667a53339675a71b81bcebce78cb3981bcab547c9d6892feac01f"
+     }
     },
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+     "quote_ref": {
+      "start": 6546,
+      "length": 182,
+      "sha256": "b0357a55819184ac3ffd4ea9b4977f13004b99a4f7cedd83c975aab9a580b98d"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -709,12 +885,20 @@
     {
      "document_key": "calendar",
      "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
-     "quote": "6 Governorship / State House Of Assembly Election Participating States & State Constituencies Governorship February 6, 2027 Upcoming"
+     "quote_ref": {
+      "start": 1129,
+      "length": 132,
+      "sha256": "7db5cf775c6658f2563e24d620aadc7547635606bb269582361ed9471098640c"
+     }
     },
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+     "quote_ref": {
+      "start": 6546,
+      "length": 182,
+      "sha256": "b0357a55819184ac3ffd4ea9b4977f13004b99a4f7cedd83c975aab9a580b98d"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -733,12 +917,20 @@
     {
      "document_key": "calendar",
      "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
-     "quote": "5 Presidential / National Assembly Election Nationwide (36 States & FCT) General Election January 16, 2027 Upcoming"
+     "quote_ref": {
+      "start": 1005,
+      "length": 115,
+      "sha256": "5ffec3f3922667a53339675a71b81bcebce78cb3981bcab547c9d6892feac01f"
+     }
     },
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+     "quote_ref": {
+      "start": 6546,
+      "length": 182,
+      "sha256": "b0357a55819184ac3ffd4ea9b4977f13004b99a4f7cedd83c975aab9a580b98d"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -757,12 +949,20 @@
     {
      "document_key": "calendar",
      "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
-     "quote": "5 Presidential / National Assembly Election Nationwide (36 States & FCT) General Election January 16, 2027 Upcoming"
+     "quote_ref": {
+      "start": 1005,
+      "length": 115,
+      "sha256": "5ffec3f3922667a53339675a71b81bcebce78cb3981bcab547c9d6892feac01f"
+     }
     },
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+     "quote_ref": {
+      "start": 6546,
+      "length": 182,
+      "sha256": "b0357a55819184ac3ffd4ea9b4977f13004b99a4f7cedd83c975aab9a580b98d"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -781,12 +981,20 @@
     {
      "document_key": "voter_education",
      "document_id": "5872c754-6268-4199-b964-8bac09d13798",
-     "quote": "Polling units open nationwide at 8:30 AM . Accreditation and voting commence simultaneously and conclude at 2:30 PM ."
+     "quote_ref": {
+      "start": 448,
+      "length": 117,
+      "sha256": "753344684ebf77809c51752fccbffda6af47a7ce62d2025b1e397645c4ae5598"
+     }
     },
     {
      "document_key": "calendar",
      "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
-     "quote": "Accreditation and voting proceed simultaneously from 8:30 AM to 2:30 PM on scheduled election days."
+     "quote_ref": {
+      "start": 1316,
+      "length": 99,
+      "sha256": "ec74b15a7aeeb4a0dc02f07f5005aa0fc86d4d5ca69baa6130cc76e8fcf74e29"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -805,12 +1013,20 @@
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+     "quote_ref": {
+      "start": 6546,
+      "length": 182,
+      "sha256": "b0357a55819184ac3ffd4ea9b4977f13004b99a4f7cedd83c975aab9a580b98d"
+     }
     },
     {
      "document_key": "calendar",
      "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
-     "quote": "5 Presidential / National Assembly Election Nationwide (36 States & FCT) General Election January 16, 2027 Upcoming"
+     "quote_ref": {
+      "start": 1005,
+      "length": 115,
+      "sha256": "5ffec3f3922667a53339675a71b81bcebce78cb3981bcab547c9d6892feac01f"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -829,7 +1045,11 @@
     {
      "document_key": "voter_education",
      "document_id": "5872c754-6268-4199-b964-8bac09d13798",
-     "quote": "Strict Policy: NO PVC, NO VOTING! All voters must be physically present and verified through the BVAS device."
+     "quote_ref": {
+      "start": 645,
+      "length": 109,
+      "sha256": "e46eaeab885496e0a7014602fd1a46ede6743382d6f5049ba3b6da203f417ad9"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -848,7 +1068,11 @@
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "He added that the Commission has procured extra devices and reduced the maximum number of voters assigned to each BVAS machine from 1,250 to 850."
+     "quote_ref": {
+      "start": 3819,
+      "length": 145,
+      "sha256": "3449d3c241c19062268cc8217e49782870aac4b2c78c5948749ab2356086334a"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -867,7 +1091,11 @@
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "INEC has received a substantial portion of its 2027 election budget but is awaiting the release of the outstanding balance"
+     "quote_ref": {
+      "start": 4475,
+      "length": 122,
+      "sha256": "f3b876682725eb8121a58f4fa6ba48990c36efd20d1c21bc4040c6da778893e2"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -886,7 +1114,11 @@
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "although INEC considered introducing an entirely new electoral technology for 2027, it opted to upgrade and harden its existing infrastructure because of the tight operational timeline before the polls."
+     "quote_ref": {
+      "start": 3411,
+      "length": 202,
+      "sha256": "70802372cfcc49721108e4399d01794acb2983602c9120caf8f77291be32047a"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -905,7 +1137,11 @@
     {
      "document_key": "parties",
      "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
-     "quote": "LP Labour Party National Chairman Sen. Nenadi E. Usman"
+     "quote_ref": {
+      "start": 2498,
+      "length": 54,
+      "sha256": "5fca67fbe43b92e28880df94bf6beec0e73bc39e610c85bd6e3fcdbed3aff7b9"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -924,7 +1160,11 @@
     {
      "document_key": "parties",
      "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
-     "quote": "APC All Progressives Congress National Chairman Prof. Nentawe Yilwatda Goshwe"
+     "quote_ref": {
+      "start": 1508,
+      "length": 77,
+      "sha256": "75c9d042a2b48585522351bf8387b777d551173b8e2a51905b2a99fe4f3eaca5"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -943,7 +1183,11 @@
     {
      "document_key": "parties",
      "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
-     "quote": "22 Recognized Parties Statutory INEC Register Showing 22 Political Parties"
+     "quote_ref": {
+      "start": 146,
+      "length": 74,
+      "sha256": "95f5a18e00b3e36500ca49f0fcc78ffb0c45f8614bb82b2e8745a912d5009d52"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -962,12 +1206,20 @@
     {
      "document_key": "parties",
      "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
-     "quote": "ADC African Democratic Congress National Chairman Sen. David Mark National Secretary Ogbeni Rauf Aregbesola"
+     "quote_ref": {
+      "start": 1329,
+      "length": 107,
+      "sha256": "dd4d47f1d8048c0d3e28eef98ac135b14b7df726f801c20210a3b4b9939aff97"
+     }
     },
     {
      "document_key": "parties",
      "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
-     "quote": "22 Recognized Parties Statutory INEC Register Showing 22 Political Parties"
+     "quote_ref": {
+      "start": 146,
+      "length": 74,
+      "sha256": "95f5a18e00b3e36500ca49f0fcc78ffb0c45f8614bb82b2e8745a912d5009d52"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -986,7 +1238,11 @@
     {
      "document_key": "state_offices",
      "document_id": "2bb41f83-267c-48ce-b5df-ea94635082eb",
-     "quote": "Kano State Resident Electoral Commissioner Amb. Abdu Abdussamadu Zango 44 LGAs"
+     "quote_ref": {
+      "start": 4277,
+      "length": 78,
+      "sha256": "c1029a299ad085d22f5ebbe1fbaa6890c11cab10865a95a35ac0017fb1df5122"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -1005,7 +1261,11 @@
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "the INEC Chairman categorically stated that he never operated an X account."
+     "quote_ref": {
+      "start": 4941,
+      "length": 75,
+      "sha256": "cf8ff53a5977b607d0d35aa18962b8d1d628efccce2fa3e922de9401900f3aec"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -1028,12 +1288,20 @@
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "He announced that INEC has built strict validation safeguards into its system to ensure that inaccurate results, or figures reflecting over-voting, cannot be uploaded to the INEC Result Viewing Portal (IReV)."
+     "quote_ref": {
+      "start": 2597,
+      "length": 208,
+      "sha256": "77e7b6110cf9c8dcdb528b809eb7992d8ff1244b5d547f4a7a9d9e9eb83d4936"
+     }
     },
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "if a result is not accurate at the polling unit, it will not go to IReV at all."
+     "quote_ref": {
+      "start": 3124,
+      "length": 79,
+      "sha256": "06a7f6b20774448ba4c8e98a27bb12158b79282b60d04db59081c3bd444a6710"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -1056,7 +1324,11 @@
     {
      "document_key": "calendar",
      "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
-     "quote": "1 GOMBE (Gombe/Kwami/Funakaye Federal Constituencies) Bye-Election Federal Constituency, Gombe State Bye-Election September 19, 2026 Concluded"
+     "quote_ref": {
+      "start": 446,
+      "length": 142,
+      "sha256": "782f1838516b31e1069359822733d026228ece0a583e3b37090be4d85d1e3641"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -1075,7 +1347,11 @@
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "the INEC Chairman announced a nationwide mock accreditation scheduled for November 28, 2026."
+     "quote_ref": {
+      "start": 4088,
+      "length": 92,
+      "sha256": "3e589d234125e1d4b897ceb55e0d6b8b267c5d2eb933b0e3ef546687d1226d30"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -1094,7 +1370,11 @@
     {
      "document_key": "press_listing",
      "document_id": "ea83f96f-4a6d-4e6b-b07b-6c2c68590573",
-     "quote": "PVC collection will take place in all Registration Areas (Wards) nationwide for one week, from Monday, 7th to Sunday, 13th December, 2026, between 9.00am and 3.00pm daily."
+     "quote_ref": {
+      "start": 941,
+      "length": 171,
+      "sha256": "6c2578fed65db6c6465c5a99fa7973b02a1192b3e96fc44af834c660ccb5e7c9"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -1113,7 +1393,11 @@
     {
      "document_key": "calendar",
      "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
-     "quote": "5 Presidential / National Assembly Election Nationwide (36 States & FCT) General Election January 16, 2027 Upcoming"
+     "quote_ref": {
+      "start": 1005,
+      "length": 115,
+      "sha256": "5ffec3f3922667a53339675a71b81bcebce78cb3981bcab547c9d6892feac01f"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -1132,7 +1416,11 @@
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "a post-2023 audit traced the most acute result management failures to collation centres rather than polling units"
+     "quote_ref": {
+      "start": 2482,
+      "length": 113,
+      "sha256": "a42ca554fae5174152164853760886c0914d0b21d71867f26ee75af1a01392cf"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -1151,7 +1439,11 @@
     {
      "document_key": "press_listing",
      "document_id": "ea83f96f-4a6d-4e6b-b07b-6c2c68590573",
-     "quote": "The Commission clarifies unfounded allegations regarding candidate nominations by the Nigeria Democratic Congress (NDC) for State House of Assembly constituencies in Anambra and Benue States."
+     "quote_ref": {
+      "start": 3353,
+      "length": 191,
+      "sha256": "27ef880ca87eec2228ce63ed050cd48ed25f538ea7fea15749afca1e1227475d"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -1170,12 +1462,20 @@
     {
      "document_key": "parties",
      "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
-     "quote": "Sen. Surajudeen Ajibola Basiru PhD, BL No. 40 Blantyre Street, Wuse II, Abuja, Nigeria."
+     "quote_ref": {
+      "start": 1605,
+      "length": 87,
+      "sha256": "4588a2b8b8a8169da78670abd1cf7fc166ebb343485c55c176d160684ee06637"
+     }
     },
     {
      "document_key": "parties",
      "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
-     "quote": "Senator Samuel Anyanwu Wadata Plaza, Plot 1970 Michael Okpara Street, Wuse Zone 5, Abuja."
+     "quote_ref": {
+      "start": 3587,
+      "length": 89,
+      "sha256": "4107e726ed15720fec74fe0e1b1a75f3d96d08f40e9f20dd0592ef769813db8a"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -1194,7 +1494,11 @@
     {
      "document_key": "parties",
      "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
-     "quote": "APGA All Progressives Grand Alliance National Chairman Barrister Sylvester Ezeokenwa"
+     "quote_ref": {
+      "start": 1713,
+      "length": 84,
+      "sha256": "0a31624c633ffcf2b1ac28398fc6ea73942f5bf88b9e16c68fe93083340adada"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -1213,12 +1517,20 @@
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "which resulted in a significant trust deficit for INEC—damage so large that the Commission has not yet fully recovered from it"
+     "quote_ref": {
+      "start": 1072,
+      "length": 126,
+      "sha256": "c2bb6b47f92621730c8baa7cfdf8fa91a78e05a71362a0ca5594d59f763ecf5d"
+     }
     },
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "Nigerians must trust me because, number one, I have conducted off-cycle elections"
+     "quote_ref": {
+      "start": 1775,
+      "length": 81,
+      "sha256": "38e14b4ab5f7c4d1e2fc34e034348a255b0203ed382b429610f16b4bd73c7a68"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -1237,7 +1549,11 @@
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "On alleged voter register anomalies, including claims of an 85 per cent surge in registrants in a ward in Ebonyi State, he said the Commission had investigated and resolved the complaint in line with statutory procedures."
+     "quote_ref": {
+      "start": 5730,
+      "length": 221,
+      "sha256": "c203295d35cef653219275e369cbbc87d922895487720b08317fac600f217695"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -1256,7 +1572,11 @@
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "By eliminating inconsistencies at the source, collation will become a transparent formality."
+     "quote_ref": {
+      "start": 3287,
+      "length": 92,
+      "sha256": "3456d5ccce5bc6a14366d8e3961349091430a9e8943091d5fe8cc89f2465da85"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -1275,17 +1595,29 @@
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "following social media allegations linking his phone number to a controversial X (formerly Twitter) account"
+     "quote_ref": {
+      "start": 4832,
+      "length": 107,
+      "sha256": "ab969015fced24c41c4bbf78c6a5e64f89a351952f9c079f2ca9c5b32dd12637"
+     }
     },
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "the matter formally referred to the Department of State Services (DSS) and the Inspector-General of Police for investigation."
+     "quote_ref": {
+      "start": 5078,
+      "length": 125,
+      "sha256": "ff4a59022f9c4ec36d8a707015e05ef5a66798e93876287838753fcdde252d8f"
+     }
     },
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "the INEC Chairman categorically stated that he never operated an X account."
+     "quote_ref": {
+      "start": 4941,
+      "length": 75,
+      "sha256": "cf8ff53a5977b607d0d35aa18962b8d1d628efccce2fa3e922de9401900f3aec"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -1304,12 +1636,20 @@
     {
      "document_key": "press_listing",
      "document_id": "ea83f96f-4a6d-4e6b-b07b-6c2c68590573",
-     "quote": "PVC collection will take place in all Registration Areas (Wards) nationwide for one week, from Monday, 7th to Sunday, 13th December, 2026, between 9.00am and 3.00pm daily."
+     "quote_ref": {
+      "start": 941,
+      "length": 171,
+      "sha256": "6c2578fed65db6c6465c5a99fa7973b02a1192b3e96fc44af834c660ccb5e7c9"
+     }
     },
     {
      "document_key": "press_listing",
      "document_id": "ea83f96f-4a6d-4e6b-b07b-6c2c68590573",
-     "quote": "After this period, PVC collection will return to the Commission's LGA offices nationwide and the Area Council offices in the Federal Capital Territory (FCT) from Monday, 14th to Thursday, 31st December, 2026, excluding public holidays."
+     "quote_ref": {
+      "start": 1113,
+      "length": 235,
+      "sha256": "f7db667b10c1e8b5be728fc36e081b276eba0f4336b123204940a094be7dfc65"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -1328,12 +1668,20 @@
     {
      "document_key": "calendar",
      "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
-     "quote": "5 Presidential / National Assembly Election Nationwide (36 States & FCT) General Election January 16, 2027 Upcoming"
+     "quote_ref": {
+      "start": 1005,
+      "length": 115,
+      "sha256": "5ffec3f3922667a53339675a71b81bcebce78cb3981bcab547c9d6892feac01f"
+     }
     },
     {
      "document_key": "calendar",
      "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
-     "quote": "6 Governorship / State House Of Assembly Election Participating States & State Constituencies Governorship February 6, 2027 Upcoming"
+     "quote_ref": {
+      "start": 1129,
+      "length": 132,
+      "sha256": "7db5cf775c6658f2563e24d620aadc7547635606bb269582361ed9471098640c"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -1362,17 +1710,29 @@
     {
      "document_key": "parties",
      "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
-     "quote": "22 Recognized Parties Statutory INEC Register Showing 22 Political Parties"
+     "quote_ref": {
+      "start": 146,
+      "length": 74,
+      "sha256": "95f5a18e00b3e36500ca49f0fcc78ffb0c45f8614bb82b2e8745a912d5009d52"
+     }
     },
     {
      "document_key": "parties",
      "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
-     "quote": "ADC African Democratic Congress National Chairman Sen. David Mark National Secretary Ogbeni Rauf Aregbesola"
+     "quote_ref": {
+      "start": 1329,
+      "length": 107,
+      "sha256": "dd4d47f1d8048c0d3e28eef98ac135b14b7df726f801c20210a3b4b9939aff97"
+     }
     },
     {
      "document_key": "parties",
      "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
-     "quote": "PDP Peoples Democratic Party National Chairman Hon. Abdulrahman Mohammed"
+     "quote_ref": {
+      "start": 3495,
+      "length": 72,
+      "sha256": "51c2f7339e2293a6e6229c11f1c911185f8ce083d9eb4f530d0de76302a5d031"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -1401,7 +1761,11 @@
     {
      "document_key": "voter_education",
      "document_id": "5872c754-6268-4199-b964-8bac09d13798",
-     "quote": "Polling units open nationwide at 8:30 AM . Accreditation and voting commence simultaneously and conclude at 2:30 PM ."
+     "quote_ref": {
+      "start": 448,
+      "length": 117,
+      "sha256": "753344684ebf77809c51752fccbffda6af47a7ce62d2025b1e397645c4ae5598"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -1430,12 +1794,20 @@
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "He added that the Commission has procured extra devices and reduced the maximum number of voters assigned to each BVAS machine from 1,250 to 850."
+     "quote_ref": {
+      "start": 3819,
+      "length": 145,
+      "sha256": "3449d3c241c19062268cc8217e49782870aac4b2c78c5948749ab2356086334a"
+     }
     },
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "he said INEC is constructing climate-controlled storage facilities in all states."
+     "quote_ref": {
+      "start": 3737,
+      "length": 81,
+      "sha256": "edda7050c4c13adcef8955a9f70149dbb5de913f5c008132f6ec779b59a4f5a4"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -1464,7 +1836,11 @@
     {
      "document_key": "press_listing",
      "document_id": "ea83f96f-4a6d-4e6b-b07b-6c2c68590573",
-     "quote": "PVC collection will take place in all Registration Areas (Wards) nationwide for one week, from Monday, 7th to Sunday, 13th December, 2026, between 9.00am and 3.00pm daily."
+     "quote_ref": {
+      "start": 941,
+      "length": 171,
+      "sha256": "6c2578fed65db6c6465c5a99fa7973b02a1192b3e96fc44af834c660ccb5e7c9"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -1493,12 +1869,20 @@
     {
      "document_key": "voter_education",
      "document_id": "5872c754-6268-4199-b964-8bac09d13798",
-     "quote": "Polling units open nationwide at 8:30 AM . Accreditation and voting commence simultaneously and conclude at 2:30 PM ."
+     "quote_ref": {
+      "start": 448,
+      "length": 117,
+      "sha256": "753344684ebf77809c51752fccbffda6af47a7ce62d2025b1e397645c4ae5598"
+     }
     },
     {
      "document_key": "voter_education",
      "document_id": "5872c754-6268-4199-b964-8bac09d13798",
-     "quote": "However, every voter on the queue on or before 2:30 PM is entitled to vote."
+     "quote_ref": {
+      "start": 566,
+      "length": 75,
+      "sha256": "edc37d70521901ec1b3748c8ed98f7348f55fe57ac1fe7d1a9517609d826ccd8"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -1527,17 +1911,29 @@
     {
      "document_key": "calendar",
      "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
-     "quote": "5 Presidential / National Assembly Election Nationwide (36 States & FCT) General Election January 16, 2027 Upcoming"
+     "quote_ref": {
+      "start": 1005,
+      "length": 115,
+      "sha256": "5ffec3f3922667a53339675a71b81bcebce78cb3981bcab547c9d6892feac01f"
+     }
     },
     {
      "document_key": "voter_education",
      "document_id": "5872c754-6268-4199-b964-8bac09d13798",
-     "quote": "Polling units open nationwide at 8:30 AM . Accreditation and voting commence simultaneously and conclude at 2:30 PM ."
+     "quote_ref": {
+      "start": 448,
+      "length": 117,
+      "sha256": "753344684ebf77809c51752fccbffda6af47a7ce62d2025b1e397645c4ae5598"
+     }
     },
     {
      "document_key": "voter_education",
      "document_id": "5872c754-6268-4199-b964-8bac09d13798",
-     "quote": "Strict Policy: NO PVC, NO VOTING! All voters must be physically present and verified through the BVAS device."
+     "quote_ref": {
+      "start": 645,
+      "length": 109,
+      "sha256": "e46eaeab885496e0a7014602fd1a46ede6743382d6f5049ba3b6da203f417ad9"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -1570,7 +1966,11 @@
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "He added that the Commission has procured extra devices and reduced the maximum number of voters assigned to each BVAS machine from 1,250 to 850."
+     "quote_ref": {
+      "start": 3819,
+      "length": 145,
+      "sha256": "3449d3c241c19062268cc8217e49782870aac4b2c78c5948749ab2356086334a"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -1589,12 +1989,20 @@
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "with the 2021 Anambra poll taking roughly five days to conclude"
+     "quote_ref": {
+      "start": 2192,
+      "length": 63,
+      "sha256": "9f4f04f8286e645417221a15d8b9abc8ed17024cf8b885ed15e97c83e1558782"
+     }
     },
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "Under the current reforms, he said, results in both states were declared the day after voting."
+     "quote_ref": {
+      "start": 2257,
+      "length": 94,
+      "sha256": "aa18964b9bda05f882a5e45f1fbe76e1bd8c3d5057d5142645dd7809d1f6ae41"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -1613,12 +2021,20 @@
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "the INEC Chairman announced a nationwide mock accreditation scheduled for November 28, 2026."
+     "quote_ref": {
+      "start": 4088,
+      "length": 92,
+      "sha256": "3e589d234125e1d4b897ceb55e0d6b8b267c5d2eb933b0e3ef546687d1226d30"
+     }
     },
     {
      "document_key": "press_listing",
      "document_id": "ea83f96f-4a6d-4e6b-b07b-6c2c68590573",
-     "quote": "LIST OF POLLING UNITS FOR THE NATIONWIDE MOCK ACCREDITATION SCHEDULED TO HOLD ON NOVEMBER 28TH, 2026"
+     "quote_ref": {
+      "start": 1385,
+      "length": 100,
+      "sha256": "69232f046dfc2a535c25711226328f7b3c1231850d600a65218cd703a017d54e"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -1637,7 +2053,11 @@
     {
      "document_key": "calendar",
      "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
-     "quote": "1 GOMBE (Gombe/Kwami/Funakaye Federal Constituencies) Bye-Election Federal Constituency, Gombe State Bye-Election September 19, 2026 Concluded"
+     "quote_ref": {
+      "start": 446,
+      "length": 142,
+      "sha256": "782f1838516b31e1069359822733d026228ece0a583e3b37090be4d85d1e3641"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -2024,12 +2444,20 @@
     {
      "document_key": "calendar",
      "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
-     "quote": "5 Presidential / National Assembly Election Nationwide (36 States & FCT) General Election January 16, 2027 Upcoming"
+     "quote_ref": {
+      "start": 1005,
+      "length": 115,
+      "sha256": "5ffec3f3922667a53339675a71b81bcebce78cb3981bcab547c9d6892feac01f"
+     }
     },
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+     "quote_ref": {
+      "start": 6546,
+      "length": 182,
+      "sha256": "b0357a55819184ac3ffd4ea9b4977f13004b99a4f7cedd83c975aab9a580b98d"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -2053,7 +2481,11 @@
     {
      "document_key": "voter_education",
      "document_id": "5872c754-6268-4199-b964-8bac09d13798",
-     "quote": "Strict Policy: NO PVC, NO VOTING! All voters must be physically present and verified through the BVAS device."
+     "quote_ref": {
+      "start": 645,
+      "length": 109,
+      "sha256": "e46eaeab885496e0a7014602fd1a46ede6743382d6f5049ba3b6da203f417ad9"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -2077,12 +2509,20 @@
     {
      "document_key": "calendar",
      "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
-     "quote": "5 Presidential / National Assembly Election Nationwide (36 States & FCT) General Election January 16, 2027 Upcoming"
+     "quote_ref": {
+      "start": 1005,
+      "length": 115,
+      "sha256": "5ffec3f3922667a53339675a71b81bcebce78cb3981bcab547c9d6892feac01f"
+     }
     },
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+     "quote_ref": {
+      "start": 6546,
+      "length": 182,
+      "sha256": "b0357a55819184ac3ffd4ea9b4977f13004b99a4f7cedd83c975aab9a580b98d"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -2106,12 +2546,20 @@
     {
      "document_key": "calendar",
      "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
-     "quote": "5 Presidential / National Assembly Election Nationwide (36 States & FCT) General Election January 16, 2027 Upcoming"
+     "quote_ref": {
+      "start": 1005,
+      "length": 115,
+      "sha256": "5ffec3f3922667a53339675a71b81bcebce78cb3981bcab547c9d6892feac01f"
+     }
     },
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+     "quote_ref": {
+      "start": 6546,
+      "length": 182,
+      "sha256": "b0357a55819184ac3ffd4ea9b4977f13004b99a4f7cedd83c975aab9a580b98d"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -2135,12 +2583,20 @@
     {
      "document_key": "calendar",
      "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
-     "quote": "6 Governorship / State House Of Assembly Election Participating States & State Constituencies Governorship February 6, 2027 Upcoming"
+     "quote_ref": {
+      "start": 1129,
+      "length": 132,
+      "sha256": "7db5cf775c6658f2563e24d620aadc7547635606bb269582361ed9471098640c"
+     }
     },
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+     "quote_ref": {
+      "start": 6546,
+      "length": 182,
+      "sha256": "b0357a55819184ac3ffd4ea9b4977f13004b99a4f7cedd83c975aab9a580b98d"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -2164,7 +2620,11 @@
     {
      "document_key": "voter_education",
      "document_id": "5872c754-6268-4199-b964-8bac09d13798",
-     "quote": "Polling units open nationwide at 8:30 AM . Accreditation and voting commence simultaneously and conclude at 2:30 PM ."
+     "quote_ref": {
+      "start": 448,
+      "length": 117,
+      "sha256": "753344684ebf77809c51752fccbffda6af47a7ce62d2025b1e397645c4ae5598"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -2206,7 +2666,11 @@
     {
      "document_key": "voter_education",
      "document_id": "5872c754-6268-4199-b964-8bac09d13798",
-     "quote": "Strict Policy: NO PVC, NO VOTING! All voters must be physically present and verified through the BVAS device."
+     "quote_ref": {
+      "start": 645,
+      "length": 109,
+      "sha256": "e46eaeab885496e0a7014602fd1a46ede6743382d6f5049ba3b6da203f417ad9"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -2230,12 +2694,20 @@
     {
      "document_key": "calendar",
      "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
-     "quote": "5 Presidential / National Assembly Election Nationwide (36 States & FCT) General Election January 16, 2027 Upcoming"
+     "quote_ref": {
+      "start": 1005,
+      "length": 115,
+      "sha256": "5ffec3f3922667a53339675a71b81bcebce78cb3981bcab547c9d6892feac01f"
+     }
     },
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+     "quote_ref": {
+      "start": 6546,
+      "length": 182,
+      "sha256": "b0357a55819184ac3ffd4ea9b4977f13004b99a4f7cedd83c975aab9a580b98d"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -2258,7 +2730,11 @@
     {
      "document_key": "press_listing",
      "document_id": "ea83f96f-4a6d-4e6b-b07b-6c2c68590573",
-     "quote": "PVC collection will take place in all Registration Areas (Wards) nationwide for one week, from Monday, 7th to Sunday, 13th December, 2026, between 9.00am and 3.00pm daily."
+     "quote_ref": {
+      "start": 941,
+      "length": 171,
+      "sha256": "6c2578fed65db6c6465c5a99fa7973b02a1192b3e96fc44af834c660ccb5e7c9"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -2282,12 +2758,20 @@
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "He added that the Commission has procured extra devices and reduced the maximum number of voters assigned to each BVAS machine from 1,250 to 850."
+     "quote_ref": {
+      "start": 3819,
+      "length": 145,
+      "sha256": "3449d3c241c19062268cc8217e49782870aac4b2c78c5948749ab2356086334a"
+     }
     },
     {
      "document_key": "mock_accreditation",
      "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
-     "quote": "Polling units with more than 850 registered voters, he said, will be deployed with multiple devices."
+     "quote_ref": {
+      "start": 3965,
+      "length": 100,
+      "sha256": "d094ee1a0dbc426ac4913270aa4087231f26e11be4059acbe0ae37d87836045b"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -2306,12 +2790,20 @@
     {
      "document_key": "contact",
      "document_id": "fb46112c-768b-4170-b507-988caf992549",
-     "quote": "Dial 4632 0700-CALL-INEC +234 908 444 4333 +234 905 085 8629"
+     "quote_ref": {
+      "start": 583,
+      "length": 60,
+      "sha256": "6f9150bb99a9c0e1ba0ebc3aa1e4ccf913e91d38a31344e7b23afda0ff9ecec7"
+     }
     },
     {
      "document_key": "contact",
      "document_id": "fb46112c-768b-4170-b507-988caf992549",
-     "quote": "Email Support Written Inquiries & Reports iccc@inec.gov.ng"
+     "quote_ref": {
+      "start": 644,
+      "length": 58,
+      "sha256": "a608e4863ac9e76414a7eb645255c28b64d286610654aa5541293ac29509c2d5"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -2330,12 +2822,20 @@
     {
      "document_key": "voter_education",
      "document_id": "5872c754-6268-4199-b964-8bac09d13798",
-     "quote": "Polling units open nationwide at 8:30 AM . Accreditation and voting commence simultaneously and conclude at 2:30 PM ."
+     "quote_ref": {
+      "start": 448,
+      "length": 117,
+      "sha256": "753344684ebf77809c51752fccbffda6af47a7ce62d2025b1e397645c4ae5598"
+     }
     },
     {
      "document_key": "calendar",
      "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
-     "quote": "Accreditation and voting proceed simultaneously from 8:30 AM to 2:30 PM on scheduled election days."
+     "quote_ref": {
+      "start": 1316,
+      "length": 99,
+      "sha256": "ec74b15a7aeeb4a0dc02f07f5005aa0fc86d4d5ca69baa6130cc76e8fcf74e29"
+     }
     }
    ],
    "withheld_documents_only": [],
@@ -2348,5 +2848,6 @@
     "note": "agent translation, pending native-speaker review"
    }
   }
- ]
+ ],
+ "quote_policy": "Evidence quotes are stored as quote_ref (start, length, sha256) into the private document text; see snapshot_source.py."
 }

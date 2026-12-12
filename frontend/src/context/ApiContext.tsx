@@ -262,9 +262,9 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const switchPersona = async (role: UserRole) => {
     const personas: Record<UserRole, { subject: string; role: UserRole }> = {
-      public_user: { subject: 'citizen-kemi@lagos.ng', role: 'public_user' },
-      reviewer: { subject: 'reviewer-amina@elections.ng', role: 'reviewer' },
-      admin: { subject: 'admin-chidi@inecnigeria.org', role: 'admin' },
+      public_user: { subject: 'citizen-kemi@example.org', role: 'public_user' },
+      reviewer: { subject: 'reviewer-amina@example.org', role: 'reviewer' },
+      admin: { subject: 'admin-chidi@example.org', role: 'admin' },
     };
     await loginDev(personas[role].subject, role);
   };

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Independent fact-check acceptance benchmark (agent BENCH).
 
-Builds an isolated in-memory SQLite database from ``evidence_snapshot.json``: the 7
+Builds an isolated in-memory SQLite database from the evidence snapshot (full text is
+private: set INFOTRUST_FACTCHECK_SNAPSHOT, see snapshot_source.py): the 7
 APPROVE-CANDIDATE INEC documents are marked approved/public/current under a test-only
 source (SIMULATED approval); the 10 WITHHOLD documents are loaded unapproved so any
 use of them is detected. The demo database is never opened.
@@ -816,9 +817,16 @@ def main(argv=None):
         else:
             provider, provider_name = OfflineProvider(), "offline fake (every provider call raises; network blocked)"
 
-    snapshot = load("evidence_snapshot.json")
+    sys.path.insert(0, str(HERE))
+    from snapshot_source import SnapshotTextInvalid, SnapshotTextUnavailable, load_snapshot, resolve_cases
+    try:
+        snapshot = load_snapshot()
+    except (SnapshotTextUnavailable, SnapshotTextInvalid) as exc:
+        raise SystemExit(f"Fact-check benchmark needs the private evidence text: {exc}")
     claims, questions = load("claims.json"), load("questions.json")
-    claim_cases, question_cases = claims["cases"], questions["cases"]
+    # Label quotes are stored as hash-checked references into the private text.
+    claim_cases = resolve_cases(claims["cases"], snapshot)
+    question_cases = resolve_cases(questions["cases"], snapshot)
     if args.limit:
         claim_cases, question_cases = claim_cases[:args.limit], question_cases[:args.limit]
     withheld_ids = {d["id"] for d in snapshot["documents"] if d["benchmark_role"] != "simulated_approved"}

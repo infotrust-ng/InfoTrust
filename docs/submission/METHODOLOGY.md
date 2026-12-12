@@ -1,0 +1,123 @@
+# Methodology — InfoTrust
+
+Approach, data and evaluation method. Implemented behaviour is stated as implemented. Future work is marked **(future)**.
+
+## 1. Architecture
+```mermaid
+flowchart LR
+  U[Citizen / journalist<br/>PWA] -->|text, link, image, PDF,<br/>voice note, video| API[FastAPI /api/v1<br/>auth, rate limits, magic-byte checks]
+  API --> S3[(Private object storage<br/>30-day retention)]
+  API --> Q[[Redis + Celery queues<br/>default · media · crawl · notifications]]
+  Q --> X[Claim extraction<br/>Gemini multimodal / mock in tests]
+  X --> D[(PostgreSQL<br/>claims, evidence, assessments,<br/>reports, audit_events, outbox)]
+  X --> MA[Media provenance report<br/>metadata + C2PA detection<br/>+ investigation steps]
+  D --> R[Retrieval over APPROVED documents<br/>+ published reports]
+  R --> G[Deterministic evidence gate<br/>temporal · jurisdiction · election type ·<br/>fact frames · polarity]
+  G --> J[Grounded assessment<br/>Gemini judge + verbatim quote check<br/>JEV advisory only]
+  J --> PRE[Private preliminary result<br/>uploader + reviewers only]
+  D --> T[Triage priority 1A<br/>harm · check-worthiness · reach]
+  T --> RQ[Reviewer queue]
+  D --> M[Claim matching 1B<br/>published reports only]
+  M --> RQ
+  RQ -->|authorised reviewer decides| P[Publication<br/>append-only versions]
+  P --> H[RFC 8785 + SHA-256 manifest]
+  H --> B[Merkle batch → Arbitrum One anchor<br/>when relayer key configured]
+  P --> F[Public feed + report page<br/>+ verify endpoint]
+```
+
+## 2. Pipeline, step by step
+1. **Submission.** Authenticated users only. JSON with strict base64 for media, magic-byte validation, 20 MB limit,
+   `Idempotency-Key`, and Redis rate limits on submissions, QA and voice. Media goes to private object storage and is purged or redacted after
+   `PRIVATE_UPLOAD_RETENTION_DAYS` (30) by a scheduled task.
+2. **Claim extraction and decomposition.** Gemini (`gemini-3.5-flash-lite`, pinned) extracts atomic claims from text,
+   OCR'd images and PDFs, and transcripts of audio and video. It returns a structure (proposition, speaker, attribution,
+   negation, modality, dates, quantities, jurisdiction, election type). Abstained triage goes to a human queue without
+   fabricating claims (`GET /review/unextracted`). The claim text is stored in its original language; translation only
+   seeds English search terms.
+3. **Triage (1A)** — `app/services/claim_triage.py`. Deterministic rules score *harm if false*:
+   | Category | Weight |
+   |---|---|
+   | Participation disruption (postponement, relocation, stay at home, fake voting methods) | 50 |
+   | Violence or safety | 50 |
+   | Results integrity | 30 |
+   | Vote buying or ballot secrecy | 30 |
+   | Candidacy change | 30 |
+   | Impersonation or synthetic media | 30 |
+   | Voting procedure | 15 |
+
+   The score then adds call to action (+10), recorded impact (+10) and reach from duplicate submissions
+   (≤ +10, logarithmic, labelled "says nothing about truth"). Opinions, predictions, conditionals, satire, questions
+   and vague hearsay are recognised as not directly fact-checkable and down-weighted. Hearsay or questions that still
+   name a specific harmful event stay at full priority. Every point comes with a reason a reviewer can read.
+   **Neutrality:** no party, candidate or identity features; a test swaps 10 party and candidate names and requires
+   identical output. **Language floor:** factual electoral claims in Hausa, Yoruba or Igbo (thin rule vocabulary) are
+   not placed below "normal" (opinions and predictions can still be "low"). The reviewer queue considers the 200 oldest
+   and the 200 newest pending items (bounded work; a new urgent claim is visible during a backlog) and orders them by
+   priority plus a capped, disclosed waiting bonus (+1 per 6 h, at most +30), so long-waiting items rise. With more than
+   400 pending items, items in the middle of the backlog wait until the backlog shrinks. Reach counts submissions, not
+   distinct people, so repeated resubmission by one account can add up to +10 (rate-limited).
+4. **Claim matching (1B)** — `app/services/claim_matching.py`. The corpus is the public payload of the latest version of
+   each published, public report, so it contains no private data. Similarity combines character trigrams (for typos)
+   and content words, with abbreviation, misspelling, number-word and Pidgin normalisation. **Vetoes:** a different
+   count of negation cues, antonym pairs (late/on time…), numbers or amounts, dates, Nigerian states, named entities and
+   speakers (capitalised names, including sentence-initial and ALL-CAPS names that are not common words), one or two
+   key words swapped for different words ("APC won…"/"PDP won…"), election type, or modality (may/plans to/if). Negation
+   cues are counted for English, Pidgin, Hausa, Yoruba and Igbo on both sides before accents are removed. The corpus is
+   the newest 2,000 published reports; older ones are not matched. Matches go to **reviewers only**, carry
+   the earlier label and publication date, are flagged stale after 30 days, and always say `reviewer_must_confirm`.
+   Matching earlier fact-checks (1B) is kept separate from retrieving supporting documents (step 5).
+5. **Evidence retrieval.** PostgreSQL full-text search over **reviewer-approved** documents and published reports. Each
+   source gets a transparent authority class (`primary_official`, `official_correction`, `reviewed_fact_check`,
+   `reviewed_secondary`, `unknown`, `unreviewed`, and `synthetic` with weight −100, which cannot support a real verdict). Structure-aware
+   passages keep change and scope notices. Calendar tables are read row by row.
+6. **Evidence gate** — `evidence_gate.py`, `temporal_eligibility.py`, `fact_grounding.py`. These deterministic checks
+   decide whether any passage is *eligible*: it must be in force at the claim's time (effective dates, supersession,
+   corrections), match the jurisdiction and election type, and bind the asked fact through fact frames. Missing evidence
+   leads to abstention (`UNVERIFIED`/`INSUFFICIENT_EVIDENCE`), never to "false".
+7. **Assessment and validation** — `claim_verification.py`. The Gemini judge sees only gate-selected passages. Output
+   is validated: quotations must be verbatim substrings, citations must come from the selected set, polarity must agree
+   with the claim's negation (minimal-pair tests), multi-part claims merge downgrade-only, and speaker attribution is
+   checked. High-impact claims always require human review. **JEV** (TypeSafe System One, pinned `jev-1.14.0`, off by default) gives an advisory
+   probability that cannot override admission, temporal eligibility, grounding, citation validation or authorisation.
+8. **Preliminary result.** Visible only to the uploader and reviewers, labelled "Automated preliminary check — pending
+   human review". It is never shown publicly.
+9. **Human review.** RBAC (`reviewer`, `admin`). Reviewers approve evidence documents against an exact review digest,
+   approve or reject assessments (with a final label for `REVIEW_REQUIRED`), and publish. Corrections create new versions
+   with a required reason. Every action writes `audit_events`.
+10. **Publication and integrity (1C).** Append-only `report_versions`. Each manifest is RFC 8785 JCS + SHA-256 with
+    domain separator `ELECTION_REPORT:v1`. A transactional outbox requests anchoring, a Celery batcher builds Merkle
+    roots, and `ReportIntegrityAnchor` on **Arbitrum One (42161)** stores them (Sepolia 421614 was used in testing). The
+    public `POST /reports/{id}/verify` and a CLI recompute the hash and Merkle proof, and any change gives a mismatch.
+    Publication never waits for the chain.
+11. **Media provenance (1D)** — `media_authenticity.py`, kept separate from factual verification. Covers EXIF, PNG text,
+    XMP, ffprobe container tags and PDF info; detects AI-generator software tags and C2PA manifest presence (signatures
+    **not** verified: no SDK installed). It adds fixed investigation steps per media type. It produces no fake/real score
+    and uses no detector.
+12. **Voice (online only).** Microphone capture → Gemini transcription → transcript confirmation → grounded QA answer →
+    Gemini TTS playback. There is no offline speech pack or browser speech synthesis.
+
+## 3. Data used
+Organiser starter data (`misinformation_claims_synthetic.jsonl`), two blind synthetic held-out sets written by
+independent agents (Track 1 triage and matching), and the project's fact-check, fact-grounding, temporal and RAG benchmark
+fixtures. Real public INEC pages were fetched once (17 pages, rate-limited, 2026-12-11) for the owner's review. The
+benchmark uses them with simulated approvals inside an isolated test database; the repository keeps only a metadata
+manifest and hash-checked quote references (full text withheld while the licence is unconfirmed). In the real system none has been approved. See `DATASHEET.md`.
+
+## 4. Evaluation method
+- **Separation of data:** implementer-written unit examples are kept apart from blind held-out sets. Rules were frozen
+  before each held-out run. Held-out v1 failures were analysed, so v1 became development data; a new blind v2 set was then
+  commissioned for acceptance. Labels were never edited. Checksums are in each set's `SHA256SUMS`.
+- **Metrics:** precision, recall and F1 per language with Wilson 95% CIs; priority-band agreement; simulated
+  time-to-triage (items read until 50/80/100% of target claims are found, compared with arrival order and `spread_score`);
+  matching equivalence P/R/F1 by variation; negation sensitivity; Recall@1/3 and MRR against all anchors; hard-negative
+  false-match rate. Fact-checking: verdict macro-F1, per-class P/R, false acceptance, false abstention, citation
+  correctness, contradiction detection, and gate acceptance measured separately from verdicts.
+- **Providers:** routine tests use mocks and recorded responses. No live-provider result is claimed after the latest
+  repairs, because the credential is treated as compromised and the budget is exhausted.
+- **Reproduce:** `cd backend && python tests/evals/track1/run_track1_eval.py heldout_v2`; `python tests/evals/factcheck/run.py --claims-mode verifier --provider offline|label-oracle`.
+
+## 5. Future work
+Validated C2PA signature verification (c2pa SDK) and publisher-side manifest signing **(future)**. Translation-backed
+matching and triage for Hausa, Yoruba and Igbo, validated by native speakers **(future)**. Embedding-based matching once a
+labelled archive exists **(future)**. A reviewer time study with consenting fact-checkers **(future)**. A validated
+synthetic-media detector, only after independent evaluation **(future)**.

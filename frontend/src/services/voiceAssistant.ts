@@ -16,6 +16,25 @@
  */
 
 export const VOICE_UNAVAILABLE_MESSAGE = 'Voice is unavailable — online service required.';
+export const MIC_BLOCKED_MESSAGE = 'Microphone access is blocked. Allow the microphone for this site, then try again.';
+export const MIC_FAILED_MESSAGE = 'The microphone could not start recording in this browser. Check the microphone, then try again.';
+
+/** Permission refusals get the "blocked" message; other start failures (no device, unsupported recorder) do not. */
+function micStartMessage(error: unknown): string {
+  const name = (error as { name?: unknown } | null)?.name;
+  return name === 'NotAllowedError' || name === 'SecurityError' ? MIC_BLOCKED_MESSAGE : MIC_FAILED_MESSAGE;
+}
+
+/**
+ * Read-only amplitude tap for the waveform (a Web Audio AnalyserNode in the
+ * browser). It only drives the visualizer: nothing is recognised or
+ * synthesised on the device.
+ */
+export interface LevelSource {
+  readonly frequencyBinCount: number;
+  readonly context?: { readonly sampleRate: number };
+  getByteFrequencyData(array: Uint8Array<ArrayBuffer>): void;
+}
 
 export type VoiceLanguage = 'en' | 'pcm' | 'ha' | 'yo' | 'ig';
 
@@ -59,17 +78,22 @@ export interface RecorderLike {
   start(): Promise<void>;
   stop(): Promise<Recording>;
   cancel(): void;
+  /** Live microphone level while recording, when the browser supports it. */
+  readonly level?: LevelSource | null;
 }
 
 export interface Playback {
   done: Promise<void>;
   stop(): void;
+  /** Level of the generated answer audio while it plays, when supported. */
+  readonly level?: LevelSource | null;
 }
 
 export type VoiceState =
   | 'checking'
   | 'unavailable'
   | 'idle'
+  | 'requesting'
   | 'recording'
   | 'transcribing'
   | 'confirming'
@@ -202,18 +226,21 @@ export class VoiceAssistant {
 
   /** Push-to-talk: start recording one question. */
   async startRecording() {
-    if (!this.ready) return;
+    if (!this.ready || this.snap.state === 'requesting' || this.snap.state === 'recording') return;
     if (!this.deps.isOnline()) return this.unavailable();
     this.stopPlayback();
     const seq = ++this.seq;
     const recorder = this.deps.createRecorder();
     if (!recorder) return this.unavailable();
+    // The browser may show its microphone permission prompt now.
+    this.set({ state: 'requesting', message: null });
     try {
       await recorder.start();
-    } catch {
+    } catch (error) {
+      recorder.cancel(); // release anything the failed start acquired
       if (seq !== this.seq) return;
       this.deps.cue('error');
-      this.set({ state: 'idle', message: 'Microphone access is blocked. Allow the microphone for this site, then try again.' });
+      this.set({ state: 'idle', message: micStartMessage(error) });
       return;
     }
     if (seq !== this.seq) {
@@ -314,6 +341,13 @@ export class VoiceAssistant {
     this.recorder = null;
     this.stopPlayback();
     this.set({ state: 'idle', draft: '' });
+  }
+
+  /** The audio the waveform should show right now: the microphone while recording, the answer while it plays. */
+  levelSource(): LevelSource | null {
+    if (this.snap.state === 'recording') return this.recorder?.level ?? null;
+    if (this.snap.state === 'speaking') return this.playback?.level ?? null;
+    return null;
   }
 
   /** Re-check the online service after it was unavailable. */

@@ -38,3 +38,13 @@ def record_cluster(db: Session, claim_id: uuid.UUID, normalised_claim: str) -> N
     else:
         existing.last_seen_at = now
         existing.occurrence_count += 1
+
+
+def cluster_occurrences(db: Session, normalised_claims: list[str]) -> dict[str, int]:
+    """Occurrence counts keyed by cluster key (exact duplicate submissions)."""
+    keys = {cluster_key(text) for text in normalised_claims if text}
+    if not keys:
+        return {}
+    rows = db.execute(select(ClaimCluster.cluster_key, ClaimCluster.occurrence_count)
+                      .where(ClaimCluster.cluster_key.in_(keys))).all()
+    return {key: count for key, count in rows}

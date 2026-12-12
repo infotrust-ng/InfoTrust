@@ -4,6 +4,8 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 // Node 22.18+ runs this TypeScript file directly (type stripping).
 import {
+  MIC_BLOCKED_MESSAGE,
+  MIC_FAILED_MESSAGE,
   VOICE_LANGUAGES,
   VOICE_UNAVAILABLE_MESSAGE,
   VoiceAssistant,
@@ -50,7 +52,7 @@ function harness({
     },
     createRecorder: () => ({
       start: async () => {
-        if (micBlocked) throw new Error('NotAllowedError');
+        if (micBlocked) throw Object.assign(new Error('Permission denied'), { name: 'NotAllowedError' });
       },
       stop: async () => ({ audio: { size: 1234 }, mimeType: 'audio/webm;codecs=opus', durationMs: 2100 }),
       cancel: () => {},
@@ -225,6 +227,101 @@ test('blocked microphone gives a clear message', async () => {
   await engine.startRecording();
   assert.strictEqual(engine.getSnapshot().state, 'idle');
   assert.match(engine.getSnapshot().message, /Microphone access is blocked/);
+});
+
+test('permission prompt is its own state, can be cancelled, and ignores a second press', async () => {
+  let grant;
+  let starts = 0;
+  let cancelled = 0;
+  const h = harness();
+  h.engine.deps.createRecorder = () => ({
+    start: () => {
+      starts++;
+      return new Promise((r) => (grant = r));
+    },
+    stop: async () => ({ audio: { size: 1 }, mimeType: 'audio/webm', durationMs: 900 }),
+    cancel: () => cancelled++,
+  });
+  await h.engine.init();
+  const pending = h.engine.startRecording();
+  assert.strictEqual(h.engine.getSnapshot().state, 'requesting');
+  await h.engine.startRecording(); // second press while the prompt is open
+  assert.strictEqual(starts, 1);
+  h.engine.stop();
+  assert.strictEqual(h.engine.getSnapshot().state, 'idle');
+  grant();
+  await pending;
+  // Permission arrived after Stop: the stream is released, not recorded.
+  assert.strictEqual(cancelled, 1);
+  assert.strictEqual(h.engine.getSnapshot().state, 'idle');
+});
+
+test('blocked microphone uses the shared message the waveform shows as an error', async () => {
+  const { engine } = harness({ micBlocked: true });
+  await engine.init();
+  await engine.startRecording();
+  assert.strictEqual(engine.getSnapshot().message, MIC_BLOCKED_MESSAGE);
+});
+
+test('a recorder that fails after permission is released and not reported as blocked', async () => {
+  let cancelled = 0;
+  const h = harness();
+  h.engine.deps.createRecorder = () => ({
+    start: async () => {
+      throw Object.assign(new Error('unsupported'), { name: 'NotSupportedError' });
+    },
+    stop: async () => ({ audio: { size: 1 }, mimeType: 'audio/webm', durationMs: 900 }),
+    cancel: () => cancelled++,
+  });
+  await h.engine.init();
+  await h.engine.startRecording();
+  assert.strictEqual(cancelled, 1);
+  assert.strictEqual(h.engine.getSnapshot().state, 'idle');
+  assert.strictEqual(h.engine.getSnapshot().message, MIC_FAILED_MESSAGE);
+  assert.notStrictEqual(h.engine.getSnapshot().message, MIC_BLOCKED_MESSAGE);
+});
+
+test('a refused permission still says the microphone is blocked and releases the recorder', async () => {
+  let cancelled = 0;
+  const h = harness();
+  h.engine.deps.createRecorder = () => ({
+    start: async () => {
+      throw Object.assign(new Error('denied'), { name: 'NotAllowedError' });
+    },
+    stop: async () => ({ audio: { size: 1 }, mimeType: 'audio/webm', durationMs: 900 }),
+    cancel: () => cancelled++,
+  });
+  await h.engine.init();
+  await h.engine.startRecording();
+  assert.strictEqual(cancelled, 1);
+  assert.strictEqual(h.engine.getSnapshot().message, MIC_BLOCKED_MESSAGE);
+});
+
+test('level source: microphone while recording, answer audio while speaking, none otherwise', async () => {
+  const micLevel = { frequencyBinCount: 512, getByteFrequencyData() {} };
+  const answerLevel = { frequencyBinCount: 512, getByteFrequencyData() {} };
+  let endPlayback;
+  const h = harness();
+  h.engine.deps.createRecorder = () => ({
+    start: async () => {},
+    stop: async () => ({ audio: { size: 1 }, mimeType: 'audio/webm', durationMs: 900 }),
+    cancel: () => {},
+    level: micLevel,
+  });
+  h.engine.deps.play = () => ({ done: new Promise((r) => (endPlayback = r)), stop: () => endPlayback(), level: answerLevel });
+  await h.engine.init();
+  assert.strictEqual(h.engine.levelSource(), null);
+  await h.engine.startRecording();
+  assert.strictEqual(h.engine.levelSource(), micLevel);
+  await h.engine.stopRecording();
+  assert.strictEqual(h.engine.levelSource(), null); // recording stopped: the waveform stops responding
+  const done = h.engine.confirm();
+  await flush();
+  assert.strictEqual(h.engine.getSnapshot().state, 'speaking');
+  assert.strictEqual(h.engine.levelSource(), answerLevel);
+  endPlayback();
+  await done;
+  assert.strictEqual(h.engine.levelSource(), null);
 });
 
 test('helpers: service-failure classification and answer text', () => {

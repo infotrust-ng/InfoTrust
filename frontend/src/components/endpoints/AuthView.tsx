@@ -14,7 +14,7 @@ export const AuthView: React.FC = () => {
     switchPersona,
   } = useApi();
 
-  const [devSubject, setDevSubject] = useState('citizen-kemi@lagos.ng');
+  const [devSubject, setDevSubject] = useState('citizen-kemi@example.org');
   const [devRole, setDevRole] = useState<UserRole>('public_user');
   const [customJwt, setCustomJwt] = useState('');
 

@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Export the staged INEC documents into ``evidence_snapshot.json`` (READ-ONLY).
+"""Export the staged INEC documents (READ-ONLY database access).
 
-Run from the worktree root with DATABASE_URL in the environment (never printed):
+Writes the full text only to the private file named by INFOTRUST_FACTCHECK_SNAPSHOT
+(outside the repository) and the public metadata manifest to ``evidence_snapshot.json``.
+Run from the repository root with DATABASE_URL in the environment (never printed):
 
-    set -a; . ~/.local/infotrust-rt/demo.env; set +a
+    export INFOTRUST_FACTCHECK_SNAPSHOT=/private/path/factcheck_evidence_snapshot.json
     PYTHONPATH=backend python backend/tests/evals/factcheck/export_snapshot.py
 
 The query runs inside a READ ONLY transaction and only SELECTs from ``documents``.
@@ -21,7 +23,7 @@ from pathlib import Path
 import sqlalchemy as sa
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE / "evidence_snapshot.json"
+OUT = HERE / "evidence_snapshot.json"  # public metadata manifest (no document text)
 
 # From delivery-evidence/EVIDENCE_REVIEW.md (2026-12-11): id -> (key, review digest, review status)
 DOCUMENTS = {
@@ -102,8 +104,17 @@ def main() -> None:
         },
         "documents": documents,
     }
-    OUT.write_text(json.dumps(snapshot, ensure_ascii=False, indent=1) + "\n")
-    print(f"wrote {len(documents)} documents to {OUT}")
+    # The full text stays private (licence unconfirmed): write it only to the path in
+    # INFOTRUST_FACTCHECK_SNAPSHOT, which must be outside the repository.
+    import sys
+    sys.path.insert(0, str(HERE))
+    from snapshot_source import ENV, make_manifest
+    private = os.path.expanduser(os.environ.get(ENV, "").strip())
+    if not private or Path(private).resolve().is_relative_to(HERE.parents[3]):
+        raise SystemExit(f"Set {ENV} to a private path outside the repository for the full text.")
+    Path(private).write_text(json.dumps(snapshot, ensure_ascii=False, indent=1) + "\n")
+    OUT.write_text(json.dumps(make_manifest(snapshot), ensure_ascii=False, indent=1) + "\n")
+    print(f"wrote {len(documents)} documents: full text to {ENV}, manifest to {OUT}")
 
 
 if __name__ == "__main__":

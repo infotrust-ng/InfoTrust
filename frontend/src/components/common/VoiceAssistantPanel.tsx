@@ -1,9 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Mic, MicOff, X, RefreshCw, Send, Trash2 } from 'lucide-react';
 import { useApi } from '../../context/ApiContext';
 import { defaultApiClient } from '../../services/api';
 import {
   Cue,
+  MIC_BLOCKED_MESSAGE,
+  MIC_FAILED_MESSAGE,
   VOICE_LANGUAGES,
   voiceLanguageLabel,
   VOICE_UNAVAILABLE_MESSAGE,
@@ -12,7 +14,7 @@ import {
   VoiceState,
 } from '../../services/voiceAssistant';
 import { createMicRecorder, playAudio } from '../../services/voiceRecorder';
-import { VoiceWave } from './VoiceWave';
+import { VoiceWave, type WavePhase } from './VoiceWave';
 
 /** Short tones so blind users know when recording starts and stops. */
 function makeCuePlayer() {
@@ -47,12 +49,29 @@ const STATUS: Record<VoiceState, string> = {
   checking: 'Checking the online voice service...',
   unavailable: VOICE_UNAVAILABLE_MESSAGE,
   idle: 'Press Talk or Alt+V, ask your question, then press Stop.',
+  requesting: 'Waiting for microphone permission...',
   recording: 'Recording... press Stop when you finish.',
   transcribing: 'Transcribing online...',
   confirming: 'Check the transcript, edit it if needed, then press Ask.',
   thinking: 'Checking official records...',
   speaking: 'Speaking the answer. Press Stop to end.',
 };
+
+function wavePhase(state: VoiceState, message: string | null): WavePhase {
+  switch (state) {
+    case 'requesting':
+    case 'recording':
+    case 'transcribing':
+    case 'speaking':
+      return state;
+    case 'thinking':
+      return 'processing';
+    case 'unavailable':
+      return 'error';
+    default:
+      return message === MIC_BLOCKED_MESSAGE || message === MIC_FAILED_MESSAGE ? 'error' : 'idle';
+  }
+}
 
 const ANNOUNCE: Partial<Record<VoiceState, string>> = {
   recording: 'Recording.',
@@ -100,6 +119,7 @@ export const VoiceAssistantPanel: React.FC = () => {
   );
 
   const snap = useSyncExternalStore(engine.subscribe, engine.getSnapshot);
+  const levelSource = useCallback(() => engine.levelSource(), [engine]);
 
   useEffect(() => {
     void engine.init();
@@ -118,7 +138,7 @@ export const VoiceAssistantPanel: React.FC = () => {
     if (text) setAnnouncement(text);
   }, [snap.state, snap.draft]);
 
-  const busy = ['recording', 'transcribing', 'thinking', 'speaking'].includes(snap.state);
+  const busy = ['requesting', 'recording', 'transcribing', 'thinking', 'speaking'].includes(snap.state);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -127,7 +147,7 @@ export const VoiceAssistantPanel: React.FC = () => {
         setOpen(true);
         const state = engine.getSnapshot().state;
         if (state === 'recording') void engine.stopRecording();
-        else if (state === 'speaking' || state === 'thinking' || state === 'transcribing') engine.stop();
+        else if (state === 'requesting' || state === 'speaking' || state === 'thinking' || state === 'transcribing') engine.stop();
         else if (state === 'idle') void engine.startRecording();
       } else if (e.key === 'Escape' && open) {
         engine.stop();
@@ -169,7 +189,11 @@ export const VoiceAssistantPanel: React.FC = () => {
             <h2 className="text-sm font-semibold">Voice assistant (online)</h2>
             <button
               type="button"
-              onClick={() => setOpen(false)}
+              onClick={() => {
+                // Closing never leaves the microphone or playback running out of sight.
+                engine.stop();
+                setOpen(false);
+              }}
               className="p-1 rounded hover:bg-neutral-100"
               aria-label="Close voice assistant panel"
             >
@@ -207,11 +231,8 @@ export const VoiceAssistantPanel: React.FC = () => {
               <p className="text-xs text-neutral-600">{snap.message || STATUS[snap.state]}</p>
             )}
 
-            {(snap.state === 'recording' || snap.state === 'speaking') && (
-              <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2" data-testid="voice-wave">
-                <VoiceWave mode={snap.state === 'speaking' ? 'speak' : 'listen'} />
-              </div>
-            )}
+            {/* Always mounted at a fixed height so state changes never shift the layout. */}
+            <VoiceWave phase={wavePhase(snap.state, snap.message)} getLevel={levelSource} />
 
             {snap.state === 'unavailable' && (
               <button

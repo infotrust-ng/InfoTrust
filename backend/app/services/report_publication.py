@@ -17,6 +17,9 @@ from app.db.models import Assessment, AuditEvent, Claim, Document, EvidenceItem,
 from app.schemas.reports import ReviewDecision
 from app.schemas.submissions import SubmissionStatus
 from app.schemas.common import VerificationLabel
+from app.services.claim_matching import match_published_reports
+from app.services.claim_triage import triage_claim
+from app.services.deduplication import cluster_key, cluster_occurrences
 from app.services.integrity import anchor_hash, build_manifest, canonical_hash, utc_ts
 
 
@@ -41,15 +44,68 @@ def _audit(db: Session, user: User, event: str, entity: str, entity_id: uuid.UUI
                       event_payload_json=payload))
 
 
-def review_queue(db: Session, limit: int = 20) -> list[dict]:
+REVIEW_QUEUE_WINDOW = 200
+WAITING_BONUS_HOURS = 6   # +1 ordering point per 6 hours waiting
+WAITING_BONUS_CAP = 30    # an item waiting 7.5 days outranks a fresh "high" item
+
+
+def _waiting_bonus(created_at: datetime, now: datetime) -> int:
+    if created_at.tzinfo is None:
+        created_at = created_at.replace(tzinfo=timezone.utc)
+    hours = max(0.0, (now - created_at).total_seconds() / 3600)
+    return min(WAITING_BONUS_CAP, int(hours // WAITING_BONUS_HOURS))
+
+
+def review_queue(db: Session, limit: int = 20, *, now: datetime | None = None) -> list[dict]:
+    """Pending assessments ordered by transparent triage priority plus waiting time.
+
+    Bounded work per request: the window is the ``REVIEW_QUEUE_WINDOW`` oldest
+    *and* the ``REVIEW_QUEUE_WINDOW`` newest pending items, so a new urgent
+    claim is visible during a backlog and the oldest items are always
+    considered. A capped waiting bonus lets long-waiting items rise, so a
+    low-priority item is not starved by a steady flow of higher ones. Priority
+    never changes a label, and the reasons are returned to the reviewer.
+    """
+    now = now or datetime.now(timezone.utc)
     newer = aliased(Assessment)
-    assessments = db.scalars(select(Assessment).where(
+    pending = select(Assessment).where(
         Assessment.status.in_(("awaiting_review", "assessed")),
         ~select(newer.id).where(newer.claim_id == Assessment.claim_id,
                                 newer.version > Assessment.version).exists(),
-    ).order_by(Assessment.created_at, Assessment.id).limit(limit)).all()
-    return [{"assessment_id": str(a.id), "claim_id": str(a.claim_id), "label": a.label,
-             "status": a.status, "created_at": a.created_at.isoformat()} for a in assessments]
+    )
+    oldest = db.scalars(pending.order_by(Assessment.created_at, Assessment.id)
+                        .limit(REVIEW_QUEUE_WINDOW)).all()
+    newest = db.scalars(pending.order_by(Assessment.created_at.desc(), Assessment.id.desc())
+                        .limit(REVIEW_QUEUE_WINDOW)).all()
+    # Oldest first, then the newer items not already in the oldest window
+    # (both lists come from the same ordering, so this stays in arrival order).
+    seen = {a.id for a in oldest}
+    assessments = [*oldest, *(a for a in reversed(newest) if a.id not in seen)]
+    claims = {c.id: c for c in db.scalars(select(Claim).where(
+        Claim.id.in_([a.claim_id for a in assessments])))} if assessments else {}
+    counts = cluster_occurrences(db, [c.normalised_claim for c in claims.values()])
+    rows = []
+    for position, a in enumerate(assessments):
+        claim = claims.get(a.claim_id)
+        triage = triage_claim(
+            claim.claim_text if claim else "",
+            impact_level=claim.impact_level if claim else None,
+            language=claim.claim_language if claim else None,
+            occurrences=counts.get(cluster_key(claim.normalised_claim), 1) if claim else 1,
+        )
+        priority = triage.as_dict()
+        bonus = _waiting_bonus(a.created_at, now)
+        priority["waiting_bonus"] = bonus
+        if bonus:
+            priority["reasons"] = [*priority["reasons"],
+                                   f"+{bonus} ordering points for time waiting (not part of the priority score)"]
+        rows.append((-(triage.score + bonus), position, {
+            "assessment_id": str(a.id), "claim_id": str(a.claim_id), "label": a.label,
+            "status": a.status, "created_at": a.created_at.isoformat(),
+            "priority": priority,
+        }))
+    rows.sort(key=lambda row: (row[0], row[1]))
+    return [row[2] for row in rows[:limit]]
 
 
 def unextracted_submission_queue(db: Session, limit: int = 20) -> list[dict]:
@@ -101,7 +157,13 @@ def claim_detail(db: Session, claim_id: uuid.UUID) -> dict:
                              .order_by(Assessment.version.desc())).all()
     evidence = db.scalars(select(EvidenceItem).where(EvidenceItem.claim_id == claim_id)
                           .order_by(EvidenceItem.created_at, EvidenceItem.id)).all()
+    own_reports = {str(r) for r in db.scalars(select(Report.id).where(Report.claim_id == claim.id))}
+    occurrences = cluster_occurrences(db, [claim.normalised_claim]).get(cluster_key(claim.normalised_claim), 1)
     return {"claim_id": str(claim.id), "claim": claim.claim_text,
+            "priority": triage_claim(claim.claim_text, impact_level=claim.impact_level,
+                                     language=claim.claim_language, occurrences=occurrences).as_dict(),
+            "previous_fact_checks": match_published_reports(
+                db, claim.claim_text, claim_language=claim.claim_language, exclude_report_ids=own_reports),
             "assessments": [{"id": str(a.id), "version": a.version, "label": a.label,
                              "summary": a.summary, "uncertainty": a.uncertainty,
                              "status": a.status} for a in assessments],

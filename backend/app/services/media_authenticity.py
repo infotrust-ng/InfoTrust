@@ -383,12 +383,12 @@ def inspect_media(data: bytes, mime_type: str, kind: str) -> dict[str, Any]:
     mime = (mime_type or "").lower()
     if not isinstance(data, (bytes, bytearray)) or not data:
         limitations.append("No media bytes were provided.")
-        return _report("inconclusive", _detect_c2pa(b"", kind), findings, limitations)
+        return _report("inconclusive", _detect_c2pa(b"", kind), findings, limitations, kind, mime)
     data = bytes(data)
     if len(data) > MAX_INSPECT_BYTES:
         limitations.append(f"File exceeds the {MAX_INSPECT_BYTES // (1024 * 1024)} MB inspection limit; not inspected.")
         c2pa = {"present": False, "valid": None, "issuer": None, "note": "Not inspected (file too large)."}
-        return _report("inconclusive", c2pa, findings, limitations)
+        return _report("inconclusive", c2pa, findings, limitations, kind, mime)
 
     c2pa = _detect_c2pa(data, kind)
     if kind == "image" or mime.startswith("image/"):
@@ -405,10 +405,67 @@ def inspect_media(data: bytes, mime_type: str, kind: str) -> dict[str, Any]:
         "media_authenticity.inspected",
         extra={"kind": kind, "status": status, "findings": len(findings.items), "c2pa_present": c2pa["present"]},
     )
-    return _report(status, c2pa, findings, limitations)
+    return _report(status, c2pa, findings, limitations, kind, mime)
 
 
-def _report(status: str, c2pa: dict[str, Any], findings: _Findings, limitations: list[str]) -> dict[str, Any]:
+# Human investigation steps (Track 1D: guide the user, do not issue a verdict).
+# Fixed text, chosen only by media kind and by which facts were found.
+_COMMON_STEPS = (
+    "Find the earliest copy: ask who first shared it, and when, and look for the original post or broadcast.",
+    "Check whether the same election event (date, state, election type) is reported by the electoral commission "
+    "or by established news outlets.",
+    "Treat the claim and the media separately: authentic media can carry a false claim, and synthetic media can "
+    "carry an accurate one.",
+)
+_KIND_STEPS = {
+    "image": (
+        "Run a reverse image search (for example Google Lens, Bing Visual Search or TinEye) to see whether the "
+        "picture appeared earlier or in another context.",
+        "Look for visual clues that date or place the scene: signs, weather, clothing, logos, vehicle plates.",
+        "Zoom in on hands, text, edges and reflections; inconsistencies are a reason to investigate further, "
+        "not proof of manipulation.",
+    ),
+    "video": (
+        "Take screenshots of key frames and reverse-search them to find earlier uploads.",
+        "Check whether lip movement, audio and background sound match, and whether the clip appears cut.",
+        "Look for the full, unedited recording from the original source.",
+    ),
+    "audio": (
+        "Ask for the full recording and its original source; short clips are easily taken out of context.",
+        "Compare the voice with verified recordings of the same speaker from official channels.",
+        "Contact the named speaker's official office or channel to confirm whether the statement was made.",
+    ),
+    "document": (
+        "Compare letterhead, signatures, reference numbers and dates with the issuer's published documents.",
+        "Confirm the document on the issuer's official website or with its press office.",
+    ),
+}
+
+
+def investigation_steps(kind: str, mime_type: str, *, c2pa_present: bool, signal_count: int) -> list[str]:
+    kind = (kind or "").lower()
+    mime = (mime_type or "").lower()
+    if kind == "image" or mime.startswith("image/"):
+        group = "image"
+    elif kind == "video" or mime.startswith("video/"):
+        group = "video"
+    elif kind == "audio" or mime.startswith("audio/"):
+        group = "audio"
+    elif kind in {"document", "pdf"} or mime == "application/pdf":
+        group = "document"
+    else:
+        group = None
+    steps = list(_KIND_STEPS.get(group, ())) + list(_COMMON_STEPS)
+    if c2pa_present:
+        steps.insert(0, "A Content Credentials (C2PA) manifest is present but unverified here; check it with a "
+                        "C2PA verifier such as contentcredentials.org/verify.")
+    if signal_count:
+        steps.insert(0, "Read the metadata signals below as leads to follow up, not as conclusions.")
+    return steps
+
+
+def _report(status: str, c2pa: dict[str, Any], findings: _Findings, limitations: list[str],
+            kind: str = "", mime_type: str = "") -> dict[str, Any]:
     return {
         "version": REPORT_VERSION,
         "status": status,
@@ -417,4 +474,6 @@ def _report(status: str, c2pa: dict[str, Any], findings: _Findings, limitations:
         "detectors": [],
         "limitations": limitations,
         "notice": NOTICE,
+        "investigation_steps": investigation_steps(
+            kind, mime_type, c2pa_present=bool(c2pa.get("present")), signal_count=len(findings.items)),
     }
