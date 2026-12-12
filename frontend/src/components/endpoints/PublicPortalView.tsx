@@ -175,6 +175,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   // App & Feed State
   const [reports, setReports] = useState<ReportPayload[]>([]);
   const [loading, setLoading] = useState(false);
+  const [feedError, setFeedError] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
@@ -382,8 +383,12 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
     try {
       const res = await fetchFeed();
       setReports(res.items);
+      setFeedError(false);
     } catch {
-      // Offline fallback
+      // fetchFeed already falls back to cached data when it can, so reaching this
+      // point means no trustworthy feed is available: say so instead of showing an
+      // empty list that would read as "no published reports".
+      setFeedError(true);
     } finally {
       setLoading(false);
     }
@@ -572,6 +577,20 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       <a href="#search-input" className="skip-to-content">
         Skip to claim search
       </a>
+
+      {feedError && !loading && (
+        <section role="alert" data-testid="section-error" className="m-4 rounded-xl border border-amber-300 bg-amber-50 p-5 text-amber-950">
+          <h2 className="text-base font-semibold">Published reports could not be loaded</h2>
+          <p className="mt-1 text-sm">The rest of infoTrust is still available. No reports are shown because the feed could not be read, not because none exist.</p>
+          <button
+            type="button"
+            onClick={() => void loadFeed()}
+            className="mt-3 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 cursor-pointer"
+          >
+            Try again
+          </button>
+        </section>
+      )}
 
       {/* Screen Reader ARIA Live Region */}
       <div className="sr-only" aria-live="polite" aria-atomic="true">

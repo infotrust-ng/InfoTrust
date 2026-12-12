@@ -277,6 +277,11 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const key = feedKey(params);
     try {
       const res = await apiClient.getFeed(params, { token });
+      // Reject a malformed feed before it can be cached or rendered: an empty list
+      // shown for a broken response would be indistinguishable from "no reports".
+      if (!Array.isArray(res.data?.items)) {
+        throw new Error('The feed response was malformed.');
+      }
       const syncedAt = await offlineCache.saveFeed(key, res.data);
       setLastSyncedAt(syncedAt);
       setUsingCachedData(false);
