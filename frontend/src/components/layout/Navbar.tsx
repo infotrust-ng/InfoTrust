@@ -163,7 +163,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     >
                       <div>
                         <div className="font-medium text-neutral-900">Citizen</div>
-                        <div className="text-[10px] text-neutral-400">citizen-kemi@lagos.ng</div>
+                        <div className="text-[10px] text-neutral-400">citizen-kemi@example.org</div>
                       </div>
                       <span className="text-[10px] text-neutral-400 font-mono">public_user</span>
                     </button>
@@ -176,7 +176,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     >
                       <div>
                         <div className="font-medium text-neutral-900">Fact Reviewer</div>
-                        <div className="text-[10px] text-neutral-400">reviewer-amina@elections.ng</div>
+                        <div className="text-[10px] text-neutral-400">reviewer-amina@example.org</div>
                       </div>
                       <span className="text-[10px] text-neutral-400 font-mono">reviewer</span>
                     </button>
@@ -189,7 +189,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     >
                       <div>
                         <div className="font-medium text-neutral-900">System Admin</div>
-                        <div className="text-[10px] text-neutral-400">admin-chidi@inecnigeria.org</div>
+                        <div className="text-[10px] text-neutral-400">admin-chidi@example.org</div>
                       </div>
                       <span className="text-[10px] text-neutral-400 font-mono">admin</span>
                     </button>

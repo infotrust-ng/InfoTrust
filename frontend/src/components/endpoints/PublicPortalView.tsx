@@ -771,12 +771,13 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           HERO & MEDIA CAROUSEL WRAPPER: Both fit inside the same initial 100vh fold
           ========================================================================= */}
       <div className="relative w-full min-h-screen lg:h-screen lg:max-h-screen flex flex-col justify-between text-white overflow-hidden shadow-md">
-        {/* Realistic Background Image */}
+        {/* Original abstract background (decorative; no photographs) */}
         <div className="absolute inset-0 z-0">
           <img
-            src="/hero_bg.jpg"
-            alt="Nigerian election observers and citizens verifying electoral information at a polling unit"
-            className="w-full h-full object-cover object-center filter brightness-95"
+            src="/hero_bg.svg"
+            alt=""
+            aria-hidden="true"
+            className="w-full h-full object-cover object-center"
           />
           {/* Authentic Emerald / Forest Green Tint Overlay */}
           <div className="absolute inset-0 bg-gradient-to-r from-emerald-950/92 via-emerald-900/82 to-emerald-950/88 mix-blend-multiply" />

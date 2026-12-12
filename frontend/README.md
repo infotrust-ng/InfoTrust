@@ -79,9 +79,9 @@ Implements Section 11 & Section 16 of the Product Requirements Document:
 
 ### 3. Role-Based Access Control (RBAC) Quick Switcher
 Easily switch between test personas directly in the navigation bar:
-- **Public Citizen** (`citizen-kemi@lagos.ng`, role: `public_user`)
-- **Fact-Check Reviewer** (`reviewer-amina@elections.ng`, role: `reviewer`)
-- **Platform Administrator** (`admin-chidi@inecnigeria.org`, role: `admin`)
+- **Public Citizen** (`citizen-kemi@example.org`, role: `public_user`)
+- **Fact-Check Reviewer** (`reviewer-amina@example.org`, role: `reviewer`)
+- **Platform Administrator** (`admin-chidi@example.org`, role: `admin`)
 
 ### 4. 30-Minute PWA Offline Cache
 Complies with `BACKEND.md` §1 offline target:

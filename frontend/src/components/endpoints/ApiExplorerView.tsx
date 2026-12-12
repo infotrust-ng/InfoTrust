@@ -46,7 +46,7 @@ export const ALL_ENDPOINTS: EndpointSpec[] = [
     method: 'POST',
     path: '/api/v1/auth/dev-token',
     description: 'Issue dev JWT access token.',
-    defaultBody: JSON.stringify({ subject: 'citizen-kemi@lagos.ng', role: 'public_user' }, null, 2),
+    defaultBody: JSON.stringify({ subject: 'citizen-kemi@example.org', role: 'public_user' }, null, 2),
   },
   {
     id: 'auth_me',

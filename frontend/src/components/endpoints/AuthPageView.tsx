@@ -245,7 +245,7 @@ export const AuthPageView: React.FC<AuthPageViewProps> = ({
                           Citizen Observer (Kemi)
                         </div>
                         <div className="text-[11px] text-neutral-400 font-mono">
-                          citizen-kemi@lagos.ng
+                          citizen-kemi@example.org
                         </div>
                       </div>
                     </div>
@@ -269,7 +269,7 @@ export const AuthPageView: React.FC<AuthPageViewProps> = ({
                           Fact Reviewer (Amina)
                         </div>
                         <div className="text-[11px] text-neutral-400 font-mono">
-                          reviewer-amina@elections.ng
+                          reviewer-amina@example.org
                         </div>
                       </div>
                     </div>
@@ -293,7 +293,7 @@ export const AuthPageView: React.FC<AuthPageViewProps> = ({
                           Electoral Admin (Chidi)
                         </div>
                         <div className="text-[11px] text-neutral-400 font-mono">
-                          admin-chidi@inecnigeria.org
+                          admin-chidi@example.org
                         </div>
                       </div>
                     </div>
