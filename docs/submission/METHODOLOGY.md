@@ -58,7 +58,10 @@ flowchart LR
    distinct people, so repeated resubmission by one account can add up to +10 (rate-limited).
 4. **Claim matching (1B)** — `app/services/claim_matching.py`. The corpus is the public payload of the latest version of
    each published, public report, so it contains no private data. Similarity combines character trigrams (for typos)
-   and content words, with abbreviation, misspelling, number-word and Pidgin normalisation. **Vetoes:** a different
+   and content words, with abbreviation, misspelling, number-word and Pidgin normalisation. A small offline glossary
+   (`app/services/claim_lexicon.py`, `match-v2`) maps common Hausa, Yoruba, Igbo and Pidgin election terms, numbers,
+   days and months to English words first; it also adds negation cues written without tone marks and hedging words
+   ("za a iya", "wọn lè"), so it can only add vetoes, never remove one. **Vetoes:** a different
    count of negation cues, antonym pairs (late/on time…), numbers or amounts, dates, Nigerian states, named entities and
    speakers (capitalised names, including sentence-initial and ALL-CAPS names that are not common words), one or two
    key words swapped for different words ("APC won…"/"PDP won…"), election type, or modality (may/plans to/if). Negation
@@ -97,8 +100,13 @@ flowchart LR
     Gemini TTS playback. There is no offline speech pack or browser speech synthesis.
 
 ## 3. Data used
-Organiser starter data (`misinformation_claims_synthetic.jsonl`), two blind synthetic held-out sets written by
-independent agents (Track 1 triage and matching), and the project's fact-check, fact-grounding, temporal and RAG benchmark
+Organiser starter data (`misinformation_claims_synthetic.jsonl`) and the organisers' multilingual voter FAQ
+(`voter_info_faq_multilingual.csv`), both pinned by SHA-256 to the organisers' repository at `47ea94a` and evaluated
+offline by `tests/evals/official/run_official_eval.py`; the other organiser files (results, anomalies, polling,
+logistics, survey, incidents) belong to Tracks 2–5 or are out of scope and are not used. Organiser data is fictional: it
+lives only under `backend/tests/`, application code never reads it (tested), and it is never admitted to the evidence
+corpus — synthetic documents cannot support a verdict even when approved or mistyped (tested). Three blind synthetic
+held-out sets written by independent agents (Track 1 triage and matching; v3 for matching `match-v2`), and the project's fact-check, fact-grounding, temporal and RAG benchmark
 fixtures. Real public INEC pages were fetched once (17 pages, rate-limited, 2026-12-11) for the owner's review. The
 benchmark uses them with simulated approvals inside an isolated test database; the repository keeps only a metadata
 manifest and hash-checked quote references (full text withheld while the licence is unconfirmed). In the real system none has been approved. See `DATASHEET.md`.

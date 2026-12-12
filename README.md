@@ -19,8 +19,9 @@ Does:
   are ignored, and repetition counts as reach, never as truth.
 - Finds **earlier published fact-checks** that state the same claim. A difference in negation, number, date, place, name,
   election type, certainty or a swapped key word vetoes the match, and a reviewer must confirm any reuse (1B). Matching
-  is lexical: it is tested mainly in English and Pidgin; Hausa, Yoruba and Igbo negation cues are recognised, but
-  matching across those languages needs translation and was not effective in evaluation.
+  is lexical: it is tested mainly in English and Pidgin. A small offline election glossary lets some short Hausa,
+  Yoruba and Igbo questions match English fact-checks, but full sentences in those languages still need translation
+  (blind held-out recall: Hausa 0.10, Yoruba and Igbo 0.00).
 - Retrieves **approved** evidence only, checks that its date, election and place apply, and gives a preliminary assessment
   with exact quotations. When the evidence is missing or unclear it abstains.
 - Gives media a **separate** provenance report: metadata and C2PA manifest detection, plus investigation steps such as
@@ -116,10 +117,14 @@ anchor. See [`docs/submission/METHODOLOGY.md`](docs/submission/METHODOLOGY.md) a
 ## Results
 See [`docs/submission/EVALUATION_REPORT.md`](docs/submission/EVALUATION_REPORT.md) for test sets, sample sizes,
 confidence intervals and failure cases. Small, synthetic and agent-labelled sets: **no claim of production accuracy**.
+The organisers' official synthetic datasets are evaluated offline with
+`python backend/tests/evals/official/run_official_eval.py` (checksums verified, no network, no provider calls, no
+database); results are in `backend/tests/evals/official/results_*.md`. That data is fictional: it is never loaded into
+the evidence corpus or shown in the application as real election information.
 
 ### Known failure cases (details in the evaluation report, §8)
-- Claim matching misses most paraphrases and abbreviations (recall 0.29 in the blind run, 0.21 after stricter fixes)
-  and does not work across Hausa, Yoruba and Igbo without translation; predicate changes can still produce a wrong match
+- Claim matching misses most paraphrases and abbreviations (latest blind v3 (160 pairs): precision 0.78, recall 0.22; earlier v2 run 0.70 / 0.29)
+  and rarely works across Hausa, Yoruba and Igbo without translation; predicate changes can still produce a wrong match
   (reviewer-only, must-confirm).
 - Triage under-ranks some urgent claims written in unfamiliar phrasing (10 of 25 urgent test items below "high").
 - Fact-checking often abstains: some claims that approved evidence supports still receive "insufficient evidence".

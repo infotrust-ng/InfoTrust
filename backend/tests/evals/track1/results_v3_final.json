@@ -1,0 +1,1060 @@
+{
+ "set": "heldout_v3",
+ "sha256": "e93897197d29cf64ec5250ad27d8caec42ef0efd6737256a93713d5ced21955b",
+ "match_version": "match-v2",
+ "overall": {
+  "n": 160,
+  "tp": 18,
+  "fp": 5,
+  "fn": 65,
+  "tn": 72,
+  "precision": 0.7826,
+  "recall": 0.2169,
+  "f1": 0.3396
+ },
+ "by": {
+  "candidate_language": {
+   "en": {
+    "n": 50,
+    "tp": 8,
+    "fp": 3,
+    "fn": 18,
+    "tn": 21,
+    "precision": 0.7273,
+    "recall": 0.3077,
+    "f1": 0.4324
+   },
+   "ha": {
+    "n": 22,
+    "tp": 1,
+    "fp": 0,
+    "fn": 9,
+    "tn": 12,
+    "precision": 1.0,
+    "recall": 0.1,
+    "f1": 0.1818
+   },
+   "ig": {
+    "n": 22,
+    "tp": 0,
+    "fp": 0,
+    "fn": 10,
+    "tn": 12,
+    "precision": null,
+    "recall": 0.0,
+    "f1": null
+   },
+   "mixed": {
+    "n": 19,
+    "tp": 4,
+    "fp": 1,
+    "fn": 7,
+    "tn": 7,
+    "precision": 0.8,
+    "recall": 0.3636,
+    "f1": 0.5
+   },
+   "pcm": {
+    "n": 25,
+    "tp": 5,
+    "fp": 1,
+    "fn": 9,
+    "tn": 10,
+    "precision": 0.8333,
+    "recall": 0.3571,
+    "f1": 0.5
+   },
+   "yo": {
+    "n": 22,
+    "tp": 0,
+    "fp": 0,
+    "fn": 12,
+    "tn": 10,
+    "precision": null,
+    "recall": 0.0,
+    "f1": null
+   }
+  },
+  "variation": {
+   "abbreviation": {
+    "n": 7,
+    "tp": 3,
+    "fp": 0,
+    "fn": 4,
+    "tn": 0,
+    "precision": 1.0,
+    "recall": 0.4286,
+    "f1": 0.6
+   },
+   "antonym_flip": {
+    "n": 5,
+    "tp": 0,
+    "fp": 1,
+    "fn": 0,
+    "tn": 4,
+    "precision": 0.0,
+    "recall": null,
+    "f1": null
+   },
+   "different_date": {
+    "n": 3,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 3,
+    "precision": null,
+    "recall": null,
+    "f1": null
+   },
+   "different_election_type": {
+    "n": 4,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 4,
+    "precision": null,
+    "recall": null,
+    "f1": null
+   },
+   "different_number": {
+    "n": 13,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 13,
+    "precision": null,
+    "recall": null,
+    "f1": null
+   },
+   "different_place": {
+    "n": 11,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 11,
+    "precision": null,
+    "recall": null,
+    "f1": null
+   },
+   "different_speaker": {
+    "n": 5,
+    "tp": 0,
+    "fp": 1,
+    "fn": 0,
+    "tn": 4,
+    "precision": 0.0,
+    "recall": null,
+    "f1": null
+   },
+   "hausa": {
+    "n": 10,
+    "tp": 1,
+    "fp": 0,
+    "fn": 9,
+    "tn": 0,
+    "precision": 1.0,
+    "recall": 0.1,
+    "f1": 0.1818
+   },
+   "igbo": {
+    "n": 10,
+    "tp": 0,
+    "fp": 0,
+    "fn": 10,
+    "tn": 0,
+    "precision": null,
+    "recall": 0.0,
+    "f1": null
+   },
+   "mixed_language": {
+    "n": 11,
+    "tp": 4,
+    "fp": 0,
+    "fn": 7,
+    "tn": 0,
+    "precision": 1.0,
+    "recall": 0.3636,
+    "f1": 0.5333
+   },
+   "modality_change": {
+    "n": 10,
+    "tp": 0,
+    "fp": 1,
+    "fn": 0,
+    "tn": 9,
+    "precision": 0.0,
+    "recall": null,
+    "f1": null
+   },
+   "negation_flip": {
+    "n": 17,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 17,
+    "precision": null,
+    "recall": null,
+    "f1": null
+   },
+   "paraphrase": {
+    "n": 12,
+    "tp": 1,
+    "fp": 0,
+    "fn": 11,
+    "tn": 0,
+    "precision": 1.0,
+    "recall": 0.0833,
+    "f1": 0.1538
+   },
+   "partial_overlap": {
+    "n": 5,
+    "tp": 0,
+    "fp": 2,
+    "fn": 0,
+    "tn": 3,
+    "precision": 0.0,
+    "recall": null,
+    "f1": null
+   },
+   "pidgin": {
+    "n": 14,
+    "tp": 5,
+    "fp": 0,
+    "fn": 9,
+    "tn": 0,
+    "precision": 1.0,
+    "recall": 0.3571,
+    "f1": 0.5263
+   },
+   "synonym": {
+    "n": 1,
+    "tp": 0,
+    "fp": 0,
+    "fn": 1,
+    "tn": 0,
+    "precision": null,
+    "recall": 0.0,
+    "f1": null
+   },
+   "typo": {
+    "n": 3,
+    "tp": 2,
+    "fp": 0,
+    "fn": 1,
+    "tn": 0,
+    "precision": 1.0,
+    "recall": 0.6667,
+    "f1": 0.8
+   },
+   "unrelated_same_topic": {
+    "n": 4,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 4,
+    "precision": null,
+    "recall": null,
+    "f1": null
+   },
+   "word_order": {
+    "n": 3,
+    "tp": 2,
+    "fp": 0,
+    "fn": 1,
+    "tn": 0,
+    "precision": 1.0,
+    "recall": 0.6667,
+    "f1": 0.8
+   },
+   "yoruba": {
+    "n": 12,
+    "tp": 0,
+    "fp": 0,
+    "fn": 12,
+    "tn": 0,
+    "precision": null,
+    "recall": 0.0,
+    "f1": null
+   }
+  }
+ },
+ "hard_negative_false_matches": 5,
+ "median_ms": 0.843,
+ "errors": [
+  {
+   "id": "V3-001",
+   "candidate_language": "en",
+   "variation": "paraphrase",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.8369,
+   "differences": [
+    "substituted_term"
+   ]
+  },
+  {
+   "id": "V3-002",
+   "candidate_language": "en",
+   "variation": "typo",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.6179,
+   "differences": [
+    "date"
+   ]
+  },
+  {
+   "id": "V3-007",
+   "candidate_language": "yo",
+   "variation": "yoruba",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.4836,
+   "differences": [
+    "named_entity",
+    "number_or_date",
+    "date"
+   ]
+  },
+  {
+   "id": "V3-009",
+   "candidate_language": "ig",
+   "variation": "igbo",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.3516,
+   "differences": [
+    "number_or_date",
+    "election_type"
+   ]
+  },
+  {
+   "id": "V3-010",
+   "candidate_language": "mixed",
+   "variation": "mixed_language",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.8462,
+   "differences": [
+    "substituted_term"
+   ]
+  },
+  {
+   "id": "V3-013",
+   "candidate_language": "en",
+   "variation": "paraphrase",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.8004,
+   "differences": [
+    "named_entity"
+   ]
+  },
+  {
+   "id": "V3-014",
+   "candidate_language": "en",
+   "variation": "abbreviation",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.5647,
+   "differences": [
+    "named_entity"
+   ]
+  },
+  {
+   "id": "V3-017",
+   "candidate_language": "ig",
+   "variation": "igbo",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.3679,
+   "differences": [
+    "named_entity"
+   ]
+  },
+  {
+   "id": "V3-020",
+   "candidate_language": "mixed",
+   "variation": "mixed_language",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.6941,
+   "differences": [
+    "named_entity"
+   ]
+  },
+  {
+   "id": "V3-024",
+   "candidate_language": "en",
+   "variation": "paraphrase",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.1715,
+   "differences": [
+    "number_or_date"
+   ]
+  },
+  {
+   "id": "V3-025",
+   "candidate_language": "en",
+   "variation": "word_order",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.4244,
+   "differences": [
+    "named_entity"
+   ]
+  },
+  {
+   "id": "V3-028",
+   "candidate_language": "pcm",
+   "variation": "pidgin",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.3297,
+   "differences": []
+  },
+  {
+   "id": "V3-030",
+   "candidate_language": "ha",
+   "variation": "hausa",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.3165,
+   "differences": [
+    "number_or_date"
+   ]
+  },
+  {
+   "id": "V3-031",
+   "candidate_language": "yo",
+   "variation": "yoruba",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.1367,
+   "differences": [
+    "number_or_date"
+   ]
+  },
+  {
+   "id": "V3-036",
+   "candidate_language": "en",
+   "variation": "paraphrase",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.3767,
+   "differences": [
+    "negation",
+    "election_type"
+   ]
+  },
+  {
+   "id": "V3-037",
+   "candidate_language": "en",
+   "variation": "abbreviation",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.3973,
+   "differences": [
+    "negation"
+   ]
+  },
+  {
+   "id": "V3-039",
+   "candidate_language": "pcm",
+   "variation": "pidgin",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.3929,
+   "differences": [
+    "negation",
+    "modality"
+   ]
+  },
+  {
+   "id": "V3-041",
+   "candidate_language": "ha",
+   "variation": "hausa",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.1923,
+   "differences": [
+    "negation"
+   ]
+  },
+  {
+   "id": "V3-043",
+   "candidate_language": "ig",
+   "variation": "igbo",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.1864,
+   "differences": [
+    "negation",
+    "modality"
+   ]
+  },
+  {
+   "id": "V3-044",
+   "candidate_language": "yo",
+   "variation": "yoruba",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.1889,
+   "differences": [
+    "negation",
+    "modality"
+   ]
+  },
+  {
+   "id": "V3-045",
+   "candidate_language": "mixed",
+   "variation": "mixed_language",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.5,
+   "differences": [
+    "negation"
+   ]
+  },
+  {
+   "id": "V3-047",
+   "candidate_language": "en",
+   "variation": "abbreviation",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.3306,
+   "differences": [
+    "named_entity"
+   ]
+  },
+  {
+   "id": "V3-050",
+   "candidate_language": "pcm",
+   "variation": "pidgin",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.3136,
+   "differences": [
+    "negation",
+    "named_entity"
+   ]
+  },
+  {
+   "id": "V3-051",
+   "candidate_language": "yo",
+   "variation": "yoruba",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.1788,
+   "differences": [
+    "named_entity"
+   ]
+  },
+  {
+   "id": "V3-054",
+   "candidate_language": "ha",
+   "variation": "hausa",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.1376,
+   "differences": [
+    "named_entity"
+   ]
+  },
+  {
+   "id": "V3-055",
+   "candidate_language": "mixed",
+   "variation": "mixed_language",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.2627,
+   "differences": [
+    "named_entity"
+   ]
+  },
+  {
+   "id": "V3-056",
+   "candidate_language": "ig",
+   "variation": "igbo",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.1182,
+   "differences": [
+    "named_entity"
+   ]
+  },
+  {
+   "id": "V3-058",
+   "candidate_language": "en",
+   "variation": "paraphrase",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.3674,
+   "differences": [
+    "negation",
+    "named_entity",
+    "number_or_date"
+   ]
+  },
+  {
+   "id": "V3-065",
+   "candidate_language": "ig",
+   "variation": "igbo",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.2125,
+   "differences": [
+    "number_or_date"
+   ]
+  },
+  {
+   "id": "V3-068",
+   "candidate_language": "pcm",
+   "variation": "different_speaker",
+   "equivalent": false,
+   "pred": true,
+   "similarity": 0.585,
+   "differences": []
+  },
+  {
+   "id": "V3-075",
+   "candidate_language": "yo",
+   "variation": "yoruba",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.284,
+   "differences": [
+    "number_or_date",
+    "modality"
+   ]
+  },
+  {
+   "id": "V3-079",
+   "candidate_language": "ha",
+   "variation": "hausa",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.1795,
+   "differences": [
+    "named_entity",
+    "number_or_date"
+   ]
+  },
+  {
+   "id": "V3-081",
+   "candidate_language": "en",
+   "variation": "paraphrase",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.2158,
+   "differences": [
+    "negation",
+    "named_entity"
+   ]
+  },
+  {
+   "id": "V3-082",
+   "candidate_language": "en",
+   "variation": "synonym",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.4173,
+   "differences": [
+    "named_entity"
+   ]
+  },
+  {
+   "id": "V3-084",
+   "candidate_language": "pcm",
+   "variation": "pidgin",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.4402,
+   "differences": [
+    "named_entity",
+    "modality"
+   ]
+  },
+  {
+   "id": "V3-086",
+   "candidate_language": "ha",
+   "variation": "hausa",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.0867,
+   "differences": [
+    "named_entity"
+   ]
+  },
+  {
+   "id": "V3-087",
+   "candidate_language": "ig",
+   "variation": "igbo",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.1147,
+   "differences": [
+    "named_entity"
+   ]
+  },
+  {
+   "id": "V3-089",
+   "candidate_language": "yo",
+   "variation": "yoruba",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.1318,
+   "differences": [
+    "named_entity"
+   ]
+  },
+  {
+   "id": "V3-092",
+   "candidate_language": "en",
+   "variation": "paraphrase",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.3896,
+   "differences": [
+    "named_entity"
+   ]
+  },
+  {
+   "id": "V3-096",
+   "candidate_language": "ig",
+   "variation": "igbo",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.2343,
+   "differences": [
+    "election_type"
+   ]
+  },
+  {
+   "id": "V3-098",
+   "candidate_language": "pcm",
+   "variation": "pidgin",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.6727,
+   "differences": [
+    "substituted_term"
+   ]
+  },
+  {
+   "id": "V3-101",
+   "candidate_language": "yo",
+   "variation": "yoruba",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.2695,
+   "differences": []
+  },
+  {
+   "id": "V3-103",
+   "candidate_language": "mixed",
+   "variation": "modality_change",
+   "equivalent": false,
+   "pred": true,
+   "similarity": 0.5346,
+   "differences": []
+  },
+  {
+   "id": "V3-104",
+   "candidate_language": "en",
+   "variation": "paraphrase",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.5671,
+   "differences": [
+    "negation"
+   ]
+  },
+  {
+   "id": "V3-108",
+   "candidate_language": "pcm",
+   "variation": "pidgin",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.4166,
+   "differences": [
+    "negation",
+    "election_type"
+   ]
+  },
+  {
+   "id": "V3-109",
+   "candidate_language": "ha",
+   "variation": "hausa",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.1483,
+   "differences": [
+    "named_entity",
+    "election_type"
+   ]
+  },
+  {
+   "id": "V3-111",
+   "candidate_language": "yo",
+   "variation": "yoruba",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.1967,
+   "differences": [
+    "election_type"
+   ]
+  },
+  {
+   "id": "V3-113",
+   "candidate_language": "mixed",
+   "variation": "mixed_language",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.7521,
+   "differences": [
+    "election_type"
+   ]
+  },
+  {
+   "id": "V3-115",
+   "candidate_language": "en",
+   "variation": "paraphrase",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.5706,
+   "differences": [
+    "negation"
+   ]
+  },
+  {
+   "id": "V3-116",
+   "candidate_language": "en",
+   "variation": "abbreviation",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.5754,
+   "differences": [
+    "negation",
+    "named_entity"
+   ]
+  },
+  {
+   "id": "V3-118",
+   "candidate_language": "en",
+   "variation": "partial_overlap",
+   "equivalent": false,
+   "pred": true,
+   "similarity": 0.7135,
+   "differences": []
+  },
+  {
+   "id": "V3-119",
+   "candidate_language": "pcm",
+   "variation": "pidgin",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.4606,
+   "differences": [
+    "negation",
+    "named_entity"
+   ]
+  },
+  {
+   "id": "V3-121",
+   "candidate_language": "ig",
+   "variation": "igbo",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.1312,
+   "differences": [
+    "negation",
+    "named_entity"
+   ]
+  },
+  {
+   "id": "V3-122",
+   "candidate_language": "yo",
+   "variation": "yoruba",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.2705,
+   "differences": [
+    "negation",
+    "named_entity"
+   ]
+  },
+  {
+   "id": "V3-126",
+   "candidate_language": "en",
+   "variation": "paraphrase",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.3046,
+   "differences": []
+  },
+  {
+   "id": "V3-128",
+   "candidate_language": "en",
+   "variation": "partial_overlap",
+   "equivalent": false,
+   "pred": true,
+   "similarity": 0.6164,
+   "differences": []
+  },
+  {
+   "id": "V3-129",
+   "candidate_language": "pcm",
+   "variation": "pidgin",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.3429,
+   "differences": []
+  },
+  {
+   "id": "V3-130",
+   "candidate_language": "ha",
+   "variation": "hausa",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.1137,
+   "differences": [
+    "number_or_date"
+   ]
+  },
+  {
+   "id": "V3-131",
+   "candidate_language": "yo",
+   "variation": "yoruba",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.1055,
+   "differences": []
+  },
+  {
+   "id": "V3-133",
+   "candidate_language": "ig",
+   "variation": "igbo",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.0623,
+   "differences": []
+  },
+  {
+   "id": "V3-134",
+   "candidate_language": "mixed",
+   "variation": "mixed_language",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.3047,
+   "differences": [
+    "negation",
+    "named_entity"
+   ]
+  },
+  {
+   "id": "V3-138",
+   "candidate_language": "en",
+   "variation": "paraphrase",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.3385,
+   "differences": [
+    "negation",
+    "named_entity"
+   ]
+  },
+  {
+   "id": "V3-141",
+   "candidate_language": "pcm",
+   "variation": "pidgin",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.299,
+   "differences": [
+    "negation"
+   ]
+  },
+  {
+   "id": "V3-143",
+   "candidate_language": "ha",
+   "variation": "hausa",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.1423,
+   "differences": []
+  },
+  {
+   "id": "V3-145",
+   "candidate_language": "yo",
+   "variation": "yoruba",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.1444,
+   "differences": [
+    "named_entity"
+   ]
+  },
+  {
+   "id": "V3-147",
+   "candidate_language": "mixed",
+   "variation": "mixed_language",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.4004,
+   "differences": [
+    "negation",
+    "named_entity"
+   ]
+  },
+  {
+   "id": "V3-152",
+   "candidate_language": "en",
+   "variation": "antonym_flip",
+   "equivalent": false,
+   "pred": true,
+   "similarity": 0.7197,
+   "differences": []
+  },
+  {
+   "id": "V3-154",
+   "candidate_language": "yo",
+   "variation": "yoruba",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.0925,
+   "differences": [
+    "named_entity",
+    "number_or_date",
+    "place"
+   ]
+  },
+  {
+   "id": "V3-156",
+   "candidate_language": "ig",
+   "variation": "igbo",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.0809,
+   "differences": [
+    "named_entity",
+    "number_or_date"
+   ]
+  },
+  {
+   "id": "V3-160",
+   "candidate_language": "ha",
+   "variation": "hausa",
+   "equivalent": true,
+   "pred": false,
+   "similarity": 0.1771,
+   "differences": [
+    "named_entity",
+    "number_or_date",
+    "place"
+   ]
+  }
+ ],
+ "labels": "agent-written blind set, not human-verified"
+}
