@@ -1,6 +1,11 @@
 FROM python:3.12-slim
 WORKDIR /srv
 
+# ffprobe verifies uploaded audio/video duration and container metadata.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
 # Copy and install shared blockchain integrity package
 COPY blockchain /srv/blockchain
 RUN pip install --no-cache-dir '/srv/blockchain[chain]'
