@@ -12,7 +12,7 @@ Full evidence: `EVALUATION_REPORT.md`, `SAFETY_AND_LIMITATIONS.md`, `MODEL_CARD.
 | 4 Human oversight | PASS | Only authorised reviewers publish; uploads get private "preliminary" results; audit log on every decision |
 | 5 Working prototype | PASS (local), PARTIAL (live AI) | Runs from the README (API, workers, PostgreSQL, Redis, PWA); live AI provider unavailable at submission, so the safe test mode is shown and labelled |
 | 6 Limits and safeguards documented | PASS | Safety & Limitations, Model Card |
-| 7 Winning is not approval | PASS | Stated in README, Safety statement and demo |
+| 7 Winning is not approval | PASS | Stated in README and Safety statement (the demo film's closing card does not repeat it) |
 
 ## Track 1
 | Item | Status | Key result (small synthetic agent-labelled sets; not production accuracy) |
@@ -30,7 +30,7 @@ Full evidence: `EVALUATION_REPORT.md`, `SAFETY_AND_LIMITATIONS.md`, `MODEL_CARD.
 
 ## Submission package
 Problem statement PASS · Methodology PASS · Evaluation evidence PASS (screenshots/recording: see demo) · Model Card PASS ·
-Safety & Limitations PASS (team signature pending) · Datasheet PASS · README PASS · Demo video: storyboard ready, recording pending ·
+Safety & Limitations PASS (team signature pending) · Datasheet PASS · README PASS · Demo video: 3-minute film produced (script in `DEMO_VIDEO_SCRIPT.md`), public link pending ·
 Forked repository: https://github.com/infotrust-ng/InfoTrust-AI4Elections (fork of the organisers' template).
 
 ## Known limitations (short)
