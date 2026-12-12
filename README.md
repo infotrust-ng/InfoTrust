@@ -96,9 +96,11 @@ Production refuses `AI_MOCK_MODE=true` and development auth. Deployment is descr
 
 ## Data
 Synthetic, public or authorised data only; **no personal data and no live-system data** in this repository. The data
-includes the organisers' synthetic starter claims (CC BY 4.0), synthetic held-out evaluation sets written by an
-independent agent, and benchmark fixtures. Real public INEC pages used in local demos are not stored in the repository.
-See [`docs/submission/DATASHEET.md`](docs/submission/DATASHEET.md).
+includes the organisers' synthetic starter claims (CC BY 4.0), synthetic held-out evaluation sets written by
+independent agents, and synthetic benchmark fixtures. One benchmark (`backend/tests/evals/factcheck/evidence_snapshot.json`)
+contains the text of 17 **public** INEC web pages (snapshot of 2026-12-11). It contains no personal data beyond an
+institutional contact address; its "approvals" are simulated inside an isolated test database, and its redistribution
+licence is unconfirmed (see the datasheet). See [`docs/submission/DATASHEET.md`](docs/submission/DATASHEET.md).
 
 ## How it works
 FastAPI modular monolith + PostgreSQL + Redis/Celery workers + MinIO, a React/Vite PWA, Gemini for multimodal extraction
