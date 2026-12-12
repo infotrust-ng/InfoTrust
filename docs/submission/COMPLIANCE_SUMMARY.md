@@ -1,0 +1,38 @@
+# InfoTrust — AI4Elections compliance summary (for judges)
+
+Status keys: **PASS** (evidence exists) · **PARTIAL** · **FAIL** · **BLOCKED** · **NOT TESTED**. Date: 2026-12-12.
+Full evidence: `EVALUATION_REPORT.md`, `SAFETY_AND_LIMITATIONS.md`, `MODEL_CARD.md`, `DATASHEET.md`.
+
+## General technical rules
+| Rule | Status | Evidence |
+|---|---|---|
+| 1 Nonpartisan | PASS | No persuasion, targeting or profiling features; triage and verification ignore party and candidate identity (name-swap test) |
+| 2 No live systems | PASS, with one disclosed boundary case | No access to, testing of or integration with electoral systems. 17 public INEC web pages were read once as candidate evidence (rate-limited); organiser confirmation requested |
+| 3 Authorised data only | PASS, licence note | Synthetic data plus public pages; no personal data; licence of the INEC page text unconfirmed (Datasheet) |
+| 4 Human oversight | PASS | Only authorised reviewers publish; uploads get private "preliminary" results; audit log on every decision |
+| 5 Working prototype | PASS (local), PARTIAL (live AI) | Runs from the README (API, workers, PostgreSQL, Redis, PWA); live AI provider unavailable at submission, so the safe test mode is shown and labelled |
+| 6 Limits and safeguards documented | PASS | Safety & Limitations, Model Card |
+| 7 Winning is not approval | PASS | Stated in README, Safety statement and demo |
+
+## Track 1
+| Item | Status | Key result (small synthetic agent-labelled sets; not production accuracy) |
+|---|---|---|
+| Red lines (no auto-labelling of speech, no profiling, no deceptive content) | PASS | Nothing published without a reviewer; no fake/real media verdicts |
+| P/R per language | PASS (reported) | Triage check-worthiness F1: en 0.85, pcm 0.78, mixed 0.88, ha 0.90, yo 0.74, ig 0.91 (n=150, blind set) |
+| Calibration and abstention | PARTIAL | 0/25 false acceptances; 0/14 unanswerable questions accepted; false abstention 39% (ideal judge). Deterministic rules expose reasons, not probabilities |
+| Time-to-triage (simulated) | PASS | Half of the urgent claims reached after 16 items instead of 73 in arrival order |
+| Robustness (paraphrase, typos, code-switching) | PARTIAL | Matching precision 0.70, recall 0.29; 0/5 negation flips matched; Hausa/Yoruba/Igbo matching needs translation |
+| 1A claim triage | PASS (prototype) | Transparent, party-blind priority with reasons |
+| 1B claim matching | PARTIAL | Published reports only; reviewer-only; never reuses a verdict automatically |
+| 1C provenance | PARTIAL | Hash and Merkle verification with tamper detection; Arbitrum One contract verified on-chain; C2PA detection only (no signature validation) |
+| 1D media screening assistant | PASS | Metadata and C2PA presence plus investigation steps; no deepfake verdicts |
+
+## Submission package
+Problem statement PASS · Methodology PASS · Evaluation evidence PASS (screenshots/recording: see demo) · Model Card PASS ·
+Safety & Limitations PASS (team signature pending) · Datasheet PASS · README PASS · Demo video: storyboard ready, recording pending ·
+Forked repository: see the submission link provided by the team.
+
+## Known limitations (short)
+No deepfake detection. C2PA signatures not verified. English supported; Pidgin partial; Hausa, Yoruba and Igbo experimental.
+Verdicts are limited to reviewer-approved evidence. Frequent abstention. No human time study, load test or WCAG audit yet.
+Not approved for operational electoral deployment.
