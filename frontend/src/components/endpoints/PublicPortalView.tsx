@@ -249,7 +249,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       bullets: [
         'Submission and published-report endpoints',
         'Integrity hashes for published reports',
-        'Arbitrum Sepolia anchoring of published reports',
+        'Arbitrum anchoring of published reports',
       ],
       icon: Share2,
       tag: 'DEVELOPER INFRASTRUCTURE',
@@ -281,7 +281,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       title: 'Right of Reply & Correction',
       subtitle: 'Transparent Revision History Trails',
       description:
-        'Any subject of a fact-check can request a formal review. Updated reports publish append-only cryptographic version histories anchored to Arbitrum Sepolia.',
+        'Any subject of a fact-check can request a formal review. Updated reports publish append-only cryptographic version histories anchored on Arbitrum.',
       stat: 'Arbitrum L2',
       statLabel: 'Append-only version history',
       icon: CheckCircle2,
@@ -360,10 +360,10 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       num: '05',
       phase: 'ANCHOR',
       title: 'On-Chain Merkle Proof',
-      subtitle: 'Arbitrum Sepolia Commitment',
+      subtitle: 'Arbitrum Commitment',
       description:
-        'After approval, the published report (finding, citations, canonical RFC 8785 JSON) is hashed and the hash is anchored on the Arbitrum Sepolia test network.',
-      tag: 'Arbitrum Sepolia · RFC 8785',
+        'After approval, the published report (finding, citations, canonical RFC 8785 JSON) is hashed and the hash is anchored on Arbitrum. Each proof names its network (Arbitrum Sepolia test network or Arbitrum One).',
+      tag: 'Arbitrum · RFC 8785',
       icon: Lock,
     },
   ];
@@ -1489,7 +1489,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             Cryptographic Integrity in an Age of Disinformation
           </h2>
           <p className="text-sm text-neutral-600 leading-relaxed">
-            infoTrust combines automated claim extraction and evidence search, approval by an authorised human reviewer, and integrity hashes for published reports anchored on Arbitrum Sepolia.
+            infoTrust combines automated claim extraction and evidence search, approval by an authorised human reviewer, and integrity hashes for published reports anchored on Arbitrum.
           </p>
         </div>
 
@@ -1507,7 +1507,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   Tamper-Proof Anchoring
                 </h3>
                 <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed font-normal">
-                  Every published fact-check is canonicalised via RFC 8785 and its hash is anchored on Arbitrum Sepolia, so anyone can check offline that a published report has not been altered.
+                  Every published fact-check is canonicalised via RFC 8785 and its hash is anchored on Arbitrum, so anyone can check offline that a published report has not been altered.
                 </p>
               </div>
               <div className="pt-6">
@@ -2212,10 +2212,10 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                               <div className="flex items-center justify-between text-xs font-mono">
                                 <span className="flex items-center gap-1.5 font-bold text-neutral-900 text-[11.5px]">
                                   <Lock className="w-3 h-3 text-emerald-700" />
-                                  Arbitrum Sepolia L2
+                                  Arbitrum L2
                                 </span>
                                 <span className="text-[9.5px] bg-neutral-200/80 px-2 py-0.5 rounded text-neutral-700 font-semibold">
-                                  CHAIN ID 421614
+                                  SEPOLIA 421614 · ONE 42161
                                 </span>
                               </div>
 
@@ -2230,7 +2230,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                                 </div>
                                 <div className="flex items-center justify-between text-neutral-500 pt-0.5">
                                   <span>Only after reviewer approval</span>
-                                  <span>Test network</span>
+                                  <span>Network shown on each proof</span>
                                 </div>
                               </div>
 
@@ -2376,7 +2376,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         {idx === 4 && (
                           <div className="flex items-center justify-between">
                             <span>L2 COMMITMENT:</span>
-                            <span className="text-emerald-700 font-bold">Arbitrum Sepolia (test network)</span>
+                            <span className="text-emerald-700 font-bold">Arbitrum (network shown on each proof)</span>
                           </div>
                         )}
                       </div>
@@ -2450,7 +2450,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                             <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-600" />
                           </span>
                           <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-950">
-                            Arbitrum Sepolia: 421614
+                            Arbitrum Sepolia 421614 (test) · Arbitrum One 42161
                           </span>
                         </div>
                         <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
@@ -2593,7 +2593,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                               RFC 8785 Deterministic Model
                             </div>
                             <div className="text-[8.5px] text-emerald-800 font-mono">
-                              Arbitrum Sepolia L2 Anchor Engine
+                              Arbitrum L2 Anchor Engine
                             </div>
                           </div>
                         </div>
@@ -2621,7 +2621,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                                 <div className="flex items-center gap-2">
                                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 animate-ping" />
                                   <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-950">
-                                    Arbitrum Sepolia: 421614
+                                    Arbitrum Sepolia 421614 (test) · Arbitrum One 42161
                                   </span>
                                 </div>
                                 <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
@@ -2702,7 +2702,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
                 {/* Shortened, Meaningful Description */}
                 <p className="text-sm sm:text-base lg:text-lg text-emerald-50/95 leading-relaxed font-normal">
-                  Each published, reviewer-approved report is serialised as canonical RFC 8785 JSON and hashed, and the hashes are batched into Merkle roots for anchoring on Arbitrum Sepolia (a test network). Anyone can recompute a report's hash to check it has not changed since publication.
+                  Each published, reviewer-approved report is serialised as canonical RFC 8785 JSON and hashed, and the hashes are batched into Merkle roots for anchoring on Arbitrum (the Arbitrum Sepolia test network or Arbitrum One; each proof names its network). Anyone can recompute a report's hash to check it has not changed since publication.
                 </p>
 
                 {/* Evidentiary Integrity Notice: Guaranteeing Immutability vs. Factual Truth */}
@@ -2712,7 +2712,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     <span>Evidentiary Notice: Cryptographic Integrity vs. Factual Truth</span>
                   </div>
                   <p className="text-[11.5px] text-emerald-100/80">
-                    Hashing (RFC 8785) and Arbitrum Sepolia anchoring provide <strong>tamper detection</strong>: they show whether a published report has been changed since it was anchored. They do not show that the report is factually correct. Factual accuracy comes from the cited evidence and from an authorised InfoTrust reviewer who checks it and approves the finding before publication.
+                    Hashing (RFC 8785) and Arbitrum anchoring provide <strong>tamper detection</strong>: they show whether a published report has been changed since it was anchored. They do not show that the report is factually correct. Factual accuracy comes from the cited evidence and from an authorised InfoTrust reviewer who checks it and approves the finding before publication.
                   </p>
                 </div>
 
@@ -2932,7 +2932,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
                   <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/90 border border-emerald-200/90 text-[11px] font-mono text-emerald-900 shadow-xs">
                     <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                    <span>Arbitrum Sepolia testnet</span>
+                    <span>Arbitrum anchoring</span>
                   </div>
                 </div>
 
@@ -3162,7 +3162,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       Accessibility
                     </button>
                   )}
-                  <span>Arbitrum Sepolia: 421614</span>
+                  <span>Arbitrum Sepolia 421614 (test) · Arbitrum One 42161</span>
                   <span>RFC 8785 Proofs</span>
                 </div>
               </div>

@@ -413,7 +413,7 @@ export const AuthPageView: React.FC<AuthPageViewProps> = ({
                 </div>
 
                 <p className="text-[11px] text-neutral-400 pt-1 leading-relaxed">
-                  By registering, your submitted claims and evidence will receive an authenticated cryptographic signature for audit tracing on Arbitrum Sepolia.
+                  By registering, your submitted claims and evidence will receive an authenticated cryptographic signature for audit tracing.
                 </p>
 
                 <button
