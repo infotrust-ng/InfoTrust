@@ -243,8 +243,15 @@ test.describe('loud speech, full flow', () => {
     await openPanel(page)
     const panel = page.getByRole('region', { name: 'Voice assistant' })
     await page.evaluate(() => document.fonts.ready)
-    await page.waitForTimeout(500)
-    const idleHeight = (await panel.boundingBox())!.height
+    // Wait until the idle panel has stopped resizing (late web fonts), then measure.
+    let idleHeight = -1
+    await expect.poll(async () => {
+      const h = (await panel.boundingBox())!.height
+      const stable = h === idleHeight
+      idleHeight = h
+      return stable
+    }, { intervals: [300] }).toBe(true)
+    const waveHeight = (await wave(page).boundingBox())!.height
 
     const r = await recordAndMeasure(page)
     save('loud', r)
@@ -252,6 +259,7 @@ test.describe('loud speech, full flow', () => {
     if (all.quiet) expect(r.mean).toBeGreaterThan(all.quiet.mean * 1.5)
     await expect(wave(page)).toHaveAttribute('data-voice', 'heard')
     await expect(wave(page)).toHaveCSS('box-shadow', /rgba\(16, 185, 129/)
+    expect((await wave(page).boundingBox())!.height).toBe(waveHeight) // the waveform never resizes
     expect((await panel.boundingBox())!.height).toBe(idleHeight) // no layout shift when recording starts
     await expect.poll(async () => Number(await wave(page).getAttribute('data-level'))).toBeGreaterThan(r.mean)
     await page.screenshot({ path: test.info().outputPath('recording.png') })
