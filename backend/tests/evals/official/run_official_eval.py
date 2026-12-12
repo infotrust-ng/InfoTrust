@@ -75,7 +75,7 @@ def wilson(k: int, n: int, z: float = 1.96):
     d = 1 + z * z / n
     c = p + z * z / (2 * n)
     m = z * ((p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5)
-    return [round((c - m) / d, 4), round((c + m) / d, 4)]
+    return [max(0.0, round((c - m) / d, 4)), min(1.0, round((c + m) / d, 4))]
 
 
 def lat(values: list[float]) -> dict:
