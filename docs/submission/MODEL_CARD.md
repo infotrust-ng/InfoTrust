@@ -9,8 +9,7 @@ integrity hashes.
   TypeSafe JEV `jev-1.14.0` (optional advisory probability, off by default). Deterministic rules: triage `triage-v1`,
   matching `match-v2` (lexical, with an offline Hausa/Yoruba/Igbo/Pidgin election glossary), evidence gate, temporal eligibility, fact grounding, citation validation. Media metadata inspection.
   RFC 8785 / SHA-256 / Merkle integrity, with an Arbitrum One anchor contract.
-- **Version / date:** submission build of 2026-12-12 (`release/ai4elections-rc1`; official-dataset integration on
-  `feature/official-datasets`).
+- **Version / date:** AI4Elections submission build, 2026-12-12 (triage `triage-v1`, matching `match-v2`).
 - **Authors:** InfoTrust team, with AI coding assistants (see the README disclosure).
 - **No model was trained or fine-tuned** by the team.
 

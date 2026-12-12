@@ -2,6 +2,7 @@
 
 All numbers below were produced by the commands in §9 on 2026-12-12. Sets are **small, synthetic and agent-labelled**.
 They show behaviour and failure modes. They are **not** estimates of production accuracy.
+Short commit hashes cited below refer to the InfoTrust development repository, https://github.com/infotrust-ng/InfoTrust.
 
 ## 1. Objective and success criteria
 Track 1 brief success criteria: precision/recall per language (en, pcm, others), calibration and abstention rate,

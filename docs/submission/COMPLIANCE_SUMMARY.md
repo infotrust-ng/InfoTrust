@@ -31,7 +31,7 @@ Full evidence: `EVALUATION_REPORT.md`, `SAFETY_AND_LIMITATIONS.md`, `MODEL_CARD.
 ## Submission package
 Problem statement PASS · Methodology PASS · Evaluation evidence PASS (screenshots/recording: see demo) · Model Card PASS ·
 Safety & Limitations PASS (team signature pending) · Datasheet PASS · README PASS · Demo video: storyboard ready, recording pending ·
-Forked repository: see the submission link provided by the team.
+Forked repository: https://github.com/infotrust-ng/InfoTrust-AI4Elections (fork of the organisers' template).
 
 ## Known limitations (short)
 No deepfake detection. C2PA signatures not verified. English supported; Pidgin partial; Hausa, Yoruba and Igbo experimental.
