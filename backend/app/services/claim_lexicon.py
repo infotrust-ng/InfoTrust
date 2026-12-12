@@ -114,6 +114,8 @@ _AMBIGUOUS = frozenset("owo akoko kudi ibo isi ise itu ido ojo oge echi okan day
 for _table in _LEX.values():
     for _k in [k for k in _table if k in _AMBIGUOUS and k not in {"ibo", "taa", "yau", "ato", "ano"}]:
         del _table[_k]
+# Question words that open a sentence and are never names; exempt from the name guard only there.
+QUESTION_WORDS = frozenset("bawo kedu menene wanne wadanne gini nibo nawa".split())
 # Question words and pronouns only. Tense, aspect, negation and modality words ("ko", "ma", "le", "iya",
 # "yoo", "ti", "ga", "za", "sun", "ba") are deliberately kept visible to the meaning guards.
 STOP = frozenset(
@@ -124,7 +126,7 @@ STOP = frozenset(
     # Igbo
     "kedu ka m esi mara ndi iji maka nke bu buru gini ha onye ebe aka "
     # Pidgin
-    "wey abi sef".split()
+    "wey sef".split()
 )
 
 _ALL: dict[str, str] = {}
@@ -204,9 +206,9 @@ _IGBO_NEGATIVE = re.compile(r"^[a-z]{2,}[aeiou]ghi$")
 def extra_negations(text: str, languages: frozenset[str], counted_igbo: int) -> int:
     """Negation cues that :mod:`app.modules.ai.negation` misses when tone marks are not written.
 
-    Yoruba "ko"/"kii"/"ma" and Hausa "ban" are only counted when that language is detected
-    (Hausa "ko" means "or"; unmarked Yoruba "ma" may mean "will", so counting it can only add
-    a veto, and the word also stays visible to the substituted-term guard). Igbo negative verbs
+    Yoruba "ko"/"kii" and Hausa "ban" are only counted when that language is detected (Hausa "ko"
+    means "or"). Unmarked Yoruba "ma" is not counted: it usually means "will" (máa), and counting
+    it would let "will cancel" balance a real negation elsewhere. Igbo negative verbs
     ("enweghi") are counted when written without the under-dot; ``counted_igbo`` are the ones
     already counted. Hausa "babu" ("there is no") is not counted: it often negates another clause.
     """
@@ -214,7 +216,7 @@ def extra_negations(text: str, languages: frozenset[str], counted_igbo: int) -> 
     plain = ["".join(c for c in unicodedata.normalize("NFD", w) if not unicodedata.combining(c)) for w in words]
     extra = 0
     if "yo" in languages and "ha" not in languages:
-        extra += sum(1 for w in words if w in {"ko", "kii", "ma"})  # unmarked; marked forms are counted already
+        extra += sum(1 for w in words if w in {"ko", "kii"})  # unmarked; marked forms are counted already
         extra += sum(1 for w in plain if w in {"aisi", "laisi", "lai"})  # "without", as English "without" is
         extra += sum(1 for a, b in zip(words, words[1:]) if (a, b) == ("ki", "i"))
     if "ha" in languages:

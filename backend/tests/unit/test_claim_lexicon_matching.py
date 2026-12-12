@@ -96,6 +96,16 @@ REVIEW_PAIRS = [
     ("Hukumar zabe ba ta dage zabe ba", "Hukumar zabe ta dage zabe, babu tashin hankali"),
     ("Ajo eleto idibo yoo sun idibo siwaju", "Ajo eleto idibo ti sun idibo siwaju"),
     ("Voters will spoil their ballots", "Voters damaged their ballots"),
+    # second review round
+    ("Wọn ma fagile idibo ni Eko", "Wọn kò tíì fagile idibo ni Eko"),
+    ("Wọn ma fagile idibo ni Eko", "Wọn kò fagile idibo ni Eko rara"),
+    ("Senator Ita said hukumar zabe ta dage zabe", "Senator Kai said hukumar zabe ta dage zabe"),
+    ("Ita said INEC postponed katin zabe collection in Kano", "INEC postponed katin zabe collection in Kano"),
+    ("Abi said INEC postponed katin zabe collection", "INEC postponed katin zabe collection"),
+    ("INEC postponed katin zabe collection, Mini said", "INEC postponed katin zabe collection"),
+    ("Temi so pe ajo eleto idibo ti fagile idibo", "Ajo eleto idibo ti fagile idibo"),
+    ("Yaya ya ce hukumar zabe ta dage zabe", "Hukumar zabe ta dage zabe"),
+    ("Mara kwuru na INEC kagbuo ntuli aka", "INEC kagbuo ntuli aka"),
 ]
 
 

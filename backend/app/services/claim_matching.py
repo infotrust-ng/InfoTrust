@@ -39,7 +39,7 @@ from sqlalchemy.orm import Session, aliased
 
 from app.db.models import Report, ReportVersion
 from app.modules.ai.negation import negation_markers
-from app.services.claim_lexicon import HOOKED, STOP as _LEXICON_STOP
+from app.services.claim_lexicon import HOOKED, QUESTION_WORDS as _LEXICON_QUESTIONS, STOP as _LEXICON_STOP
 from app.services.claim_lexicon import extra_negations, localise, mark_yoruba_pronoun, tentative as _lexicon_tentative
 
 MATCH_VERSION = "match-v2"
@@ -70,7 +70,7 @@ _CANON = {
 }
 _STOP = frozenset(
     "a an the of to in on at for and or is are was were be been has have had it its this that these those "
-    "by with from as dey don go na di de say said says don't do does did will would shall should can could fit wey abi sef "
+    "by with from as dey don go na di de say said says don't do does did will would shall should can could fit wey sef "
     "may might must just also than then there their they them we our you your i my me he she his her".split()
 )
 _WORD = re.compile(r"[a-z0-9]+")
@@ -235,7 +235,8 @@ def _polarity_terms(folded: str) -> frozenset[str]:
     return frozenset(found)
 
 
-def _entity_words(text: str, not_names: frozenset[str] = frozenset()) -> frozenset[str]:
+def _entity_words(text: str, not_names: frozenset[str] = frozenset(),
+                  starters: frozenset[str] = frozenset()) -> frozenset[str]:
     """Capitalised words that are not sentence-initial: names, places, parties, speakers."""
     letters = [ch for ch in text if ch.isalpha()]
     all_caps = bool(letters) and sum(ch.isupper() for ch in letters) / len(letters) > 0.6
@@ -249,7 +250,8 @@ def _entity_words(text: str, not_names: frozenset[str] = frozenset()) -> frozens
             # Sentence-initial or ALL-CAPS: still a possible name unless it is
             # common vocabulary (a missed match is safer than a wrong one).
             bare = _fold(word)
-            if bare in _COMMON_STARTERS or bare in _KNOWN_VOCAB or bare in _STOP or bare in not_names:
+            if bare in _COMMON_STARTERS or bare in _KNOWN_VOCAB or bare in _STOP or bare in not_names \
+                    or bare in starters:
                 continue
         for part in re.split(r"[-'’]", _fold(word)):
             part = _CANON.get(part, part)
@@ -290,9 +292,11 @@ def _profile_cached(text: str) -> _Profile:
     unlocalised = _fold(mark_yoruba_pronoun(text))
     local = localise(unlocalised)
     folded, languages = local.text, local.languages
-    # Words that are glossary vocabulary in this text (only when its language is detected), plus
-    # the glossary's question words and pronouns, are not names.
-    not_names = local.vocabulary | (_LEXICON_STOP if languages else frozenset())
+    # Only glossary vocabulary found in this text's detected language is "not a name"; the
+    # glossary's question words are exempt only at the start of a sentence. Its pronoun and
+    # filler list is never exempt (many of those words are also names: Ita, Kai, Temi, Abi).
+    not_names = local.vocabulary
+    starters = _LEXICON_QUESTIONS if languages else frozenset()
     # Count negation before diacritics are folded away (Yoruba "kò",
     # Igbo "-ghị"), after the same Pidgin predicate rewrite.
     raw = unicodedata.normalize("NFC", text.casefold())
@@ -306,7 +310,7 @@ def _profile_cached(text: str) -> _Profile:
     return _Profile(
         tokens=tuple(tokens), grams=frozenset(_trigrams(tokens)),
         negated=negations % 2 == 1, negations=negations,
-        polarity=_polarity_terms(folded), entities=_entity_words(text, not_names),
+        polarity=_polarity_terms(folded), entities=_entity_words(text, not_names, starters),
         # A name is present if it appears before or after glossary rewriting.
         words=frozenset(_CANON.get(w, w) for w in _WORD.findall(folded) + _WORD.findall(unlocalised)),
         numbers=frozenset(n.replace(",", "") for n in _NUMBER.findall(folded)),
