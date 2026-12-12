@@ -7,8 +7,6 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
-from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -41,11 +39,6 @@ try:
     from integrity import verify_proof_package
 except ImportError:
     from blockchain.integrity import verify_proof_package
-
-
-@compiles(JSONB, "sqlite")
-def _sqlite_jsonb(_type, _compiler, **_kwargs):
-    return "JSON"
 
 
 @pytest.fixture

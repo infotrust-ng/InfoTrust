@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import sessionmaker
 
 from app.api.dependencies import get_db
@@ -12,7 +12,7 @@ from app.api.v1 import sources as sources_api
 from app.core.config import get_settings
 from app.core.security import Role, create_dev_token
 from app.db.base import Base
-from app.db.models import Claim, ClaimCluster, Document, Source, SourceFetch, User
+from app.db.models import AuditEvent, Claim, ClaimCluster, Document, Source, SourceFetch, User
 from app.main import app
 from app.services.fetcher import FetchError, FetchResult
 from app.services.source_registry import STARTER_SOURCES, RobotsPolicy, crawl_source, fetch_and_record
@@ -91,7 +91,10 @@ def test_robots_policy_is_fetched_once_and_blocks_disallowed_paths():
 
 
 def test_conditional_fetch_and_hash_suppress_duplicate_documents():
-    db = MemorySession(source())
+    # Real SQLite: version staging needs locks, aggregates and audit rows that the
+    # in-memory fake cannot model. Original assertions are preserved.
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(engine)
     seen = []
 
     def fetch(url, **kwargs):
@@ -99,13 +102,21 @@ def test_conditional_fetch_and_hash_suppress_duplicate_documents():
         body = b"official result"
         return FetchResult(url, url, 200, "text/plain", '"v1"', None, body, hashlib.sha256(body).hexdigest(), 12)
 
-    first, document, _ = fetch_and_record(db, db.source, db.source.base_url, fetch=fetch)
-    second, duplicate, _ = fetch_and_record(db, db.source, db.source.base_url, fetch=fetch)
-    assert first.result_status == "changed"
-    assert second.result_status == "not_modified"
-    assert document is not None and duplicate is None
-    assert len(db.documents) == 1 and len(db.fetches) == 2
-    assert seen[1]["etag"] == '"v1"'
+    with sessionmaker(bind=engine, expire_on_commit=False)() as db:
+        item = source()
+        db.add(item)
+        db.commit()
+        first, document, _ = fetch_and_record(db, item, item.base_url, fetch=fetch)
+        second, duplicate, _ = fetch_and_record(db, item, item.base_url, fetch=fetch)
+        assert first.result_status == "changed"
+        assert second.result_status == "not_modified"
+        assert document is not None and duplicate is None
+        assert db.scalar(select(func.count(Document.id))) == 1
+        assert db.scalar(select(func.count(SourceFetch.id))) == 2
+        assert seen[1]["etag"] == '"v1"'
+        assert document.is_public is False and document.reviewed_by is None
+        assert document.series_key and document.version_number == 1
+    engine.dispose()
 
 
 def test_scrapy_parser_discovers_only_approved_links():
@@ -162,6 +173,7 @@ def test_crawl_auto_extracts_candidate_claims():
     engine = create_engine("sqlite+pysqlite:///:memory:")
     Base.metadata.create_all(engine, tables=[
         Source.__table__, SourceFetch.__table__, Document.__table__, Claim.__table__, ClaimCluster.__table__, User.__table__,
+        AuditEvent.__table__,
     ])
     sessions = sessionmaker(bind=engine, expire_on_commit=False)
     with sessions() as db:

@@ -4,16 +4,14 @@ import re
 import unicodedata
 from collections import Counter
 
+from .negation import negation_markers
 from .providers.base import ProviderError
 from .schemas import ModelTriage, TextInput
 
 _FALLBACK_TOPICS = {"political_commentary", "unrelated"}
 _URL = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
 _VERDICT = re.compile(r"\b(?:SUPPORTED|CONTRADICTED)\b")
-_NEGATION = re.compile(
-    r"\b(?:no|not|never|neither|nor|without|cannot|denied|denies|deny)\b|n['’]t\b",
-    re.IGNORECASE,
-)
+_SENTENCE_BREAK = re.compile(r"[.!?;\n]")
 _REPORTING = re.compile(
     r"\b(?:said|says|say|reported|reports|alleged|alleges|claimed|claims|"
     r"announced|announces|according to|talk say|denied|denies)\b",
@@ -64,8 +62,8 @@ def validate_claims(
 ) -> tuple[ModelTriage, list[str]]:
     """Reject fabricated details; flag observable contextual ambiguity conservatively.
 
-    The en/pcm patterns are safety heuristics, not multilingual parsing. Passing
-    them never proves attribution, atomicity, negation scope or source authenticity.
+    The surface checks can veto a claim or route it to review. Passing checks
+    cannot establish attribution, atomicity, negation scope or authenticity.
     """
     reasons = []
     abstained = result.abstained
@@ -127,15 +125,20 @@ def validate_claims(
             reasons.append("attributed_claim")
 
         ambiguous = False
+        languages = result.language.languages
+        negation = negation_markers(claim.original_quote, languages)
+        if negation - negation_markers(claim.text, languages):
+            raise ProviderError("NEGATION_CONTEXT_LOSS")
+        if claim.start or claim.end < len(request.text):
+            prefix = _SENTENCE_BREAK.split(request.text[:claim.start])[-1]
+            suffix = _SENTENCE_BREAK.split(request.text[claim.end:], maxsplit=1)[0]
+            if _SENTENCE_BREAK.fullmatch(claim.original_quote.rstrip()[-1:]):
+                suffix = ""
+            surrounding = prefix + claim.original_quote + suffix
+            if negation_markers(surrounding, languages) - negation:
+                reasons.append("context_outside_quote")
+                ambiguous = True
         if english_or_pidgin:
-            negation = Counter(
-                word.casefold() for word in _NEGATION.findall(claim.original_quote)
-            )
-            retained = Counter(
-                word.casefold() for word in _NEGATION.findall(claim.text)
-            )
-            if negation - retained:
-                raise ProviderError("NEGATION_CONTEXT_LOSS")
             modality = Counter(
                 word.casefold() for word in _MODALITY.findall(claim.original_quote)
             )
@@ -167,7 +170,6 @@ def validate_claims(
                 pattern.search(prefix)
                 for pattern in (
                     _REPORTING,
-                    _NEGATION,
                     _MODALITY,
                     _CONDITIONAL,
                     _NONFACTUAL,

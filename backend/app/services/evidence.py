@@ -5,11 +5,13 @@ from __future__ import annotations
 import logging
 import re
 import uuid
+from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.services.temporal_eligibility import current_document
 from app.db.models import AuditEvent, Claim, Document, EvidenceItem, Source
 from app.schemas.assessment import EvidenceContext
 from app.services.normalisation import normalise_text
@@ -41,7 +43,7 @@ def build_search_statement(claim: Claim, *, limit: int = 10, search_terms: list[
         .join(Source, Document.source_id == Source.id)
         .where(
             Document.id != claim.document_id,
-            Document.is_public.is_(True),
+            Document.is_public.is_(True), current_document(datetime.now(timezone.utc)),
             Document.canonical_url.is_not(None),
             Document.text_content.is_not(None),
             Source.is_enabled.is_(True),
@@ -73,6 +75,7 @@ def search_and_record_evidence(
     if claim is None:
         raise LookupError("claim not found")
     terms = _search_terms(claim.normalised_claim)
+    english: str | None = None
 
     # Connect multilingual translation to evidence retrieval while strictly preserving original claim text
     if translation_pipeline is not None and claim.claim_language and claim.claim_language not in {"en", "und"}:
@@ -95,9 +98,25 @@ def search_and_record_evidence(
                     ))
                 translated_terms = _search_terms(handoff.translated_text)
                 terms = list(dict.fromkeys(terms + translated_terms))[:12]
+                english = handoff.translated_text
             except Exception as exc:
                 logger.warning("multilingual translation fallback for claim %s: %s", claim.id, exc)
 
+    # Primary path: the QA retrieval stack (approved + current + temporally
+    # eligible documents, windowed excerpts) and the deterministic evidence gate.
+    from app.services.claim_verification import load_structure, proposition_of, retrieve_for_claim
+    from app.services.qa_retrieval import RetrievalError
+
+    try:
+        retrieval = retrieve_for_claim(
+            db, claim, proposition_of(claim, load_structure(db, claim.id)), english=english,
+        )
+    except RetrievalError as exc:
+        logger.warning("qa retrieval unavailable for claim %s: %s", claim.id, exc.code)
+    else:
+        return _record_selected(db, claim, retrieval.selection.selected)
+
+    # Fallback only: legacy PostgreSQL full-text path when QA retrieval cannot run.
     if db.bind.dialect.name != "postgresql":
         return []
 
@@ -131,6 +150,38 @@ def search_and_record_evidence(
     return evidence
 
 
+def _record_selected(db: Session, claim: Claim, selected) -> list[EvidenceItem]:
+    """Record gate-selected candidates; stance stays context until assessment."""
+    evidence: list[EvidenceItem] = []
+    for rank, candidate in enumerate(selected):
+        document = db.get(Document, candidate.evidence_id)
+        if document is None or not document.content_hash or not document.canonical_url:
+            continue
+        existing = db.scalar(select(EvidenceItem).where(
+            EvidenceItem.claim_id == claim.id,
+            EvidenceItem.document_id == document.id,
+            EvidenceItem.content_hash == document.content_hash,
+        ))
+        if existing is not None:
+            evidence.append(existing)
+            continue
+        source = db.get(Source, document.source_id)
+        item = EvidenceItem(
+            claim_id=claim.id, document_id=document.id,
+            url=document.canonical_url, publisher=(document.publisher or source.publisher)[:255],
+            source_type=source.source_type, published_at=document.published_at,
+            retrieved_at=document.retrieved_at,
+            relevant_excerpt=candidate.excerpt[:1_600],
+            # Selection rank, not a truth judgement.
+            evidence_direction="context", relevance_score=round(1.0 / (1 + rank), 6),
+            content_hash=document.content_hash,
+        )
+        db.add(item)
+        evidence.append(item)
+    db.commit()
+    return evidence
+
+
 def approved_assessment_context(
     db: Session, claim_id: uuid.UUID, *, limit: int = 50,
 ) -> list[EvidenceContext]:
@@ -143,7 +194,7 @@ def approved_assessment_context(
         .join(Source, Document.source_id == Source.id)
         .where(
             EvidenceItem.claim_id == claim_id,
-            Document.is_public.is_(True),
+            Document.is_public.is_(True), current_document(datetime.now(timezone.utc)),
             Document.canonical_url.is_not(None),
             Document.text_content.is_not(None),
             Source.is_enabled.is_(True),

@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
-import { calculateReportHash, calculateCanonicalHash, stringifyCanonical } from '../../services/crypto';
+import { calculateReportHash, stringifyCanonical } from '../../services/crypto';
 import { ReportPayload } from '../../types/api';
 import {
   X,
@@ -10,7 +10,6 @@ import {
   Copy,
   Check,
   ShieldAlert,
-  ArrowRight,
   Code2,
 } from 'lucide-react';
 
@@ -31,7 +30,6 @@ export const AuditProofModal: React.FC<AuditProofModalProps> = ({
   const [copied, setCopied] = useState(false);
   const [computing, setComputing] = useState(false);
   const [computedHash, setComputedHash] = useState<string | null>(null);
-  const [matchStatus, setMatchStatus] = useState<boolean | null>(null);
 
   useFocusTrap(modalRef, isOpen, onClose);
 
@@ -47,18 +45,14 @@ export const AuditProofModal: React.FC<AuditProofModalProps> = ({
         summary: report.summary,
         published_at: report.published_at,
         evidence_count: report.evidence?.length || 0,
-        network: 'Arbitrum Sepolia (421614)',
       };
     }
     return {
       schema_version: 'election-report-v1',
       spec: 'RFC 8785 Canonical JSON',
-      network: 'Arbitrum Sepolia (421614)',
       standard: 'Deterministic Merkle Tree Commitment',
-      notice: 'Demonstrative Sample Manifest for Offline Client Hash Audit',
-      claim: 'Presidential election polling procedures confirm 8:00 AM accreditation kickoff.',
-      label: 'SUPPORTED',
-      published_at: '2026-11-19T10:00:00Z',
+      notice: 'Illustrative sample manifest for an offline hash demonstration; not a published election report and carries no verdict.',
+      claim: 'Illustrative example only.',
     };
   }, [report, sampleManifest]);
 
@@ -71,10 +65,8 @@ export const AuditProofModal: React.FC<AuditProofModalProps> = ({
     try {
       const hash = await calculateReportHash(manifestData);
       setComputedHash(hash);
-      setMatchStatus(true);
     } catch (err) {
       console.error(err);
-      setMatchStatus(false);
     } finally {
       setComputing(false);
     }
@@ -127,7 +119,7 @@ export const AuditProofModal: React.FC<AuditProofModalProps> = ({
         <div className="p-4 bg-amber-50/90 border-b border-amber-200/80 text-amber-950 text-xs flex items-start gap-2.5">
           <ShieldAlert className="w-4 h-4 text-amber-700 flex-shrink-0 mt-0.5" />
           <div className="space-y-0.5 leading-relaxed">
-            <span className="font-bold">Evidentiary Integrity Notice:</span> Cryptographic hashing and Arbitrum Sepolia commitments guarantee <strong>data immutability and tamper detection</strong>. They mathematically prove that an election report has not been altered since publication. Factual accuracy is established upstream through double-blind accredited editorial review and verifiable government gazettes.
+            <span className="font-bold">Evidentiary Integrity Notice:</span> Cryptographic hashing and blockchain anchoring provide <strong>tamper detection</strong>: they show whether a published report has been altered since it was anchored. They do not establish that a claim is true. Factual findings come from evidence review and approval by an authorised reviewer.
           </div>
         </div>
 
@@ -176,12 +168,15 @@ export const AuditProofModal: React.FC<AuditProofModalProps> = ({
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="font-mono text-neutral-500 font-bold uppercase">Computed Hash (Client WebCrypto):</span>
                   <span className="inline-flex items-center gap-1 text-emerald-700 font-bold">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Deterministic Match
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Hash computed in your browser
                   </span>
                 </div>
                 <div className="font-mono text-[10.5px] p-2 bg-white rounded-lg border border-neutral-200 text-neutral-900 break-all select-all font-semibold">
                   {computedHash}
                 </div>
+                <p className="text-[11px] text-neutral-500">
+                  This hashes the manifest shown above. To check a published report against its anchored proof, use “Verify Report” on the report page.
+                </p>
               </div>
             )}
           </div>
@@ -190,7 +185,7 @@ export const AuditProofModal: React.FC<AuditProofModalProps> = ({
         {/* Footer */}
         <div className="p-4 sm:px-6 border-t border-neutral-100 bg-neutral-50 flex items-center justify-between">
           <span className="text-[11px] text-neutral-500 font-mono">
-            Zero Mock Data: RFC 8785 Pure Mathematical Guarantee
+            RFC 8785 canonical JSON · SHA-256 computed locally
           </span>
           <button
             onClick={onClose}

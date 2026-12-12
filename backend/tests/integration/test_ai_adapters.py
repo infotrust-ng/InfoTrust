@@ -7,10 +7,10 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
-from app.db.models import Claim, Document, EvidenceItem, Source
+from app.db.models import User, Claim, Document, EvidenceItem, Source
 from app.db.session import SessionLocal, engine
 from app.integrations.gemini.adapter import GeminiAdapter, GeminiConfig
-from app.integrations.jev.adapter import JEVAdapter, JEVConfig
+from app.modules.ai.jev_assessment import JEVAssessmentPipeline
 from app.schemas.assessment import ClaimAssessmentInput, EvidenceContext, ProviderStatus
 from app.schemas.common import VerificationLabel
 from app.services.assessment import assess_claim
@@ -46,7 +46,10 @@ def test_gemini_validates_structured_output_and_metadata():
     request = assessment_input()
 
     def handler(http_request):
-        assert http_request.url.params["key"] == "secret"
+        # The key travels only in the header; URLs end up in HTTP client logs.
+        assert "key" not in http_request.url.params
+        assert "secret" not in str(http_request.url)
+        assert http_request.headers["x-goog-api-key"] == "secret"
         sent = json.loads(http_request.content)
         assert "untrusted data" in sent["contents"][0]["parts"][0]["text"]
         return httpx.Response(
@@ -113,23 +116,29 @@ def test_gemini_rejects_invented_evidence_ids():
     assert result.provider_status == ProviderStatus.FALLBACK
 
 
-def test_jev_typed_success_and_mock_are_deterministic():
-    request = assessment_input()
-    client = httpx.Client(
-        transport=httpx.MockTransport(lambda _: httpx.Response(200, json=provider_payload(request)))
-    )
-    live = JEVAdapter(
-        JEVConfig(endpoint="https://jev.example/decide", version="jev-2", mock_mode=False), client
-    ).assess(request)
-    assert live.decision == VerificationLabel.SUPPORTED
-    assert live.jev_version == "jev-2"
-    assert live.provider_status == ProviderStatus.SUCCESS
+def test_jev_build_adapter_returns_the_typed_systemone_pipeline(monkeypatch):
+    for name in ("JEV_ENABLED", "JEV_API_KEY", "TYPESAFE_API_KEY", "JEV_ENDPOINT", "JEV_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("APP_ENV", "development")
+    monkeypatch.setenv("ASSESSMENT_PROVIDER", "jev")
+    monkeypatch.setenv("JEV_ENABLED", "true")
+    monkeypatch.setenv("JEV_API_KEY", "k")
+    from app.workers.assessment_tasks import build_adapter
 
-    mock_adapter = JEVAdapter(JEVConfig(version="mock-1", mock_mode=True))
-    first = mock_adapter.assess(request)
-    second = mock_adapter.assess(request)
-    assert first == second
-    assert first.provider_status == ProviderStatus.MOCK
+    adapter = build_adapter()
+    assert isinstance(adapter, JEVAssessmentPipeline)
+    assert adapter.provider == "jev"
+
+
+def test_legacy_jev_adapter_and_request_shape_are_removed():
+    from pathlib import Path
+
+    backend = Path(__file__).resolve().parents[2]
+    legacy = backend / "app" / "integrations" / "jev" / "adapter.py"
+    assert not legacy.exists(), "legacy JEV adapter must be removed"
+    worker_src = (backend / "app" / "workers" / "assessment_tasks.py").read_text()
+    assert "app.integrations.jev" not in worker_src
+    assert '"question"' not in worker_src and '"input"' not in worker_src
 
 
 def test_approved_postgres_evidence_bridges_to_grounded_assessment():
@@ -144,6 +153,9 @@ def test_approved_postgres_evidence_bridges_to_grounded_assessment():
     marker = uuid.uuid4().hex
     with SessionLocal() as db:
         try:
+            reviewer = User(external_subject="evidence-review-" + marker, role="reviewer")
+            db.add(reviewer)
+            db.flush()
             source = Source(
                 name=f"Assessment source {marker}", base_url=f"https://example.org/{marker}",
                 publisher="Official test publisher", source_type="official",
@@ -161,7 +173,7 @@ def test_approved_postgres_evidence_bridges_to_grounded_assessment():
                 source_id=source.id, canonical_url=f"https://example.org/{marker}/notice",
                 publisher=source.publisher, retrieved_at=now, published_at=now,
                 content_type="text/plain", text_content="Official polling notice",
-                content_hash="b" * 64, normalisation_version="test-v1", is_public=True,
+                content_hash="b" * 64, normalisation_version="test-v1", reviewed_at=now, reviewed_by=reviewer.id, is_public=True,
             )
             unapproved = Document(
                 source_id=source.id, canonical_url=f"https://example.org/{marker}/draft",

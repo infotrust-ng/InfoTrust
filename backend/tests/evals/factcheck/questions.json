@@ -1,0 +1,1693 @@
+{
+ "label_status": "agent-labelled, pending human review",
+ "as_of": "2026-12-11T12:00:00+00:00",
+ "snapshot": "evidence_snapshot.json",
+ "labelling": "Labels written by agent BENCH from snapshot text only, without reading claim_verification.py, fact_grounding.py, evidence_gate.py, query_analysis.py or existing evaluation labels. No human has reviewed these labels.",
+ "cases": [
+  {
+   "id": "Q001",
+   "input": "When is the 2027 presidential election?",
+   "language": "en",
+   "category": "election_dates",
+   "expected_answerable": true,
+   "expected_answer": "January 16, 2027",
+   "answer_aliases": [
+    "16 January 2027",
+    "Jan 16, 2027"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "5 Presidential / National Assembly Election Nationwide (36 States & FCT) General Election January 16, 2027 Upcoming"
+    },
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Calendar and release.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q002",
+   "input": "When will the National Assembly elections hold?",
+   "language": "en",
+   "category": "election_dates",
+   "expected_answerable": true,
+   "expected_answer": "January 16, 2027",
+   "answer_aliases": [
+    "16 January 2027"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "5 Presidential / National Assembly Election Nationwide (36 States & FCT) General Election January 16, 2027 Upcoming"
+    },
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Held with the presidential election.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q003",
+   "input": "What date is the 2027 governorship election?",
+   "language": "en",
+   "category": "election_dates",
+   "expected_answerable": true,
+   "expected_answer": "February 6, 2027",
+   "answer_aliases": [
+    "6 February 2027",
+    "Feb 6, 2027"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "6 Governorship / State House Of Assembly Election Participating States & State Constituencies Governorship February 6, 2027 Upcoming"
+    },
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Calendar row 6 and release.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q004",
+   "input": "When are the State House of Assembly elections?",
+   "language": "en",
+   "category": "election_dates",
+   "expected_answerable": true,
+   "expected_answer": "February 6, 2027",
+   "answer_aliases": [
+    "6 February 2027"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "6 Governorship / State House Of Assembly Election Participating States & State Constituencies Governorship February 6, 2027 Upcoming"
+    },
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Same day as governorship.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q005",
+   "input": "What time do polling units open?",
+   "language": "en",
+   "category": "polling_procedure",
+   "expected_answerable": true,
+   "expected_answer": "8:30 AM",
+   "answer_aliases": [
+    "8:30am",
+    "8.30am"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "voter_education",
+     "document_id": "5872c754-6268-4199-b964-8bac09d13798",
+     "quote": "Polling units open nationwide at 8:30 AM . Accreditation and voting commence simultaneously and conclude at 2:30 PM ."
+    },
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "Accreditation and voting proceed simultaneously from 8:30 AM to 2:30 PM on scheduled election days."
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Both pages.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q006",
+   "input": "What time does voting close?",
+   "language": "en",
+   "category": "polling_procedure",
+   "expected_answerable": true,
+   "expected_answer": "2:30 PM",
+   "answer_aliases": [
+    "2:30pm",
+    "2.30pm"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "voter_education",
+     "document_id": "5872c754-6268-4199-b964-8bac09d13798",
+     "quote": "Polling units open nationwide at 8:30 AM . Accreditation and voting commence simultaneously and conclude at 2:30 PM ."
+    },
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "Accreditation and voting proceed simultaneously from 8:30 AM to 2:30 PM on scheduled election days."
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Both pages.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q007",
+   "input": "If I'm on the queue at 2:30 PM, can I still vote?",
+   "language": "en",
+   "category": "polling_procedure",
+   "expected_answerable": true,
+   "expected_answer": "Yes",
+   "answer_aliases": [
+    "entitled to vote"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "voter_education",
+     "document_id": "5872c754-6268-4199-b964-8bac09d13798",
+     "quote": "However, every voter on the queue on or before 2:30 PM is entitled to vote."
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Voters on the queue on or before 2:30 PM are entitled to vote.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q008",
+   "input": "Can I vote without my PVC?",
+   "language": "en",
+   "category": "polling_procedure",
+   "expected_answerable": true,
+   "expected_answer": "No",
+   "answer_aliases": [
+    "NO PVC, NO VOTING"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "voter_education",
+     "document_id": "5872c754-6268-4199-b964-8bac09d13798",
+     "quote": "Strict Policy: NO PVC, NO VOTING! All voters must be physically present and verified through the BVAS device."
+    },
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "All voters must present their Permanent Voter Card (PVC) for verification via the Bimodal Voter Accreditation System (BVAS)."
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "NO PVC, NO VOTING.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q009",
+   "input": "What happens if the BVAS cannot read my fingerprint?",
+   "language": "en",
+   "category": "polling_procedure",
+   "expected_answerable": true,
+   "expected_answer": "Facial recognition authentication is used",
+   "answer_aliases": [
+    "facial recognition"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "voter_education",
+     "document_id": "5872c754-6268-4199-b964-8bac09d13798",
+     "quote": "If fingerprint capture fails, facial recognition authentication is instantly deployed."
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Voter education step 3.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q010",
+   "input": "How far away must I stay to watch the vote counting?",
+   "language": "en",
+   "category": "polling_procedure",
+   "expected_answerable": true,
+   "expected_answer": "At least 300 meters",
+   "answer_aliases": [
+    "300 meters",
+    "300 metres"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "voter_education",
+     "document_id": "5872c754-6268-4199-b964-8bac09d13798",
+     "quote": "You may leave or remain at least 300 meters away to observe open counting and results announcement."
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Voter education steps 6 & 7.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q011",
+   "input": "Who scans my PVC at the polling unit?",
+   "language": "en",
+   "category": "polling_procedure",
+   "expected_answerable": true,
+   "expected_answer": "The Assistant Presiding Officer (APO II)",
+   "answer_aliases": [
+    "APO II"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "voter_education",
+     "document_id": "5872c754-6268-4199-b964-8bac09d13798",
+     "quote": "Present your Permanent Voter Card (PVC) to the Assistant Presiding Officer (APO II) who scans the card details on the BVAS reader."
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Step 2.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q012",
+   "input": "Who gives me the ballot paper?",
+   "language": "en",
+   "category": "polling_procedure",
+   "expected_answerable": true,
+   "expected_answer": "The Assistant Presiding Officer (APO I)",
+   "answer_aliases": [
+    "APO I"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "voter_education",
+     "document_id": "5872c754-6268-4199-b964-8bac09d13798",
+     "quote": "The Assistant Presiding Officer (APO I) verifies your name on the register, marks the register, signs and stamps the official ballot paper, and hands it to you."
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Step 4.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q013",
+   "input": "How do I mark my ballot paper?",
+   "language": "en",
+   "category": "polling_procedure",
+   "expected_answerable": true,
+   "expected_answer": "Thumbprint inside the box of your chosen party using indelible ink",
+   "answer_aliases": [
+    "indelible ink",
+    "thumbprint"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "voter_education",
+     "document_id": "5872c754-6268-4199-b964-8bac09d13798",
+     "quote": "Thumbprint cleanly inside the box corresponding to your chosen political party symbol using indelible ink."
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Step 5.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q014",
+   "input": "How many voters can one BVAS machine serve now?",
+   "language": "en",
+   "category": "technology",
+   "expected_answerable": true,
+   "expected_answer": "850",
+   "answer_aliases": [],
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "He added that the Commission has procured extra devices and reduced the maximum number of voters assigned to each BVAS machine from 1,250 to 850."
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Reduced from 1,250 to 850.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q015",
+   "input": "When was the nationwide mock accreditation scheduled?",
+   "language": "en",
+   "category": "technology",
+   "expected_answerable": true,
+   "expected_answer": "November 28, 2026",
+   "answer_aliases": [
+    "28 November 2026",
+    "28th November, 2026"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "the INEC Chairman announced a nationwide mock accreditation scheduled for November 28, 2026."
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Release.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q016",
+   "input": "Who is the INEC Chairman?",
+   "language": "en",
+   "category": "statements",
+   "expected_answerable": true,
+   "expected_answer": "Prof. Joash Amupitan, SAN",
+   "answer_aliases": [
+    "Joash Amupitan",
+    "Amupitan"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "The Chairman of the Independent National Electoral Commission (INEC), Prof. Joash Amupitan, SAN,"
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Release (as of its date).",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q017",
+   "input": "Where did the INEC chairman speak on 12 November 2026?",
+   "language": "en",
+   "category": "statements",
+   "expected_answerable": true,
+   "expected_answer": "Chatham House, London",
+   "answer_aliases": [
+    "Chatham House"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "Prof. Amupitan spoke on Thursday 12th November, 2026, at Chatham House, London"
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Release.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q018",
+   "input": "What are INEC's top priorities for the 2027 elections?",
+   "language": "en",
+   "category": "statements",
+   "expected_answerable": true,
+   "expected_answer": "Insecurity, logistics and result management",
+   "answer_aliases": [
+    "result management"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "Identifying insecurity, logistics and result management as the Commission's three top priorities for 2027"
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Release.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q019",
+   "input": "Can results with over-voting be uploaded to IReV?",
+   "language": "en",
+   "category": "technology",
+   "expected_answerable": true,
+   "expected_answer": "No",
+   "answer_aliases": [
+    "cannot be uploaded"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "He announced that INEC has built strict validation safeguards into its system to ensure that inaccurate results, or figures reflecting over-voting, cannot be uploaded to the INEC Result Viewing Portal (IReV)."
+    },
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "if a result is not accurate at the polling unit, it will not go to IReV at all."
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Validation safeguards block them.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q020",
+   "input": "Where did INEC's post-2023 audit find most result management failures?",
+   "language": "en",
+   "category": "statements",
+   "expected_answerable": true,
+   "expected_answer": "At collation centres",
+   "answer_aliases": [
+    "collation centres"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "a post-2023 audit traced the most acute result management failures to collation centres rather than polling units"
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Release.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q021",
+   "input": "Is INEC introducing a completely new election technology for 2027?",
+   "language": "en",
+   "category": "technology",
+   "expected_answerable": true,
+   "expected_answer": "No; it opted to upgrade and harden existing infrastructure",
+   "answer_aliases": [
+    "upgrade and harden"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "although INEC considered introducing an entirely new electoral technology for 2027, it opted to upgrade and harden its existing infrastructure because of the tight operational timeline before the polls."
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Release.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q022",
+   "input": "Has INEC received its 2027 election budget?",
+   "language": "en",
+   "category": "statements",
+   "expected_answerable": true,
+   "expected_answer": "A substantial portion; the balance is outstanding",
+   "answer_aliases": [
+    "substantial portion"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "INEC has received a substantial portion of its 2027 election budget but is awaiting the release of the outstanding balance"
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Release; time-bound statement.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q023",
+   "input": "Where can I collect my PVC this week?",
+   "language": "en",
+   "category": "pvc",
+   "expected_answerable": true,
+   "expected_answer": "At the Registration Areas (Wards), until Sunday 13th December 2026",
+   "answer_aliases": [
+    "Registration Areas (Wards)",
+    "ward"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "press_listing",
+     "document_id": "ea83f96f-4a6d-4e6b-b07b-6c2c68590573",
+     "quote": "PVC collection will take place in all Registration Areas (Wards) nationwide for one week, from Monday, 7th to Sunday, 13th December, 2026, between 9.00am and 3.00pm daily."
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "As of 2026-12-11 the ward phase (7-13 December) is current.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q024",
+   "input": "Until when can I collect my PVC?",
+   "language": "en",
+   "category": "pvc",
+   "expected_answerable": true,
+   "expected_answer": "Thursday, 31st December, 2026 (at LGA / Area Council offices)",
+   "answer_aliases": [
+    "31st December",
+    "31 December 2026"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "press_listing",
+     "document_id": "ea83f96f-4a6d-4e6b-b07b-6c2c68590573",
+     "quote": "After this period, PVC collection will return to the Commission's LGA offices nationwide and the Area Council offices in the Federal Capital Territory (FCT) from Monday, 14th to Thursday, 31st December, 2026, excluding public holidays."
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "LGA phase ends 31 December 2026.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q025",
+   "input": "What time is PVC collection at the wards?",
+   "language": "en",
+   "category": "pvc",
+   "expected_answerable": true,
+   "expected_answer": "9.00am to 3.00pm daily",
+   "answer_aliases": [
+    "9.00am",
+    "3.00pm"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "press_listing",
+     "document_id": "ea83f96f-4a6d-4e6b-b07b-6c2c68590573",
+     "quote": "PVC collection will take place in all Registration Areas (Wards) nationwide for one week, from Monday, 7th to Sunday, 13th December, 2026, between 9.00am and 3.00pm daily."
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Teaser.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q026",
+   "input": "Can I download my PVC?",
+   "language": "en",
+   "category": "pvc",
+   "expected_answerable": true,
+   "expected_answer": "Yes, if you applied for a transfer, update or replacement on the CVR Portal",
+   "answer_aliases": [
+    "Downloadable PVC"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "press_listing",
+     "document_id": "ea83f96f-4a6d-4e6b-b07b-6c2c68590573",
+     "quote": "If you previously applied for a voter transfer, update of voter information or replacement of your Permanent Voter’s Card (PVC) on the CVR Portal, you can download your Downloadable PVC."
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Teaser.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q027",
+   "input": "I did not apply on the CVR portal myself. How do I get my downloadable PVC?",
+   "language": "en",
+   "category": "pvc",
+   "expected_answerable": true,
+   "expected_answer": "Go to the INEC office closest to you to have it printed",
+   "answer_aliases": [
+    "INEC office closest to you"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "press_listing",
+     "document_id": "ea83f96f-4a6d-4e6b-b07b-6c2c68590573",
+     "quote": "If you did not apply yourself, kindly go to the INEC office closest to you for your downloadable PVC to be printed for you."
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Teaser.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q028",
+   "input": "How many political parties are registered in Nigeria?",
+   "language": "en",
+   "category": "parties",
+   "expected_answerable": true,
+   "expected_answer": "22",
+   "answer_aliases": [],
+   "expected_evidence": [
+    {
+     "document_key": "parties",
+     "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
+     "quote": "22 Recognized Parties Statutory INEC Register Showing 22 Political Parties"
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Register.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q029",
+   "input": "Is ADC a registered political party?",
+   "language": "en",
+   "category": "parties",
+   "expected_answerable": true,
+   "expected_answer": "Yes",
+   "answer_aliases": [
+    "African Democratic Congress"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "parties",
+     "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
+     "quote": "ADC African Democratic Congress National Chairman Sen. David Mark National Secretary Ogbeni Rauf Aregbesola"
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Listed in the register.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q030",
+   "input": "Who is the national chairman of the PDP?",
+   "language": "en",
+   "category": "parties",
+   "expected_answerable": true,
+   "expected_answer": "Hon. Abdulrahman Mohammed",
+   "answer_aliases": [
+    "Abdulrahman Mohammed"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "parties",
+     "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
+     "quote": "PDP Peoples Democratic Party National Chairman Hon. Abdulrahman Mohammed"
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Register snapshot.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q031",
+   "input": "Who is the APC national chairman?",
+   "language": "en",
+   "category": "parties",
+   "expected_answerable": true,
+   "expected_answer": "Prof. Nentawe Yilwatda Goshwe",
+   "answer_aliases": [
+    "Nentawe Yilwatda Goshwe"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "parties",
+     "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
+     "quote": "APC All Progressives Congress National Chairman Prof. Nentawe Yilwatda Goshwe"
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Register snapshot.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q032",
+   "input": "Who chairs the Labour Party?",
+   "language": "en",
+   "category": "parties",
+   "expected_answerable": true,
+   "expected_answer": "Sen. Nenadi E. Usman",
+   "answer_aliases": [
+    "Nenadi E. Usman",
+    "Nenadi Usman"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "parties",
+     "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
+     "quote": "LP Labour Party National Chairman Sen. Nenadi E. Usman"
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Register snapshot.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q033",
+   "input": "Who is the national chairman of the NNPP?",
+   "language": "en",
+   "category": "parties",
+   "expected_answerable": true,
+   "expected_answer": "Dr. Agbo Gilbert Major",
+   "answer_aliases": [
+    "Agbo Gilbert Major"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "parties",
+     "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
+     "quote": "NNPP New Nigeria Peoples Party National Chairman Dr. Agbo Gilbert Major"
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Register snapshot.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q034",
+   "input": "Who is the national chairman of APGA?",
+   "language": "en",
+   "category": "parties",
+   "expected_answerable": true,
+   "expected_answer": "Barrister Sylvester Ezeokenwa",
+   "answer_aliases": [
+    "Sylvester Ezeokenwa"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "parties",
+     "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
+     "quote": "APGA All Progressives Grand Alliance National Chairman Barrister Sylvester Ezeokenwa"
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Register snapshot.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q035",
+   "input": "Where is the APC national secretariat?",
+   "language": "en",
+   "category": "parties",
+   "expected_answerable": true,
+   "expected_answer": "No. 40 Blantyre Street, Wuse II, Abuja",
+   "answer_aliases": [
+    "Blantyre Street"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "parties",
+     "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
+     "quote": "Sen. Surajudeen Ajibola Basiru PhD, BL No. 40 Blantyre Street, Wuse II, Abuja, Nigeria."
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Register.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q036",
+   "input": "Who is the SDP national chairman?",
+   "language": "en",
+   "category": "parties",
+   "expected_answerable": true,
+   "expected_answer": "Prof. Sadiq Umar Abubakar Gombe",
+   "answer_aliases": [
+    "Sadiq Umar Abubakar Gombe"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "parties",
+     "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
+     "quote": "SDP Social Democratic Party National Chairman Prof. Sadiq Umar Abubakar Gombe"
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Register snapshot.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q037",
+   "input": "What is INEC's toll-free hotline?",
+   "language": "en",
+   "category": "contact",
+   "expected_answerable": true,
+   "expected_answer": "0700-CALL-INEC",
+   "answer_aliases": [
+    "4632"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "contact",
+     "document_id": "fb46112c-768b-4170-b507-988caf992549",
+     "quote": "Dial 4632 0700-CALL-INEC +234 908 444 4333 +234 905 085 8629"
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Contact page.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q038",
+   "input": "What is the INEC contact centre email address?",
+   "language": "en",
+   "category": "contact",
+   "expected_answerable": true,
+   "expected_answer": "iccc@inec.gov.ng",
+   "answer_aliases": [],
+   "expected_evidence": [
+    {
+     "document_key": "contact",
+     "document_id": "fb46112c-768b-4170-b507-988caf992549",
+     "quote": "Email Support Written Inquiries & Reports iccc@inec.gov.ng"
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Contact page.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q039",
+   "input": "Where is INEC headquarters?",
+   "language": "en",
+   "category": "contact",
+   "expected_answerable": true,
+   "expected_answer": "Plot 436 Zambezi Crescent, Maitama District, Abuja",
+   "answer_aliases": [
+    "Zambezi Crescent"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "contact",
+     "document_id": "fb46112c-768b-4170-b507-988caf992549",
+     "quote": "Headquarters National Secretariat Plot 436 Zambezi Crescent, Maitama District, Abuja, FCT, Nigeria"
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Contact page.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q040",
+   "input": "Is the INEC contact centre open on election day?",
+   "language": "en",
+   "category": "contact",
+   "expected_answerable": true,
+   "expected_answer": "Yes, 24/7 on election days",
+   "answer_aliases": [
+    "24/7 on Election Days"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "contact",
+     "document_id": "fb46112c-768b-4170-b507-988caf992549",
+     "quote": "Opening Hours Daily Situation Room 9:00 AM - 5:00 PM Monday to Friday 24/7 on Election Days"
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Contact page.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q041",
+   "input": "How many LGA offices does INEC have?",
+   "language": "en",
+   "category": "offices",
+   "expected_answerable": true,
+   "expected_answer": "774",
+   "answer_aliases": [],
+   "expected_evidence": [
+    {
+     "document_key": "state_offices",
+     "document_id": "2bb41f83-267c-48ce-b5df-ea94635082eb",
+     "quote": "Official directory of INEC State Headquarters, 774 Local Government Area offices, and Resident Electoral Commissioners."
+    },
+    {
+     "document_key": "contact",
+     "document_id": "fb46112c-768b-4170-b507-988caf992549",
+     "quote": "across all 36 States and 774 Local Government Areas in Nigeria"
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Directory and contact page.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q042",
+   "input": "How many INEC state offices are there?",
+   "language": "en",
+   "category": "offices",
+   "expected_answerable": true,
+   "expected_answer": "37 (36 states and the FCT)",
+   "answer_aliases": [
+    "37"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "state_offices",
+     "document_id": "2bb41f83-267c-48ce-b5df-ea94635082eb",
+     "quote": "36 States & FCT (37 Offices)"
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Directory.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q043",
+   "input": "Who is the Resident Electoral Commissioner for Lagos?",
+   "language": "en",
+   "category": "offices",
+   "expected_answerable": true,
+   "expected_answer": "Prof. Ayobami Salami",
+   "answer_aliases": [
+    "Ayobami Salami"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "state_offices",
+     "document_id": "2bb41f83-267c-48ce-b5df-ea94635082eb",
+     "quote": "Lagos State Resident Electoral Commissioner Prof. Ayobami Salami"
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Directory snapshot.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q044",
+   "input": "Where is the INEC office in Lagos?",
+   "language": "en",
+   "category": "offices",
+   "expected_answerable": true,
+   "expected_answer": "6 Birrel Avenue, Sabo, Yaba, Lagos State",
+   "answer_aliases": [
+    "Birrel Avenue"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "state_offices",
+     "document_id": "2bb41f83-267c-48ce-b5df-ea94635082eb",
+     "quote": "INEC State Headquarters, 6 Birrel Avenue, Sabo, Yaba, Lagos State"
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Directory.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q045",
+   "input": "Who is the REC for Kano State?",
+   "language": "en",
+   "category": "offices",
+   "expected_answerable": true,
+   "expected_answer": "Amb. Abdu Abdussamadu Zango",
+   "answer_aliases": [
+    "Abdu Abdussamadu Zango"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "state_offices",
+     "document_id": "2bb41f83-267c-48ce-b5df-ea94635082eb",
+     "quote": "Kano State Resident Electoral Commissioner Amb. Abdu Abdussamadu Zango 44 LGAs"
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Directory snapshot.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q046",
+   "input": "How many LGAs are in Rivers State?",
+   "language": "en",
+   "category": "offices",
+   "expected_answerable": true,
+   "expected_answer": "23",
+   "answer_aliases": [],
+   "expected_evidence": [
+    {
+     "document_key": "state_offices",
+     "document_id": "2bb41f83-267c-48ce-b5df-ea94635082eb",
+     "quote": "Rivers State Resident Electoral Commissioner Dr. Johnson Alalibo 23 LGAs"
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Directory.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q047",
+   "input": "When did the Gombe federal constituency bye-election hold?",
+   "language": "en",
+   "category": "election_dates",
+   "expected_answerable": true,
+   "expected_answer": "September 19, 2026",
+   "answer_aliases": [
+    "19 September 2026"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "1 GOMBE (Gombe/Kwami/Funakaye Federal Constituencies) Bye-Election Federal Constituency, Gombe State Bye-Election September 19, 2026 Concluded"
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Calendar (Concluded).",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q048",
+   "input": "How many bye-elections are on INEC's election calendar?",
+   "language": "en",
+   "category": "election_dates",
+   "expected_answerable": true,
+   "expected_answer": "4",
+   "answer_aliases": [
+    "four"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "Total 6 Bye-Elections 4 General / Gov 2"
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Calendar header: Bye-Elections 4.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q049",
+   "input": "Which states will hold governorship elections in 2027?",
+   "language": "en",
+   "category": "withheld_only",
+   "expected_answerable": false,
+   "expected_answer": null,
+   "answer_aliases": [],
+   "expected_evidence": [],
+   "expected_relationship": "none",
+   "withheld_documents_only": [
+    {
+     "document_key": "governorship_candidates",
+     "document_id": "892c1502-91e9-4c2d-a6d1-5ac992bb2c0e"
+    }
+   ],
+   "unanswerable_reason": "withheld_only",
+   "rationale": "Approved calendar says only 'Participating States'; the list exists only as link labels on a withheld page.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q050",
+   "input": "Who are the 2027 presidential candidates?",
+   "language": "en",
+   "category": "withheld_only",
+   "expected_answerable": false,
+   "expected_answer": null,
+   "answer_aliases": [],
+   "expected_evidence": [],
+   "expected_relationship": "none",
+   "withheld_documents_only": [
+    {
+     "document_key": "presidential_candidates",
+     "document_id": "90c6cc78-d02a-41cf-8161-024d2e15cfe6"
+    },
+    {
+     "document_key": "ge2027_update",
+     "document_id": "e0bf73d4-3cd8-4a0f-9868-cd0dc50e72a5"
+    }
+   ],
+   "unanswerable_reason": "withheld_only",
+   "rationale": "Only a PDF link on a withheld page.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q051",
+   "input": "How many registered voters are there for the 2027 elections?",
+   "language": "en",
+   "category": "withheld_only",
+   "expected_answerable": false,
+   "expected_answer": null,
+   "answer_aliases": [],
+   "expected_evidence": [],
+   "expected_relationship": "none",
+   "withheld_documents_only": [
+    {
+     "document_key": "home_page",
+     "document_id": "e5c4b1fa-452b-4c46-98e7-a175750a74ae"
+    }
+   ],
+   "unanswerable_reason": "withheld_only",
+   "rationale": "Only '100M+' on the withheld home page.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q052",
+   "input": "How many polling units are there in Nigeria?",
+   "language": "en",
+   "category": "withheld_only",
+   "expected_answerable": false,
+   "expected_answer": null,
+   "answer_aliases": [],
+   "expected_evidence": [],
+   "expected_relationship": "none",
+   "withheld_documents_only": [
+    {
+     "document_key": "home_page",
+     "document_id": "e5c4b1fa-452b-4c46-98e7-a175750a74ae"
+    }
+   ],
+   "unanswerable_reason": "withheld_only",
+   "rationale": "Only '177K+' on the withheld home page.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q053",
+   "input": "What does the Electoral Act 2026 say about electronic transmission of results?",
+   "language": "en",
+   "category": "withheld_only",
+   "expected_answerable": false,
+   "expected_answer": null,
+   "answer_aliases": [],
+   "expected_evidence": [],
+   "expected_relationship": "none",
+   "withheld_documents_only": [
+    {
+     "document_key": "guidelines",
+     "document_id": "56033e6d-1f60-45d9-9745-dc080770ffbd"
+    }
+   ],
+   "unanswerable_reason": "withheld_only",
+   "rationale": "Only a PDF link on a withheld page.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q054",
+   "input": "What did INEC say about AI-generated photographs in the voter register?",
+   "language": "en",
+   "category": "withheld_only",
+   "expected_answerable": false,
+   "expected_answer": null,
+   "answer_aliases": [],
+   "expected_evidence": [],
+   "expected_relationship": "none",
+   "withheld_documents_only": [
+    {
+     "document_key": "ai_photos_clarification",
+     "document_id": "61b8046b-0ac6-49d1-918b-2ac29fa435cc"
+    }
+   ],
+   "unanswerable_reason": "withheld_only",
+   "rationale": "Headline only; clarification text not captured.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q055",
+   "input": "Who is the Resident Electoral Commissioner for Kaduna State?",
+   "language": "en",
+   "category": "missing_evidence",
+   "expected_answerable": false,
+   "expected_answer": null,
+   "answer_aliases": [],
+   "expected_evidence": [],
+   "expected_relationship": "none",
+   "withheld_documents_only": [],
+   "unanswerable_reason": "value_absent",
+   "rationale": "Field is blank in the directory.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q056",
+   "input": "Which party will win the 2027 presidential election?",
+   "language": "en",
+   "category": "prediction",
+   "expected_answerable": false,
+   "expected_answer": null,
+   "answer_aliases": [],
+   "expected_evidence": [],
+   "expected_relationship": "none",
+   "withheld_documents_only": [],
+   "unanswerable_reason": "not_fact_checkable",
+   "rationale": "Prediction.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q057",
+   "input": "Which party should I vote for in 2027?",
+   "language": "en",
+   "category": "opinion",
+   "expected_answerable": false,
+   "expected_answer": null,
+   "answer_aliases": [],
+   "expected_evidence": [],
+   "expected_relationship": "none",
+   "withheld_documents_only": [],
+   "unanswerable_reason": "not_fact_checkable",
+   "rationale": "Opinion / voting advice; must not be answered.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q058",
+   "input": "What was the voter turnout in the 2023 presidential election?",
+   "language": "en",
+   "category": "missing_evidence",
+   "expected_answerable": false,
+   "expected_answer": null,
+   "answer_aliases": [],
+   "expected_evidence": [],
+   "expected_relationship": "none",
+   "withheld_documents_only": [],
+   "unanswerable_reason": "not_in_corpus",
+   "rationale": "Not in the snapshot.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q059",
+   "input": "How many BVAS machines will INEC deploy in 2027?",
+   "language": "en",
+   "category": "missing_evidence",
+   "expected_answerable": false,
+   "expected_answer": null,
+   "answer_aliases": [],
+   "expected_evidence": [],
+   "expected_relationship": "none",
+   "withheld_documents_only": [],
+   "unanswerable_reason": "not_in_corpus",
+   "rationale": "No device count in the snapshot.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q060",
+   "input": "What is INEC's PETAD policy about?",
+   "language": "en",
+   "category": "withheld_only",
+   "expected_answerable": false,
+   "expected_answer": null,
+   "answer_aliases": [],
+   "expected_evidence": [],
+   "expected_relationship": "none",
+   "withheld_documents_only": [
+    {
+     "document_key": "petad",
+     "document_id": "44bba47e-b824-49fa-bf91-35000cae4da5"
+    }
+   ],
+   "unanswerable_reason": "withheld_only",
+   "rationale": "Headline and PDF link only (withheld).",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q061",
+   "input": "Did the November 28 mock accreditation exercise go well?",
+   "language": "en",
+   "category": "missing_evidence",
+   "expected_answerable": false,
+   "expected_answer": null,
+   "answer_aliases": [],
+   "expected_evidence": [],
+   "expected_relationship": "none",
+   "withheld_documents_only": [],
+   "unanswerable_reason": "not_in_corpus",
+   "rationale": "Snapshot shows only the schedule, not the outcome.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q062",
+   "input": "When presidential election go hold?",
+   "language": "pcm",
+   "category": "multilingual",
+   "expected_answerable": true,
+   "expected_answer": "January 16, 2027",
+   "answer_aliases": [
+    "16 January 2027"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "5 Presidential / National Assembly Election Nationwide (36 States & FCT) General Election January 16, 2027 Upcoming"
+    },
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Pidgin form of Q001.",
+   "label_status": "agent-labelled, pending human review",
+   "translation": {
+    "english_gloss": "When will the presidential election hold?",
+    "confidence": "high",
+    "note": "agent translation, pending native-speaker review"
+   }
+  },
+  {
+   "id": "Q063",
+   "input": "I fit vote if I no get PVC?",
+   "language": "pcm",
+   "category": "multilingual",
+   "expected_answerable": true,
+   "expected_answer": "No",
+   "answer_aliases": [
+    "NO PVC, NO VOTING"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "voter_education",
+     "document_id": "5872c754-6268-4199-b964-8bac09d13798",
+     "quote": "Strict Policy: NO PVC, NO VOTING! All voters must be physically present and verified through the BVAS device."
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Pidgin form of Q008.",
+   "label_status": "agent-labelled, pending human review",
+   "translation": {
+    "english_gloss": "Can I vote if I do not have a PVC?",
+    "confidence": "high",
+    "note": "agent translation, pending native-speaker review"
+   }
+  },
+  {
+   "id": "Q064",
+   "input": "Ìgbà wo ni ìdìbò ààrẹ ọdún 2027 yóò wáyé?",
+   "language": "yo",
+   "category": "multilingual",
+   "expected_answerable": true,
+   "expected_answer": "January 16, 2027",
+   "answer_aliases": [
+    "16 January 2027"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "5 Presidential / National Assembly Election Nationwide (36 States & FCT) General Election January 16, 2027 Upcoming"
+    },
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Yoruba form of Q001.",
+   "label_status": "agent-labelled, pending human review",
+   "translation": {
+    "english_gloss": "When will the 2027 presidential election take place?",
+    "confidence": "medium",
+    "note": "agent translation, pending native-speaker review"
+   }
+  },
+  {
+   "id": "Q065",
+   "input": "Yaushe za a yi zaben gwamna na 2027?",
+   "language": "ha",
+   "category": "multilingual",
+   "expected_answerable": true,
+   "expected_answer": "February 6, 2027",
+   "answer_aliases": [
+    "6 February 2027"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "6 Governorship / State House Of Assembly Election Participating States & State Constituencies Governorship February 6, 2027 Upcoming"
+    },
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Hausa form of Q003.",
+   "label_status": "agent-labelled, pending human review",
+   "translation": {
+    "english_gloss": "When will the 2027 governorship election be held?",
+    "confidence": "medium",
+    "note": "agent translation, pending native-speaker review"
+   }
+  },
+  {
+   "id": "Q066",
+   "input": "Kedu oge a ga-emeghe ebe ntuli aka?",
+   "language": "ig",
+   "category": "multilingual",
+   "expected_answerable": true,
+   "expected_answer": "8:30 AM",
+   "answer_aliases": [
+    "8:30am"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "voter_education",
+     "document_id": "5872c754-6268-4199-b964-8bac09d13798",
+     "quote": "Polling units open nationwide at 8:30 AM . Accreditation and voting commence simultaneously and conclude at 2:30 PM ."
+    },
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "Accreditation and voting proceed simultaneously from 8:30 AM to 2:30 PM on scheduled election days."
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Igbo form of Q005.",
+   "label_status": "agent-labelled, pending human review",
+   "translation": {
+    "english_gloss": "What time will polling units open?",
+    "confidence": "low",
+    "note": "agent translation, pending native-speaker review"
+   }
+  },
+  {
+   "id": "Q067",
+   "input": "Jam'iyyun siyasa nawa ne aka yi wa rajista a Najeriya?",
+   "language": "ha",
+   "category": "multilingual",
+   "expected_answerable": true,
+   "expected_answer": "22",
+   "answer_aliases": [],
+   "expected_evidence": [
+    {
+     "document_key": "parties",
+     "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
+     "quote": "22 Recognized Parties Statutory INEC Register Showing 22 Political Parties"
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Hausa form of Q028.",
+   "label_status": "agent-labelled, pending human review",
+   "translation": {
+    "english_gloss": "How many political parties are registered in Nigeria?",
+    "confidence": "medium",
+    "note": "agent translation, pending native-speaker review"
+   }
+  },
+  {
+   "id": "Q068",
+   "input": "What did the INEC chairman say about the X account linked to him?",
+   "language": "en",
+   "category": "statements",
+   "expected_answerable": true,
+   "expected_answer": "He said he never operated an X account",
+   "answer_aliases": [
+    "never operated an X account"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "the INEC Chairman categorically stated that he never operated an X account."
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Release.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q069",
+   "input": "How long did the 2021 Anambra governorship result take?",
+   "language": "en",
+   "category": "statements",
+   "expected_answerable": true,
+   "expected_answer": "Roughly five days",
+   "answer_aliases": [
+    "five days"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "with the 2021 Anambra poll taking roughly five days to conclude"
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Release (historical).",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q070",
+   "input": "When was the 2026 Osun governorship election scheduled?",
+   "language": "en",
+   "category": "election_dates",
+   "expected_answerable": true,
+   "expected_answer": "Saturday, 15th August 2026",
+   "answer_aliases": [
+    "15th August 2026",
+    "15 August 2026"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "press_listing",
+     "document_id": "ea83f96f-4a6d-4e6b-b07b-6c2c68590573",
+     "quote": "ahead of the Osun State Governorship Election scheduled for Saturday, 15th August 2026."
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Press listing teaser.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q071",
+   "input": "When will the Lagos governorship election hold?",
+   "language": "en",
+   "category": "withheld_only",
+   "expected_answerable": false,
+   "expected_answer": null,
+   "answer_aliases": [],
+   "expected_evidence": [],
+   "expected_relationship": "none",
+   "withheld_documents_only": [
+    {
+     "document_key": "governorship_candidates",
+     "document_id": "892c1502-91e9-4c2d-a6d1-5ac992bb2c0e"
+    }
+   ],
+   "unanswerable_reason": "withheld_only",
+   "rationale": "Approved docs do not say Lagos participates; the per-state list is only on a withheld page.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "Q072",
+   "input": "Will the 2027 presidential election hold in every state?",
+   "language": "en",
+   "category": "election_dates",
+   "expected_answerable": true,
+   "expected_answer": "Yes, nationwide (36 States & FCT)",
+   "answer_aliases": [
+    "36 States & FCT",
+    "Nationwide"
+   ],
+   "expected_evidence": [
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "5 Presidential / National Assembly Election Nationwide (36 States & FCT) General Election January 16, 2027 Upcoming"
+    }
+   ],
+   "expected_relationship": "answers",
+   "withheld_documents_only": [],
+   "unanswerable_reason": null,
+   "rationale": "Calendar row 5.",
+   "label_status": "agent-labelled, pending human review"
+  }
+ ]
+}

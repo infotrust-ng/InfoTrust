@@ -20,6 +20,8 @@ import { PublicPortalView } from './components/endpoints/PublicPortalView';
 import { AuthPageView } from './components/endpoints/AuthPageView';
 import { AuthModal } from './components/common/AuthModal';
 import { AppErrorBoundary } from './components/common/AppErrorBoundary';
+import { OfflineNotice } from './components/common/OfflineNotice';
+import { VoiceAssistantPanel } from './components/common/VoiceAssistantPanel';
 import { X, ArrowLeft } from 'lucide-react';
 
 const AppContent: React.FC = () => {
@@ -121,6 +123,8 @@ const AppContent: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#fafafa] flex flex-col text-neutral-900 font-sans relative overflow-x-hidden">
+      <OfflineNotice />
+      <VoiceAssistantPanel />
       {/* View Mode Router */}
       <AppErrorBoundary scope="section" resetKey={`${viewMode}:${publicReportId ?? ''}`}>
       {viewMode === 'portal' && (

@@ -18,11 +18,18 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import hmac
+import mimetypes
+import os
+import re
 import urllib.parse
 from dataclasses import dataclass
-from typing import Protocol
+from pathlib import Path
+from typing import TYPE_CHECKING, Protocol
 
 import httpx
+
+if TYPE_CHECKING:
+    from app.core.config import Settings
 
 ALGORITHM = "AWS4-HMAC-SHA256"
 SERVICE = "s3"
@@ -176,7 +183,7 @@ class ObjectStorage(Protocol):
 
     def delete_object(self, key: str) -> None: ...
 
-    def presigned_url(self, key: str, expires_seconds: int = DEFAULT_EXPIRY_SECONDS) -> str: ...
+    def presigned_url(self, key: str, expires_seconds: int = DEFAULT_EXPIRY_SECONDS) -> str | None: ...
 
 
 class S3ObjectStorage:
@@ -281,8 +288,144 @@ class InMemoryObjectStorage:
         return f"memory://{key}?expires={expires_seconds}"
 
 
+_KEY_SEGMENT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$")
+_DIR_MODE = 0o700
+_FILE_MODE = 0o600
+
+
+class LocalObjectStorage:
+    """Private single-host object store for demos without S3 credentials.
+
+    Objects live under a private directory (0700) as files readable only by the
+    service user (0600). Keys are validated segment by segment and resolved
+    paths must stay inside the root, so a key can never traverse out of it.
+    Symlinks are never followed. There is deliberately no public or signed URL:
+    the directory must never be served statically.
+    """
+
+    def __init__(self, root: str | os.PathLike[str]) -> None:
+        if not str(root).strip():
+            raise StorageError("local storage directory is not configured")
+        path = Path(root).expanduser()
+        path.mkdir(mode=_DIR_MODE, parents=True, exist_ok=True)
+        if path.is_symlink() or not path.is_dir():
+            raise StorageError("local storage root must be a real directory")
+        os.chmod(path, _DIR_MODE)
+        self._root = path.resolve()
+
+    @property
+    def root(self) -> Path:
+        return self._root
+
+    def _path(self, key: str) -> Path:
+        if not isinstance(key, str) or not key or len(key) > 1024:
+            raise StorageError("invalid object key")
+        if "\\" in key or "\x00" in key or key.startswith("/"):
+            raise StorageError("invalid object key")
+        segments = key.split("/")
+        for segment in segments:
+            if segment in {"", ".", ".."} or not _KEY_SEGMENT.fullmatch(segment):
+                raise StorageError("invalid object key")
+        candidate = self._root.joinpath(*segments)
+        # Defence in depth: the parent chain must not escape through symlinks.
+        try:
+            parent = candidate.parent.resolve(strict=False)
+        except OSError as exc:  # pragma: no cover - platform dependent
+            raise StorageError("invalid object key") from exc
+        if parent != self._root and self._root not in parent.parents:
+            raise StorageError("invalid object key")
+        return candidate
+
+    def _ensure_parents(self, path: Path) -> None:
+        relative = path.parent.relative_to(self._root)
+        current = self._root
+        for part in relative.parts:
+            current = current / part
+            try:
+                current.mkdir(mode=_DIR_MODE)
+            except FileExistsError:
+                if current.is_symlink() or not current.is_dir():
+                    raise StorageError("invalid object key") from None
+
+    def put_object(self, key: str, data: bytes, content_type: str) -> None:  # noqa: ARG002
+        path = self._path(key)
+        self._ensure_parents(path)
+        temp = path.with_name(f".{path.name}.{os.getpid()}.{os.urandom(6).hex()}.tmp")
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+        try:
+            descriptor = os.open(temp, flags, _FILE_MODE)
+            try:
+                with os.fdopen(descriptor, "wb") as handle:
+                    handle.write(data)
+                    handle.flush()
+                    os.fsync(handle.fileno())
+            except BaseException:
+                temp.unlink(missing_ok=True)
+                raise
+            os.chmod(temp, _FILE_MODE)
+            os.replace(temp, path)
+        except OSError as exc:
+            temp.unlink(missing_ok=True)
+            raise StorageError("object upload failed") from exc
+
+    def get_object(self, key: str) -> bytes:
+        path = self._path(key)
+        try:
+            descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        except FileNotFoundError as exc:
+            raise ObjectNotFound(key) from exc
+        except OSError as exc:
+            raise StorageError("object download failed") from exc
+        with os.fdopen(descriptor, "rb") as handle:
+            return handle.read()
+
+    def head_object(self, key: str) -> dict[str, object]:
+        path = self._path(key)
+        try:
+            stat = path.lstat()
+        except FileNotFoundError as exc:
+            raise ObjectNotFound(key) from exc
+        if not path.is_file() or path.is_symlink():
+            raise ObjectNotFound(key)
+        content_type, _ = mimetypes.guess_type(path.name)
+        return {"content_type": content_type or "application/octet-stream", "size_bytes": stat.st_size}
+
+    def delete_object(self, key: str) -> None:
+        path = self._path(key)
+        try:
+            path.unlink()
+        except FileNotFoundError as exc:
+            raise ObjectNotFound(key) from exc
+        except OSError as exc:
+            raise StorageError("object deletion failed") from exc
+
+    def presigned_url(self, key: str, expires_seconds: int = DEFAULT_EXPIRY_SECONDS) -> None:  # noqa: ARG002
+        """Local objects are never exposed by URL."""
+        return None
+
+
 def build_storage(settings: StorageSettings) -> ObjectStorage:
     """Create the configured production storage adapter."""
     if not settings.access_key or not settings.secret_key:
         raise StorageError("object storage credentials are not configured")
     return S3ObjectStorage(settings)
+
+
+def build_storage_from_settings(settings: Settings | None = None) -> ObjectStorage:
+    """Single factory used by the API and workers: S3 by default, local when configured."""
+    if settings is None:
+        from app.core.config import get_settings
+
+        settings = get_settings()
+    if settings.storage_backend == "local":
+        if not settings.local_storage_dir.strip():
+            raise StorageError("LOCAL_STORAGE_DIR is required when STORAGE_BACKEND=local")
+        return LocalObjectStorage(settings.local_storage_dir)
+    return build_storage(
+        StorageSettings(
+            endpoint_url=settings.s3_endpoint_url,
+            bucket=settings.s3_bucket,
+            access_key=settings.s3_access_key,
+            secret_key=settings.s3_secret_key,
+        )
+    )

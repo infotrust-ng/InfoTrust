@@ -1,5 +1,19 @@
 # Voice assistant: design, evidence and handoff
 
+> **Implemented 2026-12-11 — online-only voice (owner decision).** This supersedes the
+> design-proposal status below and the earlier on-device English assistant (commit
+> `e3e2768`), which was removed together with every browser `speechSynthesis` /
+> `SpeechRecognition` use. Flow: microphone → `POST /api/v1/voice/transcribe` (Gemini
+> `gemini-3.5-transcribe`, transcript only) → user confirms/edits → `POST /api/v1/qa/ask`
+> (unchanged grounded QA; response carries `speech: {text, language, speech_token}`)
+> → `POST /api/v1/voice/speak` (Gemini `gemini-3.8-flash-tts`, speaks only text whose HMAC
+> token matches) → browser playback. No offline or browser fallback: failures return 503
+> `VOICE_*` and the UI shows "Voice is unavailable — online service required."
+> Code: `providers/voice.py`, `app/services/voice.py`, `app/api/v1/voice.py`.
+> Live evidence, per-language results and limitations: `delivery-evidence/VOICE_ONLINE.md`.
+> The provider tables below are the 2026-11-18 research snapshot; the live round-trip
+> results in VOICE_ONLINE.md take precedence for Gemini.
+
 Status: design proposal, 2026-11-18. Branch `ai/voice-assistant-design` from `origin/main`
 `b2f8c97`. Nothing is wired into the backend or frontend. No speech dependency was
 installed and no billable API was called. Every provider fact below was read from the

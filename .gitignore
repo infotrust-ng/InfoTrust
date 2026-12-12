@@ -33,3 +33,34 @@ Thumbs.db
 *.swp
 *.swo
 *~
+
+# --- Runtime artifacts and private evidence: never commit (public repository) ---
+# Logs, provider-call ledgers and agent transcripts
+*.log
+*.jsonl
+# Local agent and benchmark evidence (may contain private uploads, DB records, usage data)
+/delivery-evidence/
+/phase*-evidence/
+/phase*-audit/
+/jev-repair-evidence/
+/wakeword/
+# Database dumps, local databases and backups
+*.dump
+*.sql.gz
+*.sqlite
+*.sqlite3
+*.db
+pgdata/
+backups/
+*.tar.gz
+# Key material and signer files
+*.pem
+*.key
+*.p12
+*keystore*.json
+# Browser automation auth state
+.auth/
+playwright/.auth/
+storageState*.json
+# Private user uploads captured locally
+uploads/

@@ -31,7 +31,7 @@ flowchart TD
     subgraph UserInterface["Accessible User Interface"]
         B --> F["High Contrast Mode (>7:1)\nTypography Scaler (115% / 130%)\nDyslexia-Friendly Letterforms"]
         C --> G["prefers-reduced-motion Enforcement\nGradient Border Spin Pause\nPulsing Glow Disablement"]
-        D --> H["Web Speech Text-to-Speech (TTS)\nVoice Search (STT in Nigerian English/Pidgin)\nColor-Independent Badges"]
+        D --> H["Online speech of validated answers (TTS)\nOnline voice search transcription (STT)\nColor-Independent Badges"]
         E --> I["Plain-Language Summary Toggles\nZero Cognitive CAPTCHAs\nPredictable Keyboard Focus Rings"]
     end
 ```
@@ -74,11 +74,10 @@ flowchart TD
 
 ### C. Multimodal Speech & Low-Literacy Inclusion
 
-1. **Multilingual Text-to-Speech (TTS) Audio Read-Aloud**:
-   * Blind, visually impaired, or illiterate voters can click the **`Listen`** button on any search result or full report card.
-   * The platform synthesizes an audio narration of the claim, verification label, and summary via the Web Speech API (`SpeechSynthesisUtterance`), calibrated at a deliberate 0.95x rate for high comprehension in Nigerian English and local accents.
-2. **Voice Search (Speech-to-Text)**:
-   * The microphone icon on the public search bar provides speech recognition (`webkitSpeechRecognition`), enabling users with motor disabilities or difficulties typing to dictate queries in Nigerian English or Pidgin.
+1. **Spoken answers (online only)**:
+   * The voice assistant (floating microphone, `Alt+V`) and the **`Listen`** button on a grounded QA answer play InfoTrust's online speech of the *validated* answer text, generated server-side by Gemini TTS. The backend only speaks text bound to a QA answer by its `speech_token`. There is no browser `speechSynthesis` and no offline voice; when the online service is unavailable the UI says "Voice is unavailable — online service required." Report pages rely on the user's own screen reader.
+2. **Voice Search (online transcription)**:
+   * The microphone on the public search bar records audio and sends it to the backend for online transcription (Gemini). Only the transcript comes back; the user reviews it before searching. No browser speech recognition is used.
 3. **Plain-Language Summary Toggle ("Explain Simply") (WCAG 3.1.5 - Level AAA)**:
    * Converts dense legalistic jargon (e.g., *"Section 47(2) of Electoral Act 2022 BVAS accreditation non-compliance"*) and cryptographic terminology (*"RFC 8785 canonical Merkle proof"*) into straightforward, citizen-friendly explanations.
 4. **Accessible, Non-Cognitive Authentication (WCAG 3.3.8 - Level AA)**:
@@ -147,12 +146,12 @@ To ensure maximum real-world efficacy during Nigerian elections, the platform ha
 
 ## 5. Summary of Modified Codebase Components
 
-* `frontend/src/context/AccessibilityContext.tsx`: Core provider managing contrast, font scaling, reduced motion, dyslexic typography, speech synthesis (TTS), speech recognition (STT), and plain-language mode.
+* `frontend/src/context/AccessibilityContext.tsx`: Core provider managing contrast, font scaling, reduced motion, dyslexic typography, online voice input (recording sent for server-side transcription), and plain-language mode.
 * `frontend/src/components/common/AccessibilityToolbar.tsx`: Comprehensive user-facing preference modal accessible from header and keyboard navigation.
 * `frontend/src/components/common/LabelBadge.tsx`: Color-independent verification badges rendering explicit icons (`CheckCircle2`, `XCircle`, `AlertCircle`, `HelpCircle`, `Clock`, `Eye`), symbols, and `role="status"` ARIA labels.
 * `frontend/src/components/common/StatusBadge.tsx`: Color-independent pipeline status badges with explicit icons.
-* `frontend/src/components/endpoints/PublicPortalView.tsx`: Skip-to-content link, accessible search input with hidden label, Web Speech voice search mic, ARIA live regions, per-card audio listen buttons, and plain-language summary rendering.
-* `frontend/src/components/endpoints/ReportView.tsx`: One-click audio read-aloud button and plain-language summary toggle.
+* `frontend/src/components/endpoints/PublicPortalView.tsx`: Skip-to-content link, accessible search input with hidden label, online voice search mic, ARIA live regions, online Listen button for grounded QA answers, and plain-language summary rendering.
+* `frontend/src/components/endpoints/ReportView.tsx`: Plain-language summary toggle (browser read-aloud removed; voice is online-only).
 * `frontend/src/components/endpoints/AuthPageView.tsx`: Accessible tablist semantics, proper autocomplete attributes on observer fields.
 * `frontend/src/components/layout/Navbar.tsx`: Integrated accessibility toolbar launcher.
 * `frontend/src/App.tsx`: App-wide integration of `AccessibilityProvider` and `AccessibilityToolbar`.

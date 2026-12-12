@@ -10,7 +10,7 @@ def build_v1_router() -> APIRouter:
     # error inside an existing module still fails startup so defects are visible.
     for name in (
         "health", "auth", "sources", "submissions", "review", "reports",
-        "feed", "notifications", "preferences", "qa",
+        "feed", "notifications", "preferences", "qa", "voice",
     ):
         spec = find_spec(f"app.api.v1.{name}")
         if spec is not None:

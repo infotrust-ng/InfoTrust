@@ -197,6 +197,7 @@ def test_disagreeing_published_reports_force_conflict():
     )
     assert response.outcome == "conflicting_evidence"
     assert "published_reports_disagree" in response.diagnostics.codes
+    assert response.statements == []
 
 
 # --- outdated --------------------------------------------------------------
@@ -360,8 +361,28 @@ def test_model_ambiguity_must_quote_the_question():
     assert response.outcome == "unavailable"
 
 
-def test_entity_offsets_must_match_original_text():
-    plan, _, _ = run(und=understanding(entities=[{"kind": "location", "text": "Kano", "start": 0, "end": 4}]))
+def test_entity_text_absent_from_question_is_rejected_even_with_valid_offsets():
+    for text in ("Lagos", "kano", "Kano State"):  # absent, altered case, extended
+        ent = {"kind": "location", "text": text, "start": 0, "end": len(text)}
+        plan, _, _ = run(und=understanding(entities=[ent]))
+        assert plan.status == "unavailable" and "INVALID_ENTITY_SPAN" in plan.codes, text
+
+
+def test_wrong_offsets_for_text_occurring_once_are_realigned_not_trusted():
+    start = Q_TIME.index("Kano")
+    for bad in ((0, 4), (start + 1, start + 5), (start, start + 3)):
+        ent = {"kind": "location", "text": "Kano", "start": bad[0], "end": bad[1]}
+        plan, _, _ = run(und=understanding(entities=[ent]))
+        assert "INVALID_ENTITY_SPAN" not in plan.codes, bad
+        (entity,) = plan.understanding.entities
+        assert (entity.start, entity.end) == (start, start + 4)
+        assert Q_TIME[entity.start : entity.end] == entity.text
+
+
+def test_wrong_offsets_for_repeated_text_stay_rejected():
+    text = "Is Kano voting in Kano city on time?"
+    ent = {"kind": "location", "text": "Kano", "start": 1, "end": 5}
+    plan, _, _ = run(text, und=understanding(entities=[ent]))
     assert plan.status == "unavailable" and "INVALID_ENTITY_SPAN" in plan.codes
 
 
@@ -512,6 +533,60 @@ def test_detected_language_is_used_when_not_selected():
     plan, response, _ = _multilingual("yo", selected=False, detector=detector)
     assert plan.language == "yo" and plan.language_source == "detected"
     assert response.statements[0].translation.lang == "yo"
+
+
+@pytest.mark.parametrize(
+    ("lang", "text"),
+    [
+        ("en", Q_TIME),
+        ("pcm", QUESTIONS["pcm"]),
+        ("ha", QUESTIONS["ha"]),
+        ("yo", QUESTIONS["yo"]),
+        ("ig", QUESTIONS["ig"]),
+    ],
+)
+def test_detected_supported_language_without_selection_reaches_retrieval(lang, text):
+    detector = LanguagePipeline(MockLanguageProvider({text: {
+        "primary": lang, "languages": [lang], "mixed": False,
+        "confidence": 0.95, "uncertain": False,
+    }}))
+    und = understanding(entities=[], search_queries_en=["polling unit opening time election day"])
+    plan, response, _ = run(
+        text,
+        und=und,
+        q=question(text, selected_language=None),
+        language_pipeline=detector,
+    )
+    assert plan.status == "ready"
+    assert plan.language == lang and plan.language_source == "detected"
+    assert plan.retrieval is not None
+    assert response.outcome == "answered"
+
+
+def test_detected_language_is_not_evidence_sufficiency():
+    detector = LanguagePipeline(MockLanguageProvider({Q_TIME: {
+        "primary": "en", "languages": ["en"], "mixed": False,
+        "confidence": 0.97, "uncertain": False,
+    }}))
+    plan, response, provider = run(
+        Q_TIME,
+        evidence=[],
+        q=question(Q_TIME, selected_language=None),
+        language_pipeline=detector,
+    )
+    assert plan.status == "ready"
+    assert response.outcome == "insufficient_evidence"
+    assert response.statements == []
+    assert provider.answer_requests == []
+
+
+def test_explicit_language_selection_wins_over_detector():
+    detector = LanguagePipeline(MockLanguageProvider({QUESTIONS["yo"]: {
+        "primary": "en", "languages": ["en"], "mixed": False,
+        "confidence": 0.99, "uncertain": False,
+    }}))
+    plan, _, _ = _multilingual("yo", selected=True, detector=detector)
+    assert plan.language == "yo" and plan.language_source == "user_selected"
 
 
 def test_unclear_language_requests_a_language_choice():

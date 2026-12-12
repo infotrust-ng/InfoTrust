@@ -90,6 +90,27 @@ class QAValidationError(ProviderError):
 # --- question --------------------------------------------------------------
 
 
+def realign_entity_spans(
+    question: str, understanding: ModelQuestionUnderstanding
+) -> ModelQuestionUnderstanding:
+    """Repair model character offsets without trusting the model's text.
+
+    Models report entity text reliably but offsets poorly. An entity whose text
+    occurs exactly once, verbatim, in the user's question is moved to that
+    occurrence. Anything else (absent, altered or repeated text) is left as is,
+    so ``validate_understanding`` still rejects it with INVALID_ENTITY_SPAN.
+    """
+    entities = []
+    changed = False
+    for entity in understanding.entities:
+        if question[entity.start : entity.end] != entity.text and question.count(entity.text) == 1:
+            start = question.index(entity.text)
+            entity = entity.model_copy(update={"start": start, "end": start + len(entity.text)})
+            changed = True
+        entities.append(entity)
+    return understanding.model_copy(update={"entities": entities}) if changed else understanding
+
+
 def validate_understanding(
     question: str, understanding: ModelQuestionUnderstanding
 ) -> list[str]:

@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, false, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -80,6 +80,23 @@ class Submission(UUIDPrimaryKey, UpdatedAt, Base):
 
 class Document(UUIDPrimaryKey, CreatedAt, Base):
     __tablename__ = "documents"
+    __table_args__ = (
+        UniqueConstraint("source_id", "series_key", "version_number", name="uq_document_series_version"),
+        CheckConstraint("(reviewed_at IS NULL) = (reviewed_by IS NULL)", name="review_actor"),
+        CheckConstraint("version_number IS NULL OR version_number > 0", name="positive_version"),
+        CheckConstraint("effective_until IS NULL OR effective_from IS NULL OR effective_until > effective_from", name="valid_period"),
+    )
+    replacement_only: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    series_key: Mapped[str | None] = mapped_column(String(160))
+    version_number: Mapped[int | None] = mapped_column(Integer)
+    jurisdiction: Mapped[str | None] = mapped_column(String(120))
+    election_type: Mapped[str | None] = mapped_column(String(120))
+    fact_key: Mapped[str | None] = mapped_column(String(160))
+    fact_value: Mapped[str | None] = mapped_column(String(255))
+    effective_from: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    effective_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reviewed_by: Mapped[uuid.UUID | None] = fk("users", nullable=True)
     source_id: Mapped[uuid.UUID | None] = fk("sources", nullable=True)
     submission_id: Mapped[uuid.UUID | None] = fk("submissions", nullable=True)
     canonical_url: Mapped[str | None] = mapped_column(Text)
@@ -94,6 +111,25 @@ class Document(UUIDPrimaryKey, CreatedAt, Base):
     content_hash: Mapped[str] = mapped_column(String(64), index=True)
     normalisation_version: Mapped[str] = mapped_column(String(32))
     is_public: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+
+
+class DocumentSupersession(UUIDPrimaryKey, CreatedAt, Base):
+    __tablename__ = "document_supersessions"
+    __table_args__ = (
+        UniqueConstraint("older_document_id", "newer_document_id"),
+        CheckConstraint("older_document_id <> newer_document_id", name="distinct_versions"),
+        CheckConstraint("withdrawn_at IS NULL OR (approved_at IS NOT NULL AND withdrawn_at >= approved_at)", name="withdrawal_order"),
+    )
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    approved_by: Mapped[uuid.UUID | None] = fk("users", nullable=True)
+    dismissed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    legacy_hold: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    older_document_id: Mapped[uuid.UUID] = fk("documents", ondelete="CASCADE")
+    newer_document_id: Mapped[uuid.UUID] = fk("documents", ondelete="CASCADE")
+    effective_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reason: Mapped[str | None] = mapped_column(Text)
+    provenance: Mapped[str] = mapped_column(String(64))
 
 
 class Claim(UUIDPrimaryKey, CreatedAt, Base):
@@ -222,5 +258,10 @@ class OutboxEvent(UUIDPrimaryKey, CreatedAt, Base):
     last_error: Mapped[str | None] = mapped_column(Text)
 
 
+Index("ix_document_claim_scope", Document.jurisdiction, Document.election_type, Document.fact_key)
+_active_edge = DocumentSupersession.approved_at.is_not(None) & DocumentSupersession.withdrawn_at.is_(None)
+for _endpoint in ("older", "newer"):
+    Index(f"uq_live_edge_{_endpoint}", getattr(DocumentSupersession, f"{_endpoint}_document_id"),
+          unique=True, sqlite_where=_active_edge, postgresql_where=_active_edge)
 Index("ix_documents_public_published", Document.is_public, Document.published_at)
 Index("ix_reports_feed", Report.publication_status, Report.updated_at, Report.id)

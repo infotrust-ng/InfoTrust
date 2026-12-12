@@ -1,0 +1,83 @@
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  ELECTION_TYPES,
+  buildApprovalBody,
+  localDateTimeToIso,
+} from '../src/services/evidenceReview.ts';
+
+const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DIGEST = 'a'.repeat(64);
+
+const detail = (overrides = {}) => ({
+  representation: {
+    document_id: 'doc-1',
+    series_key: 'inec-timetable',
+    version_number: 3,
+    jurisdiction: null,
+    election_type: null,
+    ...overrides,
+  },
+  review_digest: DIGEST,
+  text_content: 'text',
+  reviewed: false,
+  series_versions: [],
+  acquisition: null,
+});
+
+test('approval body carries exactly the displayed digest and series identity', () => {
+  const res = buildApprovalBody(detail(), {
+    jurisdiction: ' Nigeria ',
+    electionType: 'presidential',
+    effectiveFrom: '',
+  });
+  assert.strictEqual(res.ok, true);
+  assert.deepStrictEqual(res.body, {
+    expected_review_digest: DIGEST,
+    scope: {
+      series_key: 'inec-timetable',
+      version_number: 3,
+      jurisdiction: 'nigeria',
+      election_type: 'presidential',
+      effective_from: null,
+      effective_until: null,
+      replacement_only: false,
+    },
+  });
+});
+
+test('approval body requires scope and a valid election type', () => {
+  assert.strictEqual(buildApprovalBody(detail(), { jurisdiction: '', electionType: 'general', effectiveFrom: '' }).ok, false);
+  assert.strictEqual(buildApprovalBody(detail(), { jurisdiction: 'lagos', electionType: 'mayoral', effectiveFrom: '' }).ok, false);
+  assert.strictEqual(
+    buildApprovalBody(detail({ series_key: null }), { jurisdiction: 'lagos', electionType: 'general', effectiveFrom: '' }).ok,
+    false
+  );
+  assert.strictEqual(
+    buildApprovalBody({ ...detail(), review_digest: 'bad' }, { jurisdiction: 'lagos', electionType: 'general', effectiveFrom: '' }).ok,
+    false
+  );
+  assert.strictEqual(ELECTION_TYPES.length, 8);
+});
+
+test('effective_from is sent as timezone-qualified ISO-8601', () => {
+  const iso = localDateTimeToIso('2027-01-15T08:00');
+  assert.match(iso, /Z$/);
+  assert.strictEqual(localDateTimeToIso(''), null);
+  const res = buildApprovalBody(detail(), { jurisdiction: 'lagos', electionType: 'governorship', effectiveFrom: '2027-01-15T08:00' });
+  assert.strictEqual(res.ok, true);
+  assert.strictEqual(res.body.scope.effective_from, iso);
+});
+
+test('ApiClient exposes evidence document review endpoints', () => {
+  const api = fs.readFileSync(path.join(rootDir, 'src/services/api.ts'), 'utf-8');
+  for (const m of ['getEvidenceReviewQueue', 'getReviewDocument', 'approveReviewDocument']) {
+    assert.ok(api.includes(`async ${m}(`), `missing ${m}`);
+  }
+  const panel = fs.readFileSync(path.join(rootDir, 'src/components/endpoints/EvidenceDocumentsPanel.tsx'), 'utf-8');
+  assert.ok(panel.includes('rel="noopener noreferrer"'));
+  assert.ok(panel.includes('role={message.type === \'error\' ? \'alert\' : \'status\'}'));
+});

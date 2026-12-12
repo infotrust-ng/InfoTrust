@@ -9,10 +9,11 @@ from urllib.parse import urlsplit, urlunsplit
 from urllib.robotparser import RobotFileParser
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.security import Principal
-from app.db.models import Document, Source, SourceFetch, User
+from app.db.models import AuditEvent, Document, Source, SourceFetch, User
 from app.schemas.sources import SourceCreate, SourcePatch
 from app.services.claim_pipeline import ingest_document
 from app.services.fetcher import USER_AGENT, FetchError, FetchResult, canonicalize_url, fetch_url
@@ -179,7 +180,80 @@ def _latest_fetch(db: Session, source_id: uuid.UUID, url: str) -> SourceFetch | 
     return db.scalar(select(SourceFetch).where(SourceFetch.source_id == source_id, SourceFetch.requested_url == url).order_by(SourceFetch.fetched_at.desc()).limit(1))
 
 
+def _record_failure(db: Session, source: Source, requested: str, now: datetime, code: str, message: str) -> SourceFetch:
+    source.last_crawled_at = now
+    source.last_error_code = code
+    fetch_row = SourceFetch(source_id=source.id, requested_url=requested, fetched_at=now, result_status="failed",
+                            error_code=code, error_message=message[:255])
+    db.add(fetch_row)
+    db.commit()
+    return fetch_row
+
+
+NOT_STAGEABLE = frozenset({"UNSUPPORTED_MEDIA", "EMPTY_EXTRACTION", "STALE_ACQUISITION"})
+
+
+def _record_not_staged(db: Session, source: Source, requested: str, result: FetchResult, now: datetime,
+                       exc) -> SourceFetch:
+    # No conditional validators: a feed or stale body must be refetched in full next time
+    # so link discovery and staging are not suppressed by a 304.
+    if exc.code == "STALE_ACQUISITION":
+        logger.warning("stale acquisition for source %s url %s not staged; check crawl worker clocks",
+                       source.id, requested)
+    source.last_crawled_at = now
+    source.last_success_at = now
+    source.last_error_code = None
+    fetch_row = SourceFetch(
+        source_id=source.id, requested_url=requested, final_url=result.final_url, http_status=result.status,
+        content_type=result.content_type, etag=None, last_modified_header=None,
+        content_hash=result.content_hash if exc.code != "STALE_ACQUISITION" else None, fetched_at=now,
+        duration_ms=result.duration_ms, result_status="not_staged", error_code=exc.code, error_message=str(exc)[:255])
+    db.add(fetch_row)
+    db.commit()
+    return fetch_row
+
+
+def _stage(db: Session, source: Source, requested: str, result: FetchResult, previous: SourceFetch | None,
+           now: datetime) -> tuple[SourceFetch, Document | None]:
+    """One transaction: fetch receipt, private pending version, review event, source bookkeeping."""
+    from app.services.document_lifecycle import register_acquisition
+
+    same_content = previous is not None and previous.content_hash == result.content_hash
+    source.last_crawled_at = now
+    fetch_row = SourceFetch(
+        source_id=source.id, requested_url=requested, final_url=result.final_url,
+        http_status=result.status, content_type=result.content_type, etag=result.etag,
+        last_modified_header=result.last_modified, content_hash=result.content_hash or (previous.content_hash if previous else None),
+        fetched_at=now, duration_ms=result.duration_ms,
+        result_status="not_modified" if result.status == 304 or same_content else "changed",
+    )
+    db.add(fetch_row)
+    db.flush()
+    document = None
+    if result.status == 200 and not same_content:
+        staged = register_acquisition(
+            db, source_id=source.id, canonical_url=canonicalize_url(result.final_url), raw=result.body,
+            content_type=result.content_type, retrieved_at=now, fetch_id=fetch_row.id,
+            requested_url=requested, http_status=result.status)
+        if staged.created:
+            document = staged.document
+        else:
+            fetch_row.result_status = "duplicate"
+    source.last_success_at = now
+    source.last_error_code = None
+    db.commit()
+    return fetch_row, document
+
+
 def fetch_and_record(db: Session, source: Source, url: str, *, fetch=fetch_url, before_fetch=None) -> tuple[SourceFetch, Document | None, FetchResult | None]:
+    """Fetch one URL and stage any new representation as a private pending version.
+
+    Returns the new version only when one was created. Staging commits atomically or
+    not at all; claim extraction runs afterwards in its own transaction, so its
+    failure leaves a recoverable private pending version and never admits it.
+    """
+    from app.services.document_lifecycle import AcquisitionRejected
+
     requested = canonicalize_url(url)
     previous = _latest_fetch(db, source.id, requested)
     now = datetime.now(timezone.utc)
@@ -195,44 +269,56 @@ def fetch_and_record(db: Session, source: Source, url: str, *, fetch=fetch_url, 
         )
         if result.status not in (200, 304):
             raise FetchError("HTTP_STATUS", "Source returned a non-success status")
-        same_content = previous is not None and previous.content_hash == result.content_hash
-        fetch_row = SourceFetch(
-            source_id=source.id, requested_url=requested, final_url=result.final_url,
-            http_status=result.status, content_type=result.content_type, etag=result.etag,
-            last_modified_header=result.last_modified, content_hash=result.content_hash or (previous.content_hash if previous else None),
-            fetched_at=now, duration_ms=result.duration_ms,
-            result_status="not_modified" if result.status == 304 or same_content else "changed",
-        )
-        db.add(fetch_row)
-        document = None
-        if result.status == 200 and not same_content:
-            document = db.scalar(select(Document).where(Document.canonical_url == result.final_url, Document.content_hash == result.content_hash))
-            if document is None:
-                document = Document(
-                    source_id=source.id, canonical_url=result.final_url, publisher=source.publisher,
-                    retrieved_at=now, content_type=result.content_type, text_content=_plain_text(result.body, result.content_type),
-                    content_hash=result.content_hash, normalisation_version=NORMALISATION_VERSION, is_public=True,
-                )
-                if document.id is None:
-                    document.id = uuid.uuid4()
-                db.add(document)
-                if hasattr(db, "flush"):
-                    db.flush()
-                try:
-                    ingest_document(db, document.id)
-                except Exception as exc:
-                    logger.warning("auto-extraction failed for document %s: %s", document.id, exc)
-        source.last_success_at = now
-        source.last_error_code = None
-        db.commit()
-        return fetch_row, document, result
+        now = datetime.now(timezone.utc)  # acquisition instant: after the bytes arrived
     except FetchError as exc:
-        source.last_crawled_at = now
-        source.last_error_code = exc.code
-        fetch_row = SourceFetch(source_id=source.id, requested_url=requested, fetched_at=now, result_status="failed", error_code=exc.code, error_message=str(exc)[:255])
-        db.add(fetch_row)
-        db.commit()
-        return fetch_row, None, None
+        return _record_failure(db, source, requested, now, exc.code, str(exc)), None, None
+    source_id = source.id
+    try:
+        try:
+            fetch_row, document = _stage(db, source, requested, result, previous, now)
+        except IntegrityError:
+            # A concurrent writer won the version identity. Reload and resolve once;
+            # identical bytes now replay that writer's version.
+            db.rollback()
+            source = db.get(Source, source_id)
+            fetch_row, document = _stage(db, source, requested, result, previous, now)
+    except AcquisitionRejected as exc:
+        db.rollback()
+        try:
+            source = db.get(Source, source_id)
+            if exc.code in NOT_STAGEABLE:
+                # Fetched successfully but not evidence (for example a feed or sitemap).
+                # Record it, keep link discovery working, and do not trigger retries.
+                return _record_not_staged(db, source, requested, result, now, exc), None, result
+            return _record_failure(db, source, requested, now, exc.code, str(exc)), None, None
+        except Exception:
+            db.rollback()
+            logger.exception("could not record rejected acquisition for source %s", source_id)
+            raise
+    except Exception as exc:
+        db.rollback()
+        try:
+            _record_failure(db, db.get(Source, source_id), requested, now, "STAGING_FAILED", type(exc).__name__)
+        except Exception:
+            db.rollback()
+            logger.exception("could not record staging failure for source %s", source_id)
+        raise
+    if document is not None:
+        document_id = document.id
+        try:
+            ingest_document(db, document_id)
+        except Exception as exc:
+            db.rollback()
+            logger.warning("claim extraction failed for pending document %s: %s", document_id, type(exc).__name__)
+            try:  # durable marker for recovery; the version stays private and pending
+                db.add(AuditEvent(actor_type="system", event_type="document.extraction_failed", entity_type="document",
+                                  entity_id=document_id, correlation_id=str(fetch_row.id),
+                                  event_payload_json={"error": type(exc).__name__}))
+                db.commit()
+            except Exception:
+                db.rollback()
+                logger.exception("could not record extraction failure for document %s", document_id)
+    return fetch_row, document, result
 
 
 def crawl_source(

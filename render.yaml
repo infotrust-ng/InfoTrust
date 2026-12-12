@@ -171,7 +171,7 @@ envVarGroups:
       - key: ASSESSMENT_PROVIDER
         value: gemini
       - key: GEMINI_MODEL
-        value: gemini-2.0-flash
+        value: gemini-3.5-flash-lite
       - key: S3_BUCKET
         value: election-private
       # Dedicated RPC provider URL (secret); do not rely on the public endpoint in production.

@@ -61,11 +61,19 @@ def test_conflicting_evidence_is_review_required():
     assert "conflicts" in result.summary
 
 
-@pytest.mark.parametrize("items", [[], [evidence(score=0.1)]])
-def test_missing_or_weak_evidence_is_insufficient(items):
-    result = apply_assessment_policy(request(items), output())
+@pytest.mark.parametrize("items,sufficient", [([], None), ([evidence(score=0.1)], False)])
+def test_missing_or_unselected_evidence_is_insufficient(items, sufficient):
+    claim_request = request(items).model_copy(update={"evidence_sufficient": sufficient})
+    result = apply_assessment_policy(claim_request, output())
     assert result.decision == VerificationLabel.INSUFFICIENT_EVIDENCE
     assert result.requires_human_review is False
+
+
+def test_low_search_rank_alone_is_not_insufficient():
+    # Search rank is not relevance probability; the evidence gate decides sufficiency.
+    claim_request = request([evidence(score=0.1)]).model_copy(update={"evidence_sufficient": True})
+    provider = output().model_copy(update={"evidence_ids": [claim_request.context_documents[0].id]})
+    assert apply_assessment_policy(claim_request, provider).decision == VerificationLabel.SUPPORTED
 
 
 def test_provider_failure_requires_review():

@@ -1,0 +1,387 @@
+"""Online-only voice: token binding, limits, unavailable state, no answers in transcribe."""
+
+from __future__ import annotations
+
+import base64
+import io
+import json
+import uuid
+import wave
+from datetime import UTC, datetime
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app.api.v1 import voice as voice_api
+from app.core.config import Settings, get_settings
+from app.main import app
+from app.modules.ai.providers.qa import MockQAProvider
+from app.modules.ai.providers.voice import GeminiVoiceProvider, speak_prompt
+from app.modules.ai.qa import QuestionAnsweringPipeline
+from app.modules.ai.qa_schemas import QuestionInput
+from app.services import voice as voice_service
+
+
+def _settings(**overrides) -> Settings:
+    values = dict(
+        app_env="test",
+        enable_dev_auth=True,
+        jwt_dev_secret="test-secret",
+        gemini_api_key="test-key-not-real",
+        voice_token_secret="voice-test-secret",
+    )
+    values.update(overrides)
+    return Settings(**values)
+
+
+def _wav(seconds: float, rate: int = 16000) -> bytes:
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as writer:
+        writer.setnchannels(1)
+        writer.setsampwidth(2)
+        writer.setframerate(rate)
+        writer.writeframes(b"\x00\x01" * int(seconds * rate))
+    return buffer.getvalue()
+
+
+class _Recorder:
+    def __init__(self, handler):
+        self.requests: list[dict] = []
+        self.handler = handler
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(json.loads(request.content))
+        return self.handler(request)
+
+
+def _text_reply(text: str):
+    return lambda _request: httpx.Response(
+        200, json={"candidates": [{"content": {"parts": [{"text": text}]}, "finishReason": "STOP"}]}
+    )
+
+
+def _audio_reply(_request):
+    pcm = b"\x00\x00" * 2400
+    return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"inlineData": {
+        "mimeType": "audio/L16;codec=pcm;rate=24000",
+        "data": base64.b64encode(pcm).decode(),
+    }}]}, "finishReason": "STOP"}]})
+
+
+@pytest.fixture
+def client_with(monkeypatch):
+    def make(handler=None, **settings_overrides):
+        settings = _settings(**settings_overrides)
+        recorder = _Recorder(handler or _text_reply("hello"))
+        provider = GeminiVoiceProvider(
+            api_key=settings.gemini_api_key,
+            transcribe_model=settings.gemini_transcribe_model,
+            tts_model=settings.gemini_tts_model,
+            transport=httpx.MockTransport(recorder),
+        )
+        app.dependency_overrides[get_settings] = lambda: settings
+        monkeypatch.setattr(voice_api, "get_voice_provider", lambda _settings: provider)
+        return TestClient(app), settings, recorder
+
+    yield make
+    app.dependency_overrides.clear()
+
+
+# --- token binding -------------------------------------------------------------
+
+
+def test_token_round_trip_and_tamper_rejection():
+    settings = _settings()
+    token = voice_service.mint_speech_token("Polls open at 8:30 am.", "en", settings)
+    assert voice_service.verify_speech_token("Polls open at 8:30 am.", "en", token, settings)
+    assert not voice_service.verify_speech_token("Polls open at 9:30 am.", "en", token, settings)
+    assert not voice_service.verify_speech_token("Polls open at 8:30 am.", "ha", token, settings)
+    assert not voice_service.verify_speech_token("Polls open at 8:30 am.", "en", token + "x", settings)
+    assert not voice_service.verify_speech_token("Polls open at 8:30 am.", "en", "v1.9999999999.abc", settings)
+    other = _settings(voice_token_secret="another-secret")
+    assert not voice_service.verify_speech_token("Polls open at 8:30 am.", "en", token, other)
+
+
+def test_token_expires():
+    settings = _settings(voice_token_ttl_seconds=60)
+    token = voice_service.mint_speech_token("Text.", "en", settings, now=1000)
+    assert voice_service.verify_speech_token("Text.", "en", token, settings, now=1059)
+    assert not voice_service.verify_speech_token("Text.", "en", token, settings, now=1061)
+
+
+def test_token_derived_from_provider_key_when_no_dedicated_secret():
+    settings = _settings(voice_token_secret="")
+    token = voice_service.mint_speech_token("Text.", "en", settings)
+    assert token and voice_service.verify_speech_token("Text.", "en", token, settings)
+    assert voice_service.mint_speech_token("Text.", "en", _settings(voice_token_secret="", gemini_api_key="")) is None
+
+
+def _mock_answer():
+    pipeline = QuestionAnsweringPipeline(MockQAProvider(), allow_mock=True)
+    question = QuestionInput(
+        question_id=uuid.uuid4(), text="When do polling units open in Lagos?",
+        selected_language="en", entered_by="voice", transcript_confirmed=True,
+        asked_at=datetime.now(UTC), correlation_id=str(uuid.uuid4()),
+    )
+    return pipeline.answer(pipeline.prepare(question), [])
+
+
+def test_speech_binding_covers_exact_display_text():
+    response = _mock_answer()
+    settings = _settings()
+    binding = voice_service.speech_binding(response, settings)
+    assert binding["text"] == response.display_text
+    assert voice_service.verify_speech_token(
+        binding["text"], binding["language"], binding["speech_token"], settings
+    )
+    assert voice_service.speech_binding(response, _settings(gemini_api_key="")) is None
+    assert voice_service.speech_binding(response, _settings(voice_speech_languages=["ha"])) is None
+
+
+def test_qa_endpoint_returns_no_speech_binding_when_voice_unconfigured():
+    settings = _settings(gemini_api_key="", ai_mock_mode=True)
+    app.dependency_overrides[get_settings] = lambda: settings
+    try:
+        res = TestClient(app).post("/api/v1/qa/ask", json={"text": "When do polling units open in Lagos?"})
+        assert res.status_code == 200
+        assert res.json()["data"]["speech"] is None
+    finally:
+        app.dependency_overrides.clear()
+
+
+# --- unavailable state ---------------------------------------------------------
+
+
+@pytest.mark.parametrize("path,kwargs", [
+    ("/api/v1/voice/transcribe", {"content": _wav(1), "headers": {"content-type": "audio/wav"}}),
+    ("/api/v1/voice/speak", {"json": {"text": "Hello there.", "language": "en", "speech_token": "v1.1.abcdefghij"}}),
+])
+def test_unconfigured_voice_is_unavailable(path, kwargs):
+    app.dependency_overrides[get_settings] = lambda: _settings(gemini_api_key="")
+    try:
+        res = TestClient(app).post(path, **kwargs)
+    finally:
+        app.dependency_overrides.clear()
+    assert res.status_code == 503
+    error = res.json()["error"]
+    assert error["code"] == "VOICE_NOT_CONFIGURED"
+    assert error["message"] == "Voice is unavailable — online service required."
+
+
+def test_status_reports_unavailable_and_online_only():
+    app.dependency_overrides[get_settings] = lambda: _settings(gemini_api_key="")
+    try:
+        data = TestClient(app).get("/api/v1/voice/status").json()["data"]
+    finally:
+        app.dependency_overrides.clear()
+    assert data["available"] is False and data["mode"] == "online_only"
+    assert data["code"] == "VOICE_NOT_CONFIGURED"
+
+
+@pytest.mark.parametrize("status,code", [
+    (500, "VOICE_PROVIDER_ERROR"), (503, "VOICE_PROVIDER_ERROR"),
+    (400, "VOICE_PROVIDER_ERROR"), (429, "VOICE_RATE_LIMITED"), (408, "VOICE_PROVIDER_TIMEOUT"),
+])
+def test_provider_error_maps_to_503_unavailable(client_with, status, code):
+    client, _, _ = client_with(lambda _r: httpx.Response(status, json={"error": {}}))
+    res = client.post("/api/v1/voice/transcribe", content=_wav(1), headers={"content-type": "audio/wav"})
+    assert res.status_code == 503
+    assert res.json()["error"]["code"] == code
+    assert "online service required" in res.json()["error"]["message"]
+
+
+def test_provider_timeout_maps_to_503(client_with):
+    def boom(_request):
+        raise httpx.ReadTimeout("slow")
+    client, _, _ = client_with(boom)
+    res = client.post("/api/v1/voice/transcribe", content=_wav(1), headers={"content-type": "audio/wav"})
+    assert res.status_code == 503
+    assert res.json()["error"]["code"] == "VOICE_PROVIDER_TIMEOUT"
+
+
+def test_network_failure_maps_to_503(client_with):
+    def down(_request):
+        raise httpx.ConnectError("offline")
+    client, _, _ = client_with(down)
+    res = client.post("/api/v1/voice/transcribe", content=_wav(1), headers={"content-type": "audio/wav"})
+    assert res.status_code == 503
+    assert res.json()["error"]["code"] == "VOICE_PROVIDER_ERROR"
+
+
+# --- transcription limits and transcript-only --------------------------------------
+
+
+def test_upload_size_cap(client_with):
+    client, _, recorder = client_with(voice_max_upload_bytes=10_000)
+    res = client.post("/api/v1/voice/transcribe", content=b"\x00" * 10_001,
+                      headers={"content-type": "audio/webm"}, params={"duration_ms": 1000})
+    assert res.status_code == 413 and res.json()["error"]["code"] == "AUDIO_TOO_LARGE"
+    assert recorder.requests == []
+
+
+def test_duration_cap_from_wav_header(client_with):
+    client, _, recorder = client_with(voice_max_duration_ms=2000)
+    res = client.post("/api/v1/voice/transcribe", content=_wav(3), headers={"content-type": "audio/wav"},
+                      params={"duration_ms": 100})  # a lying client header does not help
+    assert res.status_code == 413 and res.json()["error"]["code"] == "AUDIO_TOO_LONG"
+    assert recorder.requests == []
+
+
+def test_duration_required_and_capped_for_compressed_audio(client_with):
+    client, _, recorder = client_with(voice_max_duration_ms=2000)
+    body = b"\x1a\x45\xdf\xa3" + b"\x00" * 500
+    missing = client.post("/api/v1/voice/transcribe", content=body, headers={"content-type": "audio/webm"})
+    assert missing.status_code == 400 and missing.json()["error"]["code"] == "AUDIO_DURATION_REQUIRED"
+    too_long = client.post("/api/v1/voice/transcribe", content=body,
+                           headers={"content-type": "audio/webm;codecs=opus"}, params={"duration_ms": 2500})
+    assert too_long.status_code == 413 and too_long.json()["error"]["code"] == "AUDIO_TOO_LONG"
+    assert recorder.requests == []
+
+
+@pytest.mark.parametrize("mime", ["text/plain", "application/json", "video/mp4", "image/png", ""])
+def test_mime_validation(client_with, mime):
+    client, _, recorder = client_with()
+    res = client.post("/api/v1/voice/transcribe", content=_wav(1), headers={"content-type": mime})
+    assert res.status_code in (415, 422)
+    if res.status_code == 415:
+        assert res.json()["error"]["code"] == "UNSUPPORTED_AUDIO_TYPE"
+    assert recorder.requests == []
+
+
+def test_transcribe_returns_transcript_only_and_never_answers(client_with, monkeypatch):
+    from app.api.v1 import qa as qa_api
+
+    def no_answers(*_args, **_kwargs):
+        raise AssertionError("transcription must never run question answering")
+
+    monkeypatch.setattr(qa_api, "get_qa_pipeline", no_answers)
+    client, _, recorder = client_with(_text_reply("  When do  polls open in Kano? "))
+    res = client.post("/api/v1/voice/transcribe", content=_wav(1),
+                      headers={"content-type": "audio/wav"}, params={"language": "en"})
+    assert res.status_code == 200
+    data = res.json()["data"]
+    assert set(data) == {"transcript", "language", "clarification_reasons", "requires_confirmation", "model"}
+    assert data["transcript"] == "When do polls open in Kano?"
+    assert data["requires_confirmation"] is True
+    parts = recorder.requests[0]["contents"][0]["parts"]
+    assert "Do not answer" in parts[0]["text"]
+    assert parts[1]["inlineData"]["mimeType"] == "audio/wav"
+    assert len(recorder.requests) == 1
+
+
+def test_transcript_is_length_capped(client_with):
+    client, _, _ = client_with(_text_reply("word " * 2000), voice_max_transcript_chars=100)
+    res = client.post("/api/v1/voice/transcribe", content=_wav(1), headers={"content-type": "audio/wav"})
+    assert len(res.json()["data"]["transcript"]) <= 100
+
+
+# --- speak ---------------------------------------------------------------------------
+
+
+def test_speak_valid_token_returns_wav_and_reads_verbatim(client_with):
+    client, settings, recorder = client_with(_audio_reply)
+    text = "Polling units open at 8:30 am. Source: INEC, published 27 February 2026."
+    token = voice_service.mint_speech_token(text, "en", settings)
+    res = client.post("/api/v1/voice/speak", json={"text": text, "language": "en", "speech_token": token})
+    assert res.status_code == 200
+    assert res.headers["content-type"] == "audio/wav"
+    with wave.open(io.BytesIO(res.content)) as reader:
+        assert reader.getframerate() == 24000
+    # Verbatim by construction: the request carries the bound text and nothing else
+    # (in-band instructions were observed being read aloud live).
+    request = recorder.requests[0]
+    assert request["contents"] == [{"role": "user", "parts": [{"text": text}]}]
+    assert speak_prompt(text, "en") == text
+    assert "systemInstruction" not in request
+    assert recorder.requests[0]["generationConfig"]["responseModalities"] == ["AUDIO"]
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda t, lang, tok: (t + " Also vote for X.", lang, tok),
+    lambda t, lang, tok: (t, "ha", tok),
+    lambda t, lang, tok: (t, lang, tok[:-2] + "AA"),
+    lambda t, lang, tok: ("Arbitrary text to speak.", lang, "v1.99999999999.forgedforgedforged"),
+])
+def test_speak_rejects_tampered_or_unbound_text(client_with, mutate):
+    client, settings, recorder = client_with(_audio_reply)
+    text = "Polling units open at 8:30 am."
+    token = voice_service.mint_speech_token(text, "en", settings)
+    body_text, language, body_token = mutate(text, "en", token)
+    res = client.post("/api/v1/voice/speak", json={"text": body_text, "language": language, "speech_token": body_token})
+    assert res.status_code == 403
+    assert res.json()["error"]["code"] == "SPEECH_TOKEN_INVALID"
+    assert recorder.requests == []
+
+
+def test_speak_length_cap(client_with):
+    client, settings, recorder = client_with(_audio_reply, voice_max_speech_chars=100)
+    text = "a" * 101
+    token = voice_service.mint_speech_token(text, "en", settings)
+    res = client.post("/api/v1/voice/speak", json={"text": text, "language": "en", "speech_token": token})
+    assert res.status_code == 413 and res.json()["error"]["code"] == "SPEECH_TEXT_TOO_LONG"
+    assert recorder.requests == []
+
+
+def test_speak_provider_error_is_unavailable(client_with):
+    client, settings, _ = client_with(lambda _r: httpx.Response(500))
+    token = voice_service.mint_speech_token("Hello there.", "en", settings)
+    res = client.post("/api/v1/voice/speak", json={"text": "Hello there.", "language": "en", "speech_token": token})
+    assert res.status_code == 503 and res.json()["error"]["code"] == "VOICE_PROVIDER_ERROR"
+
+
+def test_speak_disabled_language_rejected(client_with):
+    client, settings, recorder = client_with(_audio_reply, voice_speech_languages=["en"])
+    token = voice_service.mint_speech_token("Sannu.", "ha", settings)
+    res = client.post("/api/v1/voice/speak", json={"text": "Sannu.", "language": "ha", "speech_token": token})
+    assert res.status_code == 422 and res.json()["error"]["code"] == "SPEECH_LANGUAGE_UNSUPPORTED"
+    assert recorder.requests == []
+
+
+def test_speak_rejects_implausibly_long_audio(client_with):
+    def padded(_request):
+        pcm = b"\x00\x00" * 24000 * 20  # 20 s of audio for a 30-character answer
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"inlineData": {
+            "mimeType": "audio/L16;codec=pcm;rate=24000", "data": base64.b64encode(pcm).decode(),
+        }}]}}]})
+
+    client, settings, _ = client_with(padded)
+    text = "Polling units open at 8:30 am."
+    token = voice_service.mint_speech_token(text, "en", settings)
+    res = client.post("/api/v1/voice/speak", json={"text": text, "language": "en", "speech_token": token})
+    assert res.status_code == 503 and res.json()["error"]["code"] == "VOICE_OUTPUT_UNVERIFIED"
+
+
+def test_plausible_duration_bounds():
+    assert voice_service.plausible_speech_duration("x" * 60, 3.3)
+    assert voice_service.plausible_speech_duration("x" * 95, 8.74)
+    assert not voice_service.plausible_speech_duration("x" * 60, 13.8)
+    assert not voice_service.plausible_speech_duration("x" * 95, 22.5)
+
+
+# --- owner language policy (2026-12-11) -------------------------------------
+
+
+def test_default_voice_languages_exclude_unverified_hausa_and_igbo():
+    settings = _settings()
+    assert settings.voice_speech_languages == ["en", "pcm", "yo"]
+    status = voice_service.voice_status(settings)
+    if status["available"]:
+        assert set(status["experimental_languages"]) == {"pcm", "yo"}
+        assert "ha" not in status["speech_languages"] and "ig" not in status["speech_languages"]
+
+
+def test_transcription_refuses_unsupported_language_before_calling_provider():
+    class Boom:
+        provider = "gemini"
+
+        def transcribe(self, *a, **k):  # pragma: no cover - must not be reached
+            raise AssertionError("provider called")
+
+    for lang in ("ha", "ig"):
+        try:
+            voice_service.transcribe(Boom(), b"RIFF", "audio/wav", 1000, lang, _settings())
+        except voice_service.VoiceRequestRejected as error:
+            assert error.code == "VOICE_LANGUAGE_UNSUPPORTED"
+        else:  # pragma: no cover
+            raise AssertionError(lang)

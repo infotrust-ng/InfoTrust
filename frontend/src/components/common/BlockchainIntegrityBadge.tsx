@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Clock3, ExternalLink, Loader2, ShieldCheck, X, XCircle } from 'lucide-react';
 import type { ReportVerificationResult } from '../../services/api';
+import { describeAnchor } from '../../services/chainNetworks';
 
 export type IntegrityStatus = 'PENDING' | 'SUBMITTED' | 'CONFIRMED' | 'FAILED' | 'UNAVAILABLE';
 
@@ -56,9 +57,8 @@ export const BlockchainIntegrityBadge: React.FC<BlockchainIntegrityBadgeProps> =
   const [open, setOpen] = useState(false);
   const confirmed = status === 'CONFIRMED';
   const transactionHash = proofPackage?.transaction_hash;
-  const explorerUrl = transactionHash
-    ? `https://sepolia.arbiscan.io/tx/${transactionHash}`
-    : null;
+  const anchor = describeAnchor(proofPackage);
+  const networkLabel = anchor.networkName ?? 'an unrecognised network';
   const verified = verification?.hash_matches && verification.outcome === 'PROOF_VALID_OFFLINE';
 
   return (
@@ -97,11 +97,21 @@ export const BlockchainIntegrityBadge: React.FC<BlockchainIntegrityBadgeProps> =
                 <div className="mt-1 opacity-80">
                   {status === 'PENDING' && 'The report is published while its anchor waits for batching.'}
                   {status === 'SUBMITTED' && 'The Merkle root was submitted and is awaiting confirmation depth.'}
-                  {status === 'CONFIRMED' && 'The report proof is included in a confirmed Arbitrum Sepolia anchor.'}
+                  {status === 'CONFIRMED' && `The report proof is included in a confirmed anchor on ${networkLabel}.`}
                   {status === 'FAILED' && 'The anchoring attempt failed and requires an operator retry.'}
                   {status === 'UNAVAILABLE' && 'Blockchain proof data is currently unavailable.'}
                 </div>
               </div>
+
+              {proofPackage && (
+                <div
+                  className={`rounded-xl border p-3 ${anchor.kind === 'production' && anchor.contractRecognised ? 'border-neutral-200 bg-neutral-50 text-neutral-800' : 'border-amber-200 bg-amber-50 text-amber-900'}`}
+                  data-testid="anchor-network-notice"
+                >
+                  <div className="font-semibold">Network: {anchor.networkName ?? 'Unrecognised'}{anchor.chainId !== null ? ` (chain ID ${anchor.chainId})` : ''}</div>
+                  <div className="mt-1 opacity-90">{anchor.notice}</div>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {[
@@ -111,6 +121,7 @@ export const BlockchainIntegrityBadge: React.FC<BlockchainIntegrityBadgeProps> =
                   ['Block number', proofPackage?.block_number?.toString()],
                   ['Leaf position', proofPackage?.leaf_index !== undefined ? `${proofPackage.leaf_index + 1} of ${proofPackage.leaf_count}` : undefined],
                   ['Chain ID', proofPackage?.chain_id?.toString()],
+                  ['Contract address', anchor.contractAddress ?? undefined],
                 ].map(([label, value]) => (
                   <div key={label} className="rounded-xl border border-neutral-200 bg-neutral-50 p-3">
                     <div className="text-[10px] font-semibold uppercase tracking-wide text-neutral-400">{label}</div>
@@ -162,7 +173,7 @@ export const BlockchainIntegrityBadge: React.FC<BlockchainIntegrityBadgeProps> =
                       <div className="font-semibold">{verified ? 'Proof and manifest hash match' : 'Verification did not pass'}</div>
                       <div className="mt-0.5 text-[11px]">
                         {verificationError || verification?.outcome}
-                        {verification && !verification.independently_verified && ' — offline proof check; use Arbiscan for independent chain confirmation.'}
+                        {verification && !verification.independently_verified && ' — offline proof check; use the network\'s block explorer for independent chain confirmation.'}
                       </div>
                       {calculatedHash && <div className="mt-1 break-all font-mono text-[10px]">Browser hash: {calculatedHash}</div>}
                     </div>
@@ -170,11 +181,21 @@ export const BlockchainIntegrityBadge: React.FC<BlockchainIntegrityBadgeProps> =
                 )}
               </div>
 
-              {explorerUrl && (
-                <a href={explorerUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 font-semibold text-blue-700 hover:text-blue-900">
-                  View confirmed transaction on Arbiscan
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
+              {(anchor.transactionUrl || anchor.contractUrl) && (
+                <div className="flex flex-wrap gap-4">
+                  {anchor.transactionUrl && (
+                    <a href={anchor.transactionUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 font-semibold text-blue-700 hover:text-blue-900">
+                      View transaction on {anchor.networkName} explorer
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  )}
+                  {anchor.contractUrl && (
+                    <a href={anchor.contractUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 font-semibold text-blue-700 hover:text-blue-900">
+                      View contract
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  )}
+                </div>
               )}
             </div>
           </div>

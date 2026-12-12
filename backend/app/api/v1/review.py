@@ -1,14 +1,25 @@
 """Reviewer-only claim queue, detail and decisions."""
 
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_db, require_roles
 from app.core.security import Principal, Role
 from app.schemas.reports import CorrectionInput, DecisionInput
+from app.db.models import AuditEvent, Document, DocumentSupersession
+from app.services.document_lifecycle import (
+    ReviewedScope,
+    approve_document,
+    decide_edge,
+    review_digest,
+    review_representation,
+)
 from app.services.report_publication import (
     PublicationError,
     claim_detail,
@@ -66,3 +77,73 @@ def decision(assessment_id: uuid.UUID, body: DecisionInput, request: Request,
     except PublicationError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     return {"data": result, "request_id": request.state.request_id}
+
+
+@router.get("/evidence")
+def evidence_queue(request: Request, principal: Reviewer, db: Database, limit: int = Query(20, ge=1, le=100)):
+    documents = db.scalars(select(Document.id).where(Document.source_id.is_not(None),
+                           Document.submission_id.is_(None), Document.reviewed_at.is_(None))
+                           .order_by(Document.created_at, Document.id).limit(limit)).all()
+    edges = db.scalars(select(DocumentSupersession.id).where(DocumentSupersession.approved_at.is_(None), DocumentSupersession.dismissed_at.is_(None))
+                       .order_by(DocumentSupersession.created_at, DocumentSupersession.id).limit(limit)).all()
+    conflicts = db.scalars(select(AuditEvent.event_payload_json).where(
+        AuditEvent.event_type == "evidence.conflict.opened").order_by(AuditEvent.created_at.desc()).limit(limit)).all()
+    return {"data": {"pending_documents": documents, "pending_corrections": edges, "conflicts": conflicts},
+            "request_id": request.state.request_id}
+
+
+class DocumentApproval(BaseModel):
+    """A decision on the exact version shown by GET /review/documents/{id}."""
+    model_config = ConfigDict(extra="forbid")
+    expected_review_digest: str = Field(pattern=r"^[a-f0-9]{64}$")
+    scope: ReviewedScope | None = None
+
+
+@router.get("/documents/{document_id}")
+def document_detail(document_id: uuid.UUID, request: Request, principal: Reviewer, db: Database):
+    doc = db.get(Document, document_id)
+    if doc is None or doc.submission_id is not None or doc.source_id is None:
+        raise HTTPException(404, "Document not found")
+    series = []
+    if doc.series_key:
+        series = [{"id": str(v.id), "version_number": v.version_number, "content_hash": v.content_hash,
+                   "reviewed": v.reviewed_at is not None}
+                  for v in db.scalars(select(Document).where(Document.source_id == doc.source_id,
+                                      Document.series_key == doc.series_key).order_by(Document.version_number))]
+    staged = db.scalars(select(AuditEvent.event_payload_json).where(
+        AuditEvent.entity_id == doc.id, AuditEvent.event_type == "document.version.staged")).all()
+    return {"data": {"representation": review_representation(doc), "review_digest": review_digest(doc),
+                     "text_content": doc.text_content, "reviewed": doc.reviewed_at is not None,
+                     "series_versions": series, "acquisition": staged[0] if staged else None},
+            "request_id": request.state.request_id}
+
+
+@router.post("/documents/{document_id}/approve")
+def review_document(document_id: uuid.UUID, body: DocumentApproval, request: Request, principal: Reviewer,
+                    db: Database):
+    try:
+        admitted = approve_document(db, document_id, principal, request.state.request_id, body.scope,
+                                    expected_review_digest=body.expected_review_digest)
+        db.commit()
+    except PermissionError as error:
+        db.rollback()
+        raise HTTPException(403, "Reviewer access required") from error
+    except (ValueError, IntegrityError) as error:
+        db.rollback()
+        raise HTTPException(409, "Incompatible document review") from error
+    return {"data": {"approved": True, "already_approved": not admitted}, "request_id": request.state.request_id}
+
+
+@router.post("/document-corrections/{edge_id}/{action}")
+def review_edge(edge_id: uuid.UUID, action: Literal["approve", "withdraw", "dismiss"], request: Request,
+                principal: Reviewer, db: Database):
+    try:
+        decide_edge(db, edge_id, action, principal, request.state.request_id)
+        db.commit()
+    except PermissionError as error:
+        db.rollback()
+        raise HTTPException(403, "Reviewer access required") from error
+    except (ValueError, IntegrityError) as error:
+        db.rollback()
+        raise HTTPException(409, "Correction decision conflicts with the evidence record") from error
+    return {"data": {"action": action}, "request_id": request.state.request_id}

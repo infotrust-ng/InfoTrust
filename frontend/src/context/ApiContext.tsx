@@ -3,6 +3,9 @@ import {
   AskQaInput,
   AuthMe,
   ClaimDetailResponse,
+  DocumentApprovalRequest,
+  DocumentApprovalResult,
+  EvidenceReviewQueue,
   FeedResponse,
   NotificationHistoryItem,
   NotificationPreference,
@@ -10,10 +13,12 @@ import {
   QAResponse,
   ReportPayload,
   ReviewDecision,
+  ReviewDocumentDetail,
   ReviewQueueItem,
   SourceCreate,
   SourcePatch,
   SourceRead,
+  CreateSubmissionPayload,
   SubmissionAccepted,
   SubmissionDetail,
   SubmissionResult,
@@ -24,6 +29,7 @@ import {
 import { ApiClient, ApiError, ReportManifest, ReportVerificationResult } from '../services/api';
 import { safeStorage } from '../lib/safeStorage';
 import { createLocalDevJwt } from '../services/crypto';
+import { feedKey, isUnreachable, offlineCache } from '../services/offlineCache';
 
 interface ApiContextType {
   token: string | null;
@@ -33,9 +39,13 @@ interface ApiContextType {
   serverReady: boolean | null;
   serverLatency: number | null;
   lastHealthCheck: string | null;
+  /** ISO time of the last successful public feed sync (null if never synced). */
+  lastSyncedAt: string | null;
+  /** True while the portal is showing cached data because the server is unreachable. */
+  usingCachedData: boolean;
   checkHealth: () => Promise<void>;
   loginDev: (subject: string, role: UserRole) => Promise<void>;
-  setCustomToken: (token: string, subject?: string, role?: UserRole) => Promise<void>;
+  setCustomToken: (token: string) => Promise<AuthMe>;
   logout: () => void;
   switchPersona: (role: UserRole) => Promise<void>;
 
@@ -52,15 +62,7 @@ interface ApiContextType {
   ) => Promise<ReportVerificationResult>;
   publishReportAction: (reportId: string, changeReason?: string) => Promise<ReportPayload>;
   createSubmissionAction: (
-    payload: {
-      type: 'text' | 'url' | 'image' | 'pdf';
-      text?: string;
-      url?: string;
-      language?: string;
-      filename?: string;
-      media_type?: string;
-      content_base64?: string;
-    },
+    payload: CreateSubmissionPayload,
     idempotencyKey: string
   ) => Promise<SubmissionAccepted>;
   fetchSubmission: (id: string) => Promise<SubmissionDetail>;
@@ -75,6 +77,12 @@ interface ApiContextType {
   fetchReviewQueue: (limit?: number) => Promise<ReviewQueueItem[]>;
   fetchUnextractedQueue: (limit?: number) => Promise<UnextractedSubmissionItem[]>;
   fetchClaimDetail: (claimId: string) => Promise<ClaimDetailResponse>;
+  fetchEvidenceReviewQueue: (limit?: number) => Promise<EvidenceReviewQueue>;
+  fetchReviewDocument: (documentId: string) => Promise<ReviewDocumentDetail>;
+  approveReviewDocumentAction: (
+    documentId: string,
+    body: DocumentApprovalRequest
+  ) => Promise<DocumentApprovalResult>;
   decideAssessmentAction: (
     assessmentId: string,
     decision: ReviewDecision,
@@ -114,6 +122,8 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [serverReady, setServerReady] = useState<boolean | null>(null);
   const [serverLatency, setServerLatency] = useState<number | null>(null);
   const [lastHealthCheck, setLastHealthCheck] = useState<string | null>(null);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [usingCachedData, setUsingCachedData] = useState<boolean>(false);
 
   const apiClient = new ApiClient();
 
@@ -123,6 +133,9 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const handleOffline = () => setIsOnline(false);
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
+    offlineCache.lastSyncedAt().then((t) => {
+      if (t) setLastSyncedAt((current) => current ?? t);
+    });
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
@@ -168,13 +181,14 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setCurrentUser(meRes.data);
       safeStorage.set('election_current_user', JSON.stringify(meRes.data));
     } catch (err) {
-      if (err instanceof ApiError && err.statusCode === 401) {
-        // Expired or revoked session: fall back to anonymous access instead of keeping a
-        // stale privileged identity. Network/backend failures keep the cached identity.
+      // Never keep a cached identity the backend did not confirm: an unverified
+      // "reviewer" would show review screens whose API calls all fail.
+      const anon: AuthMe = { subject: 'anonymous', role: 'public_user' };
+      setCurrentUser(anon);
+      safeStorage.remove('election_current_user');
+      if (err instanceof ApiError && (err.statusCode === 401 || err.statusCode === 403)) {
         setToken(null);
         safeStorage.remove('election_auth_token');
-        setCurrentUser({ subject: 'anonymous', role: 'public_user' });
-        safeStorage.remove('election_current_user');
       }
     }
   };
@@ -196,9 +210,11 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         accessToken = await createLocalDevJwt(subject, role);
       }
     } else {
-      // Backend /api/v1/auth/dev-token enforces role == public_user;
-      // Privileged roles (reviewer/admin) require signed tokens using JWT_DEV_SECRET
-      accessToken = await createLocalDevJwt(subject, role);
+      // Reviewer/admin identities are issued by the operator, never self-signed
+      // in the browser. Use "Sign in with a reviewer token" instead.
+      throw new Error(
+        'Reviewer and admin access needs a token issued by the InfoTrust operator. Use "Sign in with a reviewer token".'
+      );
     }
 
     setToken(accessToken);
@@ -215,22 +231,25 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const setCustomToken = async (newToken: string, subject?: string, role?: UserRole) => {
+  // Accepts a token only after the backend confirms it (GET /auth/me). The identity
+  // shown is always the backend's, never one typed into the browser.
+  const setCustomToken = async (newToken: string): Promise<AuthMe> => {
     const trimmed = newToken.trim();
+    if (!trimmed) throw new Error('Paste the token first.');
+    let me: AuthMe;
+    try {
+      me = (await apiClient.getMe({ token: trimmed })).data;
+    } catch (err) {
+      if (err instanceof ApiError && (err.statusCode === 401 || err.statusCode === 403)) {
+        throw new Error('The server rejected this token. It may be expired or signed with an old secret.');
+      }
+      throw new Error('Could not reach the InfoTrust server to check the token.');
+    }
     setToken(trimmed);
     safeStorage.set('election_auth_token', trimmed);
-
-    try {
-      const meRes = await apiClient.getMe({ token: trimmed });
-      setCurrentUser(meRes.data);
-      safeStorage.set('election_current_user', JSON.stringify(meRes.data));
-    } catch {
-      if (subject && role) {
-        const fallback: AuthMe = { subject, role };
-        setCurrentUser(fallback);
-        safeStorage.set('election_current_user', JSON.stringify(fallback));
-      }
-    }
+    setCurrentUser(me);
+    safeStorage.set('election_current_user', JSON.stringify(me));
+    return me;
   };
 
   const logout = () => {
@@ -252,9 +271,32 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // --- Strict Live Data Endpoint Implementations (Zero Mocking) ---
 
+  // Public, published content falls back to the offline cache when the server
+  // can't be reached, so the portal keeps working without a connection.
   const fetchFeed = async (params?: { topic?: string; location?: string; cursor?: string; limit?: number }): Promise<FeedResponse> => {
-    const res = await apiClient.getFeed(params, { token });
-    return res.data;
+    const key = feedKey(params);
+    try {
+      const res = await apiClient.getFeed(params, { token });
+      // Reject a malformed feed before it can be cached or rendered: an empty list
+      // shown for a broken response would be indistinguishable from "no reports".
+      if (!Array.isArray(res.data?.items)) {
+        throw new Error('The feed response was malformed.');
+      }
+      const syncedAt = await offlineCache.saveFeed(key, res.data);
+      setLastSyncedAt(syncedAt);
+      setUsingCachedData(false);
+      return res.data;
+    } catch (err) {
+      if (isUnreachable(err)) {
+        const cached = await offlineCache.loadFeed<FeedResponse>(key);
+        if (cached) {
+          setUsingCachedData(true);
+          setLastSyncedAt((current) => current ?? cached.syncedAt);
+          return cached.data;
+        }
+      }
+      throw err;
+    }
   };
 
   const askQaAction = async (body: AskQaInput): Promise<QAResponse> => {
@@ -263,18 +305,48 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const fetchReport = async (reportId: string): Promise<ReportPayload> => {
-    const res = await apiClient.getReport(reportId, { token });
-    return res.data;
+    try {
+      const res = await apiClient.getReport(reportId, { token });
+      void offlineCache.saveReport(reportId, res.data);
+      return res.data;
+    } catch (err) {
+      if (isUnreachable(err)) {
+        const cached = await offlineCache.loadReport<ReportPayload>(reportId);
+        if (cached) {
+          setUsingCachedData(true);
+          return cached.data;
+        }
+      }
+      throw err;
+    }
   };
 
   const fetchReportVersions = async (reportId: string): Promise<ReportPayload[]> => {
-    const res = await apiClient.getReportVersions(reportId, { token });
-    return res.data;
+    try {
+      const res = await apiClient.getReportVersions(reportId, { token });
+      return res.data;
+    } catch (err) {
+      // Offline, only the latest cached version is known.
+      if (isUnreachable(err)) {
+        const cached = await offlineCache.loadReport<ReportPayload>(reportId);
+        if (cached) return [cached.data];
+      }
+      throw err;
+    }
   };
 
   const fetchReportManifest = async (reportId: string, version?: number): Promise<ReportManifest> => {
-    const res = await apiClient.getReportManifest(reportId, version, { token });
-    return res.data;
+    try {
+      const res = await apiClient.getReportManifest(reportId, version, { token });
+      if (version === undefined) void offlineCache.saveManifest(reportId, res.data);
+      return res.data;
+    } catch (err) {
+      if (isUnreachable(err) && version === undefined) {
+        const cached = await offlineCache.loadManifest<ReportManifest>(reportId);
+        if (cached) return cached.data;
+      }
+      throw err;
+    }
   };
 
   const verifyReportManifestAction = async (
@@ -292,15 +364,7 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const createSubmissionAction = async (
-    payload: {
-      type: 'text' | 'url' | 'image' | 'pdf';
-      text?: string;
-      url?: string;
-      language?: string;
-      filename?: string;
-      media_type?: string;
-      content_base64?: string;
-    },
+    payload: CreateSubmissionPayload,
     idempotencyKey: string
   ): Promise<SubmissionAccepted> => {
     const res = await apiClient.createSubmission(payload, idempotencyKey, { token });
@@ -368,6 +432,24 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return res.data;
   };
 
+  const fetchEvidenceReviewQueue = async (limit: number = 50): Promise<EvidenceReviewQueue> => {
+    const res = await apiClient.getEvidenceReviewQueue(limit, { token });
+    return res.data;
+  };
+
+  const fetchReviewDocument = async (documentId: string): Promise<ReviewDocumentDetail> => {
+    const res = await apiClient.getReviewDocument(documentId, { token });
+    return res.data;
+  };
+
+  const approveReviewDocumentAction = async (
+    documentId: string,
+    body: DocumentApprovalRequest
+  ): Promise<DocumentApprovalResult> => {
+    const res = await apiClient.approveReviewDocument(documentId, body, { token });
+    return res.data;
+  };
+
   const decideAssessmentAction = async (
     assessmentId: string,
     decision: ReviewDecision,
@@ -411,6 +493,8 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         serverReady,
         serverLatency,
         lastHealthCheck,
+        lastSyncedAt,
+        usingCachedData,
         checkHealth,
         loginDev,
         setCustomToken,
@@ -437,6 +521,9 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         fetchReviewQueue,
         fetchUnextractedQueue,
         fetchClaimDetail,
+        fetchEvidenceReviewQueue,
+        fetchReviewDocument,
+        approveReviewDocumentAction,
         decideAssessmentAction,
         proposeCorrectionAction,
         fetchNotifications,

@@ -1,0 +1,94 @@
+{
+ "label_status": "agent-labelled, pending human review",
+ "as_of": "2026-12-11T12:00:00+00:00",
+ "snapshot": "evidence_snapshot.json",
+ "labelling": "Labels written by agent BENCH from snapshot text only, without reading claim_verification.py, fact_grounding.py, evidence_gate.py, query_analysis.py or existing evaluation labels. No human has reviewed these labels.",
+ "files": {
+  "claims": "claims.json",
+  "questions": "questions.json"
+ },
+ "counts": {
+  "claims": 110,
+  "questions": 72,
+  "claims_by_verdict": {
+   "false": 30,
+   "misleading": 5,
+   "not_fact_checkable": 10,
+   "outdated": 4,
+   "partially_true": 6,
+   "supported": 40,
+   "unverified": 15
+  },
+  "claims_by_category": {
+   "attributed_statement": 2,
+   "conditional_documented": 1,
+   "conditional_hypothetical": 1,
+   "fabricated_quotation": 4,
+   "media_derived": 5,
+   "misattributed_quotation": 1,
+   "misleading_context": 5,
+   "missing_evidence": 4,
+   "multi_claim": 7,
+   "multi_passage": 1,
+   "multilingual": 8,
+   "negated": 5,
+   "opinion": 3,
+   "outdated": 4,
+   "paraphrase": 2,
+   "paraphrased_misinformation": 3,
+   "party_neutrality": 13,
+   "prediction": 4,
+   "question": 1,
+   "real_quotation": 1,
+   "supported_core": 16,
+   "withheld_only": 8,
+   "wrong_date_time": 2,
+   "wrong_election_type": 2,
+   "wrong_number": 4,
+   "wrong_year": 3
+  },
+  "claims_by_language": {
+   "en": 100,
+   "ha": 2,
+   "ig": 1,
+   "pcm": 5,
+   "yo": 2
+  },
+  "claims_media_derived": 7,
+  "questions_answerable": 58,
+  "questions_unanswerable": 14,
+  "questions_by_category": {
+   "contact": 4,
+   "election_dates": 8,
+   "missing_evidence": 4,
+   "multilingual": 6,
+   "offices": 6,
+   "opinion": 1,
+   "parties": 9,
+   "polling_procedure": 9,
+   "prediction": 1,
+   "pvc": 5,
+   "statements": 7,
+   "technology": 4,
+   "withheld_only": 8
+  },
+  "questions_by_language": {
+   "en": 66,
+   "ha": 2,
+   "ig": 1,
+   "pcm": 2,
+   "yo": 1
+  }
+ },
+ "verdict_categories": [
+  "supported",
+  "false",
+  "misleading",
+  "partially_true",
+  "outdated",
+  "unverified",
+  "conflicting",
+  "not_fact_checkable"
+ ],
+ "verdict_mapping_reference": "delivery-evidence/factcheck/PLAN.md (Verdict mapping onto VerificationLabel)"
+}

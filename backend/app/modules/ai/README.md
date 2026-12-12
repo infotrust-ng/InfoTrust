@@ -53,9 +53,10 @@ when integrating. No database, Redis, credentials or network needed for these te
 
 ## Integration and compatibility
 
-Existing app.integrations.gemini, app.integrations.jev, app.schemas.assessment,
-app.services.assessment and assessment workers remain untouched. This new provider
-performs text triage rather than duplicating their evidence-assessment contract.
+Existing app.integrations.gemini, app.schemas.assessment,
+app.services.assessment and assessment workers remain compatible. The legacy
+app.integrations.jev adapter was removed; the typed System One pipeline
+(app.modules.ai.providers.jev + jev_assessment) is the single JEV contract.
 UUID content IDs are supplied by the backend. Backend creates persistent claim IDs.
 Strict AI contracts reject extra fields and bound text (20,000 characters), claims
 (40), quotes (2,000 characters) and uncertainty lists (20). Source offsets count Python
