@@ -5,6 +5,7 @@ import { defaultApiClient } from '../../services/api';
 import {
   Cue,
   MIC_BLOCKED_MESSAGE,
+  MIC_FAILED_MESSAGE,
   VOICE_LANGUAGES,
   voiceLanguageLabel,
   VOICE_UNAVAILABLE_MESSAGE,
@@ -68,7 +69,7 @@ function wavePhase(state: VoiceState, message: string | null): WavePhase {
     case 'unavailable':
       return 'error';
     default:
-      return message === MIC_BLOCKED_MESSAGE ? 'error' : 'idle';
+      return message === MIC_BLOCKED_MESSAGE || message === MIC_FAILED_MESSAGE ? 'error' : 'idle';
   }
 }
 

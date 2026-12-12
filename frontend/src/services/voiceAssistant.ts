@@ -17,6 +17,13 @@
 
 export const VOICE_UNAVAILABLE_MESSAGE = 'Voice is unavailable — online service required.';
 export const MIC_BLOCKED_MESSAGE = 'Microphone access is blocked. Allow the microphone for this site, then try again.';
+export const MIC_FAILED_MESSAGE = 'The microphone could not start recording in this browser. Check the microphone, then try again.';
+
+/** Permission refusals get the "blocked" message; other start failures (no device, unsupported recorder) do not. */
+function micStartMessage(error: unknown): string {
+  const name = (error as { name?: unknown } | null)?.name;
+  return name === 'NotAllowedError' || name === 'SecurityError' ? MIC_BLOCKED_MESSAGE : MIC_FAILED_MESSAGE;
+}
 
 /**
  * Read-only amplitude tap for the waveform (a Web Audio AnalyserNode in the
@@ -229,10 +236,11 @@ export class VoiceAssistant {
     this.set({ state: 'requesting', message: null });
     try {
       await recorder.start();
-    } catch {
+    } catch (error) {
+      recorder.cancel(); // release anything the failed start acquired
       if (seq !== this.seq) return;
       this.deps.cue('error');
-      this.set({ state: 'idle', message: MIC_BLOCKED_MESSAGE });
+      this.set({ state: 'idle', message: micStartMessage(error) });
       return;
     }
     if (seq !== this.seq) {

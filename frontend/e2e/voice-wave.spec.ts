@@ -196,6 +196,9 @@ function save(key: string, value: unknown) {
   fs.writeFileSync(RESULTS, JSON.stringify(all, null, 2))
 }
 
+// Results from an earlier run must never stand in for this run's quiet measurement.
+test.beforeAll(() => fs.rmSync(RESULTS, { force: true }))
+
 test.beforeEach(async ({ request }, info) => {
   test.skip(info.project.name !== 'chromium', 'Fake capture flags are set per Chromium launch')
   await setHost(request, { build: 'A', rewrite: 'fixed', navigationStatus: 200 })

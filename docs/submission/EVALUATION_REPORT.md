@@ -142,7 +142,11 @@ The simulation in §4a counts items read. Reviewer agreement with human labels: 
 - **Low bandwidth:** PWA with a cached feed (frontend tests); not field-tested.
 
 ## 7. Usability and accessibility testing
-No user study with participants. Automated checks: 76 frontend tests, including voice-policy and accessibility helpers.
+No user study with participants. Automated checks: 81 frontend unit tests, including voice-policy and accessibility helpers.
+Voice waveform: browser tests in Chromium only, using its fake capture device fed with synthetic speech-like audio
+(silence stays flat, quieter input gives lower bars, reduced motion shows static bars, microphone released on stop and
+close, mobile layout unchanged). Not verified with a physical microphone, or in Safari or Firefox; in browsers that start
+audio suspended, the answer-audio waveform may stay flat while the answer still plays.
 WCAG audit: not performed for this submission (see `Docs/ACCESSIBILITY.md`).
 
 ## 8. Failure cases
@@ -165,9 +169,9 @@ PYTHONPATH=.:.. python tests/evals/factcheck/run.py --claims-mode verifier --pro
 PYTHONPATH=.:.. python tests/evals/factcheck/run.py --claims-mode verifier --provider label-oracle
 PYTHONPATH=.:.. python tests/evals/fact_grounding/run.py --output /tmp/fg.json   # 126/126
 PYTHONPATH=.:.. python tests/evals/temporal/run.py --output /tmp/t.json          # 162/162
-pytest            # backend: 2225 passed, 15 skipped (clean venv, Python 3.14, SQLite)
+pytest            # backend: 2237 passed, 15 skipped with the private text; 2054 passed, 198 skipped without (Python 3.14, SQLite)
 cd ../blockchain && pytest tests   # 103 passed, 3 skipped
-cd ../frontend && npm ci && npm test && npm run build   # 76 passed
+cd ../frontend && npm ci && npm test && npm run build   # 79 passed
 ```
 Deterministic: no seeds or provider calls. Stored outputs: `backend/tests/evals/track1/results_*.json`.
 

@@ -72,6 +72,7 @@ Required for submission. Be candid: honest limits score better than hidden ones.
   elections are not yet possible. Synthetic evidence is blocked from supporting verdicts by design.
 - Languages: English supported; Pidgin partial; Hausa, Yoruba and Igbo experimental. Matching for ha/yo/ig needs
   translation (recall 0 without it). Voice: English supported; Pidgin and Yoruba experimental; Hausa and Igbo unsupported.
+- The voice waveform is tested only in Chromium with synthetic audio, not with a physical microphone or in Safari/Firefox.
 - Triage is rule-based: it misses unfamiliar phrasing, and its scores are a review order, not a probability.
 - Matching is lexical: it misses heavy shorthand and is fooled by predicate changes that keep the same words.
 - Fact-checking abstains often (≈39% of answerable claims even with an ideal judge).

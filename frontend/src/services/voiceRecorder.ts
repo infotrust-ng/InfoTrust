@@ -55,13 +55,20 @@ export function createMicRecorder(): RecorderLike | null {
     },
     async start() {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
-      const mimeType = PREFERRED_TYPES.find((t) => MediaRecorder.isTypeSupported(t));
-      recorder = new MediaRecorder(stream, mimeType ? { mimeType, audioBitsPerSecond: 32000 } : undefined);
-      chunks = [];
-      recorder.ondataavailable = (e) => {
-        if (e.data && e.data.size) chunks.push(e.data);
-      };
-      recorder.start();
+      try {
+        const mimeType = PREFERRED_TYPES.find((t) => MediaRecorder.isTypeSupported(t));
+        recorder = new MediaRecorder(stream, mimeType ? { mimeType, audioBitsPerSecond: 32000 } : undefined);
+        chunks = [];
+        recorder.ondataavailable = (e) => {
+          if (e.data && e.data.size) chunks.push(e.data);
+        };
+        recorder.start();
+      } catch (error) {
+        // Permission was granted but recording could not start: never leave the microphone on.
+        recorder = null;
+        release();
+        throw error;
+      }
       startedAt = performance.now();
       try {
         // Same stream as the recording: no second permission prompt, released with it.

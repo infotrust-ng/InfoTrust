@@ -60,8 +60,10 @@ synthetic construction; *template* = organiser labels from generator templates. 
      60+ characters): 2.6k unique characters, at most 24% of one page (the election calendar, almost entirely its
      factual rows of contest, date and status). Sources: the short attributed excerpts (with source URL) in the
      held-out RAG corpus `tests/evals/rag/corpus.py`, left unchanged so its held-out results stay comparable; four
-     claim inputs that repeat a sentence of a page; and calendar rows in one retrieval unit test, whose prose was
-     replaced by synthetic text. **Whether this remaining quotation is acceptable is an open owner and organiser
+     claim inputs that repeat a sentence of a page; calendar rows in one retrieval unit test, whose prose was
+     replaced by synthetic text; and short fragments (under 100 characters each) in
+     `tests/unit/test_query_analysis_evidence_gate.py`, `tests/evals/rag/cases_heldout.py` and
+     `tests/integration/test_claim_verification_e2e.py`. **Whether this remaining quotation is acceptable is an open owner and organiser
      decision.** These are public institutional pages. The only contact detail is the
      institutional address `iccc@inec.gov.ng`; public officials appear in their official roles.
 3. **Collection process:** the pages were fetched once on 2026-12-11 by an owner-authorised, rate-limited read (one

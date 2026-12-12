@@ -5,6 +5,7 @@ import { join } from 'node:path';
 // Node 22.18+ runs this TypeScript file directly (type stripping).
 import {
   MIC_BLOCKED_MESSAGE,
+  MIC_FAILED_MESSAGE,
   VOICE_LANGUAGES,
   VOICE_UNAVAILABLE_MESSAGE,
   VoiceAssistant,
@@ -51,7 +52,7 @@ function harness({
     },
     createRecorder: () => ({
       start: async () => {
-        if (micBlocked) throw new Error('NotAllowedError');
+        if (micBlocked) throw Object.assign(new Error('Permission denied'), { name: 'NotAllowedError' });
       },
       stop: async () => ({ audio: { size: 1234 }, mimeType: 'audio/webm;codecs=opus', durationMs: 2100 }),
       cancel: () => {},
@@ -260,6 +261,40 @@ test('blocked microphone uses the shared message the waveform shows as an error'
   await engine.init();
   await engine.startRecording();
   assert.strictEqual(engine.getSnapshot().message, MIC_BLOCKED_MESSAGE);
+});
+
+test('a recorder that fails after permission is released and not reported as blocked', async () => {
+  let cancelled = 0;
+  const h = harness();
+  h.engine.deps.createRecorder = () => ({
+    start: async () => {
+      throw Object.assign(new Error('unsupported'), { name: 'NotSupportedError' });
+    },
+    stop: async () => ({ audio: { size: 1 }, mimeType: 'audio/webm', durationMs: 900 }),
+    cancel: () => cancelled++,
+  });
+  await h.engine.init();
+  await h.engine.startRecording();
+  assert.strictEqual(cancelled, 1);
+  assert.strictEqual(h.engine.getSnapshot().state, 'idle');
+  assert.strictEqual(h.engine.getSnapshot().message, MIC_FAILED_MESSAGE);
+  assert.notStrictEqual(h.engine.getSnapshot().message, MIC_BLOCKED_MESSAGE);
+});
+
+test('a refused permission still says the microphone is blocked and releases the recorder', async () => {
+  let cancelled = 0;
+  const h = harness();
+  h.engine.deps.createRecorder = () => ({
+    start: async () => {
+      throw Object.assign(new Error('denied'), { name: 'NotAllowedError' });
+    },
+    stop: async () => ({ audio: { size: 1 }, mimeType: 'audio/webm', durationMs: 900 }),
+    cancel: () => cancelled++,
+  });
+  await h.engine.init();
+  await h.engine.startRecording();
+  assert.strictEqual(cancelled, 1);
+  assert.strictEqual(h.engine.getSnapshot().message, MIC_BLOCKED_MESSAGE);
 });
 
 test('level source: microphone while recording, answer audio while speaking, none otherwise', async () => {

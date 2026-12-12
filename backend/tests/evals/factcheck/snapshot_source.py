@@ -101,8 +101,14 @@ def resolve_cases(cases: list[dict], snapshot: dict) -> list[dict]:
     texts = {doc["id"]: doc["text"] for doc in snapshot["documents"]}
     out = []
     for case in cases:
-        evidence = [{**{k: v for k, v in item.items() if k != "quote_ref"},
-                     "quote": resolve_quote(texts[item["document_id"]], item["quote_ref"])}
-                    for item in case["expected_evidence"]]
+        evidence = []
+        for item in case["expected_evidence"]:
+            try:
+                quote = resolve_quote(texts[item["document_id"]], item["quote_ref"])
+            except (KeyError, TypeError) as exc:
+                raise SnapshotTextInvalid(
+                    f"Case {case.get('id')}: evidence reference cannot be resolved ({exc!r})."
+                ) from exc
+            evidence.append({**{k: v for k, v in item.items() if k != "quote_ref"}, "quote": quote})
         out.append({**case, "expected_evidence": evidence})
     return out
