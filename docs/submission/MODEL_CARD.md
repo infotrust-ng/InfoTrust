@@ -51,8 +51,9 @@ Triage check-worthiness, held-out v2 (acceptance, run once, rules frozen):
 | Claim matching, all pairs | 100 | 0.70 | 0.29 | 0.41 | acceptance run; 0/5 negation flips matched; ha/yo/ig recall 0 |
 | Claim matching, post-review re-run (contaminated) | 100 | 0.77 | 0.21 | 0.33 | stricter vetoes after independent review; 3 false matches |
 | Claim matching `match-v1`, blind v3 (sealed baseline) | 160 | 0.77 | 0.20 | 0.32 | 5 hard-negative false matches; ha/yo/ig recall 0 |
-| Claim matching `match-v2`, blind v3 (run once, rules frozen) | 160 | 0.78 | 0.22 | 0.34 | same 5 false matches; 0/17 negation flips; ha 0.10, yo 0.00, ig 0.00 |
-| Official FAQ held-out 011–020, ha / yo / ig → English | 10 each | — | Recall@1 0.3 / 0.2 / 0.2 (`match-v1`: 0.0 / 0.0 / 0.1) | — | ranking only: 0 accepted, 0 wrong |
+| Claim matching `match-v2` first draft, blind v3 (run once, rules frozen) | 160 | 0.78 | 0.22 | 0.34 | same 5 false matches; review then found guard bypasses |
+| Claim matching `match-v2` shipped, v3 re-run (contaminated) | 160 | 0.77 | 0.20 | 0.32 | same 5 false matches; 0/17 negation flips; ha/yo/ig recall 0 |
+| Official FAQ held-out 011–020, ha / yo / ig → English | 10 each | — | Recall@1 0.2 / 0.1 / 0.2 shipped (`match-v1`: 0.0 / 0.0 / 0.1) | — | ranking only: 0 accepted, 0 wrong |
 | Fact-check verdicts, ideal judge | 110 | 1.00 (each definitive class) | 0.50–0.67 | macro 0.64 | 0/25 false acceptance; 60/60 citations |
 
 Test-set construction: blind agents with no access to code. v1 became development data after its failures were analysed,
@@ -79,7 +80,7 @@ verdicts. Full details: `EVALUATION_REPORT.md`.
 - **Language:** v1 showed that Hausa, Yoruba and Igbo claims sank to "low" (bias against non-English text). Fix: diacritic
   folding, a small seed vocabulary, and a floor so electoral claims in those languages are at least "normal". On v2, Yoruba
   is still weakest (F1 0.74). Matching rarely works for ha/yo/ig without translation: the offline glossary helps on short
-  questions it covers, not on full sentences (blind v3 recall ha 0.10, yo 0.00, ig 0.00).
+  questions it covers, not on full sentences (v3 recall 0 for ha, yo and ig).
 - **Popularity:** reach never changes truth and adds at most 10 points. On the official set, sorting by `spread_score`
   was no better than arrival order.
 - Not tested: dialect variation within languages, regional naming variants, and gender or disability groups (no such

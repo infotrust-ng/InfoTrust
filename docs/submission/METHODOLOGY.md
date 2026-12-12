@@ -61,7 +61,10 @@ flowchart LR
    and content words, with abbreviation, misspelling, number-word and Pidgin normalisation. A small offline glossary
    (`app/services/claim_lexicon.py`, `match-v2`) maps common Hausa, Yoruba, Igbo and Pidgin election terms, numbers,
    days and months to English words first; it also adds negation cues written without tone marks and hedging words
-   ("za a iya", "wọn lè"), so it can only add vetoes, never remove one. **Vetoes:** a different
+   ("iya", "lè", "nwere ike"). It applies only when the text has at least two glossary hits in one language, never
+   hides tense, negation or modality words from the guards, and never treats numbers or ambiguous place and person
+   names (Ido, Owo, Kudi…) as vocabulary; an independent review found bypasses in the first draft, now regression-tested.
+   **Vetoes:** a different
    count of negation cues, antonym pairs (late/on time…), numbers or amounts, dates, Nigerian states, named entities and
    speakers (capitalised names, including sentence-initial and ALL-CAPS names that are not common words), one or two
    key words swapped for different words ("APC won…"/"PDP won…"), election type, or modality (may/plans to/if). Negation

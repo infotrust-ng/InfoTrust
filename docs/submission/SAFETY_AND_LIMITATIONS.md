@@ -26,7 +26,7 @@ Required for submission. Be candid: honest limits score better than hidden ones.
 | Misleading citation | Readers | Low (60/60 correct) | High | Quotes must be verbatim substrings of the selected passage; wrong-document headlines rejected | Benchmark only |
 | Evidence freshness / outdated or superseded notices | Voters | Medium | High | Effective dates, supersession edges, correction-aware authority, "outdated" label, stale flag on matches (>30 days) | Depends on reviewers recording supersession |
 | Incomplete evidence | Voters | High (few documents approved) | Medium | Abstain; never infer falsehood from absence | Coverage limited to approved documents |
-| Bias against language/group (brief risk "bias against dialects") | Hausa, Yoruba, Igbo and Pidgin speakers | Medium | Medium | Diacritic folding, seed vocabulary, normal-priority floor; per-language metrics published | Yoruba weakest (F1 0.74); ha/yo/ig matching mostly needs translation (offline glossary: blind recall ha 0.10, yo/ig 0.00) |
+| Bias against language/group (brief risk "bias against dialects") | Hausa, Yoruba, Igbo and Pidgin speakers | Medium | Medium | Diacritic folding, seed vocabulary, normal-priority floor; per-language metrics published | Yoruba weakest (F1 0.74); ha/yo/ig matching mostly needs translation (offline glossary improves ranking only; held-out recall 0) |
 | Synthetic organiser data mistaken for genuine election information | Voters, reviewers | Low | High | Kept under `backend/tests/` only; checksum-pinned; application code never reads it (test); synthetic documents never support a verdict, even approved or mistyped (test: 0/300); results labelled synthetic | None known; a future demo must label it on screen |
 | Political bias | Parties, candidates, voters | Low | High | No identity features; name-swap neutrality test; same gates for everyone; balanced eval sets | Gemini extraction could still behave differently on names (not measured) |
 | Privacy breach / re-identification | Uploaders | Low | High | Auth required; private object storage; 30-day purge and redaction; matching reads only published public reports (an earlier unreviewed design leaked private claims and was removed); no media or metadata in logs | Local demo database holds staged data; production storage config pending |
@@ -72,7 +72,7 @@ Required for submission. Be candid: honest limits score better than hidden ones.
 - Verifies only against **approved** documents; currently **no genuine document is approved**, so live verdicts on real
   elections are not yet possible. Synthetic evidence is blocked from supporting verdicts by design.
 - Languages: English supported; Pidgin partial; Hausa, Yoruba and Igbo experimental. Matching for ha/yo/ig mostly
-  needs translation: the offline glossary (not reviewed by native speakers) gives blind recall ha 0.10, yo 0.00, ig 0.00. Voice: English supported; Pidgin and Yoruba experimental; Hausa and Igbo unsupported.
+  needs translation: the offline glossary (not reviewed by native speakers) improves ranking of short questions only; held-out recall stays 0. Voice: English supported; Pidgin and Yoruba experimental; Hausa and Igbo unsupported.
 - The voice waveform is tested only in Chromium with synthetic audio, not with a physical microphone or in Safari/Firefox.
 - Triage is rule-based: it misses unfamiliar phrasing, and its scores are a review order, not a probability.
 - Matching is lexical: it misses heavy shorthand and is fooled by predicate changes that keep the same words

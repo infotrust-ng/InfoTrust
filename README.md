@@ -19,9 +19,9 @@ Does:
   are ignored, and repetition counts as reach, never as truth.
 - Finds **earlier published fact-checks** that state the same claim. A difference in negation, number, date, place, name,
   election type, certainty or a swapped key word vetoes the match, and a reviewer must confirm any reuse (1B). Matching
-  is lexical: it is tested mainly in English and Pidgin. A small offline election glossary lets some short Hausa,
-  Yoruba and Igbo questions match English fact-checks, but full sentences in those languages still need translation
-  (blind held-out recall: Hausa 0.10, Yoruba and Igbo 0.00).
+  is lexical: it is tested mainly in English and Pidgin. A small offline election glossary helps rank some short Hausa,
+  Yoruba and Igbo questions next to the right English fact-check, but in held-out tests it produced no accepted
+  cross-language match; full sentences in those languages need translation.
 - Retrieves **approved** evidence only, checks that its date, election and place apply, and gives a preliminary assessment
   with exact quotations. When the evidence is missing or unclear it abstains.
 - Gives media a **separate** provenance report: metadata and C2PA manifest detection, plus investigation steps such as
@@ -123,7 +123,7 @@ database); results are in `backend/tests/evals/official/results_*.md`. That data
 the evidence corpus or shown in the application as real election information.
 
 ### Known failure cases (details in the evaluation report, §8)
-- Claim matching misses most paraphrases and abbreviations (latest blind v3 (160 pairs): precision 0.78, recall 0.22; earlier v2 run 0.70 / 0.29)
+- Claim matching misses most paraphrases and abbreviations (blind v3, 160 pairs: precision 0.77, recall 0.20; earlier v2 run 0.70 / 0.29)
   and rarely works across Hausa, Yoruba and Igbo without translation; predicate changes can still produce a wrong match
   (reviewer-only, must-confirm).
 - Triage under-ranks some urgent claims written in unfamiliar phrasing (10 of 25 urgent test items below "high").

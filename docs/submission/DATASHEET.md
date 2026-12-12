@@ -25,7 +25,7 @@ synthetic construction; *template* = organiser labels from generator templates. 
 ## Datasheet: Organiser multilingual voter FAQ (`backend/tests/evals/official/data/voter_info_faq_multilingual.csv`)
 1. **Motivation:** organiser starter data for voter-information assistants (Track 3 in the organisers' mapping); used here as official parallel rows for
    cross-lingual claim matching (each non-English question should match its English question).
-2. **Composition:** 20 questions (`faq_id, topic, en, pcm_draft, ha, yo, ig, answer_en, source_hint`), 8 topics. All
+2. **Composition:** 20 questions (`faq_id, topic, en, pcm_draft, ha, yo, ig, answer_en`), 8 topics. All
    five language columns filled; `answer_en` is empty in every row, so no answer ground truth exists. Fictional; no
    personal data.
 3. **Collection process:** organisers' generator, with ha/yo/ig added later upstream; copied unmodified from `47ea94a`.

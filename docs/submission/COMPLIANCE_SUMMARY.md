@@ -21,7 +21,7 @@ Full evidence: `EVALUATION_REPORT.md`, `SAFETY_AND_LIMITATIONS.md`, `MODEL_CARD.
 | P/R per language | PASS (reported) | Triage check-worthiness F1: en 0.85, pcm 0.78, mixed 0.88, ha 0.90, yo 0.74, ig 0.91 (n=150, blind set) |
 | Calibration and abstention | PARTIAL | 0/25 false acceptances; 0/14 unanswerable questions accepted; false abstention 39% (ideal judge). Deterministic rules expose reasons, not probabilities |
 | Time-to-triage (simulated) | PASS | Half of the urgent claims reached after 16 items instead of 73 in arrival order |
-| Robustness (paraphrase, typos, code-switching) | PARTIAL | Matching, blind v3: precision 0.78, recall 0.22 (`match-v2`; 0.77 / 0.20 before); 0/17 negation flips matched; Hausa recall 0.10, Yoruba and Igbo 0.00 — full sentences need translation. Earlier v2 run: 0.70 / 0.29 |
+| Robustness (paraphrase, typos, code-switching) | PARTIAL | Matching, blind v3: precision 0.77, recall 0.20 (`match-v1` and shipped `match-v2` alike); 0/17 negation flips matched; Hausa, Yoruba and Igbo recall 0 — full sentences need translation. Earlier v2 run: 0.70 / 0.29 |
 | Official organiser datasets | PASS (evaluated, offline) | Claims and multilingual FAQ checksum-pinned and evaluated by `run_official_eval.py` (0 provider calls). Fact-check safety: 0/300 verdicts from synthetic documents even when approved. Tracks 2–5 files unused |
 | 1A claim triage | PASS (prototype) | Transparent, party-blind priority with reasons |
 | 1B claim matching | PARTIAL | Published reports only; reviewer-only; never reuses a verdict automatically |
