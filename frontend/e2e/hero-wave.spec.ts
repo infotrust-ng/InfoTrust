@@ -185,6 +185,7 @@ test('stop while the permission prompt is open: microphone released when access 
   await micStop(page).click()
   await expect(wave(page)).toHaveCount(0)
   await expect(micStart(page)).toBeVisible()
+  await expect(page.getByText(/Transcribing online|Recording\.\.\./)).toHaveCount(0) // no stale notice
   await page.evaluate(() => (window as any).__grant())
   await expect.poll(() => page.evaluate(() => (window as any).__tracks.length)).toBe(1)
   await expect.poll(() => page.evaluate(() => (window as any).__tracks.every((t: MediaStreamTrack) => t.readyState === 'ended'))).toBe(true)

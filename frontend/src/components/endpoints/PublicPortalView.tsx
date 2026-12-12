@@ -464,6 +464,11 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
   const handleMicClick = () => {
     if (voicePhase === 'transcribing') return; // aria-disabled: keeps keyboard focus on the button
+    if (voicePhase === 'requesting') {
+      stopListening(); // nothing recorded yet: this cancels
+      setVoiceNotice(null);
+      return;
+    }
     if (isListening) {
       stopListening();
       setVoiceNotice('Transcribing online...');

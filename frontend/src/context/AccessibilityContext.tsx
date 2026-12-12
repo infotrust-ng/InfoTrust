@@ -171,6 +171,7 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
   // checks its session id and changes nothing.
   const sessionRef = useRef(0);
   const recordingRef = useRef(false);
+  const transcribingRef = useRef(false);
 
   const cancelListening = () => {
     sessionRef.current += 1;
@@ -178,6 +179,7 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
     recorderRef.current?.cancel();
     recorderRef.current = null;
     recordingRef.current = false;
+    transcribingRef.current = false;
     callbacksRef.current = null;
     setIsListening(false);
     setVoicePhase('idle');
@@ -186,7 +188,7 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
   // Records from the microphone; stopListening() (or a 20 s limit) sends the
   // audio to the backend for online transcription. No offline fallback.
   const startListening = (onResult: (transcript: string) => void, onError?: (err: string) => void) => {
-    if (recorderRef.current) return;
+    if (recorderRef.current || transcribingRef.current) return; // one voice input at a time
     const recorder = navigator.onLine ? createMicRecorder() : null;
     if (!recorder) {
       if (onError) onError(VOICE_UNAVAILABLE_MESSAGE);
@@ -233,6 +235,7 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
     recorderRef.current = null;
     recordingRef.current = false;
     callbacksRef.current = null;
+    transcribingRef.current = true;
     setVoicePhase('transcribing');
     recorder
       .stop()
@@ -254,6 +257,7 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
       })
       .finally(() => {
         if (sessionRef.current !== session) return;
+        transcribingRef.current = false;
         setIsListening(false);
         setVoicePhase('idle');
       });
@@ -262,7 +266,11 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
   // The provider outlives the views; never leave the microphone on when it unmounts.
   useEffect(() => () => {
     sessionRef.current += 1;
+    if (autoStopRef.current !== null) window.clearTimeout(autoStopRef.current);
+    autoStopRef.current = null;
     recorderRef.current?.cancel();
+    recorderRef.current = null;
+    callbacksRef.current = null;
   }, []);
 
   return (
