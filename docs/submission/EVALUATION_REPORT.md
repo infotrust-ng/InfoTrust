@@ -171,7 +171,7 @@ PYTHONPATH=.:.. python tests/evals/fact_grounding/run.py --output /tmp/fg.json  
 PYTHONPATH=.:.. python tests/evals/temporal/run.py --output /tmp/t.json          # 162/162
 pytest            # backend: 2237 passed, 15 skipped with the private text; 2054 passed, 198 skipped without (Python 3.14, SQLite)
 cd ../blockchain && pytest tests   # 103 passed, 3 skipped
-cd ../frontend && npm ci && npm test && npm run build   # 79 passed
+cd ../frontend && npm ci && npm run build && npm test   # 81 passed (build first: bundle checks read dist/)
 ```
 Deterministic: no seeds or provider calls. Stored outputs: `backend/tests/evals/track1/results_*.json`.
 

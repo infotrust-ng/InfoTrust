@@ -77,7 +77,7 @@ print(create_dev_token('local-reviewer', Role.REVIEWER, get_settings()))"
 ```
 Paste the token into **Sign in → Sign in with a reviewer token**.
 
-Tests: `cd backend && pytest` · `cd blockchain && pytest tests` · `cd frontend && npm test && npm run build && npm run lint`.
+Tests: `cd backend && pytest` · `cd blockchain && pytest tests` · `cd frontend && npm run build && npm test && npm run lint` (build first: the bundle checks read `dist/`).
 Track 1 evaluation: `cd backend && python tests/evals/track1/run_track1_eval.py heldout_v2`.
 
 ### Configuration (names only; see `backend/.env.example`)
