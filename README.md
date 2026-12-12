@@ -116,6 +116,17 @@ anchor. See [`docs/submission/METHODOLOGY.md`](docs/submission/METHODOLOGY.md) a
 See [`docs/submission/EVALUATION_REPORT.md`](docs/submission/EVALUATION_REPORT.md) for test sets, sample sizes,
 confidence intervals and failure cases. Small, synthetic and agent-labelled sets: **no claim of production accuracy**.
 
+### Known failure cases (details in the evaluation report, §8)
+- Claim matching misses most paraphrases and abbreviations (recall 0.29 in the blind run, 0.21 after stricter fixes)
+  and does not work across Hausa, Yoruba and Igbo without translation; predicate changes can still produce a wrong match
+  (reviewer-only, must-confirm).
+- Triage under-ranks some urgent claims written in unfamiliar phrasing (10 of 25 urgent test items below "high").
+- Fact-checking often abstains: some claims that approved evidence supports still receive "insufficient evidence".
+- C2PA content credentials are detected but their signatures are not verified; there is no deepfake detection.
+- Live AI behaviour was not accepted after the latest repairs (no secure provider credential and budget at submission),
+  genuine evidence documents still await human approval, and there has been no reviewer time study, load test or
+  accessibility audit.
+
 ## Safety, privacy and limitations
 [`docs/submission/SAFETY_AND_LIMITATIONS.md`](docs/submission/SAFETY_AND_LIMITATIONS.md). Human oversight points:
 reviewer approval of evidence documents, of assessments and of publication; corrections create new versions; private
@@ -130,7 +141,11 @@ Pidgin and Yoruba are experimental, and Hausa and Igbo are unsupported. Accessib
 Team: InfoTrust (see repository contributors).
 
 ## Licence and acknowledgements
-Code: MIT (`LICENSE`). Documentation: CC BY 4.0 unless stated. Organiser starter data © Rise Networks, CC BY 4.0.
+InfoTrust code and documentation: MIT (`LICENSE`). Third-party material keeps its own terms: organiser starter data
+and templates © Rise Networks (CC BY 4.0, per the organisers' README); Solidity libraries `forge-std` and OpenZeppelin
+Contracts (MIT, git submodules); Python and npm dependencies under their own licences (all permissive except psycopg,
+LGPL-3.0, used unmodified as a library); short INEC excerpts in the fact-check labels are quoted with attribution for
+evaluation only, and the full page text is not redistributed.
 **AI assistance disclosure:** large parts of the code, tests and documents were written with AI coding assistants
 (Claude Code and others) under human direction. Each change was checked with automated tests, evaluation runs and
 independent agent review, and the results are reported as measured. Agent-written evaluation labels are marked as such.
