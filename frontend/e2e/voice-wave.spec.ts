@@ -86,7 +86,9 @@ const RESULTS = path.join(dir, 'results.json')
 /** A Chromium whose microphone plays `file` (looped). Fake-capture flags are per launch. */
 async function withMic(file: string, opts: { grant?: boolean; reducedMotion?: 'reduce' } , run: (page: Page, context: BrowserContext) => Promise<void>) {
   const browser = await chromium.launch({
-    executablePath: process.env.CHROME_PATH || undefined,
+    // The headless shell (Playwright's default headless build) has no getUserMedia
+    // ("NotSupportedError"), so use the full Chromium build in headless mode.
+    ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chromium' }),
     args: ['--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${file}`],
   })
   const context = await browser.newContext({
