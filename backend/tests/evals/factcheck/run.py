@@ -818,13 +818,15 @@ def main(argv=None):
             provider, provider_name = OfflineProvider(), "offline fake (every provider call raises; network blocked)"
 
     sys.path.insert(0, str(HERE))
-    from snapshot_source import SnapshotTextInvalid, SnapshotTextUnavailable, load_snapshot
+    from snapshot_source import SnapshotTextInvalid, SnapshotTextUnavailable, load_snapshot, resolve_cases
     try:
         snapshot = load_snapshot()
     except (SnapshotTextUnavailable, SnapshotTextInvalid) as exc:
         raise SystemExit(f"Fact-check benchmark needs the private evidence text: {exc}")
     claims, questions = load("claims.json"), load("questions.json")
-    claim_cases, question_cases = claims["cases"], questions["cases"]
+    # Label quotes are stored as hash-checked references into the private text.
+    claim_cases = resolve_cases(claims["cases"], snapshot)
+    question_cases = resolve_cases(questions["cases"], snapshot)
     if args.limit:
         claim_cases, question_cases = claim_cases[:args.limit], question_cases[:args.limit]
     withheld_ids = {d["id"] for d in snapshot["documents"] if d["benchmark_role"] != "simulated_approved"}

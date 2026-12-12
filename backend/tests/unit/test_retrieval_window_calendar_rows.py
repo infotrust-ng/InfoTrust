@@ -1,7 +1,9 @@
 """Excerpt window and calendar-row binding: minimal positive/negative pairs.
 
-Passages are copied from public pages (an election calendar table and a press
-release) and edited one variable at a time.
+The calendar rows keep the factual layout of a public election-calendar table
+(row number, contest, date, status); the surrounding prose and the press-release
+lead are synthetic text written for this test, not copied from any publisher.
+Each fixture is edited one variable at a time.
 """
 
 import pytest
@@ -14,8 +16,7 @@ PRESIDENTIAL = "When is the 2027 presidential election?"
 GOVERNORSHIP = "When is the 2027 governorship election?"
 
 HEADER = (
-    "Full Election Calendar & Timetable Official schedule and approved timetable for upcoming "
-    "federal & state constituency Bye-Elections, Presidential, and Governorship Elections in Nigeria. "
+    "Full Election Calendar Synthetic test page listing scheduled contests by row. "
     "Filter: All S/N Election Title Category Scheduled Date Status Actions "
 )
 ROW_BYE = ("4 KANO (Dawakin Kudu State Constituency) Bye-Election State Constituency, Kano State "
@@ -24,7 +25,7 @@ ROW_PRES = ("5 Presidential / National Assembly Election Nationwide (36 States &
             "January 16, 2027 Upcoming Actions ")
 ROW_GOV = ("6 Governorship / State House Of Assembly Election Participating States & State "
            "Constituencies Governorship February 6, 2027 Upcoming Actions ")
-FOOTER = "Election Day Directives & Polling Information."
+FOOTER = "Polling information for election day."
 
 
 def _calendar(*rows):
@@ -135,16 +136,16 @@ def test_other_rows_status_words_do_not_count_as_document_markers():
 # --- excerpt window ----------------------------------------------------------
 
 LEAD = (
-    "INEC SETS 28TH NOVEMBER, 2026 FOR NATIONWIDE MOCK ACCREDITATION EXERCISE The Chairman of the "
-    "Commission has urged Nigerians to trust his leadership to deliver free, fair and credible general "
-    "elections in 2027. Addressing the trust deficit left by the 2023 presidential election, the "
-    "Chairman acknowledged that the controversies severely dented public confidence. "
+    "COMMISSION ANNOUNCES NATIONWIDE MOCK ACCREDITATION EXERCISE (synthetic test release). The "
+    "Chairman said preparations for the 2027 general elections are on track. Speaking about public "
+    "confidence after the 2023 presidential election, he said the Commission is working to "
+    "strengthen trust in the process. "
 )
 FILLER = ("He said the Commission has procured extra devices and is constructing climate-controlled "
           "storage facilities in all states. ") * 40
 ANSWER = ("The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, "
           "while the Governorship and State Houses of Assembly elections will hold on February 6, 2027.")
-TAIL = " Return to Home Recent Press Releases Voter Services Portal."
+TAIL = " Back to home page. Other releases."
 
 
 def _gate_long(question, late_sentence):

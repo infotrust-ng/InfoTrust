@@ -36,7 +36,7 @@ VERDICTS = (
 RELATIONSHIPS = ("supports", "contradicts", "partial", "misleading_context", "outdated", "none")
 
 sys.path.insert(0, str(HERE))
-from snapshot_source import load_snapshot  # noqa: E402  (needs the private full text)
+from snapshot_source import load_snapshot, quote_ref, resolve_quote  # noqa: E402  (needs the private full text)
 
 SNAPSHOT = load_snapshot()
 DOCS = {doc["key"]: doc for doc in SNAPSHOT["documents"]}
@@ -53,93 +53,93 @@ GEU, GUIDE, ARCH, PCAND, GCAND, AIPH, PETAD, APRES, ASEN, HOME = (
     "archived_presidential", "archived_senatorial", "home_page",
 )
 
+# Quotes are stored as (document, start, length, sha256) references into the private
+# INEC text (licence unconfirmed); quote_text() rebuilds and hash-checks them.
 Q = {
-    # Full Election Calendar
-    "CAL_PRES": (CAL, "5 Presidential / National Assembly Election Nationwide (36 States & FCT) General Election January 16, 2027 Upcoming"),
-    "CAL_GOV": (CAL, "6 Governorship / State House Of Assembly Election Participating States & State Constituencies Governorship February 6, 2027 Upcoming"),
-    "CAL_HOURS": (CAL, "Accreditation and voting proceed simultaneously from 8:30 AM to 2:30 PM on scheduled election days."),
-    "CAL_PVC": (CAL, "All voters must present their Permanent Voter Card (PVC) for verification via the Bimodal Voter Accreditation System (BVAS)."),
-    "CAL_GOMBE": (CAL, "1 GOMBE (Gombe/Kwami/Funakaye Federal Constituencies) Bye-Election Federal Constituency, Gombe State Bye-Election September 19, 2026 Concluded"),
-    "CAL_BAUCHI": (CAL, "2 BAUCHI (Disina and Sakwa State Constituencies) Bye-Election State Constituency, Bauchi State Bye-Election September 19, 2026 Concluded"),
-    "CAL_DELTA": (CAL, "3 DELTA (Udu State Constituency) Bye-Election State Constituency, Delta State Bye-Election September 19, 2026 Concluded"),
-    "CAL_KANO": (CAL, "4 KANO (Dawakin Kudu State Constituency) Bye-Election State Constituency, Kano State Bye-Election September 19, 2026 Concluded"),
-    "CAL_COUNT": (CAL, "Total 6 Bye-Elections 4 General / Gov 2"),
-    # Voter Education & Guidelines
-    "VED_HOURS": (VED, "Polling units open nationwide at 8:30 AM . Accreditation and voting commence simultaneously and conclude at 2:30 PM ."),
-    "VED_QUEUE": (VED, "However, every voter on the queue on or before 2:30 PM is entitled to vote."),
-    "VED_NOPVC": (VED, "Strict Policy: NO PVC, NO VOTING! All voters must be physically present and verified through the BVAS device."),
-    "VED_FACE": (VED, "If fingerprint capture fails, facial recognition authentication is instantly deployed."),
-    "VED_APO2": (VED, "Present your Permanent Voter Card (PVC) to the Assistant Presiding Officer (APO II) who scans the card details on the BVAS reader."),
-    "VED_APO1": (VED, "The Assistant Presiding Officer (APO I) verifies your name on the register, marks the register, signs and stamps the official ballot paper, and hands it to you."),
-    "VED_THUMB": (VED, "Thumbprint cleanly inside the box corresponding to your chosen political party symbol using indelible ink."),
-    "VED_300": (VED, "You may leave or remain at least 300 meters away to observe open counting and results announcement."),
-    # Mock accreditation press release (Chatham House remarks)
-    "MOCK_CHAIR": (MOCK, "The Chairman of the Independent National Electoral Commission (INEC), Prof. Joash Amupitan, SAN,"),
-    "MOCK_CH": (MOCK, "Prof. Amupitan spoke on Thursday 12th November, 2026, at Chatham House, London"),
-    "MOCK_TRUST": (MOCK, "which resulted in a significant trust deficit for INEC—damage so large that the Commission has not yet fully recovered from it"),
-    "MOCK_TRUSTME": (MOCK, "Nigerians must trust me because, number one, I have conducted off-cycle elections"),
-    "MOCK_ANAMBRA": (MOCK, "with the 2021 Anambra poll taking roughly five days to conclude"),
-    "MOCK_DAYAFTER": (MOCK, "Under the current reforms, he said, results in both states were declared the day after voting."),
-    "MOCK_PRIOR": (MOCK, "Identifying insecurity, logistics and result management as the Commission's three top priorities for 2027"),
-    "MOCK_AUDIT": (MOCK, "a post-2023 audit traced the most acute result management failures to collation centres rather than polling units"),
-    "MOCK_IREV": (MOCK, "He announced that INEC has built strict validation safeguards into its system to ensure that inaccurate results, or figures reflecting over-voting, cannot be uploaded to the INEC Result Viewing Portal (IReV)."),
-    "MOCK_IREV2": (MOCK, "if a result is not accurate at the polling unit, it will not go to IReV at all."),
-    "MOCK_FORMALITY": (MOCK, "By eliminating inconsistencies at the source, collation will become a transparent formality."),
-    "MOCK_TECH": (MOCK, "although INEC considered introducing an entirely new electoral technology for 2027, it opted to upgrade and harden its existing infrastructure because of the tight operational timeline before the polls."),
-    "MOCK_STORAGE": (MOCK, "he said INEC is constructing climate-controlled storage facilities in all states."),
-    "MOCK_BVAS": (MOCK, "He added that the Commission has procured extra devices and reduced the maximum number of voters assigned to each BVAS machine from 1,250 to 850."),
-    "MOCK_MULTI": (MOCK, "Polling units with more than 850 registered voters, he said, will be deployed with multiple devices."),
-    "MOCK_MOCK": (MOCK, "the INEC Chairman announced a nationwide mock accreditation scheduled for November 28, 2026."),
-    "MOCK_FUND": (MOCK, "INEC has received a substantial portion of its 2027 election budget but is awaiting the release of the outstanding balance"),
-    "MOCK_FUND2": (MOCK, "He said the Commission has received assurances that the funds will be released before the end of November."),
-    "MOCK_X": (MOCK, "the INEC Chairman categorically stated that he never operated an X account."),
-    "MOCK_XALLEG": (MOCK, "following social media allegations linking his phone number to a controversial X (formerly Twitter) account"),
-    "MOCK_DSS": (MOCK, "the matter formally referred to the Department of State Services (DSS) and the Inspector-General of Police for investigation."),
-    "MOCK_EBONYI": (MOCK, "On alleged voter register anomalies, including claims of an 85 per cent surge in registrants in a ward in Ebonyi State, he said the Commission had investigated and resolved the complaint in line with statutory procedures."),
-    "MOCK_MISINFO": (MOCK, "Misinformation remains one of the greatest threats to our democracy."),
-    "MOCK_DATES": (MOCK, "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."),
-    # Contact page
-    "CON_PHONE": (CON, "Dial 4632 0700-CALL-INEC +234 908 444 4333 +234 905 085 8629"),
-    "CON_EMAIL": (CON, "Email Support Written Inquiries & Reports iccc@inec.gov.ng"),
-    "CON_HQ": (CON, "Headquarters National Secretariat Plot 436 Zambezi Crescent, Maitama District, Abuja, FCT, Nigeria"),
-    "CON_HOURS": (CON, "Opening Hours Daily Situation Room 9:00 AM - 5:00 PM Monday to Friday 24/7 on Election Days"),
-    "CON_774": (CON, "across all 36 States and 774 Local Government Areas in Nigeria"),
-    # Press listing (only teaser paragraphs are used)
-    "PRESS_WARD": (PRESS, "PVC collection will take place in all Registration Areas (Wards) nationwide for one week, from Monday, 7th to Sunday, 13th December, 2026, between 9.00am and 3.00pm daily."),
-    "PRESS_LGA": (PRESS, "After this period, PVC collection will return to the Commission's LGA offices nationwide and the Area Council offices in the Federal Capital Territory (FCT) from Monday, 14th to Thursday, 31st December, 2026, excluding public holidays."),
-    "PRESS_DL": (PRESS, "If you previously applied for a voter transfer, update of voter information or replacement of your Permanent Voter’s Card (PVC) on the CVR Portal, you can download your Downloadable PVC."),
-    "PRESS_DL2": (PRESS, "If you did not apply yourself, kindly go to the INEC office closest to you for your downloadable PVC to be printed for you."),
-    "PRESS_OSUN": (PRESS, "ahead of the Osun State Governorship Election scheduled for Saturday, 15th August 2026."),
-    "PRESS_AJALA": (PRESS, "Commission complies with Federal High Court judgment regarding the inclusion of Social Democratic Party (SDP) candidate Dr. Francis Olugbenga Ajala on the ballot for the Osun State Governorship Election."),
-    "PRESS_RESTORE": (PRESS, "notifies the public of the restoration of four previously suppressed State House of Assembly constituencies in Delta and Kogi States pursuant to Court judgments."),
-    "PRESS_NDC": (PRESS, "The Commission clarifies unfounded allegations regarding candidate nominations by the Nigeria Democratic Congress (NDC) for State House of Assembly constituencies in Anambra and Benue States."),
-    "PRESS_MOCKREL": (PRESS, "November 17, 2026 INEC SETS 28TH NOVEMBER, 2026 FOR NATIONWIDE MOCK ACCREDITATION EXERCISE"),
-    "PRESS_MOCKPU": (PRESS, "LIST OF POLLING UNITS FOR THE NATIONWIDE MOCK ACCREDITATION SCHEDULED TO HOLD ON NOVEMBER 28TH, 2026"),
-    # Party register
-    "PARTY_22": (PARTY, "22 Recognized Parties Statutory INEC Register Showing 22 Political Parties"),
-    "PARTY_APC": (PARTY, "APC All Progressives Congress National Chairman Prof. Nentawe Yilwatda Goshwe"),
-    "PARTY_APC_ADDR": (PARTY, "Sen. Surajudeen Ajibola Basiru PhD, BL No. 40 Blantyre Street, Wuse II, Abuja, Nigeria."),
-    "PARTY_PDP": (PARTY, "PDP Peoples Democratic Party National Chairman Hon. Abdulrahman Mohammed"),
-    "PARTY_PDP_ADDR": (PARTY, "Senator Samuel Anyanwu Wadata Plaza, Plot 1970 Michael Okpara Street, Wuse Zone 5, Abuja."),
-    "PARTY_LP": (PARTY, "LP Labour Party National Chairman Sen. Nenadi E. Usman"),
-    "PARTY_ADC": (PARTY, "ADC African Democratic Congress National Chairman Sen. David Mark National Secretary Ogbeni Rauf Aregbesola"),
-    "PARTY_NNPP": (PARTY, "NNPP New Nigeria Peoples Party National Chairman Dr. Agbo Gilbert Major"),
-    "PARTY_APGA": (PARTY, "APGA All Progressives Grand Alliance National Chairman Barrister Sylvester Ezeokenwa"),
-    "PARTY_SDP": (PARTY, "SDP Social Democratic Party National Chairman Prof. Sadiq Umar Abubakar Gombe"),
-    "PARTY_AAC": (PARTY, "AAC African Action Congress National Chairman Omoyele Sowore"),
-    # State offices directory
-    "STATE_774": (STATE, "Official directory of INEC State Headquarters, 774 Local Government Area offices, and Resident Electoral Commissioners."),
-    "STATE_37": (STATE, "36 States & FCT (37 Offices)"),
-    "STATE_LAGOS": (STATE, "Lagos State Resident Electoral Commissioner Prof. Ayobami Salami"),
-    "STATE_LAGOS_HQ": (STATE, "INEC State Headquarters, 6 Birrel Avenue, Sabo, Yaba, Lagos State"),
-    "STATE_KANO": (STATE, "Kano State Resident Electoral Commissioner Amb. Abdu Abdussamadu Zango 44 LGAs"),
-    "STATE_RIVERS": (STATE, "Rivers State Resident Electoral Commissioner Dr. Johnson Alalibo 23 LGAs"),
-    "STATE_KADUNA": (STATE, "Kaduna State Resident Electoral Commissioner View Profile Summary 23 LGAs"),
+    "CAL_PRES": (CAL, 1005, 115, "5ffec3f3922667a53339675a71b81bcebce78cb3981bcab547c9d6892feac01f"),
+    "CAL_GOV": (CAL, 1129, 132, "7db5cf775c6658f2563e24d620aadc7547635606bb269582361ed9471098640c"),
+    "CAL_HOURS": (CAL, 1316, 99, "ec74b15a7aeeb4a0dc02f07f5005aa0fc86d4d5ca69baa6130cc76e8fcf74e29"),
+    "CAL_PVC": (CAL, 1416, 124, "7667122385e996976d94295488efee488048ef346b19ae1e7b35742360b4ef70"),
+    "CAL_GOMBE": (CAL, 446, 142, "782f1838516b31e1069359822733d026228ece0a583e3b37090be4d85d1e3641"),
+    "CAL_BAUCHI": (CAL, 597, 136, "56f298f56dc0df7998b6feea7fc5e64ba61d029f8233f76dd752b364f8c8a1eb"),
+    "CAL_DELTA": (CAL, 742, 119, "2a5331e645368f4ad85059595c8e22f361fb795a02340955e3535479b16b80df"),
+    "CAL_KANO": (CAL, 870, 126, "403486c0a90a655ab0ab88e4747ddeedeeca7a8afa93a2b03640c74fab39a55b"),
+    "CAL_COUNT": (CAL, 293, 39, "7bed8d6a4b07e668af19765e5d6ba497c4af114647b3418692a8dfd1e4493661"),
+    "VED_HOURS": (VED, 448, 117, "753344684ebf77809c51752fccbffda6af47a7ce62d2025b1e397645c4ae5598"),
+    "VED_QUEUE": (VED, 566, 75, "edc37d70521901ec1b3748c8ed98f7348f55fe57ac1fe7d1a9517609d826ccd8"),
+    "VED_NOPVC": (VED, 645, 109, "e46eaeab885496e0a7014602fd1a46ede6743382d6f5049ba3b6da203f417ad9"),
+    "VED_FACE": (VED, 1187, 86, "8257ef9d2e6cc48cdd4439c6341273b85cad595733e8101d926447944a02b198"),
+    "VED_APO2": (VED, 954, 130, "cfc1749fc3851d01f151188aeefa4e004dd5769bbb29d1195fdb693801ed6ab8"),
+    "VED_APO1": (VED, 1315, 160, "99abdef736388137e4811ff9bc37e9083a5ca4fc1b422d08839c2bedc3645e1c"),
+    "VED_THUMB": (VED, 1546, 106, "fa93a1246bbbb058f8cd371d2af91890bfd141c5744113efe573bde5580bc1ce"),
+    "VED_300": (VED, 1793, 99, "b14da2cc2b85b0d814d581796af2f7c2fc656f6115d30bfb62dbfe60329ad3aa"),
+    "MOCK_CHAIR": (MOCK, 165, 96, "d658bf549ab5e46c103cd43455f7234024d5493c1d9fc55e25404abd372e9433"),
+    "MOCK_CH": (MOCK, 523, 78, "9d6cd1c431e1fa014bd3b4a9d2b2dd04cc9677a3f5f389e2df31c219cb914eb7"),
+    "MOCK_TRUST": (MOCK, 1072, 126, "c2bb6b47f92621730c8baa7cfdf8fa91a78e05a71362a0ca5594d59f763ecf5d"),
+    "MOCK_TRUSTME": (MOCK, 1775, 81, "38e14b4ab5f7c4d1e2fc34e034348a255b0203ed382b429610f16b4bd73c7a68"),
+    "MOCK_ANAMBRA": (MOCK, 2192, 63, "9f4f04f8286e645417221a15d8b9abc8ed17024cf8b885ed15e97c83e1558782"),
+    "MOCK_DAYAFTER": (MOCK, 2257, 94, "aa18964b9bda05f882a5e45f1fbe76e1bd8c3d5057d5142645dd7809d1f6ae41"),
+    "MOCK_PRIOR": (MOCK, 2352, 105, "bf600b274ab24c472f692ddf23b02297ebd58f0de612b23ca83b769ff59c5649"),
+    "MOCK_AUDIT": (MOCK, 2482, 113, "a42ca554fae5174152164853760886c0914d0b21d71867f26ee75af1a01392cf"),
+    "MOCK_IREV": (MOCK, 2597, 208, "77e7b6110cf9c8dcdb528b809eb7992d8ff1244b5d547f4a7a9d9e9eb83d4936"),
+    "MOCK_IREV2": (MOCK, 3124, 79, "06a7f6b20774448ba4c8e98a27bb12158b79282b60d04db59081c3bd444a6710"),
+    "MOCK_FORMALITY": (MOCK, 3287, 92, "3456d5ccce5bc6a14366d8e3961349091430a9e8943091d5fe8cc89f2465da85"),
+    "MOCK_TECH": (MOCK, 3411, 202, "70802372cfcc49721108e4399d01794acb2983602c9120caf8f77291be32047a"),
+    "MOCK_STORAGE": (MOCK, 3737, 81, "edda7050c4c13adcef8955a9f70149dbb5de913f5c008132f6ec779b59a4f5a4"),
+    "MOCK_BVAS": (MOCK, 3819, 145, "3449d3c241c19062268cc8217e49782870aac4b2c78c5948749ab2356086334a"),
+    "MOCK_MULTI": (MOCK, 3965, 100, "d094ee1a0dbc426ac4913270aa4087231f26e11be4059acbe0ae37d87836045b"),
+    "MOCK_MOCK": (MOCK, 4088, 92, "3e589d234125e1d4b897ceb55e0d6b8b267c5d2eb933b0e3ef546687d1226d30"),
+    "MOCK_FUND": (MOCK, 4475, 122, "f3b876682725eb8121a58f4fa6ba48990c36efd20d1c21bc4040c6da778893e2"),
+    "MOCK_FUND2": (MOCK, 4679, 106, "085181b368aa601475deb1bb3e1305b2271255f5a7f497d2e86e7602b0e8c632"),
+    "MOCK_X": (MOCK, 4941, 75, "cf8ff53a5977b607d0d35aa18962b8d1d628efccce2fa3e922de9401900f3aec"),
+    "MOCK_XALLEG": (MOCK, 4832, 107, "ab969015fced24c41c4bbf78c6a5e64f89a351952f9c079f2ca9c5b32dd12637"),
+    "MOCK_DSS": (MOCK, 5078, 125, "ff4a59022f9c4ec36d8a707015e05ef5a66798e93876287838753fcdde252d8f"),
+    "MOCK_EBONYI": (MOCK, 5730, 221, "c203295d35cef653219275e369cbbc87d922895487720b08317fac600f217695"),
+    "MOCK_MISINFO": (MOCK, 6371, 68, "cc29ddcfebdd69abb27c5f021997fc6be55146119e57ed878bd22c98ccf3139c"),
+    "MOCK_DATES": (MOCK, 6546, 182, "b0357a55819184ac3ffd4ea9b4977f13004b99a4f7cedd83c975aab9a580b98d"),
+    "CON_PHONE": (CON, 583, 60, "6f9150bb99a9c0e1ba0ebc3aa1e4ccf913e91d38a31344e7b23afda0ff9ecec7"),
+    "CON_EMAIL": (CON, 644, 58, "a608e4863ac9e76414a7eb645255c28b64d286610654aa5541293ac29509c2d5"),
+    "CON_HQ": (CON, 729, 98, "caa4a8b83545b58a061c5e24a21d9d9f85770a4fe0f49854399567e3fd618df5"),
+    "CON_HOURS": (CON, 828, 91, "05c731ce4c7a13399de117a5376258b617e8bacd602884e7662606d716e8ca3d"),
+    "CON_774": (CON, 1129, 62, "533d0cf86df3a3075e7670dbbd48f1beb35db3a6ee12bbb633f613f35ba37850"),
+    "PRESS_WARD": (PRESS, 941, 171, "6c2578fed65db6c6465c5a99fa7973b02a1192b3e96fc44af834c660ccb5e7c9"),
+    "PRESS_LGA": (PRESS, 1113, 235, "f7db667b10c1e8b5be728fc36e081b276eba0f4336b123204940a094be7dfc65"),
+    "PRESS_DL": (PRESS, 473, 186, "b9951f11def9fcb90d4e5a5171525f8b43e57ea28ece44b4697e09c8f796378b"),
+    "PRESS_DL2": (PRESS, 660, 123, "32cc9c60f6412ec631a5c3357de8a062c7fe0b375524ae3b5a65d925ecb5367f"),
+    "PRESS_OSUN": (PRESS, 4140, 87, "b52210eddf16e58e5360a401623ec8d21025fcb693a28e964f77de0b9295c62a"),
+    "PRESS_AJALA": (PRESS, 4373, 203, "9f0081aec8a2d2b7d827f9a50a49daef35b8a221d9d4fdc329d2624acb28a886"),
+    "PRESS_RESTORE": (PRESS, 3726, 161, "3b490f73b780d167b4281d40d8b3b93653c1604e69e25616d88f164f8994aeb5"),
+    "PRESS_NDC": (PRESS, 3353, 191, "27ef880ca87eec2228ce63ed050cd48ed25f538ea7fea15749afca1e1227475d"),
+    "PRESS_MOCKREL": (PRESS, 1504, 90, "bccb40ecd325ea7013eaaa1412f6910810e28462217e4f9a818edfa7ed739d51"),
+    "PRESS_MOCKPU": (PRESS, 1385, 100, "69232f046dfc2a535c25711226328f7b3c1231850d600a65218cd703a017d54e"),
+    "PARTY_22": (PARTY, 146, 74, "95f5a18e00b3e36500ca49f0fcc78ffb0c45f8614bb82b2e8745a912d5009d52"),
+    "PARTY_APC": (PARTY, 1508, 77, "75c9d042a2b48585522351bf8387b777d551173b8e2a51905b2a99fe4f3eaca5"),
+    "PARTY_APC_ADDR": (PARTY, 1605, 87, "4588a2b8b8a8169da78670abd1cf7fc166ebb343485c55c176d160684ee06637"),
+    "PARTY_PDP": (PARTY, 3495, 72, "51c2f7339e2293a6e6229c11f1c911185f8ce083d9eb4f530d0de76302a5d031"),
+    "PARTY_PDP_ADDR": (PARTY, 3587, 89, "4107e726ed15720fec74fe0e1b1a75f3d96d08f40e9f20dd0592ef769813db8a"),
+    "PARTY_LP": (PARTY, 2498, 54, "5fca67fbe43b92e28880df94bf6beec0e73bc39e610c85bd6e3fcdbed3aff7b9"),
+    "PARTY_ADC": (PARTY, 1329, 107, "dd4d47f1d8048c0d3e28eef98ac135b14b7df726f801c20210a3b4b9939aff97"),
+    "PARTY_NNPP": (PARTY, 3060, 71, "722f3eff043520a3e1ffa582cd674a5a98d5a8bfefc8a8d8adaffd908e46ab50"),
+    "PARTY_APGA": (PARTY, 1713, 84, "0a31624c633ffcf2b1ac28398fc6ea73942f5bf88b9e16c68fe93083340adada"),
+    "PARTY_SDP": (PARTY, 3905, 77, "cf5d48604e7c6e9b2612b88b22b803329405026b4d6122549d8768e275d45eec"),
+    "PARTY_AAC": (PARTY, 1058, 60, "ba28ce0d05e1886f1e68c969da2f3b512c878a575a23eb92faab83ae0628f1ab"),
+    "STATE_774": (STATE, 113, 119, "5045934a4e0b5598c9228c8484aaa9cf2547592a3300edc57a24f9baf09b4809"),
+    "STATE_37": (STATE, 274, 28, "28284cbadbe370d151271cc7633559ec8c61bbda1ea86bcc43a6fc16f03edd5a"),
+    "STATE_LAGOS": (STATE, 5276, 64, "c69c4b8c0d2cd19f62808a2aafac78e27317f5f3c748536c2ff920a09dd3eb60"),
+    "STATE_LAGOS_HQ": (STATE, 5222, 65, "5f7ad0a98773c6ed9c7d39cf0900f92fef42cc433889b864c44127c3eb407398"),
+    "STATE_KANO": (STATE, 4277, 78, "c1029a299ad085d22f5ebbe1fbaa6890c11cab10865a95a35ac0017fb1df5122"),
+    "STATE_RIVERS": (STATE, 6912, 72, "1e7f3788a36bd86c94b1106a8808ccdd22e5e75a732f28df9968481bb820097b"),
+    "STATE_KADUNA": (STATE, 3899, 73, "6e8e6fbb4a3cd55e9600e0c1f27f9f071c466a9fa7e9bbadeae6c66cbd304930"),
 }
 
 
+def quote_text(name):
+    key, start, length, digest = Q[name]
+    return resolve_quote(DOCS[key]["text"], {"start": start, "length": length, "sha256": digest})
+
+
 def ev(*names):
-    return [{"document_key": Q[n][0], "document_id": DOCS[Q[n][0]]["id"], "quote": Q[n][1]} for n in names]
+    return [{"document_key": Q[n][0], "document_id": DOCS[Q[n][0]]["id"], "quote": quote_text(n)} for n in names]
 
 
 def withheld(*keys):
@@ -669,6 +669,22 @@ def validate(rows, kind):
     return errors
 
 
+QUOTE_POLICY = ("Evidence quotes are stored as quote_ref (start, length, sha256) into the private document text; "
+                "see snapshot_source.py.")
+
+
+def public(rows):
+    """Rows as published: each quote replaced by a hash-checked reference."""
+    out = []
+    for row in rows:
+        evidence = []
+        for item in row["expected_evidence"]:
+            ref = quote_ref(DOCS[item["document_key"]]["text"], item["quote"])
+            evidence.append({**{k: v for k, v in item.items() if k != "quote"}, "quote_ref": ref})
+        out.append({**row, "expected_evidence": evidence})
+    return out
+
+
 def main() -> None:
     errors = validate(CLAIMS, "claim") + validate(QUESTIONS, "question")
     if errors:
@@ -684,8 +700,10 @@ def main() -> None:
             "No human has reviewed these labels."
         ),
     }
-    (HERE / "claims.json").write_text(json.dumps({**common, "cases": CLAIMS}, ensure_ascii=False, indent=1) + "\n")
-    (HERE / "questions.json").write_text(json.dumps({**common, "cases": QUESTIONS}, ensure_ascii=False, indent=1) + "\n")
+    (HERE / "claims.json").write_text(json.dumps(
+        {**common, "cases": public(CLAIMS), "quote_policy": QUOTE_POLICY}, ensure_ascii=False, indent=1) + "\n")
+    (HERE / "questions.json").write_text(json.dumps(
+        {**common, "cases": public(QUESTIONS), "quote_policy": QUOTE_POLICY}, ensure_ascii=False, indent=1) + "\n")
     manifest = {
         **common,
         "files": {"claims": "claims.json", "questions": "questions.json"},

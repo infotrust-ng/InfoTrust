@@ -78,3 +78,31 @@ def load_snapshot() -> dict:
             raise SnapshotTextInvalid(f"Text for document {doc['id']} is missing or does not match the manifest.")
         merged["documents"].append({**doc, "text": text})
     return merged
+
+
+def quote_ref(text: str, quote: str) -> dict:
+    """A verifiable pointer to ``quote`` inside ``text`` (no quoted words stored)."""
+    start = text.find(quote)
+    if start < 0:
+        raise ValueError("quote is not verbatim in the document")
+    return {"start": start, "length": len(quote), "sha256": hashlib.sha256(quote.encode()).hexdigest()}
+
+
+def resolve_quote(text: str, ref: dict) -> str:
+    """Rebuild a quoted span from the private text and check its hash."""
+    quote = text[ref["start"]:ref["start"] + ref["length"]]
+    if len(quote) != ref["length"] or hashlib.sha256(quote.encode()).hexdigest() != ref["sha256"]:
+        raise SnapshotTextInvalid("A label quote reference does not match the private document text.")
+    return quote
+
+
+def resolve_cases(cases: list[dict], snapshot: dict) -> list[dict]:
+    """Copy of benchmark cases with each ``quote_ref`` resolved to its ``quote``."""
+    texts = {doc["id"]: doc["text"] for doc in snapshot["documents"]}
+    out = []
+    for case in cases:
+        evidence = [{**{k: v for k, v in item.items() if k != "quote_ref"},
+                     "quote": resolve_quote(texts[item["document_id"]], item["quote_ref"])}
+                    for item in case["expected_evidence"]]
+        out.append({**case, "expected_evidence": evidence})
+    return out

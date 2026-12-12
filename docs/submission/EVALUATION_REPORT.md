@@ -171,6 +171,11 @@ cd ../frontend && npm ci && npm test && npm run build   # 76 passed
 ```
 Deterministic: no seeds or provider calls. Stored outputs: `backend/tests/evals/track1/results_*.json`.
 
+**Data change on 2026-12-12 (disclosed):** the fact-check labels now cite evidence by hash-checked position
+(`quote_ref`) instead of quoting the INEC text. No label, verdict, answer or document ID changed. The benchmark was
+re-run after the change, not carried over: offline 17/110, oracle 69/110 (macro-F1 0.6366), false acceptance 0/25 and
+0/14, citations 60/60, 0 supported↔false flips, identical to the figures above.
+
 ## 10. Conclusion and next steps
 InfoTrust abstains rather than guessing (0 false acceptances, 0 flips, 60/60 citations), orders the queue so harmful
 claims come earlier, and refuses to reuse earlier verdicts automatically. Before real-world validation it needs:

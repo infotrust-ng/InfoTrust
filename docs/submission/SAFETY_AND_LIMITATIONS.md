@@ -7,7 +7,7 @@ Required for submission. Be candid: honest limits score better than hidden ones.
   automation against any electoral system. One boundary case is disclosed: on 2026-12-11, 17 *public* pages of the INEC
   website (press releases, election calendar, voter guidelines) were fetched once, by an owner-authorised, rate-limited
   read (one request per 10 s, robots checked), as candidate public evidence. Nothing was tested, submitted or logged in. The staged documents stay unapproved in a
-  private local database; the public repository keeps only a metadata manifest and the quoted label excerpts
+  private local database; the public repository keeps only a metadata manifest and hash-checked quote references
   for the benchmark (full text withheld while the licence is unconfirmed; see `DATASHEET.md`). Further fetching is paused until the organisers confirm that
   reading published public pages is permitted. The crawler is admin-triggered only (no scheduled crawl), and sources stay
   disabled until an admin approves them.

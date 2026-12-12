@@ -52,12 +52,17 @@ synthetic construction; *template* = organiser labels from generator templates. 
    - 72 questions: 58 answerable, 14 not answerable.
    - Evidence: **17 real public INEC web pages** (calendar, voter guidelines, press releases, parties, state offices,
      contact). The repository holds only a metadata manifest (`evidence_snapshot.json`: title, URL, retrieval date,
-     role, SHA-256 and length of each text) plus the quoted excerpts that the labels use as citation targets, each
-     attributed to its source page by document ID. Measured volume: 56 unique quotes (6.2k characters) in
-     `claims.json` and 52 (5.4k) in `questions.json`, 7.7k unique characters together, covering between 5% (state
-     offices) and 46% (election calendar) of each of the 7 pages; `build_dataset.py`, `tests/evals/rag/corpus.py` and
-     one retrieval test repeat some of them. **Whether this quotation is acceptable is an open owner and organiser
-     decision**; if not, the label quotes must also move to the private copy. These are public institutional pages. The only contact detail is the
+     role, SHA-256 and length of each text). **Change on 2026-12-12:** the labels' 196 evidence citations no longer
+     quote the pages. Each is stored as `quote_ref` (document ID, start offset, length, SHA-256 of the quoted span)
+     and rebuilt from the private copy, which must match the hash. Labels, verdicts, answers and document IDs are
+     unchanged; benchmark results were re-run after the change and are identical (Evaluation report). Previously the
+     labels quoted 7.7k unique characters (5%–46% of each of the 7 pages). **Remaining quotation** (measured, spans of
+     60+ characters): 2.6k unique characters, at most 24% of one page (the election calendar, almost entirely its
+     factual rows of contest, date and status). Sources: the short attributed excerpts (with source URL) in the
+     held-out RAG corpus `tests/evals/rag/corpus.py`, left unchanged so its held-out results stay comparable; four
+     claim inputs that repeat a sentence of a page; and calendar rows in one retrieval unit test, whose prose was
+     replaced by synthetic text. **Whether this remaining quotation is acceptable is an open owner and organiser
+     decision.** These are public institutional pages. The only contact detail is the
      institutional address `iccc@inec.gov.ng`; public officials appear in their official roles.
 3. **Collection process:** the pages were fetched once on 2026-12-11 by an owner-authorised, rate-limited read (one
    request per 10 s, robots checked; no terms page exists). The snapshot was taken read-only. *Agent-labelled* by "agent
@@ -69,7 +74,7 @@ synthetic construction; *template* = organiser labels from generator templates. 
    facts, or as proof that any document was approved.
 6. **Distribution:** **licence of the INEC page text is unconfirmed** (no terms page), so the full text is no longer
    redistributed: the benchmark loads it from a private copy (`INFOTRUST_FACTCHECK_SNAPSHOT`), checked against the
-   manifest hashes. Labels, questions and their quoted excerpts stay public (volume in §2). **Note:** earlier commits of the public InfoTrust
+   manifest hashes. Labels and questions stay public with hash-checked references instead of quotes (§2). **Note:** earlier commits of the public InfoTrust
    history (from PR #40) still contain the full text. Removing it from history needs an authorised history rewrite.
    The organisers will be asked whether redistribution is permitted.
 7. **Maintenance:** team. Re-snapshot only with organiser confirmation of the public-page boundary.

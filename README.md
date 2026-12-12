@@ -101,8 +101,9 @@ Synthetic, public or authorised data only; **no personal data and no live-system
 includes the organisers' synthetic starter claims (CC BY 4.0), synthetic held-out evaluation sets written by
 independent agents, and synthetic benchmark fixtures. The fact-check benchmark uses 17 **public** INEC web pages
 (snapshot of 2026-12-11). Because their redistribution licence is unconfirmed, this repository holds only a metadata
-manifest (title, URL, dates, SHA-256 of each page's text: `backend/tests/evals/factcheck/evidence_snapshot.json`) and
-the quoted excerpts the labels use as citation targets (7.7k characters, up to 46% of one page; see the datasheet). Running that benchmark needs a private copy of the text
+manifest (title, URL, dates, SHA-256 of each page's text: `backend/tests/evals/factcheck/evidence_snapshot.json`). The
+labels cite evidence by hash-checked position references (`quote_ref`), not by quoted text; a few short attributed
+excerpts remain in test fixtures (measured in the datasheet). Running that benchmark needs a private copy of the text
 (`INFOTRUST_FACTCHECK_SNAPSHOT`); the synthetic benchmarks run without it. Earlier commits of the public history
 (PR #40 to this release) contain the full text. See [`docs/submission/DATASHEET.md`](docs/submission/DATASHEET.md).
 
@@ -144,8 +145,9 @@ Team: InfoTrust (see repository contributors).
 InfoTrust code and documentation: MIT (`LICENSE`). Third-party material keeps its own terms: organiser starter data
 and templates © Rise Networks (CC BY 4.0, per the organisers' README); Solidity libraries `forge-std` and OpenZeppelin
 Contracts (MIT, git submodules); Python and npm dependencies under their own licences (all permissive except psycopg,
-LGPL-3.0, used unmodified as a library); short INEC excerpts in the fact-check labels are quoted with attribution for
-evaluation only, and the full page text is not redistributed.
+LGPL-3.0, used unmodified as a library); a few short INEC excerpts in test fixtures are quoted with attribution and
+source URL for evaluation only, and the full page text is not redistributed. Interface images are original artwork
+(an abstract SVG background) or Vite/React template icons (MIT).
 **AI assistance disclosure:** large parts of the code, tests and documents were written with AI coding assistants
 (Claude Code and others) under human direction. Each change was checked with automated tests, evaluation runs and
 independent agent review, and the results are reported as measured. Agent-written evaluation labels are marked as such.
