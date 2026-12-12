@@ -18,13 +18,13 @@ except ImportError:
 from app.api.dependencies import current_principal, get_db
 from app.core.security import Principal, Role
 from app.db.base import Base
-from app.db.models import DocumentSupersession, Assessment, AuditEvent, Claim, Document, EvidenceItem, OutboxEvent, Report, ReportVersion, Source, User
+from app.db.models import ClaimCluster, DocumentSupersession, Assessment, AuditEvent, Claim, Document, EvidenceItem, OutboxEvent, Report, ReportVersion, Source, User
 from app.main import app
 from app.services.integrity import build_manifest, canonical_hash, canonical_json_bytes
 from app.services.report_publication import publish
 
 
-TABLES = [User.__table__, Source.__table__, Document.__table__, DocumentSupersession.__table__, Claim.__table__,
+TABLES = [User.__table__, Source.__table__, Document.__table__, DocumentSupersession.__table__, Claim.__table__, ClaimCluster.__table__,
           EvidenceItem.__table__, Assessment.__table__, Report.__table__,
           ReportVersion.__table__, AuditEvent.__table__, OutboxEvent.__table__]
 

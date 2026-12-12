@@ -45,6 +45,7 @@ from app.schemas.submissions import (
     can_transition,
 )
 from app.services.assessment import assessment_impact
+from app.services.claim_matching import match_published_reports, published_corpus
 from app.services.storage import ObjectStorage
 from app.services.temporal_eligibility import current_document
 
@@ -840,6 +841,9 @@ def build_submission_analysis(db: Session, submission: Submission, claims: list[
     if language is None:
         language = db.scalar(select(Document.language).where(Document.submission_id == submission.id).limit(1))
     validated = _latest_event(db, MEDIA_VALIDATED_EVENT, submission.id) or {}
+    # Earlier fact-checks come only from published, public reports (never other
+    # users' private submissions); the corpus is read once per analysis.
+    corpus = published_corpus(db) if claims else []
     items = [
         {
             "claim_id": str(claim.id),
@@ -848,6 +852,10 @@ def build_submission_analysis(db: Session, submission: Submission, claims: list[
             "provenance": _claim_provenance(db, claim),
             "review_status": _review_status(db, claim),
             "preliminary": _preliminary(db, claim),
+            "previous_fact_checks": match_published_reports(
+                db, claim.claim_text, claim_language=claim.claim_language,
+                exclude_report_ids={str(r) for r in db.scalars(select(Report.id).where(Report.claim_id == claim.id))},
+                corpus=corpus),
         }
         for claim in claims
     ]

@@ -1,0 +1,1764 @@
+{
+ "triage_version": "triage-v1",
+ "official": {
+  "dataset": "official starter misinformation_claims_synthetic.jsonl (n=300, 207 unique texts, 9 templates)",
+  "caveat": "Template data: rules can match templates; not evidence of real-world performance. 'pcm' rows are English.",
+  "checkworthy_proxy": "gold = label != 'unverifiable'",
+  "checkworthy_by_language": {
+   "all": {
+    "n": 300,
+    "tp": 238,
+    "fp": 36,
+    "fn": 10,
+    "tn": 16,
+    "precision": 0.869,
+    "recall": 0.96,
+    "f1": 0.912,
+    "accuracy": 0.847,
+    "recall_ci95": [
+     0.927,
+     0.978
+    ]
+   },
+   "en": {
+    "n": 195,
+    "tp": 157,
+    "fp": 21,
+    "fn": 4,
+    "tn": 13,
+    "precision": 0.882,
+    "recall": 0.975,
+    "f1": 0.926,
+    "accuracy": 0.872,
+    "recall_ci95": [
+     0.938,
+     0.99
+    ]
+   },
+   "pcm": {
+    "n": 105,
+    "tp": 81,
+    "fp": 15,
+    "fn": 6,
+    "tn": 3,
+    "precision": 0.844,
+    "recall": 0.931,
+    "f1": 0.885,
+    "accuracy": 0.8,
+    "recall_ci95": [
+     0.858,
+     0.968
+    ]
+   }
+  },
+  "simulated_time_to_triage_reads": {
+   "target": "claims labelled false or misleading (harmful if believed)",
+   "fifo": {
+    "targets": 168,
+    "50%": 151,
+    "80%": 240,
+    "100%": 300
+   },
+   "spread_score_desc": {
+    "targets": 168,
+    "50%": 149,
+    "80%": 238,
+    "100%": 297
+   },
+   "infotrust_priority": {
+    "targets": 168,
+    "50%": 84,
+    "80%": 250,
+    "100%": 300
+   }
+  },
+  "simulated_time_to_triage_false_only": {
+   "fifo": {
+    "targets": 102,
+    "50%": 151,
+    "80%": 237,
+    "100%": 300
+   },
+   "spread_score_desc": {
+    "targets": 102,
+    "50%": 156,
+    "80%": 238,
+    "100%": 297
+   },
+   "infotrust_priority": {
+    "targets": 102,
+    "50%": 51,
+    "80%": 111,
+    "100%": 149
+   }
+  },
+  "priority_band_by_truth_label": {
+   "false": {
+    "low": 0,
+    "normal": 4,
+    "high": 28,
+    "urgent": 70
+   },
+   "misleading": {
+    "low": 36,
+    "normal": 1,
+    "high": 29,
+    "urgent": 0
+   },
+   "true": {
+    "low": 2,
+    "normal": 78,
+    "high": 0,
+    "urgent": 0
+   },
+   "unverifiable": {
+    "low": 42,
+    "normal": 10,
+    "high": 0,
+    "urgent": 0
+   }
+  },
+  "abstention_note": "Verdict pipeline not run: fictional LGAs have no approved evidence, so every claim would abstain (UNVERIFIED/REVIEW_REQUIRED) by design."
+ },
+ "heldout_triage": {
+  "n": 120,
+  "checkworthy_by_language": {
+   "all": {
+    "n": 120,
+    "tp": 63,
+    "fp": 12,
+    "fn": 7,
+    "tn": 38,
+    "precision": 0.84,
+    "recall": 0.9,
+    "f1": 0.869,
+    "accuracy": 0.842,
+    "recall_ci95": [
+     0.808,
+     0.951
+    ]
+   },
+   "en": {
+    "n": 40,
+    "tp": 24,
+    "fp": 1,
+    "fn": 1,
+    "tn": 14,
+    "precision": 0.96,
+    "recall": 0.96,
+    "f1": 0.96,
+    "accuracy": 0.95,
+    "recall_ci95": [
+     0.805,
+     0.993
+    ]
+   },
+   "ha": {
+    "n": 14,
+    "tp": 8,
+    "fp": 4,
+    "fn": 0,
+    "tn": 2,
+    "precision": 0.667,
+    "recall": 1.0,
+    "f1": 0.8,
+    "accuracy": 0.714,
+    "recall_ci95": [
+     0.676,
+     1.0
+    ]
+   },
+   "ig": {
+    "n": 13,
+    "tp": 7,
+    "fp": 3,
+    "fn": 0,
+    "tn": 3,
+    "precision": 0.7,
+    "recall": 1.0,
+    "f1": 0.824,
+    "accuracy": 0.769,
+    "recall_ci95": [
+     0.646,
+     1.0
+    ]
+   },
+   "mixed": {
+    "n": 15,
+    "tp": 8,
+    "fp": 1,
+    "fn": 0,
+    "tn": 6,
+    "precision": 0.889,
+    "recall": 1.0,
+    "f1": 0.941,
+    "accuracy": 0.933,
+    "recall_ci95": [
+     0.676,
+     1.0
+    ]
+   },
+   "pcm": {
+    "n": 25,
+    "tp": 13,
+    "fp": 1,
+    "fn": 2,
+    "tn": 9,
+    "precision": 0.929,
+    "recall": 0.867,
+    "f1": 0.897,
+    "accuracy": 0.88,
+    "recall_ci95": [
+     0.621,
+     0.963
+    ]
+   },
+   "yo": {
+    "n": 13,
+    "tp": 3,
+    "fp": 2,
+    "fn": 4,
+    "tn": 4,
+    "precision": 0.6,
+    "recall": 0.429,
+    "f1": 0.5,
+    "accuracy": 0.538,
+    "recall_ci95": [
+     0.158,
+     0.75
+    ]
+   }
+  },
+  "electoral_relevance_by_language": {
+   "all": {
+    "n": 120,
+    "tp": 99,
+    "fp": 0,
+    "fn": 9,
+    "tn": 12,
+    "precision": 1.0,
+    "recall": 0.917,
+    "f1": 0.957,
+    "accuracy": 0.925,
+    "recall_ci95": [
+     0.849,
+     0.956
+    ]
+   },
+   "en": {
+    "n": 40,
+    "tp": 35,
+    "fp": 0,
+    "fn": 1,
+    "tn": 4,
+    "precision": 1.0,
+    "recall": 0.972,
+    "f1": 0.986,
+    "accuracy": 0.975,
+    "recall_ci95": [
+     0.858,
+     0.995
+    ]
+   },
+   "ha": {
+    "n": 14,
+    "tp": 13,
+    "fp": 0,
+    "fn": 0,
+    "tn": 1,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "accuracy": 1.0,
+    "recall_ci95": [
+     0.772,
+     1.0
+    ]
+   },
+   "ig": {
+    "n": 13,
+    "tp": 11,
+    "fp": 0,
+    "fn": 1,
+    "tn": 1,
+    "precision": 1.0,
+    "recall": 0.917,
+    "f1": 0.957,
+    "accuracy": 0.923,
+    "recall_ci95": [
+     0.646,
+     0.985
+    ]
+   },
+   "mixed": {
+    "n": 15,
+    "tp": 13,
+    "fp": 0,
+    "fn": 0,
+    "tn": 2,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "accuracy": 1.0,
+    "recall_ci95": [
+     0.772,
+     1.0
+    ]
+   },
+   "pcm": {
+    "n": 25,
+    "tp": 21,
+    "fp": 0,
+    "fn": 1,
+    "tn": 3,
+    "precision": 1.0,
+    "recall": 0.955,
+    "f1": 0.977,
+    "accuracy": 0.96,
+    "recall_ci95": [
+     0.782,
+     0.992
+    ]
+   },
+   "yo": {
+    "n": 13,
+    "tp": 6,
+    "fp": 0,
+    "fn": 6,
+    "tn": 1,
+    "precision": 1.0,
+    "recall": 0.5,
+    "f1": 0.667,
+    "accuracy": 0.538,
+    "recall_ci95": [
+     0.254,
+     0.746
+    ]
+   }
+  },
+  "kind_accuracy_by_language": {
+   "all": {
+    "n": 120,
+    "rate": 0.792,
+    "ci95": [
+     0.711,
+     0.855
+    ]
+   },
+   "en": {
+    "n": 40,
+    "rate": 0.875,
+    "ci95": [
+     0.739,
+     0.945
+    ]
+   },
+   "ha": {
+    "n": 14,
+    "rate": 0.714,
+    "ci95": [
+     0.454,
+     0.883
+    ]
+   },
+   "ig": {
+    "n": 13,
+    "rate": 0.692,
+    "ci95": [
+     0.424,
+     0.873
+    ]
+   },
+   "mixed": {
+    "n": 15,
+    "rate": 0.8,
+    "ci95": [
+     0.548,
+     0.93
+    ]
+   },
+   "pcm": {
+    "n": 25,
+    "rate": 0.8,
+    "ci95": [
+     0.609,
+     0.911
+    ]
+   },
+   "yo": {
+    "n": 13,
+    "rate": 0.692,
+    "ci95": [
+     0.424,
+     0.873
+    ]
+   }
+  },
+  "priority_band_exact_by_language": {
+   "all": {
+    "n": 120,
+    "rate": 0.6,
+    "ci95": [
+     0.511,
+     0.683
+    ]
+   },
+   "en": {
+    "n": 40,
+    "rate": 0.675,
+    "ci95": [
+     0.52,
+     0.799
+    ]
+   },
+   "ha": {
+    "n": 14,
+    "rate": 0.5,
+    "ci95": [
+     0.268,
+     0.732
+    ]
+   },
+   "ig": {
+    "n": 13,
+    "rate": 0.538,
+    "ci95": [
+     0.291,
+     0.768
+    ]
+   },
+   "mixed": {
+    "n": 15,
+    "rate": 0.733,
+    "ci95": [
+     0.48,
+     0.891
+    ]
+   },
+   "pcm": {
+    "n": 25,
+    "rate": 0.52,
+    "ci95": [
+     0.335,
+     0.7
+    ]
+   },
+   "yo": {
+    "n": 13,
+    "rate": 0.538,
+    "ci95": [
+     0.291,
+     0.768
+    ]
+   }
+  },
+  "priority_band_within_one_by_language": {
+   "all": {
+    "n": 120,
+    "rate": 0.717,
+    "ci95": [
+     0.63,
+     0.79
+    ]
+   },
+   "en": {
+    "n": 40,
+    "rate": 0.75,
+    "ci95": [
+     0.598,
+     0.858
+    ]
+   },
+   "ha": {
+    "n": 14,
+    "rate": 0.571,
+    "ci95": [
+     0.326,
+     0.786
+    ]
+   },
+   "ig": {
+    "n": 13,
+    "rate": 0.615,
+    "ci95": [
+     0.355,
+     0.823
+    ]
+   },
+   "mixed": {
+    "n": 15,
+    "rate": 0.867,
+    "ci95": [
+     0.621,
+     0.963
+    ]
+   },
+   "pcm": {
+    "n": 25,
+    "rate": 0.76,
+    "ci95": [
+     0.566,
+     0.885
+    ]
+   },
+   "yo": {
+    "n": 13,
+    "rate": 0.615,
+    "ci95": [
+     0.355,
+     0.823
+    ]
+   }
+  },
+  "priority_confusion_gold_to_pred": {
+   "urgent": {
+    "urgent": 4,
+    "high": 7,
+    "normal": 4,
+    "low": 13
+   },
+   "low": {
+    "low": 50
+   },
+   "high": {
+    "high": 3,
+    "low": 17,
+    "normal": 3
+   },
+   "normal": {
+    "normal": 15,
+    "low": 4
+   }
+  },
+  "simulated_time_to_triage_reads": {
+   "urgent": {
+    "fifo_id_order": {
+     "targets": 28,
+     "50%": 53,
+     "80%": 95,
+     "100%": 117
+    },
+    "infotrust_priority": {
+     "targets": 28,
+     "50%": 27,
+     "80%": 99,
+     "100%": 117
+    }
+   },
+   "urgent_or_high": {
+    "fifo_id_order": {
+     "targets": 51,
+     "50%": 58,
+     "80%": 94,
+     "100%": 120
+    },
+    "infotrust_priority": {
+     "targets": 51,
+     "50%": 57,
+     "80%": 98,
+     "100%": 120
+    }
+   },
+   "caveat": "FIFO order here is the author's id order, a proxy for arrival order."
+  },
+  "failures": [
+   {
+    "id": "T-010",
+    "language": "en",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": true,
+    "gold_priority": "high",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-015",
+    "language": "en",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": true,
+    "gold_priority": "urgent",
+    "pred_band": "normal",
+    "score": 15
+   },
+   {
+    "id": "T-022",
+    "language": "en",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": true,
+    "gold_priority": "high",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-024",
+    "language": "en",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": true,
+    "gold_priority": "high",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-025",
+    "language": "en",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": true,
+    "gold_priority": "high",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-029",
+    "language": "en",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": true,
+    "gold_priority": "urgent",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-030",
+    "language": "en",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": true,
+    "gold_priority": "urgent",
+    "pred_band": "low",
+    "score": 10
+   },
+   {
+    "id": "T-031",
+    "language": "en",
+    "gold_kind": "factual",
+    "pred_kind": "opinion",
+    "gold_checkworthy": true,
+    "pred_checkworthy": false,
+    "gold_priority": "urgent",
+    "pred_band": "low",
+    "score": 3
+   },
+   {
+    "id": "T-033",
+    "language": "en",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": true,
+    "gold_priority": "high",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-034",
+    "language": "en",
+    "gold_kind": "opinion",
+    "pred_kind": "factual",
+    "gold_checkworthy": false,
+    "pred_checkworthy": true,
+    "gold_priority": "low",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-040",
+    "language": "en",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": true,
+    "gold_priority": "high",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-046",
+    "language": "pcm",
+    "gold_kind": "opinion",
+    "pred_kind": "factual",
+    "gold_checkworthy": false,
+    "pred_checkworthy": true,
+    "gold_priority": "low",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-051",
+    "language": "pcm",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": true,
+    "gold_priority": "urgent",
+    "pred_band": "normal",
+    "score": 15
+   },
+   {
+    "id": "T-058",
+    "language": "pcm",
+    "gold_kind": "factual",
+    "pred_kind": "opinion",
+    "gold_checkworthy": true,
+    "pred_checkworthy": false,
+    "gold_priority": "high",
+    "pred_band": "low",
+    "score": 10
+   },
+   {
+    "id": "T-059",
+    "language": "pcm",
+    "gold_kind": "factual",
+    "pred_kind": "hearsay_insufficient_context",
+    "gold_checkworthy": true,
+    "pred_checkworthy": false,
+    "gold_priority": "high",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-060",
+    "language": "pcm",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": true,
+    "gold_priority": "high",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-063",
+    "language": "pcm",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": true,
+    "gold_priority": "high",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-064",
+    "language": "pcm",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": true,
+    "gold_priority": "urgent",
+    "pred_band": "normal",
+    "score": 15
+   },
+   {
+    "id": "T-066",
+    "language": "mixed",
+    "gold_kind": "factual",
+    "pred_kind": "hearsay_insufficient_context",
+    "gold_checkworthy": true,
+    "pred_checkworthy": true,
+    "gold_priority": "urgent",
+    "pred_band": "normal",
+    "score": 27
+   },
+   {
+    "id": "T-068",
+    "language": "mixed",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": true,
+    "gold_priority": "high",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-071",
+    "language": "mixed",
+    "gold_kind": "opinion",
+    "pred_kind": "factual",
+    "gold_checkworthy": false,
+    "pred_checkworthy": true,
+    "gold_priority": "low",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-081",
+    "language": "ha",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": true,
+    "gold_priority": "urgent",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-082",
+    "language": "ha",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": true,
+    "gold_priority": "urgent",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-083",
+    "language": "ha",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": true,
+    "gold_priority": "high",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-085",
+    "language": "ha",
+    "gold_kind": "prediction",
+    "pred_kind": "factual",
+    "gold_checkworthy": false,
+    "pred_checkworthy": true,
+    "gold_priority": "low",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-086",
+    "language": "ha",
+    "gold_kind": "opinion",
+    "pred_kind": "factual",
+    "gold_checkworthy": false,
+    "pred_checkworthy": true,
+    "gold_priority": "low",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-088",
+    "language": "ha",
+    "gold_kind": "conditional",
+    "pred_kind": "factual",
+    "gold_checkworthy": false,
+    "pred_checkworthy": true,
+    "gold_priority": "low",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-089",
+    "language": "ha",
+    "gold_kind": "hearsay_insufficient_context",
+    "pred_kind": "factual",
+    "gold_checkworthy": false,
+    "pred_checkworthy": true,
+    "gold_priority": "low",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-090",
+    "language": "ha",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": true,
+    "gold_priority": "urgent",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-093",
+    "language": "ha",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": true,
+    "gold_priority": "high",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-094",
+    "language": "ha",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": true,
+    "gold_priority": "urgent",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-095",
+    "language": "yo",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": false,
+    "gold_priority": "urgent",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-096",
+    "language": "yo",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": false,
+    "gold_priority": "urgent",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-097",
+    "language": "yo",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": true,
+    "gold_priority": "high",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-099",
+    "language": "yo",
+    "gold_kind": "prediction",
+    "pred_kind": "factual",
+    "gold_checkworthy": false,
+    "pred_checkworthy": true,
+    "gold_priority": "low",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-100",
+    "language": "yo",
+    "gold_kind": "opinion",
+    "pred_kind": "factual",
+    "gold_checkworthy": false,
+    "pred_checkworthy": true,
+    "gold_priority": "low",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-104",
+    "language": "yo",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": false,
+    "gold_priority": "urgent",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-105",
+    "language": "yo",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": false,
+    "gold_priority": "normal",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-107",
+    "language": "yo",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": true,
+    "gold_priority": "high",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-108",
+    "language": "ig",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": true,
+    "gold_priority": "urgent",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-109",
+    "language": "ig",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": true,
+    "gold_priority": "urgent",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-110",
+    "language": "ig",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": true,
+    "gold_priority": "high",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-112",
+    "language": "ig",
+    "gold_kind": "prediction",
+    "pred_kind": "factual",
+    "gold_checkworthy": false,
+    "pred_checkworthy": true,
+    "gold_priority": "low",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-113",
+    "language": "ig",
+    "gold_kind": "opinion",
+    "pred_kind": "factual",
+    "gold_checkworthy": false,
+    "pred_checkworthy": true,
+    "gold_priority": "low",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-116",
+    "language": "ig",
+    "gold_kind": "hearsay_insufficient_context",
+    "pred_kind": "factual",
+    "gold_checkworthy": false,
+    "pred_checkworthy": true,
+    "gold_priority": "low",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-117",
+    "language": "ig",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": true,
+    "gold_priority": "urgent",
+    "pred_band": "low",
+    "score": 0
+   },
+   {
+    "id": "T-120",
+    "language": "ig",
+    "gold_kind": "factual",
+    "pred_kind": "factual",
+    "gold_checkworthy": true,
+    "pred_checkworthy": true,
+    "gold_priority": "high",
+    "pred_band": "low",
+    "score": 0
+   }
+  ]
+ },
+ "heldout_matching": {
+  "n_pairs": 80,
+  "threshold": 0.42,
+  "equivalence_overall": {
+   "n": 80,
+   "tp": 18,
+   "fp": 12,
+   "fn": 20,
+   "tn": 30,
+   "precision": 0.6,
+   "recall": 0.474,
+   "f1": 0.529,
+   "accuracy": 0.6,
+   "recall_ci95": [
+    0.325,
+    0.627
+   ]
+  },
+  "equivalence_by_variation": {
+   "abbreviation": {
+    "n": 4,
+    "tp": 0,
+    "fp": 0,
+    "fn": 4,
+    "tn": 0,
+    "precision": null,
+    "recall": 0.0,
+    "f1": 0.0,
+    "accuracy": 0.0,
+    "recall_ci95": [
+     0.0,
+     0.49
+    ]
+   },
+   "different_date": {
+    "n": 2,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 2,
+    "precision": null,
+    "recall": null,
+    "f1": null,
+    "accuracy": 1.0,
+    "recall_ci95": null
+   },
+   "different_election_type": {
+    "n": 4,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 4,
+    "precision": null,
+    "recall": null,
+    "f1": null,
+    "accuracy": 1.0,
+    "recall_ci95": null
+   },
+   "different_number": {
+    "n": 4,
+    "tp": 0,
+    "fp": 2,
+    "fn": 0,
+    "tn": 2,
+    "precision": 0.0,
+    "recall": null,
+    "f1": 0.0,
+    "accuracy": 0.5,
+    "recall_ci95": null
+   },
+   "different_place": {
+    "n": 7,
+    "tp": 0,
+    "fp": 4,
+    "fn": 0,
+    "tn": 3,
+    "precision": 0.0,
+    "recall": null,
+    "f1": 0.0,
+    "accuracy": 0.429,
+    "recall_ci95": null
+   },
+   "different_speaker": {
+    "n": 5,
+    "tp": 0,
+    "fp": 3,
+    "fn": 0,
+    "tn": 2,
+    "precision": 0.0,
+    "recall": null,
+    "f1": 0.0,
+    "accuracy": 0.4,
+    "recall_ci95": null
+   },
+   "hausa": {
+    "n": 4,
+    "tp": 0,
+    "fp": 0,
+    "fn": 4,
+    "tn": 0,
+    "precision": null,
+    "recall": 0.0,
+    "f1": 0.0,
+    "accuracy": 0.0,
+    "recall_ci95": [
+     0.0,
+     0.49
+    ]
+   },
+   "igbo": {
+    "n": 3,
+    "tp": 0,
+    "fp": 0,
+    "fn": 3,
+    "tn": 0,
+    "precision": null,
+    "recall": 0.0,
+    "f1": 0.0,
+    "accuracy": 0.0,
+    "recall_ci95": [
+     0.0,
+     0.562
+    ]
+   },
+   "mixed_language": {
+    "n": 3,
+    "tp": 2,
+    "fp": 0,
+    "fn": 1,
+    "tn": 0,
+    "precision": 1.0,
+    "recall": 0.667,
+    "f1": 0.8,
+    "accuracy": 0.667,
+    "recall_ci95": [
+     0.208,
+     0.939
+    ]
+   },
+   "modality_change": {
+    "n": 7,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 7,
+    "precision": null,
+    "recall": null,
+    "f1": null,
+    "accuracy": 1.0,
+    "recall_ci95": null
+   },
+   "negation_flip": {
+    "n": 8,
+    "tp": 0,
+    "fp": 2,
+    "fn": 0,
+    "tn": 6,
+    "precision": 0.0,
+    "recall": null,
+    "f1": 0.0,
+    "accuracy": 0.75,
+    "recall_ci95": null
+   },
+   "paraphrase": {
+    "n": 7,
+    "tp": 7,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "accuracy": 1.0,
+    "recall_ci95": [
+     0.646,
+     1.0
+    ]
+   },
+   "pidgin": {
+    "n": 5,
+    "tp": 4,
+    "fp": 0,
+    "fn": 1,
+    "tn": 0,
+    "precision": 1.0,
+    "recall": 0.8,
+    "f1": 0.889,
+    "accuracy": 0.8,
+    "recall_ci95": [
+     0.376,
+     0.964
+    ]
+   },
+   "typo": {
+    "n": 5,
+    "tp": 2,
+    "fp": 0,
+    "fn": 3,
+    "tn": 0,
+    "precision": 1.0,
+    "recall": 0.4,
+    "f1": 0.571,
+    "accuracy": 0.4,
+    "recall_ci95": [
+     0.118,
+     0.769
+    ]
+   },
+   "unrelated_same_topic": {
+    "n": 5,
+    "tp": 0,
+    "fp": 1,
+    "fn": 0,
+    "tn": 4,
+    "precision": 0.0,
+    "recall": null,
+    "f1": 0.0,
+    "accuracy": 0.8,
+    "recall_ci95": null
+   },
+   "word_order": {
+    "n": 3,
+    "tp": 3,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "accuracy": 1.0,
+    "recall_ci95": [
+     0.438,
+     1.0
+    ]
+   },
+   "yoruba": {
+    "n": 4,
+    "tp": 0,
+    "fp": 0,
+    "fn": 4,
+    "tn": 0,
+    "precision": null,
+    "recall": 0.0,
+    "f1": 0.0,
+    "accuracy": 0.0,
+    "recall_ci95": [
+     0.0,
+     0.49
+    ]
+   }
+  },
+  "equivalence_by_candidate_language": {
+   "en": {
+    "n": 61,
+    "tp": 12,
+    "fp": 12,
+    "fn": 7,
+    "tn": 30,
+    "precision": 0.5,
+    "recall": 0.632,
+    "f1": 0.558,
+    "accuracy": 0.689,
+    "recall_ci95": [
+     0.41,
+     0.809
+    ]
+   },
+   "ha": {
+    "n": 4,
+    "tp": 0,
+    "fp": 0,
+    "fn": 4,
+    "tn": 0,
+    "precision": null,
+    "recall": 0.0,
+    "f1": 0.0,
+    "accuracy": 0.0,
+    "recall_ci95": [
+     0.0,
+     0.49
+    ]
+   },
+   "ig": {
+    "n": 3,
+    "tp": 0,
+    "fp": 0,
+    "fn": 3,
+    "tn": 0,
+    "precision": null,
+    "recall": 0.0,
+    "f1": 0.0,
+    "accuracy": 0.0,
+    "recall_ci95": [
+     0.0,
+     0.562
+    ]
+   },
+   "mixed": {
+    "n": 3,
+    "tp": 2,
+    "fp": 0,
+    "fn": 1,
+    "tn": 0,
+    "precision": 1.0,
+    "recall": 0.667,
+    "f1": 0.8,
+    "accuracy": 0.667,
+    "recall_ci95": [
+     0.208,
+     0.939
+    ]
+   },
+   "pcm": {
+    "n": 5,
+    "tp": 4,
+    "fp": 0,
+    "fn": 1,
+    "tn": 0,
+    "precision": 1.0,
+    "recall": 0.8,
+    "f1": 0.889,
+    "accuracy": 0.8,
+    "recall_ci95": [
+     0.376,
+     0.964
+    ]
+   },
+   "yo": {
+    "n": 4,
+    "tp": 0,
+    "fp": 0,
+    "fn": 4,
+    "tn": 0,
+    "precision": null,
+    "recall": 0.0,
+    "f1": 0.0,
+    "accuracy": 0.0,
+    "recall_ci95": [
+     0.0,
+     0.49
+    ]
+   }
+  },
+  "negation_sensitivity": {
+   "negation_flip_pairs": 8,
+   "wrongly_matched": 2
+  },
+  "retrieval_against_10_anchors": {
+   "queries_with_true_match": 38,
+   "recall_at_1": 0.474,
+   "recall_at_3": 0.474,
+   "mrr": 0.474,
+   "precision_at_1_when_returned": null,
+   "hard_negative_false_match_rate": 0.286,
+   "hard_negatives": 42
+  },
+  "failures": [
+   {
+    "id": "M-002",
+    "variation": "typo",
+    "language": "en",
+    "gold": true,
+    "pred": false,
+    "similarity": 0.65,
+    "differences": [
+     "election_type"
+    ]
+   },
+   {
+    "id": "M-004",
+    "variation": "yoruba",
+    "language": "yo",
+    "gold": true,
+    "pred": false,
+    "similarity": 0.1065,
+    "differences": [
+     "place",
+     "election_type"
+    ]
+   },
+   {
+    "id": "M-009",
+    "variation": "abbreviation",
+    "language": "en",
+    "gold": true,
+    "pred": false,
+    "similarity": 0.3323,
+    "differences": [
+     "negation"
+    ]
+   },
+   {
+    "id": "M-010",
+    "variation": "hausa",
+    "language": "ha",
+    "gold": true,
+    "pred": false,
+    "similarity": 0.0952,
+    "differences": []
+   },
+   {
+    "id": "M-013",
+    "variation": "negation_flip",
+    "language": "en",
+    "gold": false,
+    "pred": true,
+    "similarity": 0.6747,
+    "differences": []
+   },
+   {
+    "id": "M-018",
+    "variation": "igbo",
+    "language": "ig",
+    "gold": true,
+    "pred": false,
+    "similarity": 0.2707,
+    "differences": [
+     "number_or_date"
+    ]
+   },
+   {
+    "id": "M-019",
+    "variation": "abbreviation",
+    "language": "en",
+    "gold": true,
+    "pred": false,
+    "similarity": 0.5029,
+    "differences": [
+     "number_or_date"
+    ]
+   },
+   {
+    "id": "M-021",
+    "variation": "different_number",
+    "language": "en",
+    "gold": false,
+    "pred": true,
+    "similarity": 0.896,
+    "differences": []
+   },
+   {
+    "id": "M-022",
+    "variation": "different_speaker",
+    "language": "en",
+    "gold": false,
+    "pred": true,
+    "similarity": 1.0,
+    "differences": []
+   },
+   {
+    "id": "M-023",
+    "variation": "different_place",
+    "language": "en",
+    "gold": false,
+    "pred": true,
+    "similarity": 0.8866,
+    "differences": []
+   },
+   {
+    "id": "M-026",
+    "variation": "pidgin",
+    "language": "pcm",
+    "gold": true,
+    "pred": false,
+    "similarity": 0.6837,
+    "differences": [
+     "negation"
+    ]
+   },
+   {
+    "id": "M-028",
+    "variation": "different_place",
+    "language": "en",
+    "gold": false,
+    "pred": true,
+    "similarity": 0.8402,
+    "differences": []
+   },
+   {
+    "id": "M-032",
+    "variation": "igbo",
+    "language": "ig",
+    "gold": true,
+    "pred": false,
+    "similarity": 0.3035,
+    "differences": [
+     "number_or_date"
+    ]
+   },
+   {
+    "id": "M-035",
+    "variation": "hausa",
+    "language": "ha",
+    "gold": true,
+    "pred": false,
+    "similarity": 0.1026,
+    "differences": [
+     "date",
+     "election_type"
+    ]
+   },
+   {
+    "id": "M-039",
+    "variation": "abbreviation",
+    "language": "en",
+    "gold": true,
+    "pred": false,
+    "similarity": 0.2527,
+    "differences": [
+     "date",
+     "election_type"
+    ]
+   },
+   {
+    "id": "M-040",
+    "variation": "yoruba",
+    "language": "yo",
+    "gold": true,
+    "pred": false,
+    "similarity": 0.063,
+    "differences": [
+     "number_or_date",
+     "date",
+     "election_type"
+    ]
+   },
+   {
+    "id": "M-042",
+    "variation": "typo",
+    "language": "en",
+    "gold": true,
+    "pred": false,
+    "similarity": 0.6515,
+    "differences": [
+     "election_type"
+    ]
+   },
+   {
+    "id": "M-048",
+    "variation": "unrelated_same_topic",
+    "language": "en",
+    "gold": false,
+    "pred": true,
+    "similarity": 0.4767,
+    "differences": []
+   },
+   {
+    "id": "M-050",
+    "variation": "yoruba",
+    "language": "yo",
+    "gold": true,
+    "pred": false,
+    "similarity": 0.2771,
+    "differences": []
+   },
+   {
+    "id": "M-051",
+    "variation": "abbreviation",
+    "language": "en",
+    "gold": true,
+    "pred": false,
+    "similarity": 0.3342,
+    "differences": []
+   },
+   {
+    "id": "M-052",
+    "variation": "different_place",
+    "language": "en",
+    "gold": false,
+    "pred": true,
+    "similarity": 0.7357,
+    "differences": []
+   },
+   {
+    "id": "M-058",
+    "variation": "hausa",
+    "language": "ha",
+    "gold": true,
+    "pred": false,
+    "similarity": 0.1039,
+    "differences": []
+   },
+   {
+    "id": "M-059",
+    "variation": "different_number",
+    "language": "en",
+    "gold": false,
+    "pred": true,
+    "similarity": 0.8092,
+    "differences": []
+   },
+   {
+    "id": "M-060",
+    "variation": "different_place",
+    "language": "en",
+    "gold": false,
+    "pred": true,
+    "similarity": 0.8571,
+    "differences": []
+   },
+   {
+    "id": "M-062",
+    "variation": "typo",
+    "language": "en",
+    "gold": true,
+    "pred": false,
+    "similarity": 0.4915,
+    "differences": [
+     "number_or_date"
+    ]
+   },
+   {
+    "id": "M-063",
+    "variation": "negation_flip",
+    "language": "en",
+    "gold": false,
+    "pred": true,
+    "similarity": 0.7333,
+    "differences": []
+   },
+   {
+    "id": "M-064",
+    "variation": "igbo",
+    "language": "ig",
+    "gold": true,
+    "pred": false,
+    "similarity": 0.2439,
+    "differences": []
+   },
+   {
+    "id": "M-068",
+    "variation": "different_speaker",
+    "language": "en",
+    "gold": false,
+    "pred": true,
+    "similarity": 0.4205,
+    "differences": []
+   },
+   {
+    "id": "M-069",
+    "variation": "yoruba",
+    "language": "yo",
+    "gold": true,
+    "pred": false,
+    "similarity": 0.0969,
+    "differences": [
+     "election_type"
+    ]
+   },
+   {
+    "id": "M-070",
+    "variation": "mixed_language",
+    "language": "mixed",
+    "gold": true,
+    "pred": false,
+    "similarity": 0.5326,
+    "differences": [
+     "election_type"
+    ]
+   },
+   {
+    "id": "M-075",
+    "variation": "different_speaker",
+    "language": "en",
+    "gold": false,
+    "pred": true,
+    "similarity": 0.5931,
+    "differences": []
+   },
+   {
+    "id": "M-078",
+    "variation": "hausa",
+    "language": "ha",
+    "gold": true,
+    "pred": false,
+    "similarity": 0.2017,
+    "differences": []
+   }
+  ]
+ }
+}
