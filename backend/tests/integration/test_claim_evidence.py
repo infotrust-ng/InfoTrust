@@ -335,7 +335,7 @@ def _require_database():
 def test_submission_claim_cluster_and_approved_evidence():
     _require_database()
     marker = uuid.uuid4().hex
-    user_id = source_id = public_doc_id = None
+    user_id = source_id = public_doc_id = factless_doc_id = None
     private_doc_ids = []
     submission_ids = []
     claim_ids = []
@@ -356,7 +356,7 @@ def test_submission_claim_cluster_and_approved_evidence():
             db.add_all([user, source])
             db.flush()
             user_id, source_id = user.id, source.id
-            public_text = "INEC published the polling date for Saturday in an official notice."
+            public_text = "In an official notice, INEC fixed Saturday, 4 March 2028 as the polling date."
             public_doc = Document(
                 source_id=source.id, canonical_url=f"https://example.org/{marker}/notice",
                 publisher=source.publisher, retrieved_at=datetime.now(timezone.utc),
@@ -365,8 +365,20 @@ def test_submission_claim_cluster_and_approved_evidence():
                 normalisation_version="source-v1", reviewed_by=reviewer.id, reviewed_at=datetime.now(timezone.utc), is_public=True,
             )
             db.add(public_doc)
+            # Reviewed and public, but it does not state the date: the evidence gate
+            # must not select it (requested fact missing).
+            factless_text = "INEC published the polling date in an official notice."
+            factless_doc = Document(
+                source_id=source.id, canonical_url=f"https://example.org/{marker}/factless",
+                publisher=source.publisher, retrieved_at=datetime.now(timezone.utc),
+                content_type="text/plain", text_content=factless_text,
+                content_hash=hashlib.sha256(factless_text.encode()).hexdigest(),
+                normalisation_version="source-v1", reviewed_by=reviewer.id, reviewed_at=datetime.now(timezone.utc), is_public=True,
+            )
+            db.add(factless_doc)
             db.flush()
             public_doc_id = public_doc.id
+            factless_doc_id = factless_doc.id
             db.commit()
 
             for sequence in (1, 2):
@@ -438,6 +450,8 @@ def test_submission_claim_cluster_and_approved_evidence():
             assert matching[0].url.endswith("/notice")
             assert matching[0].publisher == "Official test publisher"
             assert matching[0].evidence_direction == "context"
+            assert not [item for item in items if item.document_id == factless_doc_id]
+            assert not [item for item in items if item.document_id in private_doc_ids]
             again = search_and_record_evidence(db, claim_ids[0])
             assert len([item for item in again if item.document_id == public_doc_id]) == 1
     finally:
@@ -450,7 +464,7 @@ def test_submission_claim_cluster_and_approved_evidence():
                 db.execute(delete(ClaimCluster).where(ClaimCluster.cluster_key == key))
             if claim_ids:
                 db.execute(delete(Claim).where(Claim.id.in_(claim_ids)))
-            document_ids = ([public_doc_id] if public_doc_id is not None else []) + private_doc_ids
+            document_ids = [d for d in (public_doc_id, factless_doc_id) if d is not None] + private_doc_ids
             if document_ids:
                 db.execute(delete(Document).where(Document.id.in_(document_ids)))
             if submission_ids:
