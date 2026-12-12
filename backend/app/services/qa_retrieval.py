@@ -19,7 +19,11 @@ from app.db.models import (
 )
 from app.modules.ai.qa_schemas import QAEvidence, RetrievalQuery, RetrievalRequest
 from app.services.temporal_eligibility import correction_flags, current_document, known_version
-from app.services.fact_grounding import document_change_notice, document_change_notices
+from app.services.fact_grounding import (
+    document_change_notice,
+    document_change_notices,
+    document_notices_by_kind,
+)
 from app.services.query_analysis import QueryAnalysis, analyze_question
 from app.services.source_authority import authority_weight, classify_source
 from app.services.text_terms import (
@@ -123,16 +127,22 @@ def _excerpt(text: str | None, terms: list[str], max_chars: int = 1600,
     # question. Keep a shortened leading window and add the later sentences that
     # match the most distinct query terms, within the same character budget.
     windowed = _windowed_excerpt(cleaned, terms, start, max_chars, entities) or excerpt
-    # A real change or scope notice already shown, in the body or in the title the
-    # gate reads with it ("... MOCK ACCREDITATION EXERCISE"), is enough. A "not",
-    # "if" or "?" in the body is not: a far "superseded" notice must still attach.
-    if document_change_notice(windowed) or (title and document_change_notice(title)):
+    # A change or scope notice anywhere in the text must reach the gate even when it
+    # shares no query terms; it takes priority over relevance. It is skipped only when
+    # the gate, which reads title + excerpt, already sees a notice that rejects alone:
+    # a withdrawal, postponement, draft/mock or scope notice in the title ("... MOCK
+    # ACCREDITATION EXERCISE") or in the body shown. An edition label ("UPDATED",
+    # "FINAL", "revised") covers only another edition label: the list check reads an
+    # "UPDATED LIST" title as the current version, so it never hides "postponed
+    # indefinitely". A "not", "if" or "?" in the body hides no real notice.
+    shown = {*document_notices_by_kind(windowed), *document_notices_by_kind(title or "")}
+    if shown - {"edition"}:
         return windowed
-    # A draft/superseded/postponement/scope notice anywhere in the text must reach
-    # the gate even when it shares no query terms; it takes priority over relevance.
-    # A bare uncertainty cue elsewhere is attached only when the body shows none.
-    notice = _change_notice(cleaned)
-    if not notice or (document_change_notice(windowed, uncertain=True) and not document_change_notice(notice)):
+    notice = _change_notice(cleaned, shown)
+    # A bare uncertainty cue elsewhere is attached only when nothing is shown at all.
+    if not notice and not shown and not document_change_notice(windowed, uncertain=True):
+        notice = _uncertain_notice(cleaned)
+    if not notice:
         return windowed
     budget = max_chars - len(notice) - len(_PASSAGE_BREAK)
     body = (_windowed_excerpt(cleaned, terms, start, budget, entities)
@@ -153,19 +163,28 @@ def _to_sentence(text: str) -> str:
     return (text[:cut + 1] if cut > 0 else text).strip()
 
 
-def _change_notice(cleaned: str) -> str:
-    """The first sentence announcing a change to, or a limit on, the document, else
-    the first sentence with an uncertainty cue, capped around the marker. A context
-    noun that only closes an organisation's name ("... Congress") is no notice."""
-    for marker in document_change_notices(cleaned):  # one pass; offsets refer to ``cleaned``
-        if marker:
-            units = _units(cleaned)
-            i = bisect_right([a for a, _ in units], marker.start()) - 1
-            a, b = units[max(i, 0)]
-            sentence, at = cleaned[a:b], marker.start() - a
-            begin = 0 if len(sentence) <= _MAX_NOTICE else max(0, at - _MAX_NOTICE // 2)
-            return sentence[begin:begin + _MAX_NOTICE].strip().lstrip("\"'”’ ")
-    return ""
+def _notice_sentence(cleaned: str, marker: re.Match) -> str:
+    """The sentence holding ``marker``, capped around it."""
+    units = _units(cleaned)
+    i = bisect_right([a for a, _ in units], marker.start()) - 1
+    a, b = units[max(i, 0)]
+    sentence, at = cleaned[a:b], marker.start() - a
+    begin = 0 if len(sentence) <= _MAX_NOTICE else max(0, at - _MAX_NOTICE // 2)
+    return sentence[begin:begin + _MAX_NOTICE].strip().lstrip("\"'”’ ")
+
+
+def _change_notice(cleaned: str, shown: set[str] | frozenset[str] = frozenset()) -> str:
+    """The first sentence announcing a change to, or a limit on, the document whose
+    kind is not in ``shown``. A context noun that only closes an organisation's name
+    ("... Congress") is no notice."""
+    found = [m for kind, m in document_notices_by_kind(cleaned).items() if kind not in shown]
+    return _notice_sentence(cleaned, min(found, key=lambda m: m.start())) if found else ""
+
+
+def _uncertain_notice(cleaned: str) -> str:
+    """The first sentence with an uncertainty cue ("could", "unconfirmed" ...)."""
+    _, cue = document_change_notices(cleaned)
+    return _notice_sentence(cleaned, cue) if cue else ""
 
 
 # Title and address abbreviations whose full stop does not end a sentence. Splitting

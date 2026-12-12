@@ -332,9 +332,51 @@ def test_gate_notice_check_ignores_organisation_names():
     assert _credential_notice_reasons(analysis(CARD_QUESTION), evidence(CARD_RULE + ORG_NAMES)) == []
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "fact_grounding.assess_facts (RETRIEVAL-owned) still applies the raw _RULE_NOT_IN_FORCE "
-    "pattern to title + excerpt for voter.credential, so an organisation name ending in "
-    "Union/Congress is rejected there; the gate's own check accepts it"))
 def test_credential_rule_with_organisation_names_is_answered():
     assert gate(CARD_QUESTION, CARD_RULE + ORG_NAMES).sufficient
+
+
+# --- list notices in the title; annulment notices ---------------------------------
+
+@pytest.mark.parametrize("title", [
+    "DRAFT ROLL OF ONDO GOVERNORSHIP CONTESTANTS",
+    "Provisional roll of contestants (superseded)",
+    "UPDATED FINAL LIST - WITHDRAWN",
+])
+def test_list_notice_in_the_title_blocks_the_list(title):
+    selection = gate(CANDIDATE_QUESTION, CANDIDATE_LIST, title=title)
+    assert not selection.sufficient
+    assert "change_notice" in reasons_of(selection)
+
+
+@pytest.mark.parametrize("title", ["Roll of Ondo governorship contestants", "UPDATED FINAL LIST OF CONTESTANTS"])
+def test_neutral_or_current_version_title_keeps_the_list(title):
+    assert gate(CANDIDATE_QUESTION, CANDIDATE_LIST, title=title).sufficient
+
+
+def test_current_version_title_does_not_hide_a_body_notice():
+    selection = gate(CANDIDATE_QUESTION, CANDIDATE_LIST + " The list above is postponed.",
+                     title="UPDATED LIST OF CONTESTANTS")
+    assert not selection.sufficient
+
+
+@pytest.mark.parametrize("notice", [
+    " The tribunal has annulled these results.",
+    " The court nullified the list above.",
+    " This list is void.",
+    " The list above was declared null and void.",
+    " These polls are invalid.",
+])
+def test_annulment_blocks_a_list(notice):
+    assert not gate(STATE_QUESTION, STATE_LIST + notice).sufficient
+
+
+def test_annulled_credential_rule_is_not_in_force():
+    selection = gate(CARD_QUESTION, CARD_RULE + " This instruction was annulled by the court.")
+    assert not selection.sufficient
+    assert "rule_not_in_force" in reasons_of(selection)
+
+
+def test_invalid_ballot_wording_inside_a_rule_is_not_an_annulment():
+    rule = CARD_RULE + " A ballot paper without the official stamp is invalid."
+    assert gate(CARD_QUESTION, rule).sufficient

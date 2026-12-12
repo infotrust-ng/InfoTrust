@@ -374,7 +374,9 @@ _REFRAME = re.compile(
     r"\b(?:wrong|wrongly|false|falsely|untrue|fake|hoax|lies?|myth|rumou?rs?|misleading|incorrect|incorrectly|"
     r"inaccurate|debunk\w*|baseless|unfounded|fabricated|alleg\w*|supposedly|reportedly|purported\w*|"
     r"claims?|claimed|reports?|reported|according|instead|rather|contrary|"
-    r"(?:moved|shifted|changed|postponed|rescheduled|brought|pushed|cancel+ed|withdrawn|replaced)\s+(?:\w+\s+)?from)\b",
+    r"doctored|forged|edited|altered|photoshopped|nobody|nothing|none|believes?|"
+    r"(?:moved|shifted|changed|postponed|rescheduled|brought|pushed|cancel+ed|withdrawn|replaced)\s+(?:\w+\s+)?from)\b"
+    r"|^\s*(?:old|outdated|previous|former|archived|expired|superseded)\b[^:]{0,60}:",
     re.IGNORECASE,
 )
 # A single quotation mark opening or closing a token (not an in-word apostrophe).
@@ -1207,43 +1209,27 @@ def _polarity_matches(claim: str, sentence: str, terms: set[str], extra_claim_ne
     return (claim_count + extra_claim_negations) % 2 == source_count % 2
 
 
-# A source sentence that relays someone else's claim ("claims of", "alleged", "a complaint
-# that", "rumours") does not show the publisher asserting that content.
+# A source sentence that relays, denies or debunks content ("claims of", "denied that",
+# "reports that ... are baseless", "dismissed as a hoax the story that", "described the
+# viral message ... as fabricated") does not show the publisher asserting that content.
+# Fail closed: any such cue ANYWHERE in the matched sentence makes the match uncertain.
 _HEARSAY = re.compile(
-    r"\b(?:alleg\w*|claims?|claimed|complaints?|rumou?rs?|reportedly|purported\w*|supposed(?:ly)?|"
-    r"speculat\w*|misinformation|disinformation|fake|false|untrue)\b",
+    r"\b(?:alleg\w*|claims?|claimed|complaints?|rumou?rs?|reports?|reported|reportedly|stor(?:y|ies)|"
+    r"purported\w*|supposed(?:ly)?|speculat\w*|misinformation|disinformation|viral|hoax\w*|baseless|"
+    r"unfounded|fabricat\w*|fake|false|falsely|untrue|misleading|debunk\w*|dismiss\w*|den(?:y|ies|ied|ial)|"
+    r"refut\w*|reject\w*|disown\w*|doctored|forged|according)\b",
     re.IGNORECASE,
 )
 
 
-def _asserted(sentence: str, terms: set[str]) -> bool:
-    """No hearsay cue governs the matched content: none inside the smallest token span
-    covering the matched terms, nor earlier in the clause that introduces it. A cue elsewhere in
-    the sentence ("Following allegations about X, the chairman stated that ...") does not
-    count; "claims of a surge in ..." does."""
-    words = [w.casefold() for w in re.findall(r"[\w'’]+|[,;:]", sentence or "", re.UNICODE)]
-    stemmed = [_stem(w) for w in words]
-    wanted = {t for t in terms if t in stemmed}
-    if not wanted:
-        return not _HEARSAY.search(sentence or "")
-    best: tuple[int, int] | None = None
-    counts: dict[str, int] = {}
-    left = 0
-    for right, stem in enumerate(stemmed):
-        if stem in wanted:
-            counts[stem] = counts.get(stem, 0) + 1
-        while len(counts) == len(wanted):
-            if best is None or right - left < best[1] - best[0]:
-                best = (left, right)
-            if stemmed[left] in counts:
-                counts[stemmed[left]] -= 1
-                if not counts[stemmed[left]]:
-                    del counts[stemmed[left]]
-            left += 1
-    start, end = best if best else (0, len(words) - 1)
-    while start > 0 and words[start - 1] not in {",", ";", ":"}:
-        start -= 1  # back to the start of the clause that introduces the matched content
-    return not _HEARSAY.search(" ".join(words[start:end + 1]))
+def _asserted(sentence: str, terms: set[str] | None = None) -> bool:
+    """True only when no hearsay, denial or debunking cue occurs anywhere in the sentence.
+
+    ``terms`` is accepted for call-site compatibility; the check is deliberately
+    sentence-wide (fail closed), because a cue can frame matched content from before
+    ("denied that ...") or after ("... are baseless", "... as fabricated").
+    """
+    return not _HEARSAY.search(sentence or "")
 
 
 def statement_in_text(statement: str, text: str) -> bool:

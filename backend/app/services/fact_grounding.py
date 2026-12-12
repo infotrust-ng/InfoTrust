@@ -268,6 +268,8 @@ def document_change_marker(text: str) -> re.Match | None:
 # "Nigerian Bar Association") names an organisation; it says nothing about the
 # document. The same noun in running text ("the students union election", "party
 # convention delegates") still places a rule out of scope and stays a marker.
+_CONTEXT_NOUN_WORDS = (r"\b(?:students?|pupils?|schools?|campus|universit(?:y|ies)|club|union|association|"
+                       r"society|council|congress|convention|primar(?:y|ies)|shareholders?|members?)\b")
 _CAPITALISED_CONTEXT_NOUN = re.compile(
     r"\b(?:Students?|Pupils?|Schools?|Campus|Universit(?:y|ies)|Club|Union|Association|"
     r"Society|Council|Congress|Convention|Primar(?:y|ies)|Shareholders?|Members?)\b")
@@ -305,6 +307,32 @@ def document_change_notice(text: str, *, uncertain: bool = False) -> re.Match | 
     if not uncertain or cue is None:
         return notice
     return cue if notice is None or cue.start() < notice.start() else notice
+
+
+
+# Kinds of notice. One kind shown (in the title or the excerpt) never stands in for
+# another: an "UPDATED TIMETABLE" title says nothing about a body "postponed
+# indefinitely", and a "MOCK ..." headline already covers a repeated "mock". Together
+# the kinds cover every word of _SCOPE_LIMIT, _RULE_NOT_IN_FORCE and _TIMETABLE_CHANGED.
+_NOTICE_KINDS = (
+    ("scope", re.compile(_SCOPE_LIMIT.pattern + "|" + _CONTEXT_NOUN_WORDS, re.I)),
+    ("not_in_force", re.compile(
+        r"\b(?:expired?|expires|lapsed|repealed|revoked|rescinded|withdrawn|suspend\w*|obsolete|"
+        r"no longer|supersed\w*|replac\w*|postpon\w*|reschedul\w*|cancel\w*|defer\w*|shift\w*|moved)\b",
+        re.I)),
+    ("not_real", re.compile(
+        r"\b(?:drafts?|consultation|fictional|fictitious|hypothetical|imaginary|illustrative|example|"
+        r"sample|scenario|simulation|simulated|mock|proposed|tentative|provisional|unofficial|"
+        r"unconfirmed|alleged|fake|rumou?rs?)\b", re.I)),
+    ("edition", re.compile(r"\b(?:revis\w*|amend\w*|updated?|corrigendum|correction|archived)\b", re.I)),
+)
+
+
+def document_notices_by_kind(text: str) -> dict[str, re.Match]:
+    """The first change or scope notice of each kind in ``text`` (offsets refer to
+    ``text``), with organisation names masked as in :func:`document_change_notices`."""
+    masked = _notice_text(text)
+    return {kind: m for kind, rx in _NOTICE_KINDS if (m := rx.search(masked))}
 
 
 # Distinct contests: a row naming two of them is not about one election.
@@ -413,7 +441,7 @@ def assess_facts(a: QueryAnalysis, e: QAEvidence) -> tuple[list[Binding], list[s
     body = e.excerpt
     for req in a.fact_requests:
         found = []
-        if req.predicate == "voter.credential" and _RULE_NOT_IN_FORCE.search(f"{e.title or ''}. {body}"):
+        if req.predicate == "voter.credential" and document_change_notice(f"{e.title or ''}. {body}"):
             # A draft, lapsed, invented or other-body rule never binds a voter.
             reasons.extend(("rule_not_in_force", "fact_relationship_missing"))
             continue

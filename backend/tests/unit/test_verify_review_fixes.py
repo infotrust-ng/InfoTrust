@@ -308,7 +308,54 @@ def test_source_relaying_a_claim_is_not_the_speaker_asserting_it(statement):
     assert statement_in_text(statement, asserted) or paraphrase_in_text(statement, asserted)
 
 
-def test_hearsay_outside_the_matched_span_does_not_block_a_paraphrase():
+def test_any_hearsay_cue_in_the_sentence_fails_closed():
+    # R4: fail closed. Even a cue in another clause makes the attribution uncertain (cost:
+    # some genuine statements go to review instead of being credited).
     text = ("Following online allegations about a private account, the officer stated that he never operated "
             "a private polling unit.")
-    assert paraphrase_in_text("The officer denied ever operating a private polling unit.", text, ignore=("officer",))
+    assert not paraphrase_in_text("The officer denied ever operating a private polling unit.", text,
+                                  ignore=("officer",))
+    plain = "The officer stated that he never operated a private polling unit."
+    assert paraphrase_in_text("The officer denied ever operating a private polling unit.", plain, ignore=("officer",))
+
+
+# --- R4: denial, debunking and hearsay cues fail closed for attribution ------------------------
+
+DENIED_SOURCES = [
+    # the reviewer's four sentences
+    "INEC denied that the election was postponed.",
+    "INEC said reports that the election was postponed are baseless.",
+    "INEC dismissed as a hoax the story that the election was postponed.",
+    "INEC described the viral message that the election was postponed as fabricated.",
+    # my own variants
+    "The Commission debunked a post claiming the election was postponed.",
+    "A rumour that the election was postponed is false, the Commission said.",
+    "The Commission rejected the fake notice saying the election was postponed.",
+    "Officials denied, in a statement on Monday, that the election was postponed.",
+    "The election was postponed, according to a doctored flyer the Commission disowned.",
+    "Stories that the election was postponed are untrue and misleading.",
+]
+
+
+@pytest.mark.parametrize("source", DENIED_SOURCES)
+def test_denied_or_debunked_content_is_never_attributed(source):
+    for statement in ("INEC says the election was postponed", "the election was postponed",
+                      "INEC said that the election was postponed."):
+        assert not paraphrase_in_text(statement, source, ignore=("INEC",))
+        assert not statement_in_text(statement, source)
+
+
+def test_plain_assertion_is_still_attributed_minimal_pair():
+    assert statement_in_text("the election was postponed", "INEC announced that the election was postponed.")
+    assert paraphrase_in_text("INEC says the election was postponed",
+                              "INEC announced that the election was postponed.", ignore=("INEC",))
+
+
+@pytest.mark.parametrize("claim", [
+    "A doctored timetable shows senatorial polls hold on 4 March 2028 and governorship polls hold on 18 March 2028.",
+    "Nobody believes senatorial polls hold on 4 March 2028 and governorship polls hold on 18 March 2028.",
+    "Old timetable: senatorial polls hold on 4 March 2028 and governorship polls hold on 18 March 2028.",
+    "Archived notice: the senatorial election holds on 4 March 2028 and the governorship election holds on 18 March 2028.",
+])
+def test_r5_reframing_cues_refuse_split(claim):
+    assert len(split_claim(claim)) == 1

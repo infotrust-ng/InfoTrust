@@ -247,3 +247,70 @@ def test_notice_already_in_title_is_not_repeated_but_far_notice_attaches_without
     terms = list(analysis(CREDENTIAL_Q).content_terms)
     assert "withdrawn" not in _excerpt(text, terms, 1600, (), "Withdrawn voter guide")
     assert "withdrawn" in _excerpt(text, terms, 1600, (), "Voter guide")
+
+
+# --- re-review R1: a title notice covers only a body notice of the same kind -----------
+
+LIST_Q = "Which states will hold governorship elections in 2031?"
+LIST_BODY = "Governorship elections in 2031 will hold in Ondo, Kogi and Bayelsa. "
+
+
+def _list_excerpt(title, notice):
+    a = analysis(LIST_Q)
+    text = LIST_BODY + PADDING + notice
+    return _excerpt(text, list(a.content_terms), 1600, (*a.parties, *a.states), title)
+
+
+@pytest.mark.parametrize("title", [
+    "UPDATED TIMETABLE FOR 2031 GOVERNORSHIP ELECTIONS",
+    "FINAL TIMETABLE FOR 2031 GOVERNORSHIP ELECTIONS",
+    "REVISED TIMETABLE FOR 2031 GOVERNORSHIP ELECTIONS",
+    "UPDATED FINAL LIST OF STATES FOR 2031 GOVERNORSHIP ELECTIONS",
+    "TIMETABLE FOR 2031 GOVERNORSHIP ELECTIONS",
+])
+@pytest.mark.parametrize("notice", [
+    "This timetable has been postponed indefinitely.",
+    "This timetable was superseded by a later notice.",
+    "This timetable was withdrawn by the Commission.",
+    "These dates apply only to the students union polls.",
+])
+def test_title_of_another_kind_never_hides_a_body_notice(title, notice):
+    excerpt = _list_excerpt(title, notice)
+    assert notice.rstrip(".") in excerpt
+    gate = select_evidence([evidence(excerpt, title=title)], analysis(LIST_Q))
+    assert not gate.sufficient
+
+
+@pytest.mark.parametrize("title, notice", [
+    ("POSTPONED: TIMETABLE FOR 2031 GOVERNORSHIP ELECTIONS", "This timetable has been postponed indefinitely."),
+    ("MOCK TIMETABLE FOR 2031 GOVERNORSHIP ELECTIONS", "This is a mock timetable for training."),
+])
+def test_title_notice_of_the_same_kind_is_not_repeated(title, notice):
+    assert notice.rstrip(".") not in _list_excerpt(title, notice)
+
+
+@pytest.mark.parametrize("title", [
+    "DRAFT TIMETABLE FOR 2031 GOVERNORSHIP ELECTIONS",
+    "WITHDRAWN: TIMETABLE FOR 2031 GOVERNORSHIP ELECTIONS",
+    "MOCK TIMETABLE FOR 2031 GOVERNORSHIP ELECTIONS",
+])
+@pytest.mark.parametrize("notice", [
+    "This timetable has been postponed indefinitely.",
+    "These dates apply only to the students union polls.",
+    "Thank you for reading.",
+])
+def test_a_title_notice_that_rejects_alone_keeps_the_page_rejected(title, notice):
+    excerpt = _list_excerpt(title, notice)
+    assert not select_evidence([evidence(excerpt, title=title)], analysis(LIST_Q)).sufficient
+
+
+def test_edition_label_in_body_does_not_hide_a_far_postponement():
+    a = analysis(LIST_Q)
+    text = LIST_BODY + "This page was updated by the Commission. " + PADDING + "This timetable has been postponed indefinitely."
+    excerpt = _excerpt(text, list(a.content_terms), 1600, (), "TIMETABLE FOR 2031 GOVERNORSHIP ELECTIONS")
+    assert "postponed indefinitely" in excerpt
+
+
+def test_list_page_without_notice_gets_none():
+    excerpt = _list_excerpt("TIMETABLE FOR 2031 GOVERNORSHIP ELECTIONS", "Thank you for reading.")
+    assert "Thank you" not in excerpt

@@ -480,17 +480,42 @@ def _typed_value_bound(analysis: QueryAnalysis, text: str) -> list[str]:
 _CURRENT_VERSION_LABEL = re.compile(r"\bupdated?\s+(?:\w+\s+){0,2}?list\b", re.IGNORECASE)
 
 
+# Annulment: a list, rule or election declared of no effect. "void"/"invalid"
+# count only when they describe the document or election itself, so "a ballot
+# without a stamp is invalid" (a rule) is not a notice.
+_ANNULMENT = re.compile(
+    r"\b(?:annul\w*|nullif\w*)\b"
+    r"|\b(?:this|the|these|that|those)\s+(?:\w+\s+){0,2}?(?:list|lists|rules?|guidelines?|instructions?|"
+    r"notices?|elections?|polls?|timetables?|documents?|results?)(?:\s+\w+){0,2}?\s+(?:(?:has|have)\s+been\s+|is\s+|are\s+|"
+    r"was\s+|were\s+)(?:now\s+|hereby\s+|declared\s+)?(?:null\s+and\s+)?(?:void|invalid(?:ated)?)\b",
+    re.IGNORECASE,
+)
+
+
+def _page_notice(evidence: QAEvidence, *, current_label: bool = False) -> bool:
+    """A change, scope or annulment notice in the title or the excerpt.
+
+    With ``current_label`` an "UPDATED (FINAL) LIST" label is read as naming
+    the current version of a list and is not itself a notice; any other notice
+    on the page, in the title or the body, still counts.
+    """
+    text = f"{evidence.title or ''}. {evidence.excerpt}"
+    if current_label:
+        text = _CURRENT_VERSION_LABEL.sub(lambda m: " " * len(m.group(0)), text)
+    return document_change_notice(text) is not None or _ANNULMENT.search(text) is not None
+
+
 def _list_notice_reasons(evidence: QAEvidence, bound_sentences: list[str]) -> list[str]:
     """A list is only an answer when the page does not withdraw it.
 
     The fact-grounding path checks change markers per binding; list questions
     are decided by ``_typed_value_bound`` instead, so the same markers are
     applied here: a draft, superseded, postponed, withdrawn, proposed,
-    unconfirmed or mock notice anywhere in the excerpt, or an uncertainty cue
-    in every sentence that carries the list, makes the passage ineligible.
+    unconfirmed, mock or annulment notice in the title or the excerpt, or an
+    uncertainty cue in every sentence that carries the list, makes the passage
+    ineligible.
     """
-    masked = _CURRENT_VERSION_LABEL.sub(lambda m: " " * len(m.group(0)), evidence.excerpt)
-    if document_change_notice(masked) is not None:
+    if _page_notice(evidence, current_label=True):
         return ["change_notice", "requested_fact_missing"]
     if bound_sentences and all(UNCERTAIN.search(sentence) for sentence in bound_sentences):
         return ["uncertain_list", "requested_fact_missing"]
@@ -509,7 +534,7 @@ def _credential_notice_reasons(analysis: QueryAnalysis, evidence: QAEvidence) ->
     """
     if not any(request.predicate == "voter.credential" for request in analysis.fact_requests):
         return []
-    if document_change_notice(f"{evidence.title or ''}. {evidence.excerpt}") is not None:
+    if _page_notice(evidence):
         return ["rule_not_in_force", "requested_fact_missing"]
     return []
 
