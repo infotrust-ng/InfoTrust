@@ -99,9 +99,9 @@ flowchart LR
 ## 3. Data used
 Organiser starter data (`misinformation_claims_synthetic.jsonl`), two blind synthetic held-out sets written by
 independent agents (Track 1 triage and matching), and the project's fact-check, fact-grounding, temporal and RAG benchmark
-fixtures. Real public INEC pages were fetched once (17 pages, rate-limited, 2026-12-11) for the owner's review. Their
-text is also in the public repository as a benchmark snapshot (`backend/tests/evals/factcheck/evidence_snapshot.json`,
-with simulated approvals inside an isolated test database). In the real system none has been approved. See `DATASHEET.md`.
+fixtures. Real public INEC pages were fetched once (17 pages, rate-limited, 2026-12-11) for the owner's review. The
+benchmark uses them with simulated approvals inside an isolated test database; the repository keeps only a metadata
+manifest and short excerpts (full text withheld while the licence is unconfirmed). In the real system none has been approved. See `DATASHEET.md`.
 
 ## 4. Evaluation method
 - **Separation of data:** implementer-written unit examples are kept apart from blind held-out sets. Rules were frozen

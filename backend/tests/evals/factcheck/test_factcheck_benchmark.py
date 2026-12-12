@@ -7,8 +7,23 @@ from pathlib import Path
 import pytest
 
 HERE = Path(__file__).resolve().parent
-SNAPSHOT = json.loads((HERE / "evidence_snapshot.json").read_text())
-DOCS = {d["id"]: d for d in SNAPSHOT["documents"]}
+
+
+def _snapshot_module():
+    spec = importlib.util.spec_from_file_location("factcheck_snapshot_source", HERE / "snapshot_source.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_SOURCE = _snapshot_module()
+SNAPSHOT = _SOURCE.load_manifest()
+try:
+    FULL_TEXT = {d["id"]: d["text"] for d in _SOURCE.load_snapshot()["documents"]}
+except _SOURCE.SnapshotTextUnavailable as exc:
+    FULL_TEXT, FULL_TEXT_REASON = None, str(exc)
+needs_text = pytest.mark.skipif(FULL_TEXT is None, reason="private INEC evidence text not configured")
+DOCS = {d["id"]: {**d, "text": (FULL_TEXT or {}).get(d["id"])} for d in SNAPSHOT["documents"]}
 APPROVED = {i for i, d in DOCS.items() if d["benchmark_role"] == "simulated_approved"}
 CLAIMS = json.loads((HERE / "claims.json").read_text())["cases"]
 QUESTIONS = json.loads((HERE / "questions.json").read_text())["cases"]
@@ -32,6 +47,7 @@ def test_dataset_sizes_and_labels():
         assert row["label_status"] == "agent-labelled, pending human review"
 
 
+@needs_text
 @pytest.mark.parametrize("row", CLAIMS + QUESTIONS, ids=lambda r: r["id"])
 def test_quotes_are_verbatim_from_approved_documents(row):
     for item in row["expected_evidence"]:
@@ -49,6 +65,7 @@ def test_abstaining_labels_carry_no_evidence():
         assert row["expected_answerable"] == bool(row["expected_evidence"]), row["id"]
 
 
+@needs_text
 def test_metrics_self_test_with_oracle():
     run = _harness()
 

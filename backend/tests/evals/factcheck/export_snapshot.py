@@ -21,7 +21,7 @@ from pathlib import Path
 import sqlalchemy as sa
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE / "evidence_snapshot.json"
+OUT = HERE / "evidence_snapshot.json"  # public metadata manifest (no document text)
 
 # From delivery-evidence/EVIDENCE_REVIEW.md (2026-12-11): id -> (key, review digest, review status)
 DOCUMENTS = {
@@ -102,8 +102,17 @@ def main() -> None:
         },
         "documents": documents,
     }
-    OUT.write_text(json.dumps(snapshot, ensure_ascii=False, indent=1) + "\n")
-    print(f"wrote {len(documents)} documents to {OUT}")
+    # The full text stays private (licence unconfirmed): write it only to the path in
+    # INFOTRUST_FACTCHECK_SNAPSHOT, which must be outside the repository.
+    import sys
+    sys.path.insert(0, str(HERE))
+    from snapshot_source import ENV, make_manifest
+    private = os.environ.get(ENV, "").strip()
+    if not private or Path(private).resolve().is_relative_to(HERE.parents[3]):
+        raise SystemExit(f"Set {ENV} to a private path outside the repository for the full text.")
+    Path(private).write_text(json.dumps(snapshot, ensure_ascii=False, indent=1) + "\n")
+    OUT.write_text(json.dumps(make_manifest(snapshot), ensure_ascii=False, indent=1) + "\n")
+    print(f"wrote {len(documents)} documents: full text to {ENV}, manifest to {OUT}")
 
 
 if __name__ == "__main__":

@@ -50,8 +50,10 @@ synthetic construction; *template* = organiser labels from generator templates. 
 2. **Composition:**
    - 110 claims: false 30, supported 40, misleading 5, partially true 6, outdated 4, unverified 15, not fact-checkable 10.
    - 72 questions: 58 answerable, 14 not answerable.
-   - `evidence_snapshot.json` holds the text of **17 real public INEC web pages** (calendar, voter guidelines, press
-     releases, parties, state offices, contact). These are public institutional pages. The only contact detail is the
+   - Evidence: **17 real public INEC web pages** (calendar, voter guidelines, press releases, parties, state offices,
+     contact). The repository holds only a metadata manifest (`evidence_snapshot.json`: title, URL, retrieval date,
+     role, SHA-256 and length of each text) plus short quoted excerpts in the labels (about 1.5k characters per label
+     file, each attributed to its source page by document ID). These are public institutional pages. The only contact detail is the
      institutional address `iccc@inec.gov.ng`; public officials appear in their official roles.
 3. **Collection process:** the pages were fetched once on 2026-12-11 by an owner-authorised, rate-limited read (one
    request per 10 s, robots checked; no terms page exists). The snapshot was taken read-only. *Agent-labelled* by "agent
@@ -61,8 +63,11 @@ synthetic construction; *template* = organiser labels from generator templates. 
 4. **Preprocessing:** navigation and boilerplate removed; text SHA-256 recorded per document.
 5. **Uses:** offline regression of the verification pipeline. **Must not** be used as a source of truth about INEC
    facts, or as proof that any document was approved.
-6. **Distribution:** in the public repository (since PR #40). **Licence of the INEC page text is unconfirmed** (no terms
-   page). Owner decision pending: keep it with attribution, reduce it to excerpts, or remove it from the public tree.
+6. **Distribution:** **licence of the INEC page text is unconfirmed** (no terms page), so the full text is no longer
+   redistributed: the benchmark loads it from a private copy (`INFOTRUST_FACTCHECK_SNAPSHOT`), checked against the
+   manifest hashes. Labels, questions and short excerpts stay public. **Note:** earlier commits of the public InfoTrust
+   history (from PR #40) still contain the full text. Removing it from history needs an authorised history rewrite.
+   The organisers will be asked whether redistribution is permitted.
 7. **Maintenance:** team. Re-snapshot only with organiser confirmation of the public-page boundary.
 8. **Known limitations and biases:** English only; one publisher; small; labels unreviewed; time-bound (as of 2026-12-11).
 

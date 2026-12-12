@@ -159,6 +159,8 @@ WCAG audit: not performed for this submission (see `Docs/ACCESSIBILITY.md`).
 ```bash
 cd backend
 python tests/evals/track1/run_track1_eval.py heldout_v2 > /tmp/v2.json      # triage + matching acceptance
+# fact-check benchmark: needs the private INEC text (licence unconfirmed), hash-checked against the manifest
+export INFOTRUST_FACTCHECK_SNAPSHOT=/private/path/factcheck_evidence_snapshot.json
 PYTHONPATH=.:.. python tests/evals/factcheck/run.py --claims-mode verifier --provider offline
 PYTHONPATH=.:.. python tests/evals/factcheck/run.py --claims-mode verifier --provider label-oracle
 PYTHONPATH=.:.. python tests/evals/fact_grounding/run.py --output /tmp/fg.json   # 126/126

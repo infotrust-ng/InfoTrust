@@ -15,12 +15,13 @@ Labelling rules (agent BENCH, 2026-12-11):
   "unverified" and questions answerable only from them are "not answerable".
 * Every label is "agent-labelled, pending human review". No human has reviewed them.
 
-Run:  python backend/tests/evals/factcheck/build_dataset.py
+Run:  INFOTRUST_FACTCHECK_SNAPSHOT=/private/full_snapshot.json python backend/tests/evals/factcheck/build_dataset.py
 """
 
 from __future__ import annotations
 
 import json
+import sys
 from collections import Counter
 from pathlib import Path
 
@@ -34,7 +35,10 @@ VERDICTS = (
 )
 RELATIONSHIPS = ("supports", "contradicts", "partial", "misleading_context", "outdated", "none")
 
-SNAPSHOT = json.loads((HERE / "evidence_snapshot.json").read_text())
+sys.path.insert(0, str(HERE))
+from snapshot_source import load_snapshot  # noqa: E402  (needs the private full text)
+
+SNAPSHOT = load_snapshot()
 DOCS = {doc["key"]: doc for doc in SNAPSHOT["documents"]}
 
 # Short aliases for the approve-candidate documents (simulated approval in the benchmark)

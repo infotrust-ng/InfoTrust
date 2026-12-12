@@ -8,7 +8,7 @@ Full evidence: `EVALUATION_REPORT.md`, `SAFETY_AND_LIMITATIONS.md`, `MODEL_CARD.
 |---|---|---|
 | 1 Nonpartisan | PASS | No persuasion, targeting or profiling features; triage and verification ignore party and candidate identity (name-swap test) |
 | 2 No live systems | PASS, with one disclosed boundary case | No access to, testing of or integration with electoral systems. 17 public INEC web pages were read once as candidate evidence (rate-limited); organiser confirmation requested |
-| 3 Authorised data only | PASS, licence note | Synthetic data plus public pages; no personal data; licence of the INEC page text unconfirmed (Datasheet) |
+| 3 Authorised data only | PASS, licence note | Synthetic data plus public pages; no personal data; full INEC page text withheld from the current tree while its licence is unconfirmed (manifest, hashes and short excerpts only; Datasheet) |
 | 4 Human oversight | PASS | Only authorised reviewers publish; uploads get private "preliminary" results; audit log on every decision |
 | 5 Working prototype | PASS (local), PARTIAL (live AI) | Runs from the README (API, workers, PostgreSQL, Redis, PWA); live AI provider unavailable at submission, so the safe test mode is shown and labelled |
 | 6 Limits and safeguards documented | PASS | Safety & Limitations, Model Card |
