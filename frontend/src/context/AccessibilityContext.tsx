@@ -1,10 +1,11 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { safeStorage } from '../lib/safeStorage';
 import { defaultApiClient } from '../services/api';
-import { RecorderLike, VOICE_UNAVAILABLE_MESSAGE, isVoiceServiceFailure } from '../services/voiceAssistant';
+import { LevelSource, RecorderLike, VOICE_UNAVAILABLE_MESSAGE, isVoiceServiceFailure } from '../services/voiceAssistant';
 import { createMicRecorder, voiceCaptureSupported } from '../services/voiceRecorder';
 
 export type FontSizeOption = 'normal' | 'large' | 'larger';
+export type VoiceInputPhase = 'idle' | 'requesting' | 'recording' | 'transcribing';
 
 interface AccessibilityContextType {
   fontSize: FontSizeOption;
@@ -14,6 +15,10 @@ interface AccessibilityContextType {
   plainLanguage: boolean;
   /** True while the microphone is recording or the recording is being transcribed online. */
   isListening: boolean;
+  /** Finer state of the same voice input, for the inline waveform. */
+  voicePhase: VoiceInputPhase;
+  /** The analyser of the microphone stream being recorded (same stream, no second capture), or null. */
+  getVoiceLevel: () => LevelSource | null;
   /** Microphone capture is possible; transcription itself always needs the online service. */
   recognitionSupported: boolean;
   setFontSize: (size: FontSizeOption) => void;
@@ -69,10 +74,12 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
 
   // 6. Voice input: ONLINE transcription only (no browser speech recognition).
   const [isListening, setIsListening] = useState<boolean>(false);
+  const [voicePhase, setVoicePhase] = useState<VoiceInputPhase>('idle');
   const recorderRef = useRef<RecorderLike | null>(null);
   const callbacksRef = useRef<{ onResult: (t: string) => void; onError?: (e: string) => void } | null>(null);
   const autoStopRef = useRef<number | null>(null);
   const recognitionSupported = voiceCaptureSupported();
+  const getVoiceLevel = useCallback(() => recorderRef.current?.level ?? null, []);
 
   // Apply DOM classes on root element
   useEffect(() => {
@@ -163,6 +170,7 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
     recorderRef.current = null;
     callbacksRef.current = null;
     setIsListening(false);
+    setVoicePhase('idle');
   };
 
   // Records from the microphone; stopListening() (or a 20 s limit) sends the
@@ -177,14 +185,17 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
     recorderRef.current = recorder;
     callbacksRef.current = { onResult, onError };
     setIsListening(true);
+    setVoicePhase('requesting');
     recorder.start().then(
       () => {
+        if (recorderRef.current === recorder) setVoicePhase('recording');
         autoStopRef.current = window.setTimeout(() => stopListening(), 20000);
       },
       () => {
         recorderRef.current = null;
         callbacksRef.current = null;
         setIsListening(false);
+        setVoicePhase('idle');
         if (onError) onError('Microphone access is blocked. Allow the microphone for this site, then try again.');
       }
     );
@@ -200,6 +211,7 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
       setIsListening(false);
       return;
     }
+    setVoicePhase('transcribing');
     recorder
       .stop()
       .then(async (rec) => {
@@ -215,7 +227,10 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
           );
         }
       })
-      .finally(() => setIsListening(false));
+      .finally(() => {
+        setIsListening(false);
+        setVoicePhase('idle');
+      });
   };
 
   return (
@@ -227,6 +242,8 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
         dyslexicFont,
         plainLanguage,
         isListening,
+        voicePhase,
+        getVoiceLevel,
         recognitionSupported,
         setFontSize,
         toggleHighContrast,

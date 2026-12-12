@@ -10,6 +10,7 @@ import { PolicyModal, PolicyTopic } from '../common/PolicyModal';
 import { AuditProofModal } from '../common/AuditProofModal';
 import { ClaimSubmissionModal } from '../common/ClaimSubmissionModal';
 import { ListenToAnswerButton } from '../common/ListenToAnswerButton';
+import { VoiceWave } from '../common/VoiceWave';
 import { calculateReportHash } from '../../services/crypto';
 import {
   Search,
@@ -104,6 +105,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   const { fetchFeed, askQaAction, currentUser, logout, isOnline, usingCachedData } = useApi();
   const {
     isListening,
+    voicePhase,
+    getVoiceLevel,
     startListening,
     stopListening,
     plainLanguage,
@@ -594,7 +597,9 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
       {/* Screen Reader ARIA Live Region */}
       <div className="sr-only" aria-live="polite" aria-atomic="true">
-        {isListening
+        {voicePhase === 'transcribing'
+          ? 'Recording stopped. Transcribing your claim.'
+          : isListening
           ? 'Microphone active. Speak your claim.'
           : loading
           ? 'Searching verified registry...'
@@ -771,13 +776,12 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           HERO & MEDIA CAROUSEL WRAPPER: Both fit inside the same initial 100vh fold
           ========================================================================= */}
       <div className="relative w-full min-h-screen lg:h-screen lg:max-h-screen flex flex-col justify-between text-white overflow-hidden shadow-md">
-        {/* Original abstract background (decorative; no photographs) */}
+        {/* Realistic Background Image (owner-confirmed redistribution rights, 2026-12-12) */}
         <div className="absolute inset-0 z-0">
           <img
-            src="/hero_bg.svg"
-            alt=""
-            aria-hidden="true"
-            className="w-full h-full object-cover object-center"
+            src="/hero_bg.jpg"
+            alt="Nigerian election observers and citizens verifying electoral information at a polling unit"
+            className="w-full h-full object-cover object-center filter brightness-95"
           />
           {/* Authentic Emerald / Forest Green Tint Overlay */}
           <div className="absolute inset-0 bg-gradient-to-r from-emerald-950/92 via-emerald-900/82 to-emerald-950/88 mix-blend-multiply" />
@@ -1152,6 +1156,9 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   </span>
                 )}
 
+                {/* Fixed-height slot: while voice input runs, the live waveform takes the input's
+                    place in the same box, so the bar never changes size. */}
+                <div className="relative flex-1 min-w-0 h-8 flex items-center">
                 <input
                   id="search-input"
                   type="text"
@@ -1166,11 +1173,27 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       ? 'Add claim text or context for this file...'
                       : 'Add text or paste a link from YouTube, X, WhatsApp, TikTok...'
                   }
-                  className="w-full text-xs sm:text-sm font-semibold text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-0 border-0 ring-0 shadow-none bg-transparent"
+                  readOnly={voicePhase !== 'idle'}
+                  aria-hidden={voicePhase !== 'idle' ? true : undefined}
+                  tabIndex={voicePhase !== 'idle' ? -1 : undefined}
+                  className={`w-full text-xs sm:text-sm font-semibold text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-0 border-0 ring-0 shadow-none bg-transparent ${
+                    voicePhase !== 'idle' ? 'invisible' : ''
+                  }`}
                 />
+                {voicePhase !== 'idle' && (
+                  <VoiceWave
+                    variant="inline"
+                    height={28}
+                    testId="hero-voice-wave"
+                    phase={voicePhase}
+                    getLevel={getVoiceLevel}
+                    className="absolute inset-0"
+                  />
+                )}
+                </div>
 
                 {/* Clear input button */}
-                {searchQuery && (
+                {searchQuery && voicePhase === 'idle' && (
                   <button
                     type="button"
                     onClick={() => {
@@ -1188,9 +1211,11 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 <button
                   type="button"
                   onClick={handleMicClick}
-                  className={`p-1.5 sm:p-2 rounded-full cursor-pointer transition-colors flex-shrink-0 ${
+                  disabled={voicePhase === 'transcribing'}
+                  aria-pressed={voicePhase === 'recording' || voicePhase === 'requesting'}
+                  className={`p-1.5 sm:p-2 rounded-full cursor-pointer transition-colors flex-shrink-0 disabled:cursor-wait disabled:opacity-60 ${
                     isListening
-                      ? 'bg-rose-100 text-rose-600 animate-pulse'
+                      ? 'bg-emerald-100 text-emerald-800'
                       : 'hover:bg-neutral-100 text-neutral-400 hover:text-neutral-700'
                   }`}
                   title="Voice input (online transcription)"
