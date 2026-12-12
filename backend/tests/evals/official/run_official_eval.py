@@ -53,8 +53,15 @@ def offline() -> None:
             return original(self, address)
         raise NetworkBlocked(f"official evaluation is offline: connection to {address!r} blocked")
 
+    def refuse(*_args, **_kwargs):
+        raise NetworkBlocked("official evaluation is offline: network call blocked")
+
     socket.socket.connect = guarded
     socket.socket.connect_ex = lambda self, address: guarded(self, address)
+    socket.socket.sendto = refuse
+    socket.getaddrinfo = refuse
+    socket.gethostbyname = refuse
+    socket.create_connection = refuse
 
 
 def prf(tp: int, fp: int, fn: int) -> dict:

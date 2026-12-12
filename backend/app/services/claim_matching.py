@@ -39,8 +39,8 @@ from sqlalchemy.orm import Session, aliased
 
 from app.db.models import Report, ReportVersion
 from app.modules.ai.negation import negation_markers
-from app.services.claim_lexicon import HOOKED, STOP as _LEXICON_STOP, VOCABULARY as _LEXICON_VOCABULARY
-from app.services.claim_lexicon import extra_negations, localise, tentative as _lexicon_tentative
+from app.services.claim_lexicon import HOOKED, STOP as _LEXICON_STOP
+from app.services.claim_lexicon import extra_negations, localise, mark_yoruba_pronoun, tentative as _lexicon_tentative
 
 MATCH_VERSION = "match-v2"
 MATCH_THRESHOLD = 0.42
@@ -49,7 +49,8 @@ STALE_AFTER_DAYS = 30
 NOTICE = (
     "A match points to an earlier published fact-check. It is not a verdict on this claim: "
     "a reviewer must confirm the earlier report still applies (same event, date, place and current evidence). "
-    "Matching is lexical; Hausa, Yoruba and Igbo text is only matched after translation."
+    "Matching is lexical. A small offline glossary covers common Hausa, Yoruba, Igbo and Pidgin election terms; "
+    "other text in those languages is only matched after translation."
 )
 
 # Abbreviations, common misspellings and Pidgin forms -> canonical tokens.
@@ -69,7 +70,7 @@ _CANON = {
 }
 _STOP = frozenset(
     "a an the of to in on at for and or is are was were be been has have had it its this that these those "
-    "by with from as dey don go na di de say said says don't do does did will would shall should can could "
+    "by with from as dey don go na di de say said says don't do does did will would shall should can could fit wey abi sef "
     "may might must just also than then there their they them we our you your i my me he she his her".split()
 )
 _WORD = re.compile(r"[a-z0-9]+")
@@ -144,11 +145,11 @@ def _fold(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-def _tokens(folded: str) -> list[str]:
+def _tokens(folded: str, glossary_stop: bool = False) -> list[str]:
     out = []
     for word in _WORD.findall(folded):
         word = _CANON.get(word, word)
-        if word in _STOP or word in _LEXICON_STOP or len(word) < 2:
+        if word in _STOP or (glossary_stop and word in _LEXICON_STOP) or len(word) < 2:
             continue
         out.append(word)
     return out
@@ -234,7 +235,7 @@ def _polarity_terms(folded: str) -> frozenset[str]:
     return frozenset(found)
 
 
-def _entity_words(text: str) -> frozenset[str]:
+def _entity_words(text: str, not_names: frozenset[str] = frozenset()) -> frozenset[str]:
     """Capitalised words that are not sentence-initial: names, places, parties, speakers."""
     letters = [ch for ch in text if ch.isalpha()]
     all_caps = bool(letters) and sum(ch.isupper() for ch in letters) / len(letters) > 0.6
@@ -248,12 +249,11 @@ def _entity_words(text: str) -> frozenset[str]:
             # Sentence-initial or ALL-CAPS: still a possible name unless it is
             # common vocabulary (a missed match is safer than a wrong one).
             bare = _fold(word)
-            if bare in _COMMON_STARTERS or bare in _KNOWN_VOCAB or bare in _STOP or bare in _LEXICON_STOP \
-                    or bare in _NOT_NAMES:
+            if bare in _COMMON_STARTERS or bare in _KNOWN_VOCAB or bare in _STOP or bare in not_names:
                 continue
         for part in re.split(r"[-'’]", _fold(word)):
             part = _CANON.get(part, part)
-            if part and part not in _ENTITY_IGNORE and part not in _STOP and part not in _NOT_NAMES:
+            if part and part not in _ENTITY_IGNORE and part not in _STOP and part not in not_names:
                 found.add(part)
     return frozenset(found)
 
@@ -276,9 +276,6 @@ class _Profile:
 
 
 _ALL_LANGUAGES = frozenset({"en", "pcm", "ha", "yo", "ig"})
-# Glossary words are election vocabulary, not names ("Katin Zaɓe", "Permanent Voter Card"),
-# except those that are also common names.
-_NOT_NAMES = _LEXICON_VOCABULARY - {"ojo", "oge", "echi"}
 
 
 def profile(text: str, language: str | None = None) -> _Profile:
@@ -290,23 +287,28 @@ def profile(text: str, language: str | None = None) -> _Profile:
 
 @lru_cache(maxsize=8192)
 def _profile_cached(text: str) -> _Profile:
-    unlocalised = _fold(text)
-    folded, languages = localise(unlocalised)
+    unlocalised = _fold(mark_yoruba_pronoun(text))
+    local = localise(unlocalised)
+    folded, languages = local.text, local.languages
+    # Words that are glossary vocabulary in this text (only when its language is detected), plus
+    # the glossary's question words and pronouns, are not names.
+    not_names = local.vocabulary | (_LEXICON_STOP if languages else frozenset())
     # Count negation before diacritics are folded away (Yoruba "kò",
     # Igbo "-ghị"), after the same Pidgin predicate rewrite.
     raw = unicodedata.normalize("NFC", text.casefold())
     for pattern, replacement in _PIDGIN_PREDICATES:
         folded = pattern.sub(replacement, folded)
         raw = pattern.sub(replacement, raw)
-    tokens = _tokens(folded)
+    tokens = _tokens(folded, glossary_stop=bool(languages))
     markers = negation_markers(raw, _ALL_LANGUAGES)
     negations = sum(markers.values()) + extra_negations(
         text, languages, sum(n for cue, n in markers.items() if cue.startswith("ig:")))
     return _Profile(
         tokens=tuple(tokens), grams=frozenset(_trigrams(tokens)),
         negated=negations % 2 == 1, negations=negations,
-        polarity=_polarity_terms(folded), entities=_entity_words(text),
-        words=frozenset(_CANON.get(w, w) for w in _WORD.findall(folded)),
+        polarity=_polarity_terms(folded), entities=_entity_words(text, not_names),
+        # A name is present if it appears before or after glossary rewriting.
+        words=frozenset(_CANON.get(w, w) for w in _WORD.findall(folded) + _WORD.findall(unlocalised)),
         numbers=frozenset(n.replace(",", "") for n in _NUMBER.findall(folded)),
         dates=_phrases(folded, _MONTHS + _DAYS) | (
             frozenset({"may"}) if _MAY_DATE.search(folded) else frozenset()),

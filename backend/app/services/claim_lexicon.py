@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from dataclasses import dataclass
 
 LEXICON_VERSION = "ng-election-lexicon-v1"
 
@@ -101,9 +102,6 @@ _LEX: dict[str, dict[str, str]] = {
         "abuo": "2", "ato": "3", "ano": "4", "isii": "6", "asaa": "7", "asato": "8", "itoolu": "9",
         "nari": "100", "puku": "1000",
     },
-    "pcm": {
-        "dem don shift": "postpone", "spoil": "damaged", "loss": "lost",
-    },
     # English election phrases written in several ways ("Permanent Voter Card", "PVC").
     "en": {
         "permanent voter card": "voter card", "permanent voters card": "voter card", "voter card": "voter card",
@@ -111,64 +109,93 @@ _LEX: dict[str, dict[str, str]] = {
         "polling booth": "polling unit",
     },
 }
-# Function words that carry no claim content (question words, pronouns, particles).
+# Ambiguous with names, places or English words: never mapped, never exempted from the name guard.
+_AMBIGUOUS = frozenset("owo akoko kudi ibo isi ise itu ido ojo oge echi okan daya uku ato ano taa yau ego".split())
+for _table in _LEX.values():
+    for _k in [k for k in _table if k in _AMBIGUOUS and k not in {"ibo", "taa", "yau", "ato", "ano"}]:
+        del _table[_k]
+# Question words and pronouns only. Tense, aspect, negation and modality words ("ko", "ma", "le", "iya",
+# "yoo", "ti", "ga", "za", "sun", "ba") are deliberately kept visible to the meaning guards.
 STOP = frozenset(
     # Hausa
-    "ta ya zan za ko yi da don nake ake su ne ce cewa wannan mini mai ga akwai menene wanne wadanne wani "
-    "iya nawa karfe sun shi ita mu ku kai ni nayi wurin "
+    "menene wanne wadanne nawa karfe yaya shi ita mu ku kai ni mini wannan cewa ce ne ga don wani "
     # Yoruba
-    "bawo ni se le mo ti lati mi temi wo awon o wa fun to ki ba tabi si n pe yi eyi je gba ri nibo "
-    "lo yoo maa sugbon "
+    "bawo ni se mo mi temi wo awon o wa fun to si pe yi eyi je gba ri nibo lati tabi sugbon "
     # Igbo
-    "kedu ka m ga esi mara ma ndi iji maka nke bu buru nwere ike gini ha eme choro onye ebe anaghi aka "
+    "kedu ka m esi mara ndi iji maka nke bu buru gini ha onye ebe aka "
     # Pidgin
-    "wey fit abi sef".split()
+    "wey abi sef".split()
 )
 
-_ALL = {}
+_ALL: dict[str, str] = {}
 for _table in _LEX.values():
     _ALL.update(_table)
 _PHRASES = sorted((k for k in _ALL if " " in k), key=len, reverse=True)
 _PHRASE_RE = re.compile(r"(?<![a-z0-9'])(?:" + "|".join(re.escape(k) for k in _PHRASES) + r")(?![a-z0-9'])")
 _WORD_RE = re.compile(r"[a-z0-9']+")
-# Entries of a non-English glossary, for telling which glossary matched.
-_LANG_OF = {k: lang for lang, table in _LEX.items() if lang != "en" for k in table}
-
-# Content words the glossary knows: never treated as a possible name by the entity guard.
-VOCABULARY = frozenset(
-    {w for k in _ALL for w in re.split(r"[\s']+", k) if w and w not in STOP}
-    | {w for v in _ALL.values() for w in v.split()}
-)
+_NUMERIC = frozenset(k for k, v in _ALL.items() if v.isdigit())
+# A language counts as present only with at least this many glossary hits (a phrase counts
+# twice), so one coincidental word in an English claim ("Ibo voters") changes nothing.
+MIN_HITS = 2
 
 
-def localise(folded: str) -> tuple[str, frozenset[str]]:
+@dataclass(frozen=True)
+class Localised:
+    text: str                       # folded text with glossary terms replaced by English words
+    languages: frozenset[str]       # glossary languages detected (>= MIN_HITS hits)
+    vocabulary: frozenset[str]      # words of this text that are glossary vocabulary, never names
+
+
+def _hits(text: str) -> dict[str, list[str]]:
+    found: dict[str, list[str]] = {}
+    covered = [False] * len(text)
+    for m in _PHRASE_RE.finditer(text):
+        for lang, table in _LEX.items():
+            if lang != "en" and m.group(0) in table:
+                # A multi-word glossary phrase is not a coincidence: it counts as two hits.
+                found.setdefault(lang, []).extend([m.group(0)] * 2)
+        covered[m.start():m.end()] = [True] * (m.end() - m.start())
+    for m in _WORD_RE.finditer(text):
+        if covered[m.start()]:
+            continue
+        for lang, table in _LEX.items():
+            if lang != "en" and m.group(0) in table:
+                found.setdefault(lang, []).append(m.group(0))
+    return found
+
+
+def localise(folded: str) -> Localised:
     """Map known election terms in already-folded text to English words.
 
-    Returns the rewritten text and the non-English glossaries that matched."""
+    Only the English phrase table applies unless a Nigerian language is detected with at
+    least ``MIN_HITS`` glossary hits; then that language's table applies too."""
     if not folded:
-        return folded, frozenset()
-    languages: set[str] = set()
+        return Localised(folded, frozenset(), frozenset())
     text = re.sub(r"(?<=[a-z])-(?=[a-z])", " ", folded)  # Igbo "na-atụ" -> "na atu"
+    hits = _hits(text)
+    languages = frozenset(lang for lang, items in hits.items() if len(items) >= MIN_HITS)
+    table: dict[str, str] = dict(_LEX["en"])
+    for lang in sorted(languages):
+        table.update(_LEX[lang])
+    vocabulary = set()
+    for lang in languages:
+        for entry in hits[lang]:
+            vocabulary.update(w for w in re.split(r"[\s']+", entry) if w)
+    vocabulary -= _AMBIGUOUS | _NUMERIC | STOP
+    phrases = sorted((k for k in table if " " in k), key=len, reverse=True)
+    if phrases:
+        pattern = re.compile(r"(?<![a-z0-9'])(?:" + "|".join(re.escape(k) for k in phrases) + r")(?![a-z0-9'])")
+        text = pattern.sub(lambda m: f" {table[m.group(0)]} ", text)
+    text = _WORD_RE.sub(lambda m: table.get(m.group(0), m.group(0)) if " " not in m.group(0) else m.group(0), text)
+    return Localised(text, languages, frozenset(vocabulary))
 
-    def phrase(match: re.Match) -> str:
-        if match.group(0) in _LANG_OF:
-            languages.add(_LANG_OF[match.group(0)])
-        return f" {_ALL[match.group(0)]} "
 
-    def word(match: re.Match) -> str:
-        w = match.group(0)
-        if w in _ALL and " " not in w:
-            if w in _LANG_OF:
-                languages.add(_LANG_OF[w])
-            return _ALL[w]
-        return w
+# Yoruba "wọn" (they), written with its under-dot, is not English "won".
+_YORUBA_THEY = re.compile(r"\bwo\u0323[\u0300\u0301]?n\b", re.IGNORECASE)
 
-    text = _PHRASE_RE.sub(phrase, text)
-    text = _WORD_RE.sub(word, text)
-    if "yo" in languages and "ha" not in languages:
-        # Yoruba "wọn" (they) folds to English "won", which the polarity guard reads as a result.
-        text = re.sub(r"\bwon\b", "they", text)
-    return text, frozenset(languages)
+
+def mark_yoruba_pronoun(text: str) -> str:
+    return _YORUBA_THEY.sub("they", unicodedata.normalize("NFD", text or ""))
 
 
 _IGBO_NEGATIVE = re.compile(r"^[a-z]{2,}[aeiou]ghi$")
@@ -177,9 +204,11 @@ _IGBO_NEGATIVE = re.compile(r"^[a-z]{2,}[aeiou]ghi$")
 def extra_negations(text: str, languages: frozenset[str], counted_igbo: int) -> int:
     """Negation cues that :mod:`app.modules.ai.negation` misses when tone marks are not written.
 
-    Yoruba "ko"/"kii"/"ma" and Hausa "ban"/"babu" are only counted when that language's
-    glossary matched (Hausa "ko" means "or"). Igbo negative verbs ("enweghi") are counted
-    when written without the under-dot; ``counted_igbo`` are the ones already counted.
+    Yoruba "ko"/"kii"/"ma" and Hausa "ban" are only counted when that language is detected
+    (Hausa "ko" means "or"; unmarked Yoruba "ma" may mean "will", so counting it can only add
+    a veto, and the word also stays visible to the substituted-term guard). Igbo negative verbs
+    ("enweghi") are counted when written without the under-dot; ``counted_igbo`` are the ones
+    already counted. Hausa "babu" ("there is no") is not counted: it often negates another clause.
     """
     words = re.findall(r"[^\W\d_]+", unicodedata.normalize("NFC", text.casefold()))
     plain = ["".join(c for c in unicodedata.normalize("NFD", w) if not unicodedata.combining(c)) for w in words]
@@ -189,22 +218,20 @@ def extra_negations(text: str, languages: frozenset[str], counted_igbo: int) -> 
         extra += sum(1 for w in plain if w in {"aisi", "laisi", "lai"})  # "without", as English "without" is
         extra += sum(1 for a, b in zip(words, words[1:]) if (a, b) == ("ki", "i"))
     if "ha" in languages:
-        extra += sum(1 for w in plain if w in {"ban", "babu"})
+        extra += sum(1 for w in plain if w == "ban")
     extra += max(0, sum(1 for w in plain if _IGBO_NEGATIVE.match(w)) - counted_igbo)
     return extra
 
 
-# "May/could/perhaps" in each language. First-person ability ("zan iya", "mo le", "m nwere ike":
-# "I can") is not tentative, as English "can I vote" is not.
+# "May/could/can/perhaps" in each language. Ability and possibility share words here ("iya",
+# "le", "nwere ike"), so both count as hedging: a missed match is safer than a wrong one.
 _TENTATIVE = {
-    "ha": re.compile(r"\b(?:watakila|wata kila|mai yiwuwa|ana sa ran|za a iya|zai iya|za ta iya|za su iya|"
-                     r"zasu iya|ana iya)\b"),
-    "yo": re.compile(r"\b(?:boya|o see se|o seese|seese|(?:won|o|a|e|yoo|awon)\s+le)\b"),
-    "ig": re.compile(r"\b(?:ikekwe|eleghi anya|(?:o|ha|a|ndi)\s+nwere\s+ike)\b"),
+    "ha": re.compile(r"\b(?:watakila|wata kila|mai yiwuwa|ana sa ran|iya)\b"),
+    "yo": re.compile(r"\b(?:boya|o see se|o seese|seese|le)\b"),
+    "ig": re.compile(r"\b(?:ikekwe|eleghi anya|nwere ike|nwekwara ike)\b"),
 }
 
 
 def tentative(folded: str, languages: frozenset[str]) -> bool:
-    """Whether folded (not yet localised) text hedges its claim in a glossary language."""
+    """Whether folded (not yet localised) text hedges its claim in a detected glossary language."""
     return any(_TENTATIVE[lang].search(folded) for lang in languages if lang in _TENTATIVE)
-

@@ -15,9 +15,11 @@ def test_version_bumped():
 
 
 def test_glossary_maps_terms_and_reports_languages():
-    text, languages = localise("an dage zaben gwamna")
-    assert "postpone" in text and "governorship election" in text and languages == {"ha"}
-    assert localise("the election was postponed") == ("the election was postponed", frozenset())
+    local = localise("an dage zaben gwamna")
+    assert "postpone" in local.text and "governorship election" in local.text and local.languages == {"ha"}
+    assert localise("the election was postponed").text == "the election was postponed"
+    # One coincidental glossary word does not make an English claim Hausa or Yoruba.
+    assert localise("thugs attacked ibo voters in kano").languages == frozenset()
 
 
 @pytest.mark.parametrize("claim", [
@@ -67,5 +69,37 @@ def test_english_phrase_variants_still_respect_subject_swaps():
 
 
 def test_yoruba_pronoun_is_not_read_as_an_election_result():
-    assert "won" not in localise("won ti dibo ni ibudo idibo")[0].split()
-    assert "won" in localise("the candidate won the election")[0].split()
+    from app.services.claim_lexicon import mark_yoruba_pronoun
+    assert "they" in mark_yoruba_pronoun("Wọ́n ti dibo")
+    assert "won" in localise("the candidate won the election").text.split()
+
+
+# Regression pairs from the independent review of 2026-12-12: each was accepted by the first
+# match-v2 draft and rejected by match-v1. None may match.
+REVIEW_PAIRS = [
+    ("Wọn ma fagile idibo ni Eko", "Wọn kò fagile idibo ni Eko"),
+    ("Ajo eleto idibo ma sun idibo siwaju", "Ajo eleto idibo ko sun idibo siwaju"),
+    ("Thugs disrupted voting in Ido, Oyo State", "Thugs disrupted voting in Oyo State"),
+    ("Thugs disrupted voting in Itu, Akwa Ibom State", "Thugs disrupted voting in Akwa Ibom State"),
+    ("Thugs disrupted voting in Ise, Ekiti State", "Thugs disrupted voting in Ekiti State"),
+    ("Thugs disrupted voting in Owo, Ondo State", "Thugs disrupted voting in Ondo State"),
+    ("Thugs disrupted voting in Akoko, Ondo State", "Thugs disrupted voting in Ondo State"),
+    ("Kudi said INEC postponed the election in Kano", "INEC postponed the election in Kano"),
+    ("Thugs attacked Ibo voters at the polling unit", "Thugs attacked voters at the polling unit"),
+    ("Governor Isi won the election", "Governor won the election"),
+    ("Senator Okan said votes were bought", "Senator Daya said votes were bought"),
+    ("Governor Uku said votes were bought", "Governor Ato said votes were bought"),
+    ("Votes were bought, said Okan", "Votes were bought, said Daya"),
+    ("APC won idibo aare", "APC rigged idibo aare"),
+    ("Hukumar zabe na iya dage zabe", "Hukumar zabe ta dage zabe"),
+    ("INEC le sun idibo siwaju", "INEC sun idibo siwaju"),
+    ("Hukumar zabe ba ta dage zabe ba", "Hukumar zabe ta dage zabe, babu tashin hankali"),
+    ("Ajo eleto idibo yoo sun idibo siwaju", "Ajo eleto idibo ti sun idibo siwaju"),
+    ("Voters will spoil their ballots", "Voters damaged their ballots"),
+]
+
+
+@pytest.mark.parametrize("left,right", REVIEW_PAIRS)
+def test_review_regressions_never_match(left, right):
+    assert not compare(left, right)["equivalent"]
+    assert not compare(right, left)["equivalent"]
