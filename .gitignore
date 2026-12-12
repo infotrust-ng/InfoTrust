@@ -68,3 +68,4 @@ uploads/
 !backend/tests/evals/track1/official/*.jsonl
 !backend/tests/evals/track1/heldout/*.jsonl
 !backend/tests/evals/track1/heldout_v2/*.jsonl
+!backend/tests/evals/track1/heldout_v3/*.jsonl

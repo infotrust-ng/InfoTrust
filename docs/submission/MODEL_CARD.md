@@ -7,9 +7,9 @@ produces evidence-grounded **preliminary** assessments, and publishes only human
 integrity hashes.
 - **Components:** Google Gemini `gemini-3.5-flash-lite` (pinned; extraction, transcription, grounded judging, TTS).
   TypeSafe JEV `jev-1.14.0` (optional advisory probability, off by default). Deterministic rules: triage `triage-v1`,
-  matching `match-v1`, evidence gate, temporal eligibility, fact grounding, citation validation. Media metadata inspection.
+  matching `match-v2` (lexical, with an offline Hausa/Yoruba/Igbo/Pidgin election glossary), evidence gate, temporal eligibility, fact grounding, citation validation. Media metadata inspection.
   RFC 8785 / SHA-256 / Merkle integrity, with an Arbitrum One anchor contract.
-- **Version / date:** submission build of 2026-12-12 (branch `agent/track1-compliance`).
+- **Version / date:** AI4Elections submission build, 2026-12-12 (triage `triage-v1`, matching `match-v2`).
 - **Authors:** InfoTrust team, with AI coding assistants (see the README disclosure).
 - **No model was trained or fine-tuned** by the team.
 
@@ -26,8 +26,10 @@ integrity hashes.
 
 ## Training and data
 No training. The models are used as provided by their vendors. Rules were developed on implementer-written examples and
-on held-out v1 (after its first run). Evaluation data (see `DATASHEET.md`): organiser synthetic starter claims (300,
-en/pcm-labelled, CC BY 4.0); blind held-out v1 (120 + 80) and v2 (150 + 100) in en, pcm, ha, yo, ig and mixed, all
+on held-out v1 (after its first run). The matching glossary was built from general vocabulary and the official FAQ
+development rows 001–010. Evaluation data (see `DATASHEET.md`): organiser synthetic starter claims (300,
+en/pcm-labelled, CC BY 4.0); the organisers' multilingual voter FAQ (20 questions in en, pcm, ha, yo, ig; CC BY 4.0);
+blind held-out v3 (160 matching pairs); blind held-out v1 (120 + 80) and v2 (150 + 100) in en, pcm, ha, yo, ig and mixed, all
 synthetic and agent-labelled; project fact-check benchmark (110 claims, 72 questions). **Synthetic share of evaluation
 data: 100%.** Evidence fixtures are synthetic. 17 real public INEC pages are staged privately and none is approved.
 Known gaps: no human-verified labels, little native-speaker validation for ha/yo/ig, and no real WhatsApp corpora (by
@@ -47,6 +49,10 @@ Triage check-worthiness, held-out v2 (acceptance, run once, rules frozen):
 | Igbo (ig) | 18 | 0.83 | 1.00 | 0.91 | author least confident in Igbo labels |
 | Claim matching, all pairs | 100 | 0.70 | 0.29 | 0.41 | acceptance run; 0/5 negation flips matched; ha/yo/ig recall 0 |
 | Claim matching, post-review re-run (contaminated) | 100 | 0.77 | 0.21 | 0.33 | stricter vetoes after independent review; 3 false matches |
+| Claim matching `match-v1`, blind v3 (sealed baseline) | 160 | 0.77 | 0.20 | 0.32 | 5 hard-negative false matches; ha/yo/ig recall 0 |
+| Claim matching `match-v2` first draft, blind v3 (run once, rules frozen) | 160 | 0.78 | 0.22 | 0.34 | same 5 false matches; review then found guard bypasses |
+| Claim matching `match-v2` shipped, v3 re-run (contaminated) | 160 | 0.77 | 0.20 | 0.32 | same 5 false matches; 0/17 negation flips; ha/yo/ig recall 0 |
+| Official FAQ held-out 011–020, ha / yo / ig → English | 10 each | — | Recall@1 0.2 / 0.1 / 0.2 shipped (`match-v1`: 0.0 / 0.0 / 0.1) | — | ranking only: 0 accepted, 0 wrong |
 | Fact-check verdicts, ideal judge | 110 | 1.00 (each definitive class) | 0.50–0.67 | macro 0.64 | 0/25 false acceptance; 60/60 citations |
 
 Test-set construction: blind agents with no access to code. v1 became development data after its failures were analysed,
@@ -72,7 +78,8 @@ verdicts. Full details: `EVALUATION_REPORT.md`.
   sets balance Party A–E across labels. The same evidence standards apply to every party.
 - **Language:** v1 showed that Hausa, Yoruba and Igbo claims sank to "low" (bias against non-English text). Fix: diacritic
   folding, a small seed vocabulary, and a floor so electoral claims in those languages are at least "normal". On v2, Yoruba
-  is still weakest (F1 0.74). Matching does not work for ha/yo/ig without translation.
+  is still weakest (F1 0.74). Matching rarely works for ha/yo/ig without translation: the offline glossary helps on short
+  questions it covers, not on full sentences (v3 recall 0 for ha, yo and ig).
 - **Popularity:** reach never changes truth and adds at most 10 points. On the official set, sorting by `spread_score`
   was no better than arrival order.
 - Not tested: dialect variation within languages, regional naming variants, and gender or disability groups (no such

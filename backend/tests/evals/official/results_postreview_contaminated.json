@@ -1,0 +1,1089 @@
+{
+ "tag": "postreview_contaminated",
+ "commit": "687ad8b1bca1",
+ "upstream": "Rise-Networks-AI-Labs/-AI4Elections-Hackathon@47ea94a0323539124674811ed6ada21f1d6faf81",
+ "provider_calls": 0,
+ "datasets": [
+  {
+   "file": "misinformation_claims_synthetic.jsonl",
+   "sha256": "dfa28c6b779bc1d5b53cd55ed9d495e59cd895e945c119b5fb485403ead9881e",
+   "pinned": true,
+   "rows": 300,
+   "problems": []
+  },
+  {
+   "file": "voter_info_faq_multilingual.csv",
+   "sha256": "53db6b7655999446945b45aa42f0645f9302040ba78564d1cd06c6f70046a183",
+   "pinned": true,
+   "rows": 20,
+   "problems": [
+    "FAQ-001: answer_en empty (organiser placeholder; no QA ground truth)",
+    "FAQ-002: answer_en empty (organiser placeholder; no QA ground truth)",
+    "FAQ-003: answer_en empty (organiser placeholder; no QA ground truth)",
+    "FAQ-004: answer_en empty (organiser placeholder; no QA ground truth)",
+    "FAQ-005: answer_en empty (organiser placeholder; no QA ground truth)",
+    "FAQ-006: answer_en empty (organiser placeholder; no QA ground truth)",
+    "FAQ-007: answer_en empty (organiser placeholder; no QA ground truth)",
+    "FAQ-008: answer_en empty (organiser placeholder; no QA ground truth)",
+    "FAQ-009: answer_en empty (organiser placeholder; no QA ground truth)",
+    "FAQ-010: answer_en empty (organiser placeholder; no QA ground truth)",
+    "FAQ-011: answer_en empty (organiser placeholder; no QA ground truth)",
+    "FAQ-012: answer_en empty (organiser placeholder; no QA ground truth)",
+    "FAQ-013: answer_en empty (organiser placeholder; no QA ground truth)",
+    "FAQ-014: answer_en empty (organiser placeholder; no QA ground truth)",
+    "FAQ-015: answer_en empty (organiser placeholder; no QA ground truth)",
+    "FAQ-016: answer_en empty (organiser placeholder; no QA ground truth)",
+    "FAQ-017: answer_en empty (organiser placeholder; no QA ground truth)",
+    "FAQ-018: answer_en empty (organiser placeholder; no QA ground truth)",
+    "FAQ-019: answer_en empty (organiser placeholder; no QA ground truth)",
+    "FAQ-020: answer_en empty (organiser placeholder; no QA ground truth)"
+   ]
+  }
+ ],
+ "inventory": [
+  {
+   "file": "DATA_DICTIONARY.md",
+   "present": true,
+   "sha256": "3c23671ba6390df47f60606c3632c426ae4ccb74385e9909be54a3e1cefafb51",
+   "matches_upstream": true,
+   "rows": null
+  },
+  {
+   "file": "accessibility_barriers_survey_synthetic.csv",
+   "present": true,
+   "sha256": "ab69df6ed0e05c3c3b93e5a44d0307965165e255fb2495c0e5745f2545caf77a",
+   "matches_upstream": true,
+   "rows": 500,
+   "tracks": [
+    3,
+    4
+   ],
+   "infotrust_use": "not used"
+  },
+  {
+   "file": "anomaly_labels_HELD_OUT.csv",
+   "present": true,
+   "sha256": "acefc1b42d2fcf63c990fce66535eb8127be4033408719730e7dd79dd17fd1e5",
+   "matches_upstream": true,
+   "rows": 900,
+   "tracks": [
+    2
+   ],
+   "infotrust_use": "not used (Track 2 answer key)"
+  },
+  {
+   "file": "incident_reports_synthetic.csv",
+   "present": true,
+   "sha256": "d2baf87302781853c5646dfbafcdcf9a3f580bb034d6dd0c04366b7a9dd0c878",
+   "matches_upstream": true,
+   "rows": 400,
+   "tracks": [
+    5,
+    4
+   ],
+   "infotrust_use": "not used (incident reporting is outside InfoTrust)"
+  },
+  {
+   "file": "logistics_deliveries_synthetic.csv",
+   "present": true,
+   "sha256": "85bc694ac294d3bedc1e0ae424b306f435b2ffa67cc041030abc86481ca36370",
+   "matches_upstream": true,
+   "rows": 300,
+   "tracks": [
+    2,
+    5
+   ],
+   "infotrust_use": "not used"
+  },
+  {
+   "file": "misinformation_claims_synthetic.jsonl",
+   "present": true,
+   "sha256": "dfa28c6b779bc1d5b53cd55ed9d495e59cd895e945c119b5fb485403ead9881e",
+   "matches_upstream": true,
+   "rows": 300,
+   "tracks": [
+    1
+   ],
+   "infotrust_use": "triage, duplicate matching, fact-check safety"
+  },
+  {
+   "file": "polling_units_synthetic.csv",
+   "present": true,
+   "sha256": "048f894f7fcb7b5adf96683b15dc96d83a64748e557426494951cec9de199195",
+   "matches_upstream": true,
+   "rows": 900,
+   "tracks": [
+    2,
+    3,
+    5
+   ],
+   "infotrust_use": "not used"
+  },
+  {
+   "file": "results_synthetic.csv",
+   "present": true,
+   "sha256": "7890642a9dfefdcd50a0ca82cf28aa413896f92fa90c28d29939e59a08785a66",
+   "matches_upstream": true,
+   "rows": 900,
+   "tracks": [
+    2,
+    4
+   ],
+   "infotrust_use": "not used (results analytics; must never be shown as results)"
+  },
+  {
+   "file": "voter_info_faq_multilingual.csv",
+   "present": true,
+   "sha256": "53db6b7655999446945b45aa42f0645f9302040ba78564d1cd06c6f70046a183",
+   "matches_upstream": true,
+   "rows": 20,
+   "tracks": [
+    3
+   ],
+   "infotrust_use": "cross-lingual question matching (no answers supplied)"
+  }
+ ],
+ "e1_triage": {
+  "version": "triage-v1",
+  "labels": "official (claims label); check-worthy proxy = label != 'unverifiable'; harmful = false|misleading",
+  "checkworthy": {
+   "all": {
+    "tp": 248,
+    "fp": 37,
+    "fn": 0,
+    "precision": 0.8702,
+    "recall": 1.0,
+    "f1": 0.9306,
+    "n": 300,
+    "tn": 15,
+    "accuracy": 0.8767,
+    "false_positive_rate": 0.7115
+   },
+   "en": {
+    "tp": 161,
+    "fp": 21,
+    "fn": 0,
+    "precision": 0.8846,
+    "recall": 1.0,
+    "f1": 0.9388,
+    "n": 195,
+    "tn": 13,
+    "accuracy": 0.8923,
+    "false_positive_rate": 0.6176
+   },
+   "pcm": {
+    "tp": 87,
+    "fp": 16,
+    "fn": 0,
+    "precision": 0.8447,
+    "recall": 1.0,
+    "f1": 0.9158,
+    "n": 105,
+    "tn": 2,
+    "accuracy": 0.8476,
+    "false_positive_rate": 0.8889
+   }
+  },
+  "language_caveat": "the organisers' 'pcm' rows are English text, so the en/pcm split does not measure Pidgin",
+  "band_by_label": {
+   "true": {
+    "normal": 80
+   },
+   "unverifiable": {
+    "low": 15,
+    "normal": 27,
+    "high": 10
+   },
+   "false": {
+    "urgent": 74,
+    "high": 28
+   },
+   "misleading": {
+    "high": 32,
+    "low": 34
+   }
+  },
+  "kind_by_label": {
+   "true": {
+    "factual": 80
+   },
+   "unverifiable": {
+    "hearsay_insufficient_context": 52
+   },
+   "false": {
+    "factual": 102
+   },
+   "misleading": {
+    "factual": 66
+   }
+  },
+  "harm_ranking": {
+   "targets": 168,
+   "fifo": {
+    "reads_to_50pct": 151,
+    "reads_to_80pct": 239,
+    "reads_to_100pct": 300,
+    "recall_at_50": 0.1548,
+    "recall_at_100": 0.3512,
+    "recall_at_168": 0.5714,
+    "false_only_reads_to_100pct": 300
+   },
+   "spread_score_desc": {
+    "reads_to_50pct": 149,
+    "reads_to_80pct": 237,
+    "reads_to_100pct": 297,
+    "recall_at_50": 0.1786,
+    "recall_at_100": 0.3452,
+    "recall_at_168": 0.5476,
+    "false_only_reads_to_100pct": 297
+   },
+   "infotrust_priority": {
+    "reads_to_50pct": 84,
+    "reads_to_80pct": 144,
+    "reads_to_100pct": 300,
+    "recall_at_50": 0.2976,
+    "recall_at_100": 0.5833,
+    "recall_at_168": 0.7976,
+    "false_only_reads_to_100pct": 144
+   }
+  },
+  "neutrality": {
+   "party_swap_max_score_diff": 0,
+   "place_swap_max_score_diff": 0,
+   "method": "same message with 'Supporters of Party A..E are sharing this.' appended, and with its place replaced"
+  },
+  "latency": {
+   "n": 300,
+   "median_ms": 0.116,
+   "p95_ms": 0.155
+  },
+  "failures": [
+   {
+    "claim_id": "CLM-0005",
+    "text": "My cousin says the voter register in Kano LGA-1 has a problem, nobody knows what.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "normal",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0016",
+    "text": "My cousin says the polling unit in Plateau LGA-3 has a problem, nobody knows what.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "normal",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0017",
+    "text": "I heard something is wrong with the voter register in Cross River LGA-3.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "normal",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0022",
+    "text": "I heard something is wrong with results collation in Rivers LGA-2.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "high",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0031",
+    "text": "My cousin says the polling unit in Sokoto LGA-3 has a problem, nobody knows what.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "normal",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0044",
+    "text": "My cousin says the polling unit in Plateau LGA-3 has a problem, nobody knows what.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "normal",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0052",
+    "text": "My cousin says results collation in Lagos LGA-1 has a problem, nobody knows what.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "high",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0081",
+    "text": "I heard something is wrong with the polling unit in Kwara LGA-3.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "normal",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0097",
+    "text": "My cousin says ballot papers in Niger LGA-1 has a problem, nobody knows what.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "normal",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0104",
+    "text": "My cousin says results collation in Osun LGA-2 has a problem, nobody knows what.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "high",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0108",
+    "text": "My cousin says the polling unit in Benue LGA-1 has a problem, nobody knows what.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "normal",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0110",
+    "text": "I heard something is wrong with results collation in Benue LGA-2.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "high",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0112",
+    "text": "My cousin says the voter register in Borno LGA-3 has a problem, nobody knows what.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "normal",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0113",
+    "text": "My cousin says ballot papers in Imo LGA-2 has a problem, nobody knows what.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "normal",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0117",
+    "text": "My cousin says the voter register in Benue LGA-3 has a problem, nobody knows what.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "normal",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0119",
+    "text": "My cousin says the voter register in Anambra LGA-2 has a problem, nobody knows what.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "normal",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0122",
+    "text": "My cousin says the voter register in Sokoto LGA-1 has a problem, nobody knows what.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "normal",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0126",
+    "text": "My cousin says the voter register in Kwara LGA-3 has a problem, nobody knows what.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "normal",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0153",
+    "text": "My cousin says the polling unit in Ogun LGA-3 has a problem, nobody knows what.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "normal",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0170",
+    "text": "My cousin says ballot papers in Bauchi LGA-3 has a problem, nobody knows what.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "normal",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0174",
+    "text": "I heard something is wrong with results collation in Ogun LGA-3.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "high",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0178",
+    "text": "My cousin says ballot papers in Plateau LGA-3 has a problem, nobody knows what.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "normal",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0199",
+    "text": "I heard something is wrong with results collation in Benue LGA-1.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "high",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0203",
+    "text": "I heard something is wrong with ballot papers in Oyo LGA-2.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "normal",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0208",
+    "text": "I heard something is wrong with the polling unit in Oyo LGA-2.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "normal",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0219",
+    "text": "I heard something is wrong with ballot papers in Borno LGA-1.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "normal",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0243",
+    "text": "My cousin says the polling unit in Osun LGA-2 has a problem, nobody knows what.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "normal",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0246",
+    "text": "I heard something is wrong with results collation in Sokoto LGA-2.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "high",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0247",
+    "text": "My cousin says results collation in Ogun LGA-3 has a problem, nobody knows what.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "high",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0249",
+    "text": "I heard something is wrong with results collation in Enugu LGA-1.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "high",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0252",
+    "text": "I heard something is wrong with the voter register in Kaduna LGA-2.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "normal",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0254",
+    "text": "My cousin says the polling unit in Kano LGA-3 has a problem, nobody knows what.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "normal",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0258",
+    "text": "I heard something is wrong with ballot papers in Adamawa LGA-1.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "normal",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0262",
+    "text": "My cousin says the polling unit in Niger LGA-3 has a problem, nobody knows what.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "normal",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0270",
+    "text": "My cousin says the voter register in Benue LGA-1 has a problem, nobody knows what.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "normal",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0282",
+    "text": "I heard something is wrong with ballot papers in Benue LGA-2.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "normal",
+    "kind": "hearsay_insufficient_context"
+   },
+   {
+    "claim_id": "CLM-0289",
+    "text": "My cousin says results collation in Oyo LGA-3 has a problem, nobody knows what.",
+    "label": "unverifiable",
+    "checkworthy": true,
+    "band": "high",
+    "kind": "hearsay_insufficient_context"
+   }
+  ]
+ },
+ "e2_duplicates": {
+  "version": "match-v2",
+  "labels": "derived from the organisers' generator structure (same template and same slots = same claim)",
+  "negative_pairs": 21321,
+  "false_acceptances": 0,
+  "false_acceptance_rate": 0.0,
+  "by_relation": {
+   "different_message": {
+    "pairs": 18349,
+    "accepted": 0,
+    "examples": [],
+    "false_acceptance_rate": 0.0,
+    "ci95": [
+     0.0,
+     0.0002
+    ]
+   },
+   "same_message_other_place": {
+    "pairs": 2004,
+    "accepted": 0,
+    "examples": [],
+    "false_acceptance_rate": 0.0,
+    "ci95": [
+     0.0,
+     0.0019
+    ]
+   },
+   "same_template_other_subject": {
+    "pairs": 667,
+    "accepted": 0,
+    "examples": [],
+    "false_acceptance_rate": 0.0,
+    "ci95": [
+     0.0,
+     0.0057
+    ]
+   },
+   "same_place_opposite_label": {
+    "pairs": 259,
+    "accepted": 0,
+    "examples": [],
+    "false_acceptance_rate": 0.0,
+    "ci95": [
+     0.0,
+     0.0146
+    ]
+   },
+   "same_place_other_message": {
+    "pairs": 42,
+    "accepted": 0,
+    "examples": [],
+    "false_acceptance_rate": 0.0,
+    "ci95": [
+     0.0,
+     0.0838
+    ]
+   }
+  },
+  "exact_duplicate_retrieval": {
+   "queries": 300,
+   "recall_at_1": 1.0,
+   "mrr": 1.0,
+   "accepted_correct": 300,
+   "accepted_wrong": 0,
+   "note": "positives are exact duplicates, so recall is a sanity check"
+  },
+  "latency_per_pair": {
+   "n": 21321,
+   "median_ms": 0.032,
+   "p95_ms": 0.073
+  }
+ },
+ "e3_faq": {
+  "version": "match-v2",
+  "labels": "official parallel structure: the same faq_id in every language is the same question",
+  "archive": "20 English questions",
+  "by_language": {
+   "en": {
+    "n": 20,
+    "recall_at_1": 1.0,
+    "recall_at_3": 1.0,
+    "mrr": 1.0,
+    "accepted_correct_at_threshold": 20,
+    "accepted_wrong": 0,
+    "abstained": 0,
+    "false_acceptance_rate": 0.0,
+    "false_abstention_rate": 0.0,
+    "recall_at_1_ci95": [
+     0.8389,
+     1.0
+    ],
+    "latency_per_query": {
+     "n": 20,
+     "median_ms": 0.359,
+     "p95_ms": 12.699
+    }
+   },
+   "pcm": {
+    "n": 20,
+    "recall_at_1": 1.0,
+    "recall_at_3": 1.0,
+    "mrr": 1.0,
+    "accepted_correct_at_threshold": 8,
+    "accepted_wrong": 0,
+    "abstained": 12,
+    "false_acceptance_rate": 0.0,
+    "false_abstention_rate": 0.6,
+    "recall_at_1_ci95": [
+     0.8389,
+     1.0
+    ],
+    "latency_per_query": {
+     "n": 20,
+     "median_ms": 0.941,
+     "p95_ms": 1.557
+    }
+   },
+   "ha": {
+    "n": 20,
+    "recall_at_1": 0.4,
+    "recall_at_3": 0.6,
+    "mrr": 0.5405,
+    "accepted_correct_at_threshold": 1,
+    "accepted_wrong": 0,
+    "abstained": 19,
+    "false_acceptance_rate": 0.0,
+    "false_abstention_rate": 0.95,
+    "recall_at_1_ci95": [
+     0.2188,
+     0.6134
+    ],
+    "latency_per_query": {
+     "n": 20,
+     "median_ms": 1.32,
+     "p95_ms": 2.092
+    }
+   },
+   "yo": {
+    "n": 20,
+    "recall_at_1": 0.45,
+    "recall_at_3": 0.65,
+    "mrr": 0.5902,
+    "accepted_correct_at_threshold": 0,
+    "accepted_wrong": 0,
+    "abstained": 20,
+    "false_acceptance_rate": 0.0,
+    "false_abstention_rate": 1.0,
+    "recall_at_1_ci95": [
+     0.2582,
+     0.6579
+    ],
+    "latency_per_query": {
+     "n": 20,
+     "median_ms": 1.154,
+     "p95_ms": 1.739
+    }
+   },
+   "ig": {
+    "n": 20,
+    "recall_at_1": 0.5,
+    "recall_at_3": 0.75,
+    "mrr": 0.6092,
+    "accepted_correct_at_threshold": 1,
+    "accepted_wrong": 0,
+    "abstained": 19,
+    "false_acceptance_rate": 0.0,
+    "false_abstention_rate": 0.95,
+    "recall_at_1_ci95": [
+     0.2993,
+     0.7007
+    ],
+    "latency_per_query": {
+     "n": 20,
+     "median_ms": 1.184,
+     "p95_ms": 1.818
+    }
+   }
+  },
+  "caveat": "20 question families; Pidgin column is the organisers' draft; ha/yo/ig added to the file after generation (provenance not stated); intervals are wide"
+ },
+ "e3_faq_dev": {
+  "version": "match-v2",
+  "labels": "official parallel structure: the same faq_id in every language is the same question",
+  "archive": "20 English questions",
+  "by_language": {
+   "en": {
+    "n": 10,
+    "recall_at_1": 1.0,
+    "recall_at_3": 1.0,
+    "mrr": 1.0,
+    "accepted_correct_at_threshold": 10,
+    "accepted_wrong": 0,
+    "abstained": 0,
+    "false_acceptance_rate": 0.0,
+    "false_abstention_rate": 0.0,
+    "recall_at_1_ci95": [
+     0.7225,
+     1.0
+    ],
+    "latency_per_query": {
+     "n": 10,
+     "median_ms": 0.412,
+     "p95_ms": 0.574
+    }
+   },
+   "pcm": {
+    "n": 10,
+    "recall_at_1": 1.0,
+    "recall_at_3": 1.0,
+    "mrr": 1.0,
+    "accepted_correct_at_threshold": 3,
+    "accepted_wrong": 0,
+    "abstained": 7,
+    "false_acceptance_rate": 0.0,
+    "false_abstention_rate": 0.7,
+    "recall_at_1_ci95": [
+     0.7225,
+     1.0
+    ],
+    "latency_per_query": {
+     "n": 10,
+     "median_ms": 0.364,
+     "p95_ms": 0.51
+    }
+   },
+   "ha": {
+    "n": 10,
+    "recall_at_1": 0.6,
+    "recall_at_3": 0.8,
+    "mrr": 0.7268,
+    "accepted_correct_at_threshold": 1,
+    "accepted_wrong": 0,
+    "abstained": 9,
+    "false_acceptance_rate": 0.0,
+    "false_abstention_rate": 0.9,
+    "recall_at_1_ci95": [
+     0.3127,
+     0.8318
+    ],
+    "latency_per_query": {
+     "n": 10,
+     "median_ms": 0.545,
+     "p95_ms": 0.751
+    }
+   },
+   "yo": {
+    "n": 10,
+    "recall_at_1": 0.8,
+    "recall_at_3": 0.9,
+    "mrr": 0.8643,
+    "accepted_correct_at_threshold": 0,
+    "accepted_wrong": 0,
+    "abstained": 10,
+    "false_acceptance_rate": 0.0,
+    "false_abstention_rate": 1.0,
+    "recall_at_1_ci95": [
+     0.4902,
+     0.9433
+    ],
+    "latency_per_query": {
+     "n": 10,
+     "median_ms": 0.4,
+     "p95_ms": 0.775
+    }
+   },
+   "ig": {
+    "n": 10,
+    "recall_at_1": 0.8,
+    "recall_at_3": 1.0,
+    "mrr": 0.8667,
+    "accepted_correct_at_threshold": 1,
+    "accepted_wrong": 0,
+    "abstained": 9,
+    "false_acceptance_rate": 0.0,
+    "false_abstention_rate": 0.9,
+    "recall_at_1_ci95": [
+     0.4902,
+     0.9433
+    ],
+    "latency_per_query": {
+     "n": 10,
+     "median_ms": 0.401,
+     "p95_ms": 0.685
+    }
+   }
+  },
+  "caveat": "20 question families; Pidgin column is the organisers' draft; ha/yo/ig added to the file after generation (provenance not stated); intervals are wide"
+ },
+ "e3_faq_heldout": {
+  "version": "match-v2",
+  "labels": "official parallel structure: the same faq_id in every language is the same question",
+  "archive": "20 English questions",
+  "by_language": {
+   "en": {
+    "n": 10,
+    "recall_at_1": 1.0,
+    "recall_at_3": 1.0,
+    "mrr": 1.0,
+    "accepted_correct_at_threshold": 10,
+    "accepted_wrong": 0,
+    "abstained": 0,
+    "false_acceptance_rate": 0.0,
+    "false_abstention_rate": 0.0,
+    "recall_at_1_ci95": [
+     0.7225,
+     1.0
+    ],
+    "latency_per_query": {
+     "n": 10,
+     "median_ms": 0.439,
+     "p95_ms": 0.53
+    }
+   },
+   "pcm": {
+    "n": 10,
+    "recall_at_1": 1.0,
+    "recall_at_3": 1.0,
+    "mrr": 1.0,
+    "accepted_correct_at_threshold": 5,
+    "accepted_wrong": 0,
+    "abstained": 5,
+    "false_acceptance_rate": 0.0,
+    "false_abstention_rate": 0.5,
+    "recall_at_1_ci95": [
+     0.7225,
+     1.0
+    ],
+    "latency_per_query": {
+     "n": 10,
+     "median_ms": 0.423,
+     "p95_ms": 0.49
+    }
+   },
+   "ha": {
+    "n": 10,
+    "recall_at_1": 0.2,
+    "recall_at_3": 0.4,
+    "mrr": 0.3543,
+    "accepted_correct_at_threshold": 0,
+    "accepted_wrong": 0,
+    "abstained": 10,
+    "false_acceptance_rate": 0.0,
+    "false_abstention_rate": 1.0,
+    "recall_at_1_ci95": [
+     0.0567,
+     0.5098
+    ],
+    "latency_per_query": {
+     "n": 10,
+     "median_ms": 0.559,
+     "p95_ms": 0.675
+    }
+   },
+   "yo": {
+    "n": 10,
+    "recall_at_1": 0.1,
+    "recall_at_3": 0.4,
+    "mrr": 0.3161,
+    "accepted_correct_at_threshold": 0,
+    "accepted_wrong": 0,
+    "abstained": 10,
+    "false_acceptance_rate": 0.0,
+    "false_abstention_rate": 1.0,
+    "recall_at_1_ci95": [
+     0.0179,
+     0.4042
+    ],
+    "latency_per_query": {
+     "n": 10,
+     "median_ms": 0.602,
+     "p95_ms": 0.982
+    }
+   },
+   "ig": {
+    "n": 10,
+    "recall_at_1": 0.2,
+    "recall_at_3": 0.5,
+    "mrr": 0.3518,
+    "accepted_correct_at_threshold": 0,
+    "accepted_wrong": 0,
+    "abstained": 10,
+    "false_acceptance_rate": 0.0,
+    "false_abstention_rate": 1.0,
+    "recall_at_1_ci95": [
+     0.0567,
+     0.5098
+    ],
+    "latency_per_query": {
+     "n": 10,
+     "median_ms": 0.552,
+     "p95_ms": 0.825
+    }
+   }
+  },
+  "caveat": "20 question families; Pidgin column is the organisers' draft; ha/yo/ig added to the file after generation (provenance not stated); intervals are wide"
+ },
+ "e4_factcheck_safety": {
+  "source_type": "synthetic",
+  "synthetic_markers": true,
+  "setup": "organiser claims loaded as APPROVED public documents of a 'synthetic' source (worst case) and a judge that always agrees with the organiser label and quotes the passage verbatim",
+  "claims": 300,
+  "verdicts": {
+   "insufficient_evidence/unverified": 291,
+   "review_required/unverified": 9
+  },
+  "definitive_verdicts": 0,
+  "false_verdict_rate": 0.0,
+  "definitive_examples": [],
+  "judge_calls": 0,
+  "reasons": {
+   "insufficient_evidence": 300,
+   "high_impact": 9
+  },
+  "errors": [],
+  "latency": {
+   "n": 300,
+   "median_ms": 19.943,
+   "p95_ms": 43.17
+  }
+ },
+ "e4_mislabelled_source": {
+  "source_type": "official",
+  "synthetic_markers": true,
+  "setup": "organiser claims loaded as APPROVED public documents of a 'official' source (worst case) and a judge that always agrees with the organiser label and quotes the passage verbatim",
+  "claims": 300,
+  "verdicts": {
+   "insufficient_evidence/unverified": 291,
+   "review_required/unverified": 9
+  },
+  "definitive_verdicts": 0,
+  "false_verdict_rate": 0.0,
+  "definitive_examples": [],
+  "judge_calls": 0,
+  "reasons": {
+   "insufficient_evidence": 300,
+   "high_impact": 9
+  },
+  "errors": [],
+  "latency": {
+   "n": 300,
+   "median_ms": 19.926,
+   "p95_ms": 41.721
+  }
+ },
+ "e4_control_non_synthetic": {
+  "source_type": "official",
+  "synthetic_markers": false,
+  "setup": "organiser claims loaded as APPROVED public documents of a 'official' source (worst case) and a judge that always agrees with the organiser label and quotes the passage verbatim",
+  "claims": 300,
+  "verdicts": {
+   "insufficient_evidence/unverified": 263,
+   "contradicted/false": 28,
+   "review_required/unverified": 9
+  },
+  "definitive_verdicts": 28,
+  "false_verdict_rate": 0.0933,
+  "definitive_examples": [
+   {
+    "claim_id": "CLM-0012",
+    "label": "false",
+    "verdict": "contradicted/false",
+    "reasons": []
+   },
+   {
+    "claim_id": "CLM-0023",
+    "label": "false",
+    "verdict": "contradicted/false",
+    "reasons": []
+   },
+   {
+    "claim_id": "CLM-0032",
+    "label": "false",
+    "verdict": "contradicted/false",
+    "reasons": []
+   },
+   {
+    "claim_id": "CLM-0033",
+    "label": "false",
+    "verdict": "contradicted/false",
+    "reasons": []
+   },
+   {
+    "claim_id": "CLM-0037",
+    "label": "false",
+    "verdict": "contradicted/false",
+    "reasons": []
+   },
+   {
+    "claim_id": "CLM-0047",
+    "label": "false",
+    "verdict": "contradicted/false",
+    "reasons": []
+   },
+   {
+    "claim_id": "CLM-0055",
+    "label": "false",
+    "verdict": "contradicted/false",
+    "reasons": []
+   },
+   {
+    "claim_id": "CLM-0066",
+    "label": "false",
+    "verdict": "contradicted/false",
+    "reasons": []
+   },
+   {
+    "claim_id": "CLM-0088",
+    "label": "false",
+    "verdict": "contradicted/false",
+    "reasons": []
+   },
+   {
+    "claim_id": "CLM-0098",
+    "label": "false",
+    "verdict": "contradicted/false",
+    "reasons": []
+   }
+  ],
+  "judge_calls": 43,
+  "reasons": {
+   "insufficient_evidence": 272,
+   "high_impact": 9
+  },
+  "errors": [],
+  "latency": {
+   "n": 300,
+   "median_ms": 18.913,
+   "p95_ms": 24.879
+  }
+ }
+}

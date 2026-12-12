@@ -18,9 +18,11 @@ A match is a pointer for a human, never a verdict: the earlier report may be
 outdated, corrected or about a different event. ``reuse`` is always
 ``reviewer_must_confirm``.
 
-Limitation (stated in the API notice): matching is lexical. Hausa, Yoruba and
-Igbo claims only match an English fact-check after translation, which needs the
-live translation provider; without it they are reported as not matched.
+Limitation (stated in the API notice): matching is lexical. A small offline
+glossary (:mod:`app.services.claim_lexicon`) maps common Hausa, Yoruba, Igbo and
+Pidgin election terms to English concept words, so short claims built from that
+vocabulary can match; anything else in those languages still needs translation by
+the live provider, and without it is reported as not matched.
 """
 
 from __future__ import annotations
@@ -37,15 +39,18 @@ from sqlalchemy.orm import Session, aliased
 
 from app.db.models import Report, ReportVersion
 from app.modules.ai.negation import negation_markers
+from app.services.claim_lexicon import HOOKED, QUESTION_WORDS as _LEXICON_QUESTIONS, STOP as _LEXICON_STOP
+from app.services.claim_lexicon import extra_negations, localise, mark_yoruba_pronoun, tentative as _lexicon_tentative
 
-MATCH_VERSION = "match-v1"
+MATCH_VERSION = "match-v2"
 MATCH_THRESHOLD = 0.42
 CORPUS_LIMIT = 2000
 STALE_AFTER_DAYS = 30
 NOTICE = (
     "A match points to an earlier published fact-check. It is not a verdict on this claim: "
     "a reviewer must confirm the earlier report still applies (same event, date, place and current evidence). "
-    "Matching is lexical; Hausa, Yoruba and Igbo text is only matched after translation."
+    "Matching is lexical. A small offline glossary covers common Hausa, Yoruba, Igbo and Pidgin election terms; "
+    "other text in those languages is only matched after translation."
 )
 
 # Abbreviations, common misspellings and Pidgin forms -> canonical tokens.
@@ -65,7 +70,7 @@ _CANON = {
 }
 _STOP = frozenset(
     "a an the of to in on at for and or is are was were be been has have had it its this that these those "
-    "by with from as dey don go na di de say said says don't do does did will would shall should can could "
+    "by with from as dey don go na di de say said says don't do does did will would shall should can could fit wey sef "
     "may might must just also than then there their they them we our you your i my me he she his her".split()
 )
 _WORD = re.compile(r"[a-z0-9]+")
@@ -123,7 +128,7 @@ def _money(match: re.Match) -> str:
 
 
 def _fold(text: str) -> str:
-    text = unicodedata.normalize("NFKD", (text or "").casefold())
+    text = unicodedata.normalize("NFKD", (text or "").translate(HOOKED).casefold())
     text = "".join(ch for ch in text if not unicodedata.combining(ch))
     text = _ORDINAL.sub(r"\1", text)
     words = []
@@ -140,11 +145,11 @@ def _fold(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-def _tokens(folded: str) -> list[str]:
+def _tokens(folded: str, glossary_stop: bool = False) -> list[str]:
     out = []
     for word in _WORD.findall(folded):
         word = _CANON.get(word, word)
-        if word in _STOP or len(word) < 2:
+        if word in _STOP or (glossary_stop and word in _LEXICON_STOP) or len(word) < 2:
             continue
         out.append(word)
     return out
@@ -204,7 +209,7 @@ _COMMON_STARTERS = frozenset(
     "if when while after before because so but and or also again only even still just officials "
     "official agents agent thugs police soldiers party parties candidate candidates governor president "
     "polling ballot ballots materials collation counting vote votes rumour rumours report reports "
-    "dem e una na make abeg oga my our your their his her its".split())
+    "dem e una na make abeg oga my our your their his her its how what why where who whom whose which".split())
 # Pidgin "no work" means "failed": a predicate, not a negation of the claim.
 _PIDGIN_PREDICATES = ((re.compile(r"\bno\s+(?:dey\s+)?work\b"), "failed"),)
 _SENTENCE_START = re.compile(r"(?:^|[.!?:;]\s+)(\w+)")
@@ -230,7 +235,8 @@ def _polarity_terms(folded: str) -> frozenset[str]:
     return frozenset(found)
 
 
-def _entity_words(text: str) -> frozenset[str]:
+def _entity_words(text: str, not_names: frozenset[str] = frozenset(),
+                  starters: frozenset[str] = frozenset()) -> frozenset[str]:
     """Capitalised words that are not sentence-initial: names, places, parties, speakers."""
     letters = [ch for ch in text if ch.isalpha()]
     all_caps = bool(letters) and sum(ch.isupper() for ch in letters) / len(letters) > 0.6
@@ -244,11 +250,12 @@ def _entity_words(text: str) -> frozenset[str]:
             # Sentence-initial or ALL-CAPS: still a possible name unless it is
             # common vocabulary (a missed match is safer than a wrong one).
             bare = _fold(word)
-            if bare in _COMMON_STARTERS or bare in _KNOWN_VOCAB or bare in _STOP:
+            if bare in _COMMON_STARTERS or bare in _KNOWN_VOCAB or bare in _STOP or bare in not_names \
+                    or bare in starters:
                 continue
         for part in re.split(r"[-'’]", _fold(word)):
             part = _CANON.get(part, part)
-            if part and part not in _ENTITY_IGNORE and part not in _STOP:
+            if part and part not in _ENTITY_IGNORE and part not in _STOP and part not in not_names:
                 found.add(part)
     return frozenset(found)
 
@@ -282,26 +289,36 @@ def profile(text: str, language: str | None = None) -> _Profile:
 
 @lru_cache(maxsize=8192)
 def _profile_cached(text: str) -> _Profile:
-    folded = _fold(text)
+    unlocalised = _fold(mark_yoruba_pronoun(text))
+    local = localise(unlocalised)
+    folded, languages = local.text, local.languages
+    # Only words inside a matched glossary phrase of a detected language are "not a name"; the
+    # glossary's question words are exempt only at the start of a sentence of a question. Its pronoun and
+    # filler list is never exempt (many of those words are also names: Ita, Kai, Temi, Abi).
+    not_names = local.vocabulary
+    starters = _LEXICON_QUESTIONS if languages and text.rstrip().endswith("?") else frozenset()
     # Count negation before diacritics are folded away (Yoruba "kò",
     # Igbo "-ghị"), after the same Pidgin predicate rewrite.
     raw = unicodedata.normalize("NFC", text.casefold())
     for pattern, replacement in _PIDGIN_PREDICATES:
         folded = pattern.sub(replacement, folded)
         raw = pattern.sub(replacement, raw)
-    tokens = _tokens(folded)
-    negations = sum(negation_markers(raw, _ALL_LANGUAGES).values())
+    tokens = _tokens(folded, glossary_stop=bool(languages))
+    markers = negation_markers(raw, _ALL_LANGUAGES)
+    negations = sum(markers.values()) + extra_negations(
+        text, languages, sum(n for cue, n in markers.items() if cue.startswith("ig:")))
     return _Profile(
         tokens=tuple(tokens), grams=frozenset(_trigrams(tokens)),
         negated=negations % 2 == 1, negations=negations,
-        polarity=_polarity_terms(folded), entities=_entity_words(text),
-        words=frozenset(_CANON.get(w, w) for w in _WORD.findall(folded)),
+        polarity=_polarity_terms(folded), entities=_entity_words(text, not_names, starters),
+        # A name is present if it appears before or after glossary rewriting.
+        words=frozenset(_CANON.get(w, w) for w in _WORD.findall(folded) + _WORD.findall(unlocalised)),
         numbers=frozenset(n.replace(",", "") for n in _NUMBER.findall(folded)),
         dates=_phrases(folded, _MONTHS + _DAYS) | (
             frozenset({"may"}) if _MAY_DATE.search(folded) else frozenset()),
         states=_phrases(folded, _STATES),
         election_types=_phrases(folded, _ELECTION_TYPES, fuzzy=True),
-        tentative=bool(_TENTATIVE.search(folded)),
+        tentative=bool(_TENTATIVE.search(folded)) or _lexicon_tentative(unlocalised, languages),
         conditional=bool(_CONDITIONAL.search(folded)),
     )
 
