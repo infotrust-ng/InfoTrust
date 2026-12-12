@@ -12,6 +12,7 @@ import {
   VoiceState,
 } from '../../services/voiceAssistant';
 import { createMicRecorder, playAudio } from '../../services/voiceRecorder';
+import { VoiceWave } from './VoiceWave';
 
 /** Short tones so blind users know when recording starts and stops. */
 function makeCuePlayer() {
@@ -204,6 +205,12 @@ export const VoiceAssistantPanel: React.FC = () => {
               </div>
             ) : (
               <p className="text-xs text-neutral-600">{snap.message || STATUS[snap.state]}</p>
+            )}
+
+            {(snap.state === 'recording' || snap.state === 'speaking') && (
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2" data-testid="voice-wave">
+                <VoiceWave mode={snap.state === 'speaking' ? 'speak' : 'listen'} />
+              </div>
             )}
 
             {snap.state === 'unavailable' && (
