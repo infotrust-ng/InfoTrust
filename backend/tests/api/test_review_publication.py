@@ -84,8 +84,13 @@ def api():
 
 def test_approval_publication_versions_and_feed(api):
     client, sessions, principal, ids = api
-    assert client.get("/api/v1/review/queue").json()["data"][0]["assessment_id"] == ids["assessment"]
-    assert client.get(f"/api/v1/review/claims/{ids['claim']}").status_code == 200
+    queued = client.get("/api/v1/review/queue").json()["data"][0]
+    assert queued["assessment_id"] == ids["assessment"]
+    assert queued["priority"]["reasons"] and "not a verdict" in queued["priority"]["notice"]
+    detail = client.get(f"/api/v1/review/claims/{ids['claim']}")
+    assert detail.status_code == 200
+    assert detail.json()["data"]["previous_fact_checks"]["matches"] == []  # nothing published yet
+    assert "priority" in detail.json()["data"]
     principal["value"] = Principal(subject="reader", role=Role.PUBLIC_USER)
     assert client.get("/api/v1/review/queue").status_code == 403
     principal["value"] = Principal(subject="reviewer-1", role=Role.REVIEWER)

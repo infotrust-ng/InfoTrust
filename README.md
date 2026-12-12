@@ -1,0 +1,130 @@
+# InfoTrust
+> Evidence-grounded verification of Nigerian electoral claims, with human review before anything is published.
+> **Track:** 1 — AI and Trustworthy Electoral Information (examples 1A–1D) | **Team:** InfoTrust | **Status:** Prototype
+
+This prototype is **not approved for operational electoral deployment**. Taking part in, or winning, the AI4Elections
+hackathon is not approval for operational use, and no electoral institution has endorsed InfoTrust.
+
+## Problem
+Voters, journalists and fact-checkers receive WhatsApp forwards, screenshots, voice notes and videos that make claims about
+elections ("the election has been moved to Sunday", "agents are paying N5,000 per vote"). Checking each one by hand means
+finding the claim, finding official evidence for the right election, date and place, and writing it up. Reviewers have
+limited time and the most harmful messages are not always the first in the queue. See
+[`docs/submission/PROBLEM_STATEMENT.md`](docs/submission/PROBLEM_STATEMENT.md).
+
+## What it does (and does not do)
+Does:
+- Accepts text, links, images, screenshots, PDFs, voice notes and short videos, and extracts individual factual claims.
+- Ranks the reviewer queue by **likely harm and check-worthiness** with readable reasons (1A). Party and candidate names
+  are ignored, and repetition counts as reach, never as truth.
+- Finds **earlier published fact-checks** that state the same claim. A difference in negation, number, date, place, name,
+  election type or certainty vetoes the match, and a reviewer must confirm any reuse (1B).
+- Retrieves **approved** evidence only, checks that its date, election and place apply, and gives a preliminary assessment
+  with exact quotations. When the evidence is missing or unclear it abstains.
+- Gives media a **separate** provenance report: metadata and C2PA manifest detection, plus investigation steps such as
+  reverse image search. It never issues a fake/real verdict (1D).
+- Publishes only after an authorised reviewer approves. Every published version is hashed (SHA-256 over RFC 8785
+  canonical JSON). When a relayer key is configured, versions are batched into a Merkle root and anchored on Arbitrum One
+  (chain 42161), so anyone can check that a report was not changed after publication (1C).
+
+Does NOT:
+- Declare results, decide eligibility, sanction anyone, or remove or publicly label anyone's speech without human review.
+- Persuade voters, profile political opinions or microtarget.
+- Detect deepfakes. No synthetic-media detector has been validated, so none is used.
+- Prove a claim true by blockchain. The anchor proves a report's integrity, not its factual correctness.
+- Access, test or integrate with any live electoral system.
+
+## Demo
+- Demo video (3 min): see `docs/submission/DEMO_VIDEO_SCRIPT.md` for the storyboard. The recording link is added by the team.
+- Evidence package: [`docs/submission/EVALUATION_REPORT.md`](docs/submission/EVALUATION_REPORT.md).
+
+## Quick start (local, safe test mode — no API keys, no external calls)
+Tested on Linux with Python 3.14 locally; CI and the Docker image use Python 3.12; Node 24.
+
+```bash
+git clone <this repo> && cd <repo>
+
+# 1. Services: PostgreSQL 16, Redis 7, MinIO (S3-compatible private storage)
+cd backend
+cp .env.example .env          # local template only; never commit .env
+#   set in .env for safe test mode:
+#   APP_ENV=development  ENABLE_DEV_AUTH=true  AI_MOCK_MODE=true  JEV_ENABLED=false  VOICE_ENABLED=false
+#   leave GEMINI_API_KEY, JEV_API_KEY, BLOCKCHAIN_PRIVATE_KEY empty
+docker compose up -d postgres redis minio
+
+# 2. Backend
+python3 -m venv .venv && . .venv/bin/activate
+pip install -e '.[dev]' && pip install -e '../blockchain[chain,dev]'
+alembic upgrade head
+uvicorn app.main:app --reload                       # API on http://localhost:8000, OpenAPI at /docs
+celery -A app.workers.celery_app:celery_app worker -Q default,notifications,media,crawl --loglevel=info   # second terminal
+celery -A app.workers.celery_app:celery_app beat --loglevel=info                                       # third terminal
+
+# 3. Frontend
+cd ../frontend && cp .env.example .env    # VITE_API_URL=http://localhost:8000
+npm ci && npm run dev                     # http://localhost:5173
+```
+Expected result: the portal loads. A submission is accepted (`202`), extracted and listed in the reviewer queue with a
+priority and its reasons. In mock mode AI outputs are **deterministic test fixtures, not real model answers**, and they
+are labelled as such.
+
+Local reviewer sign-in (development only; refused when `APP_ENV=production`):
+```bash
+cd backend && python -c "from app.core.config import get_settings; from app.core.security import Role, create_dev_token; \
+print(create_dev_token('local-reviewer', Role.REVIEWER, get_settings()))"
+```
+Paste the token into **Sign in → Sign in with a reviewer token**.
+
+Tests: `cd backend && pytest` · `cd blockchain && pytest tests` · `cd frontend && npm test && npm run build && npm run lint`.
+Track 1 evaluation: `cd backend && python tests/evals/track1/run_track1_eval.py heldout_v2`.
+
+### Configuration (names only; see `backend/.env.example`)
+| Area | Variables |
+|---|---|
+| Runtime | `APP_ENV`, `CORS_ORIGINS`, `CORS_ORIGIN_REGEX` |
+| Database / Redis / Celery | `DATABASE_URL` (PostgreSQL), `REDIS_URL` (Celery broker and rate limits) |
+| Uploads | `MAX_UPLOAD_BYTES` (20 MB), `PRIVATE_UPLOAD_RETENTION_DAYS` (30) |
+| Auth | `JWT_ISSUER`, `JWT_AUDIENCE`, `JWT_JWKS_URL`, `JWT_DEV_SECRET`, `ENABLE_DEV_AUTH` |
+| AI (Gemini) | `AI_MOCK_MODE`, `AI_TEXT_TRIAGE_ENABLED`, `AI_CLAIM_EXTRACTION_ENABLED`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_MODEL_VERSION`, `GEMINI_PROMPT_VERSION` |
+| JEV (advisory) | `JEV_ENABLED`, `JEV_ENDPOINT`, `JEV_API_KEY`/`TYPESAFE_API_KEY`, `JEV_MODEL`, `JEV_VERSION` |
+| Retrieval | `RETRIEVAL_TIMEOUT_MS`, `RETRIEVAL_MAX_ATTEMPTS`, `RETRIEVAL_CANDIDATE_LIMIT` |
+| Blockchain | `BLOCKCHAIN_RPC_URL`, `BLOCKCHAIN_CHAIN_ID` (42161), `BLOCKCHAIN_CONTRACT_ADDRESS`, `BLOCKCHAIN_PRIVATE_KEY`, `BATCH_*` |
+| Voice (online only) | `VOICE_ENABLED`, `GEMINI_TRANSCRIBE_MODEL`, `GEMINI_TTS_MODEL`, `GEMINI_TTS_VOICE`, `VOICE_TOKEN_SECRET`, `VOICE_MAX_*` |
+
+Production refuses `AI_MOCK_MODE=true` and development auth. Deployment is described in `Docs/DEPLOYMENT.md` and
+`Docs/PRODUCTION_RELEASE_RUNBOOK.md`. Running a deployment is a separate, owner-authorised step.
+
+## Data
+Synthetic, public or authorised data only; **no personal data and no live-system data** in this repository. The data
+includes the organisers' synthetic starter claims (CC BY 4.0), synthetic held-out evaluation sets written by an
+independent agent, and benchmark fixtures. Real public INEC pages used in local demos are not stored in the repository.
+See [`docs/submission/DATASHEET.md`](docs/submission/DATASHEET.md).
+
+## How it works
+FastAPI modular monolith + PostgreSQL + Redis/Celery workers + MinIO, a React/Vite PWA, Gemini for multimodal extraction
+and grounded explanation, JEV as an optional advisory check, deterministic evidence gates, and an Arbitrum One integrity
+anchor. See [`docs/submission/METHODOLOGY.md`](docs/submission/METHODOLOGY.md) and
+[`docs/submission/MODEL_CARD.md`](docs/submission/MODEL_CARD.md).
+
+## Results
+See [`docs/submission/EVALUATION_REPORT.md`](docs/submission/EVALUATION_REPORT.md) for test sets, sample sizes,
+confidence intervals and failure cases. Small, synthetic and agent-labelled sets: **no claim of production accuracy**.
+
+## Safety, privacy and limitations
+[`docs/submission/SAFETY_AND_LIMITATIONS.md`](docs/submission/SAFETY_AND_LIMITATIONS.md). Human oversight points:
+reviewer approval of evidence documents, of assessments and of publication; corrections create new versions; private
+preliminary results are visible only to the uploader and reviewers.
+
+## Accessibility and languages
+English is the supported language. Nigerian Pidgin is partially supported. Hausa, Yoruba and Igbo are experimental:
+claims are kept in their original language, and verification needs live translation. Online voice: English is supported,
+Pidgin and Yoruba are experimental, and Hausa and Igbo are unsupported. Accessibility notes: `Docs/ACCESSIBILITY.md`.
+
+## Team and contributions
+Team: InfoTrust (see repository contributors).
+
+## Licence and acknowledgements
+Code: MIT (`LICENSE`). Documentation: CC BY 4.0 unless stated. Organiser starter data © Rise Networks, CC BY 4.0.
+**AI assistance disclosure:** large parts of the code, tests and documents were written with AI coding assistants
+(Claude Code and others) under human direction. Each change was checked with automated tests, evaluation runs and
+independent agent review, and the results are reported as measured. Agent-written evaluation labels are marked as such.

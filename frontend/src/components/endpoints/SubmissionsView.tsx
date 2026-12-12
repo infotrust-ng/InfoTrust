@@ -407,27 +407,6 @@ const EvidenceItem: React.FC<{ item: PreliminaryEvidence }> = ({ item }) => {
   );
 };
 
-const PreviousFactChecksPanel: React.FC<{ data?: AnalysedClaim['previous_fact_checks'] }> = ({ data }) => {
-  const matches = data?.matches || [];
-  if (matches.length === 0) return null;
-  return (
-    <section aria-label="Earlier published fact-checks" className="p-2 rounded-lg bg-sky-50 border border-sky-200 text-sky-950 space-y-1">
-      <h5 className="font-semibold text-[11px]">Earlier published fact-checks that may be about the same claim</h5>
-      <ul className="space-y-1">
-        {matches.map((m) => (
-          <li key={`${m.report_id}-${m.version}`} className="text-[11px]">
-            <a className="underline font-medium" href={m.public_url}>“{m.claim}”</a>
-            {m.label ? <> · reviewed label: <strong>{m.label}</strong></> : null}
-            {m.published_at ? <> · published {m.published_at.slice(0, 10)}</> : null}
-            {m.stale ? <> · <span className="font-semibold">older than 30 days, may be outdated</span></> : null}
-          </li>
-        ))}
-      </ul>
-      <p className="text-[10.5px] italic">{data?.notice}</p>
-    </section>
-  );
-};
-
 const ClaimCard: React.FC<{ claim: AnalysedClaim; index: number }> = ({ claim, index }) => {
   const prelim = claim.preliminary;
   const provenance = formatProvenance(claim.provenance);
@@ -478,8 +457,6 @@ const ClaimCard: React.FC<{ claim: AnalysedClaim; index: number }> = ({ claim, i
           </span>
         </div>
       )}
-
-      <PreviousFactChecksPanel data={claim.previous_fact_checks} />
 
       {(attribution || proposition || badges.length > 0) && (
         <div className="space-y-1 text-neutral-700">

@@ -102,3 +102,12 @@ def test_latest_correction_is_used_and_old_reports_are_flagged_stale(db):
     match = match_published_reports(db, TEXT, now=NOW)["matches"][0]
     assert match["version"] == 2 and match["label"] == "CONTRADICTED"
     assert match["stale"] is True
+
+
+def test_submitter_analysis_never_includes_matches():
+    # Matching precision on the blind set is 0.70, so matches are reviewer-only.
+    import inspect
+
+    from app.services import submission_gateway
+    assert "previous_fact_checks" not in inspect.getsource(submission_gateway)
+    assert "claim_matching" not in inspect.getsource(submission_gateway)

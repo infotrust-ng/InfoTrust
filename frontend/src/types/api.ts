@@ -219,8 +219,6 @@ export interface AnalysedClaim {
   review_status?: 'pending' | 'under_review' | 'published' | string;
   preliminary?: PreliminaryAssessment | null;
   structure?: ClaimStructure | null;
-  /** Earlier published fact-checks that may state the same claim (never a verdict on this one). */
-  previous_fact_checks?: PreviousFactChecks | null;
 }
 
 export interface PreviousFactCheckMatch {
@@ -392,6 +390,9 @@ export interface ClaimDetailResponse {
   claim: string;
   assessments: ClaimAssessmentDetail[];
   evidence: EvidenceItem[];
+  priority?: TriagePriority | null;
+  /** Reviewer-only: earlier published fact-checks that may state the same claim. Never a verdict on this claim. */
+  previous_fact_checks?: PreviousFactChecks | null;
 }
 
 export interface NotificationHistoryItem {

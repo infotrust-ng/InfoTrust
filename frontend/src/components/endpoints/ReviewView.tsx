@@ -378,6 +378,22 @@ export const ReviewView: React.FC = () => {
                       <p className="italic mt-1">{selectedQueueItem.priority.notice}</p>
                     </details>
                   )}
+                  {(claimDetail.previous_fact_checks?.matches || []).length > 0 && (
+                    <section aria-label="Earlier published fact-checks" className="mt-2 p-2 rounded-lg bg-sky-50 border border-sky-200 text-sky-950 text-[11px] space-y-1">
+                      <h3 className="font-semibold">Earlier published fact-checks that may be the same claim</h3>
+                      <ul className="space-y-1">
+                        {(claimDetail.previous_fact_checks?.matches || []).map((m) => (
+                          <li key={`${m.report_id}-${m.version}`}>
+                            <a className="underline font-medium" href={m.public_url} target="_blank" rel="noreferrer">“{m.claim}”</a>
+                            {m.label ? <> · published label: <strong>{m.label}</strong></> : null}
+                            {m.published_at ? <> · {m.published_at.slice(0, 10)}</> : null}
+                            {m.stale ? <> · <strong>older than 30 days: re-check the evidence</strong></> : null}
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="italic">{claimDetail.previous_fact_checks?.notice}</p>
+                    </section>
+                  )}
                 </div>
 
                 {/* Evidence List */}
