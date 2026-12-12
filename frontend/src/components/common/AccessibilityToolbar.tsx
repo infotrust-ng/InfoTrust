@@ -4,8 +4,6 @@ import { useFocusTrap } from '../../hooks/useFocusTrap';
 import {
   Eye,
   Type,
-  Volume2,
-  VolumeX,
   Sparkles,
   RotateCcw,
   X,
@@ -31,9 +29,6 @@ export const AccessibilityToolbar: React.FC<AccessibilityToolbarProps> = ({ isOp
     toggleDyslexicFont,
     plainLanguage,
     togglePlainLanguage,
-    isSpeaking,
-    speak,
-    stopSpeaking,
     resetAccessibility,
   } = useAccessibility();
 
@@ -50,17 +45,6 @@ export const AccessibilityToolbar: React.FC<AccessibilityToolbarProps> = ({ isOp
     { id: 'large', label: '115%', desc: 'Large' },
     { id: 'larger', label: '130%', desc: 'Extra Large' },
   ];
-
-  const handleTestSpeech = () => {
-    if (isSpeaking) {
-      stopSpeaking();
-    } else {
-      speak(
-        'infoTrust accessibility is active. All factual claims, media forensic reports, and cryptographic proofs are verified for everyone.',
-        'en-NG'
-      );
-    }
-  };
 
   return (
     <div
@@ -263,39 +247,14 @@ export const AccessibilityToolbar: React.FC<AccessibilityToolbarProps> = ({ isOp
 
           <hr className="border-neutral-100" />
 
-          {/* Section 6: Audio Narration & Speech Synthesis */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <div>
-                <span className="font-semibold text-xs text-neutral-900 block">
-                  Audio Speech & Read-Aloud
-                </span>
-                <span className="text-[11px] text-neutral-500">
-                  Hear fact-check verdicts read aloud for non-readers and visually impaired voters.
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={handleTestSpeech}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
-                  isSpeaking
-                    ? 'bg-rose-100 text-rose-800 border border-rose-300'
-                    : 'bg-emerald-100 text-emerald-800 border border-emerald-300 hover:bg-emerald-200'
-                }`}
-              >
-                {isSpeaking ? (
-                  <>
-                    <VolumeX className="w-3.5 h-3.5" />
-                    <span>Stop Audio</span>
-                  </>
-                ) : (
-                  <>
-                    <Volume2 className="w-3.5 h-3.5" />
-                    <span>Test Voice</span>
-                  </>
-                )}
-              </button>
-            </div>
+          {/* Section 6: Online voice assistant (no offline or browser speech) */}
+          <div className="space-y-1">
+            <span className="font-semibold text-xs text-neutral-900 block">Voice assistant (online)</span>
+            <span className="text-[11px] text-neutral-500 block">
+              Ask questions by voice with the microphone button (Alt+V) and hear InfoTrust's verified answers. Voice uses
+              InfoTrust's online speech service and needs an internet connection. Screen readers work as usual on all
+              pages.
+            </span>
           </div>
         </div>
 

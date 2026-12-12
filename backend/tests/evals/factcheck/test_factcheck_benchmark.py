@@ -1,0 +1,75 @@
+"""Integrity checks for the fact-check acceptance dataset and the benchmark's metric code."""
+
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).resolve().parent
+SNAPSHOT = json.loads((HERE / "evidence_snapshot.json").read_text())
+DOCS = {d["id"]: d for d in SNAPSHOT["documents"]}
+APPROVED = {i for i, d in DOCS.items() if d["benchmark_role"] == "simulated_approved"}
+CLAIMS = json.loads((HERE / "claims.json").read_text())["cases"]
+QUESTIONS = json.loads((HERE / "questions.json").read_text())["cases"]
+
+
+def _harness():
+    spec = importlib.util.spec_from_file_location("factcheck_bench_run", HERE / "run.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_snapshot_shape():
+    assert len(APPROVED) == 7 and len(DOCS) == 17
+    assert all(d["approval_status_at_snapshot"] == "unreviewed" for d in DOCS.values())
+
+
+def test_dataset_sizes_and_labels():
+    assert len(CLAIMS) >= 60 and len(QUESTIONS) >= 60
+    for row in CLAIMS + QUESTIONS:
+        assert row["label_status"] == "agent-labelled, pending human review"
+
+
+@pytest.mark.parametrize("row", CLAIMS + QUESTIONS, ids=lambda r: r["id"])
+def test_quotes_are_verbatim_from_approved_documents(row):
+    for item in row["expected_evidence"]:
+        assert item["document_id"] in APPROVED
+        assert item["quote"] in DOCS[item["document_id"]]["text"]
+    for item in row["withheld_documents_only"]:
+        assert item["document_id"] not in APPROVED
+
+
+def test_abstaining_labels_carry_no_evidence():
+    for row in CLAIMS:
+        abstain = row["expected_verdict"] in ("unverified", "not_fact_checkable")
+        assert abstain == (not row["expected_evidence"]), row["id"]
+    for row in QUESTIONS:
+        assert row["expected_answerable"] == bool(row["expected_evidence"]), row["id"]
+
+
+def test_metrics_self_test_with_oracle():
+    run = _harness()
+
+    doc_text = {i: DOCS[i]["text"] for i in APPROVED}
+    rows = []
+    for case in CLAIMS:
+        out = run.oracle_result(case)
+        rows.append({"expected": case["expected_verdict"], "predicted": out["verdict"], "evidence": out["evidence"],
+                     "expected_doc_ids": sorted({e["document_id"] for e in case["expected_evidence"]}),
+                     "withheld_ids": [], "latency_ms": 0.0})
+    metrics = run.score_verdicts(rows, doc_text)
+    assert metrics["verdict_accuracy"]["rate"] == 1.0
+    assert metrics["false_acceptance"]["k"] == 0 and metrics["false_abstention"]["k"] == 0
+    assert metrics["citation_correctness"]["rate"] == 1.0
+    # A fabricated quote must fail citation correctness.
+    rows[0]["evidence"] = [{"document_id": rows[0]["expected_doc_ids"][0], "quote": "INEC postponed everything", "stance": "supports"}]
+    assert run.score_verdicts(rows, doc_text)["citation_correctness"]["rate"] < 1.0
+
+
+def test_wilson_interval():
+    run = _harness()
+
+    w = run.wilson(0, 10)
+    assert w["ci95"][0] == 0.0 and 0.25 < w["ci95"][1] < 0.35

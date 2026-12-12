@@ -123,13 +123,6 @@ def test_igbo_dotted_vowel_must_not_be_dropped():
         ("igbo-negation-results", "votu na wọọdụ nke anọ."),
     ],
 )
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Known gap: negation checks cover English and Pidgin only. Hausa/Igbo "
-    "rules need native-speaker review before they are added; human review is "
-    "the safeguard until then.",
-)
 def test_negation_loss_is_detected(case_id, dropped):
     case = BY_ID[case_id]
     payload = copy.deepcopy(case["expected"])
@@ -139,6 +132,6 @@ def test_negation_loss_is_detected(case_id, dropped):
     except ProviderError as error:
         assert error.code == "NEGATION_CONTEXT_LOSS"
         return
-    # Today the claim passes validation; it is still never auto-verified.
+    # A review flag alone does not satisfy the extraction rejection contract.
     assert result.requires_human_review is True
     raise AssertionError("negation loss not detected for " + case_id)

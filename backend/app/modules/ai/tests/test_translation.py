@@ -1,6 +1,7 @@
 """Synthetic behavior/contract checks, not translation quality measurements."""
 
 import json
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from uuid import UUID
@@ -12,6 +13,7 @@ from pydantic import ValidationError
 from app.modules.ai import TranslationPipeline, TranslationRequest, TranslationResult
 from app.modules.ai.config import GeminiConfig
 from app.modules.ai.language import LanguagePipeline
+from app.modules.ai.negation import negation_markers
 from app.modules.ai.providers.base import ProviderError
 from app.modules.ai.providers.language import (
     GeminiLanguageProvider,
@@ -655,3 +657,67 @@ def test_public_result_cannot_claim_success_after_failure(changes):
     result = TranslationPipeline(Stub()).run(request())
     with pytest.raises(ValidationError):
         TranslationResult.model_validate({**result.model_dump(), **changes})
+
+
+@pytest.mark.parametrize(
+    "language,positive,negative,english_positive,english_negative",
+    [
+        ("en", "They counted votes.", "They did not count votes.", "Dem count votes.", "Dem no count votes."),
+        ("pcm", "Dem count votes.", "Dem neva count votes.", "They counted votes.", "They have not counted votes."),
+        ("ha", "An sanar da sakamakon.", "Ba a sanar da sakamakon ba.", "The result was announced.", "The result was not announced."),
+        ("yo", "Adé sùn.", "Adé kò sùn.", "Adé slept.", "Adé did not sleep."),
+        ("ig", "Ha gụrụ votu.", "Ha agụghị votu.", "They counted votes.", "They did not count votes."),
+    ],
+)
+def test_declared_language_polarity_pairs(language, positive, negative, english_positive, english_negative):
+    target = "pcm" if language == "en" else "en"
+    for source, translated, expected_status in (
+        (positive, english_positive, "review_required"),
+        (negative, english_negative, "review_required"),
+        (positive, english_negative, "failed"),
+        (negative, english_positive, "failed"),
+    ):
+        result = TranslationPipeline(Stub(payload(
+            source_language=language, target_language=target, translated_text=translated,
+        ))).run(request(original_text=source, source_language=language, target_language=target))
+        assert result.status == expected_status
+        assert result.requires_human_review
+        if expected_status == "failed":
+            assert "negation_marker_changed" in result.preservation_failures
+            assert result.translated_text is None
+
+
+@pytest.mark.parametrize(
+    "language,text",
+    [
+        ("yo", "Adé ko sùn."),       # Untoned ko is ambiguous.
+        ("yo", "Adé máa sùn."),      # Longer modal form includes má.
+        ("ha", "Baba ya ba shi."),  # Neither a substring nor standalone ba forms a frame.
+        ("ig", "agụghịxyz"),         # Artificial boundary probe.
+    ],
+)
+def test_partial_spellings_are_insufficient_to_declare_a_negative_cue(language, text):
+    assert negation_markers(text, [language]).total() == 0
+
+@pytest.mark.parametrize(
+    "language,text,expected",
+    [
+        ("ig", "Ha agụghị votu.", 1),
+        ("yo", "Ọ kì í sùn.", 1),
+        ("yo", "Má lọ.", 1),
+        ("ha", "Ba a sanar ba. Ba a sanar ba.", 2),
+        ("ha", "Ya ba ni. Ba.", 0),
+        ("pcm", "Dem ne̱va count votes.", 1),
+    ],
+)
+def test_written_cues_and_combining_forms(language, text, expected):
+    assert negation_markers(text, [language]).total() == expected
+    assert negation_markers(unicodedata.normalize("NFD", text), [language]).total() == expected
+
+
+def test_nested_denial_with_a_dropped_negative_withholds_translation():
+    result = TranslationPipeline(Stub(payload(
+        translated_text="Dem no talk say e win.",
+    ))).run(request(original_text="They did not deny that he won."))
+    assert result.status == "failed" and result.translated_text is None
+    assert "negation_marker_changed" in result.preservation_failures

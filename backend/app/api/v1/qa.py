@@ -4,25 +4,41 @@ from __future__ import annotations
 
 import logging
 import uuid
+from time import perf_counter
 from datetime import datetime, timezone
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_db
 from app.core.config import Settings, get_settings
+from app.core.rate_limit import RateLimitedRoute, provider_slot, rate_limit
 from app.modules.ai.config import GeminiConfig
+from app.modules.ai.language import LanguagePipeline
+from app.modules.ai.providers.language import GeminiLanguageProvider
 from app.modules.ai.providers.qa import MockQAProvider, create_gemini_qa_provider
+from app.modules.ai.providers.translation import GeminiTranslationProvider
 from app.modules.ai.qa import QuestionAnsweringPipeline
-from app.modules.ai.qa_schemas import QuestionInput, QAResponse
+from app.modules.ai.qa_schemas import DisplayBlock, ClarificationPrompt, PlainText, QuestionInput, QAResponse
+from app.modules.ai.translation import TranslationPipeline
 from app.schemas.common import DataEnvelope
-from app.services.qa_retrieval import retrieve_qa_evidence
+from app.services.document_lifecycle import record_conflict
+from app.services.evidence_gate import select_evidence
+from app.services.qa_retrieval import (
+    RetrievalTimeout,
+    RetrievalUnavailable,
+    retrieve_qa_evidence_resilient,
+)
+from app.services.query_analysis import analyze_question
+from app.services.temporal_query import LAGOS
+from app.services.voice import speech_binding
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/qa", tags=["qa"])
+router = APIRouter(prefix="/qa", tags=["qa"], route_class=RateLimitedRoute)
 Database = Annotated[Session, Depends(get_db)]
 AppConfig = Annotated[Settings, Depends(get_settings)]
 
@@ -42,7 +58,21 @@ def get_qa_pipeline(settings: Settings) -> QuestionAnsweringPipeline:
             model=settings.gemini_model,
         )
         provider = create_gemini_qa_provider(cfg)
-        return QuestionAnsweringPipeline(provider, allow_mock=False)
+        # The same bounded Gemini transport powers question understanding,
+        # language detection and answer translation. A language/translation
+        # provider failure is handled by the QA pipeline as a typed outcome;
+        # it must never become evidence sufficiency or a silent English answer.
+        language_pipeline = LanguagePipeline(GeminiLanguageProvider(cfg))
+        translation_pipeline = TranslationPipeline(
+            GeminiTranslationProvider(cfg),
+            language_pipeline,
+        )
+        return QuestionAnsweringPipeline(
+            provider,
+            language_pipeline=language_pipeline,
+            translation_pipeline=translation_pipeline,
+            allow_mock=False,
+        )
 
     if settings.app_env != "production" and settings.ai_mock_mode:
         provider = MockQAProvider()
@@ -54,7 +84,7 @@ def get_qa_pipeline(settings: Settings) -> QuestionAnsweringPipeline:
     )
 
 
-@router.post("/ask", response_model=DataEnvelope[dict])
+@router.post("/ask", response_model=DataEnvelope[dict], dependencies=[Depends(rate_limit("qa"))])
 def ask_question(
     body: AskQuestionInput,
     request: Request,
@@ -62,6 +92,18 @@ def ask_question(
     settings: AppConfig,
 ):
     """Answer citizen election queries strictly grounded in approved official sources and published reports."""
+    # Per-client limit runs first (dependency); then a bounded, process-wide
+    # provider slot covers the Gemini-backed understanding/answer path.
+    with provider_slot(settings):
+        return _answer_question(body, request, db, settings)
+
+
+def _answer_question(
+    body: AskQuestionInput,
+    request: Request,
+    db: Session,
+    settings: Settings,
+):
     correlation_id = getattr(request.state, "request_id", None) or str(uuid.uuid4())
     transcript_confirmed = body.transcript_confirmed if body.entered_by == "voice" else None
     question = QuestionInput(
@@ -78,8 +120,147 @@ def ask_question(
     plan = pipeline.prepare(question)
 
     evidence = []
+    selection = None
     if plan.status == "ready" and plan.retrieval is not None:
-        evidence = retrieve_qa_evidence(db, plan.retrieval)
+        english_query = next(
+            (query for query in plan.retrieval.queries if query.language == "en"),
+            plan.retrieval.queries[0],
+        )
+        analysis_text = (
+            plan.question.text if plan.language == "en" else english_query.text
+        )
+        analysis = analyze_question(
+            analysis_text,
+            original_text=plan.question.text,
+            language=plan.language,
+            intent=plan.understanding.intent if plan.understanding else None,
+            topics=plan.understanding.topics if plan.understanding else (),
+            entities=(
+                [entity.model_dump() for entity in plan.understanding.entities]
+                if plan.understanding else []
+            ),
+            asked_at=plan.question.asked_at,
+        )
+        if analysis.clock.mode == "ambiguous":
+            plan = plan.model_copy(update={
+                "status": "needs_clarification", "retrieval": None,
+                "clarifications": [ClarificationPrompt(kind="date", prompt=PlainText(lang="en",
+                    text="Which date do you mean, and are you asking what applied then or what InfoTrust knew then?"))],
+            })
+            response = pipeline.answer(plan, [])
+            data = response.model_dump(mode="json")
+            data["speech"] = speech_binding(response, settings)
+            return {"data": data, "request_id": correlation_id}
+        try:
+            started = perf_counter()
+            candidates = retrieve_qa_evidence_resilient(
+                db,
+                plan.retrieval,
+                timeout_ms=settings.retrieval_timeout_ms,
+                max_attempts=settings.retrieval_max_attempts,
+                candidate_limit=settings.retrieval_candidate_limit,
+                analysis=analysis,
+            )
+            retrieved = perf_counter()
+            selection = select_evidence(candidates, analysis)
+            elapsed = perf_counter()
+            conflict = "contradictory_evidence" in selection.reasons
+            if conflict:
+                record_conflict(db, selection.decisions)
+                db.commit()
+            logger.info("qa.evidence.selected", extra={"qa": {
+                "retrieval_ms": round((retrieved-started)*1000, 2),
+                "selection_ms": round((elapsed-retrieved)*1000, 2),
+                "candidate_count": len(candidates), "selected_count": len(selection.selected),
+                "coverage": selection.coverage, "temporal_interpretation": analysis.clock.mode,
+                "superseded_exclusions": sum("superseded_evidence" in d.reasons for d in selection.decisions),
+                "conflict": conflict, "reasons": list(selection.reasons),
+                "knowledge_cutoff_applied": True, "applicability_required": analysis.clock.mode == "valid",
+                "requirements_satisfied": len({r for d in selection.decisions
+                    if d.evidence_id in {str(item.evidence_id) for item in selection.selected}
+                    for r in d.matched_requirements}),
+            }})
+            evidence = list(selection.selected) if selection.sufficient else list(selection.status_only)
+        except RetrievalTimeout:
+            logger.warning(
+                "qa.retrieval.timeout",
+                extra={"qa": {"correlation_id": correlation_id}},
+            )
+            return JSONResponse(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                content={
+                    "error": {
+                        "code": "RETRIEVAL_TIMEOUT",
+                        "message": "Evidence retrieval timed out. Please try again.",
+                        "details": None,
+                    },
+                    "request_id": correlation_id,
+                },
+            )
+        except RetrievalUnavailable:
+            logger.error(
+                "qa.retrieval.unavailable",
+                extra={"qa": {"correlation_id": correlation_id}},
+            )
+            return JSONResponse(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                content={
+                    "error": {
+                        "code": "RETRIEVAL_UNAVAILABLE",
+                        "message": "Evidence retrieval is temporarily unavailable.",
+                        "details": None,
+                    },
+                    "request_id": correlation_id,
+                },
+            )
+        except Exception as error:  # noqa: BLE001 - retrieval must never 500 the API
+            logger.error(
+                "qa.retrieval.unexpected",
+                extra={"qa": {
+                    "correlation_id": correlation_id,
+                    "error_type": type(error).__name__,
+                }},
+            )
+            return JSONResponse(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                content={
+                    "error": {
+                        "code": "RETRIEVAL_UNAVAILABLE",
+                        "message": "Evidence retrieval is temporarily unavailable.",
+                        "details": None,
+                    },
+                    "request_id": correlation_id,
+                },
+            )
 
     response: QAResponse = pipeline.answer(plan, evidence)
-    return {"data": response.model_dump(mode="json"), "request_id": correlation_id}
+    if response.outcome == "unavailable":
+        categories = {"RATE_LIMIT": "rate_limit", "PROVIDER_TIMEOUT": "timeout",
+                      "PROVIDER_UNAVAILABLE": "unavailable", "PROVIDER_REJECTED": "rejected",
+                      "SCHEMA_VALIDATION_ERROR": "invalid_output", "BLOCKED_RESPONSE": "blocked"}
+        category = next((categories[c] for c in response.diagnostics.codes if c in categories), "other")
+        logger.warning("qa.provider.unavailable", extra={"qa": {"category": category}})
+    if selection is not None:
+        clock = selection.analysis.clock
+        qualifier = None
+        if clock.mode in ("known", "valid"):
+            instant = clock.known_at if clock.mode == "known" else clock.valid_at
+            local = instant.astimezone(LAGOS).strftime("%Y-%m-%d %H:%M WAT")
+            qualifier = (f"Using records reviewed by InfoTrust by {local}." if clock.mode == "known"
+                         else f"Using the guidance applicable at {local}, including corrections reviewed since then.")
+        elif clock.mode == "withdrawn":
+            qualifier = "These records describe withdrawn guidance."
+        elif any(i.series_key and i.effective_from is None for i in selection.selected):
+            qualifier = "The source does not specify when this guidance took effect."
+        if qualifier:
+            response = response.model_copy(update={"display": [response.display[0],
+                DisplayBlock(role="caveat", text=PlainText(lang="en", text=qualifier)), *response.display[1:]]})
+        response = response.model_copy(update={
+            "diagnostics": response.diagnostics.model_copy(update={
+                "evidence_gate": selection.to_dict(),
+            }),
+        })
+    data = response.model_dump(mode="json")
+    # Binds online speech to this exact validated answer text (see services/voice.py).
+    data["speech"] = speech_binding(response, settings)
+    return {"data": data, "request_id": correlation_id}

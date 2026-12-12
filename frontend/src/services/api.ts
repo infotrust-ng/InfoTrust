@@ -2,17 +2,26 @@ import {
   AskQaInput,
   AuthMe,
   ClaimDetailResponse,
+  DocumentApprovalRequest,
+  DocumentApprovalResult,
+  EvidenceReviewQueue,
   FeedResponse,
   NotificationHistoryItem,
   NotificationPreference,
   NotificationPreferenceInput,
   QAResponse,
+  QALanguage,
+  QASpeechBinding,
+  VoiceStatus,
+  VoiceTranscription,
   ReportPayload,
   ReviewDecision,
+  ReviewDocumentDetail,
   ReviewQueueItem,
   SourceCreate,
   SourcePatch,
   SourceRead,
+  CreateSubmissionPayload,
   SubmissionAccepted,
   SubmissionDetail,
   SubmissionResult,
@@ -26,6 +35,8 @@ export class ApiError extends Error {
   statusCode: number;
   details?: any;
   requestId?: string;
+  /** Raw Retry-After header value (seconds or HTTP-date), when the server sent one. */
+  retryAfter?: string | null;
 
   constructor(message: string, code: string, statusCode: number, details?: any, requestId?: string) {
     super(message);
@@ -150,13 +161,15 @@ export class ApiClient {
 
     if (!res.ok) {
       const errorObj = json?.error || {};
-      throw new ApiError(
-        errorObj.message || json?.detail || 'Request failed',
+      const apiError = new ApiError(
+        errorObj.message || (typeof json?.detail === 'string' ? json.detail : '') || 'Request failed',
         errorObj.code || 'API_ERROR',
         res.status,
         errorObj.details,
         requestId || json?.request_id
       );
+      apiError.retryAfter = res.headers.get('Retry-After');
+      throw apiError;
     }
 
     const envelopeData = json?.data !== undefined ? json.data : json;
@@ -277,15 +290,7 @@ export class ApiClient {
 
   // --- Submissions Endpoints ---
   async createSubmission(
-    payload: {
-      type: 'text' | 'url' | 'image' | 'pdf';
-      text?: string;
-      url?: string;
-      language?: string;
-      filename?: string;
-      media_type?: string;
-      content_base64?: string;
-    },
+    payload: CreateSubmissionPayload,
     idempotencyKey: string,
     options?: RequestOptions
   ) {
@@ -391,6 +396,38 @@ export class ApiClient {
     });
   }
 
+  async getEvidenceReviewQueue(limit: number = 50, options?: RequestOptions) {
+    return this.request<EvidenceReviewQueue>(`/api/v1/review/evidence?limit=${limit}`, {
+      method: 'GET',
+      ...options,
+    });
+  }
+
+  async getReviewDocument(documentId: string, options?: RequestOptions) {
+    return this.request<ReviewDocumentDetail>(
+      `/api/v1/review/documents/${encodeURIComponent(documentId)}`,
+      {
+        method: 'GET',
+        ...options,
+      }
+    );
+  }
+
+  async approveReviewDocument(
+    documentId: string,
+    body: DocumentApprovalRequest,
+    options?: RequestOptions
+  ) {
+    return this.request<DocumentApprovalResult>(
+      `/api/v1/review/documents/${encodeURIComponent(documentId)}/approve`,
+      {
+        method: 'POST',
+        body: JSON.stringify(body),
+        ...options,
+      }
+    );
+  }
+
   async getClaimDetail(claimId: string, options?: RequestOptions) {
     return this.request<ClaimDetailResponse>(`/api/v1/review/claims/${claimId}`, {
       method: 'GET',
@@ -446,6 +483,54 @@ export class ApiClient {
       body: JSON.stringify(body),
       ...options,
     });
+  }
+
+  // --- Online voice (no offline or browser speech fallback) ---
+  async getVoiceStatus(options?: RequestOptions) {
+    return this.request<VoiceStatus>('/api/v1/voice/status', { method: 'GET', ...options });
+  }
+
+  /** Sends recorded audio for transcription. Returns the transcript only, never an answer. */
+  async transcribeVoice(
+    audio: Blob,
+    mimeType: string,
+    durationMs: number,
+    language?: QALanguage | null,
+    options?: RequestOptions
+  ) {
+    const params = new URLSearchParams({ duration_ms: String(Math.max(1, Math.round(durationMs))) });
+    if (language) params.set('language', language);
+    return this.request<VoiceTranscription>(`/api/v1/voice/transcribe?${params}`, {
+      method: 'POST',
+      body: audio,
+      ...options,
+      headers: { ...(options?.headers || {}), 'Content-Type': mimeType },
+    });
+  }
+
+  /** Speaks a validated QA answer (bound by its speech_token). Resolves to WAV audio. */
+  async speakAnswer(binding: QASpeechBinding, options?: RequestOptions): Promise<Blob> {
+    let res: Response;
+    try {
+      res = await fetch(`${this.baseUrl}/api/v1/voice/speak`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'audio/wav, application/json', ...(options?.headers || {}) },
+        body: JSON.stringify(binding),
+      });
+    } catch (err: any) {
+      throw new ApiError(err?.message || 'Network request failed.', 'NETWORK_ERROR', 0);
+    }
+    if (!res.ok) {
+      let json: any = null;
+      try {
+        json = await res.json();
+      } catch {
+        /* non-JSON error */
+      }
+      const e = json?.error || {};
+      throw new ApiError(e.message || `HTTP ${res.status}`, e.code || 'API_ERROR', res.status, e.details, json?.request_id);
+    }
+    return res.blob();
   }
 
   // --- Notifications & Preferences Endpoints ---

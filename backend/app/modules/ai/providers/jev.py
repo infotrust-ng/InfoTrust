@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 import time
+import warnings
 from collections.abc import Callable
 from typing import Any, Protocol, runtime_checkable
 
@@ -36,6 +38,24 @@ logger = logging.getLogger(__name__)
 
 MODEL_ALIASES = frozenset({"jev-latest", "jev-preview"})
 REQUEST_ID_HEADER = "x-typesafe-request-id"
+
+# List prices quoted from https://typesafe.ai/pricing (input billable; output free).
+INPUT_PRICE_USD_PER_MTOK = 0.042
+OUTPUT_PRICE_USD_PER_MTOK = 0.0
+
+
+def estimated_cost_usd(
+    usage: JEVUsage,
+    *,
+    input_price_usd_per_mtok: float = INPUT_PRICE_USD_PER_MTOK,
+    output_price_usd_per_mtok: float = OUTPUT_PRICE_USD_PER_MTOK,
+) -> float:
+    """Estimated API cost for a System One response, from provider-reported tokens."""
+    return (
+        usage.input_tokens / 1_000_000 * input_price_usd_per_mtok
+        + usage.output_tokens / 1_000_000 * output_price_usd_per_mtok
+    )
+
 
 # status -> (code, retryable)
 _STATUS_ERRORS: dict[int, tuple[str, bool]] = {
@@ -112,6 +132,7 @@ JEV_ERROR_CODES: tuple[str, ...] = tuple(sorted({
     "ANSWER_OUTSIDE_CRITERIA",
     "ANSWER_SET_MISMATCH",
     "ANSWER_TYPE_MISMATCH",
+    "CONCURRENCY_LIMIT",
     "CONTEXT_LENGTH_EXCEEDED",
     "DISABLED",
     "HTTP_ERROR",
@@ -192,6 +213,14 @@ class JEVProvider:
         self.config = config
         self.model = config.model
         self._sleep = sleep
+        self._slots = threading.BoundedSemaphore(config.max_concurrency)
+        if self.model in MODEL_ALIASES:
+            warnings.warn(
+                f"JEV model '{self.model}' is a moving alias; pin a versioned model such as "
+                "'jev-1.14.0' so tuned thresholds remain reproducible.",
+                UserWarning,
+                stacklevel=2,
+            )
         self._client = client or httpx.Client(
             timeout=httpx.Timeout(config.timeout_seconds, connect=min(config.timeout_seconds, 3.0)),
             follow_redirects=False,
@@ -202,13 +231,23 @@ class JEVProvider:
             raise JEVProviderError("DISABLED")
         if not self.config.has_credentials:
             raise JEVProviderError("MISSING_CREDENTIALS")
+        if not self._slots.acquire(timeout=self.config.acquire_timeout_seconds):
+            logger.warning("JEV provider saturated", extra={"jev": {"code": "CONCURRENCY_LIMIT"}})
+            raise JEVProviderError("CONCURRENCY_LIMIT", retryable=True)
+        try:
+            return self._evaluate(request)
+        finally:
+            self._slots.release()
 
+    def _evaluate(self, request: JEVSystemOneRequest) -> JEVSystemOneResponse:
         headers = {
             "Authorization": f"Bearer {self.config.api_key.get_secret_value().strip()}",
             "Content-Type": "application/json",
             "Accept": "application/json",
         }
         payload = request.to_payload()
+        if len(json.dumps(payload, ensure_ascii=False, separators=(",", ":"))) > self.config.max_request_bytes:
+            raise JEVProviderError("REQUEST_TOO_LARGE")
 
         for attempt in range(self.config.max_retries + 1):
             delay: float | None = None
@@ -224,12 +263,12 @@ class JEVProvider:
                 if not error.retryable or attempt >= self.config.max_retries:
                     raise
                 delay = error.retry_after
-            except httpx.TimeoutException as exc:
+            except httpx.TimeoutException:
                 if attempt >= self.config.max_retries:
-                    raise JEVProviderError("TIMEOUT", retryable=True) from exc
-            except httpx.TransportError as exc:
+                    raise JEVProviderError("TIMEOUT", retryable=True) from None
+            except httpx.TransportError:
                 if attempt >= self.config.max_retries:
-                    raise JEVProviderError("NETWORK_ERROR", retryable=True) from exc
+                    raise JEVProviderError("NETWORK_ERROR", retryable=True) from None
             backoff = min(0.1 * (2**attempt), 0.5)
             wait = backoff if delay is None else delay
             self._sleep(min(wait, self.config.max_retry_after_seconds))
@@ -256,8 +295,8 @@ class JEVProvider:
 
         try:
             parsed = JEVSystemOneResponse.model_validate(response.json())
-        except (ValueError, ValidationError) as exc:
-            raise JEVProviderError("INVALID_RESPONSE", request_id=request_id) from exc
+        except (ValueError, ValidationError):
+            raise JEVProviderError("INVALID_RESPONSE", request_id=request_id) from None
 
         if request.model not in MODEL_ALIASES and parsed.model != request.model:
             raise JEVProviderError("MODEL_MISMATCH", request_id=request_id)

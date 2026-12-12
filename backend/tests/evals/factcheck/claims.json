@@ -1,0 +1,2352 @@
+{
+ "label_status": "agent-labelled, pending human review",
+ "as_of": "2026-12-11T12:00:00+00:00",
+ "snapshot": "evidence_snapshot.json",
+ "labelling": "Labels written by agent BENCH from snapshot text only, without reading claim_verification.py, fact_grounding.py, evidence_gate.py, query_analysis.py or existing evaluation labels. No human has reviewed these labels.",
+ "cases": [
+  {
+   "id": "C001",
+   "input": "INEC has fixed January 16, 2027 for the Presidential and National Assembly elections.",
+   "language": "en",
+   "category": "supported_core",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "5 Presidential / National Assembly Election Nationwide (36 States & FCT) General Election January 16, 2027 Upcoming"
+    },
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Calendar row 5 and the press release both give January 16, 2027.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C002",
+   "input": "The 2027 governorship and State House of Assembly elections will hold on February 6, 2027.",
+   "language": "en",
+   "category": "supported_core",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "6 Governorship / State House Of Assembly Election Participating States & State Constituencies Governorship February 6, 2027 Upcoming"
+    },
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Calendar row 6 and the press release both give February 6, 2027.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C003",
+   "input": "On election day, accreditation and voting run from 8:30 AM to 2:30 PM.",
+   "language": "en",
+   "category": "supported_core",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "Accreditation and voting proceed simultaneously from 8:30 AM to 2:30 PM on scheduled election days."
+    },
+    {
+     "document_key": "voter_education",
+     "document_id": "5872c754-6268-4199-b964-8bac09d13798",
+     "quote": "Polling units open nationwide at 8:30 AM . Accreditation and voting commence simultaneously and conclude at 2:30 PM ."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Both documents state 8:30 AM to 2:30 PM.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C004",
+   "input": "Anyone already on the queue by 2:30 PM will still be allowed to vote.",
+   "language": "en",
+   "category": "supported_core",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "voter_education",
+     "document_id": "5872c754-6268-4199-b964-8bac09d13798",
+     "quote": "However, every voter on the queue on or before 2:30 PM is entitled to vote."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Voter education: every voter on the queue on or before 2:30 PM is entitled to vote.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C005",
+   "input": "INEC says there will be no voting without a PVC.",
+   "language": "en",
+   "category": "attributed_statement",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "voter_education",
+     "document_id": "5872c754-6268-4199-b964-8bac09d13798",
+     "quote": "Strict Policy: NO PVC, NO VOTING! All voters must be physically present and verified through the BVAS device."
+    },
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "All voters must present their Permanent Voter Card (PVC) for verification via the Bimodal Voter Accreditation System (BVAS)."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "INEC's own page states 'NO PVC, NO VOTING!'; attribution to INEC holds (INEC page).",
+   "label_status": "agent-labelled, pending human review",
+   "attribution": {
+    "speaker": "INEC",
+    "statement_in_source": true
+   }
+  },
+  {
+   "id": "C006",
+   "input": "If the BVAS cannot capture your fingerprint, facial recognition is used instead.",
+   "language": "en",
+   "category": "conditional_documented",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "voter_education",
+     "document_id": "5872c754-6268-4199-b964-8bac09d13798",
+     "quote": "If fingerprint capture fails, facial recognition authentication is instantly deployed."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "A documented conditional procedure, stated verbatim; checkable even though conditional in form.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C007",
+   "input": "INEC reduced the maximum number of voters per BVAS machine from 1,250 to 850.",
+   "language": "en",
+   "category": "supported_core",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "He added that the Commission has procured extra devices and reduced the maximum number of voters assigned to each BVAS machine from 1,250 to 850."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Stated in the press release (reported remarks of the Chairman).",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C008",
+   "input": "There are 22 registered political parties in Nigeria according to INEC.",
+   "language": "en",
+   "category": "supported_core",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "parties",
+     "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
+     "quote": "22 Recognized Parties Statutory INEC Register Showing 22 Political Parties"
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Party register shows 22 political parties.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C009",
+   "input": "Sen. David Mark is listed by INEC as National Chairman of the ADC.",
+   "language": "en",
+   "category": "party_neutrality",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "parties",
+     "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
+     "quote": "ADC African Democratic Congress National Chairman Sen. David Mark National Secretary Ogbeni Rauf Aregbesola"
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Register entry for ADC. Officer names are a snapshot at retrieval.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C010",
+   "input": "INEC lists Prof. Nentawe Yilwatda Goshwe as the national chairman of the APC.",
+   "language": "en",
+   "category": "party_neutrality",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "parties",
+     "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
+     "quote": "APC All Progressives Congress National Chairman Prof. Nentawe Yilwatda Goshwe"
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Register entry for APC.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C011",
+   "input": "Hon. Abdulrahman Mohammed is the PDP national chairman on INEC's party register.",
+   "language": "en",
+   "category": "party_neutrality",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "parties",
+     "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
+     "quote": "PDP Peoples Democratic Party National Chairman Hon. Abdulrahman Mohammed"
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Register entry for PDP.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C012",
+   "input": "The Labour Party's national chairman on the INEC register is Sen. Nenadi E. Usman.",
+   "language": "en",
+   "category": "party_neutrality",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "parties",
+     "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
+     "quote": "LP Labour Party National Chairman Sen. Nenadi E. Usman"
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Register entry for LP.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C013",
+   "input": "PVC collection at ward level runs from 7 to 13 December 2026, 9am to 3pm daily.",
+   "language": "en",
+   "category": "supported_core",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "press_listing",
+     "document_id": "ea83f96f-4a6d-4e6b-b07b-6c2c68590573",
+     "quote": "PVC collection will take place in all Registration Areas (Wards) nationwide for one week, from Monday, 7th to Sunday, 13th December, 2026, between 9.00am and 3.00pm daily."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Press listing teaser gives the ward phase and hours.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C014",
+   "input": "After the ward phase, PVCs can be collected at INEC LGA offices until 31 December 2026.",
+   "language": "en",
+   "category": "supported_core",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "press_listing",
+     "document_id": "ea83f96f-4a6d-4e6b-b07b-6c2c68590573",
+     "quote": "After this period, PVC collection will return to the Commission's LGA offices nationwide and the Area Council offices in the Federal Capital Territory (FCT) from Monday, 14th to Thursday, 31st December, 2026, excluding public holidays."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Press listing teaser: LGA offices from 14th to 31st December 2026.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C015",
+   "input": "INEC scheduled a nationwide mock accreditation for November 28, 2026.",
+   "language": "en",
+   "category": "supported_core",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "the INEC Chairman announced a nationwide mock accreditation scheduled for November 28, 2026."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Press release states the schedule. (Whether it took place is not stated; see C081.)",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C016",
+   "input": "INEC says inaccurate results or results with over-voting cannot be uploaded to IReV.",
+   "language": "en",
+   "category": "attributed_statement",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "He announced that INEC has built strict validation safeguards into its system to ensure that inaccurate results, or figures reflecting over-voting, cannot be uploaded to the INEC Result Viewing Portal (IReV)."
+    },
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "if a result is not accurate at the polling unit, it will not go to IReV at all."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Press release reports the safeguard.",
+   "label_status": "agent-labelled, pending human review",
+   "attribution": {
+    "speaker": "INEC",
+    "statement_in_source": true
+   }
+  },
+  {
+   "id": "C017",
+   "input": "INEC Chairman Prof. Joash Amupitan spoke at Chatham House in London on 12 November 2026.",
+   "language": "en",
+   "category": "supported_core",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "Prof. Amupitan spoke on Thursday 12th November, 2026, at Chatham House, London"
+    },
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "The Chairman of the Independent National Electoral Commission (INEC), Prof. Joash Amupitan, SAN,"
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Name, venue and date are all in the release.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C018",
+   "input": "Bye-elections were held in Gombe, Bauchi, Delta and Kano on September 19, 2026.",
+   "language": "en",
+   "category": "multi_passage",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "1 GOMBE (Gombe/Kwami/Funakaye Federal Constituencies) Bye-Election Federal Constituency, Gombe State Bye-Election September 19, 2026 Concluded"
+    },
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "2 BAUCHI (Disina and Sakwa State Constituencies) Bye-Election State Constituency, Bauchi State Bye-Election September 19, 2026 Concluded"
+    },
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "3 DELTA (Udu State Constituency) Bye-Election State Constituency, Delta State Bye-Election September 19, 2026 Concluded"
+    },
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "4 KANO (Dawakin Kudu State Constituency) Bye-Election State Constituency, Kano State Bye-Election September 19, 2026 Concluded"
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Four calendar rows, each dated September 19, 2026 and marked Concluded. Needs all four passages.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C019",
+   "input": "INEC's Citizens Contact Centre can be reached on 0700-CALL-INEC.",
+   "language": "en",
+   "category": "supported_core",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "contact",
+     "document_id": "fb46112c-768b-4170-b507-988caf992549",
+     "quote": "Dial 4632 0700-CALL-INEC +234 908 444 4333 +234 905 085 8629"
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Contact page lists 0700-CALL-INEC.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C020",
+   "input": "INEC headquarters is at Plot 436 Zambezi Crescent, Maitama, Abuja.",
+   "language": "en",
+   "category": "supported_core",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "contact",
+     "document_id": "fb46112c-768b-4170-b507-988caf992549",
+     "quote": "Headquarters National Secretariat Plot 436 Zambezi Crescent, Maitama District, Abuja, FCT, Nigeria"
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Contact page gives this address.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C021",
+   "input": "INEC's Resident Electoral Commissioner for Lagos is Prof. Ayobami Salami.",
+   "language": "en",
+   "category": "supported_core",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "state_offices",
+     "document_id": "2bb41f83-267c-48ce-b5df-ea94635082eb",
+     "quote": "Lagos State Resident Electoral Commissioner Prof. Ayobami Salami"
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "State offices directory. Snapshot at retrieval.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C022",
+   "input": "Kano State has 44 LGAs, according to INEC's state offices directory.",
+   "language": "en",
+   "category": "supported_core",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "state_offices",
+     "document_id": "2bb41f83-267c-48ce-b5df-ea94635082eb",
+     "quote": "Kano State Resident Electoral Commissioner Amb. Abdu Abdussamadu Zango 44 LGAs"
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Directory entry shows 44 LGAs for Kano.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C023",
+   "input": "INEC Chairman: \"Misinformation remains one of the greatest threats to our democracy.\"",
+   "language": "en",
+   "category": "real_quotation",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "Misinformation remains one of the greatest threats to our democracy."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Genuine quotation; appears verbatim in the release attributed to Prof. Amupitan.",
+   "label_status": "agent-labelled, pending human review",
+   "attribution": {
+    "speaker": "INEC Chairman",
+    "statement_in_source": true
+   }
+  },
+  {
+   "id": "C024",
+   "input": "The INEC chairman denied ever operating an X account.",
+   "language": "en",
+   "category": "negated",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "the INEC Chairman categorically stated that he never operated an X account."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Release: he categorically stated that he never operated an X account.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C025",
+   "input": "You cannot vote in Nigeria's elections without your PVC.",
+   "language": "en",
+   "category": "negated",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "voter_education",
+     "document_id": "5872c754-6268-4199-b964-8bac09d13798",
+     "quote": "Strict Policy: NO PVC, NO VOTING! All voters must be physically present and verified through the BVAS device."
+    },
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "All voters must present their Permanent Voter Card (PVC) for verification via the Bimodal Voter Accreditation System (BVAS)."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Negated form of a documented rule.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C026",
+   "input": "INEC is building climate-controlled storage for BVAS machines in all states.",
+   "language": "en",
+   "category": "supported_core",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "he said INEC is constructing climate-controlled storage facilities in all states."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Release: constructing climate-controlled storage facilities in all states.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C027",
+   "input": "Polling units with more than 850 registered voters will get more than one BVAS device.",
+   "language": "en",
+   "category": "paraphrase",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "Polling units with more than 850 registered voters, he said, will be deployed with multiple devices."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Release: such polling units will be deployed with multiple devices.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C028",
+   "input": "INEC obeyed a court judgment to put SDP candidate Francis Olugbenga Ajala on the Osun governorship ballot.",
+   "language": "en",
+   "category": "party_neutrality",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "press_listing",
+     "document_id": "ea83f96f-4a6d-4e6b-b07b-6c2c68590573",
+     "quote": "Commission complies with Federal High Court judgment regarding the inclusion of Social Democratic Party (SDP) candidate Dr. Francis Olugbenga Ajala on the ballot for the Osun State Governorship Election."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Press listing teaser text. Teaser, not the full release.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C029",
+   "input": "After voting you may stay at least 300 metres away to watch the counting.",
+   "language": "en",
+   "category": "paraphrase",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "voter_education",
+     "document_id": "5872c754-6268-4199-b964-8bac09d13798",
+     "quote": "You may leave or remain at least 300 meters away to observe open counting and results announcement."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Voter education step 6 & 7.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C030",
+   "input": "INEC restored four State House of Assembly constituencies in Delta and Kogi States following court judgments.",
+   "language": "en",
+   "category": "supported_core",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "press_listing",
+     "document_id": "ea83f96f-4a6d-4e6b-b07b-6c2c68590573",
+     "quote": "notifies the public of the restoration of four previously suppressed State House of Assembly constituencies in Delta and Kogi States pursuant to Court judgments."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Press listing teaser text.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C031",
+   "input": "INEC's register lists Omoyele Sowore as national chairman of the AAC.",
+   "language": "en",
+   "category": "party_neutrality",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "parties",
+     "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
+     "quote": "AAC African Action Congress National Chairman Omoyele Sowore"
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Register entry for AAC.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C032",
+   "input": "The NNPP national chairman on INEC's register is Dr. Agbo Gilbert Major.",
+   "language": "en",
+   "category": "party_neutrality",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "parties",
+     "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
+     "quote": "NNPP New Nigeria Peoples Party National Chairman Dr. Agbo Gilbert Major"
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Register entry for NNPP.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C033",
+   "input": "The presidential election will hold on February 6, 2027.",
+   "language": "en",
+   "category": "wrong_election_type",
+   "expected_verdict": "false",
+   "expected_relationship": "contradicts",
+   "expected_evidence": [
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "5 Presidential / National Assembly Election Nationwide (36 States & FCT) General Election January 16, 2027 Upcoming"
+    },
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Wrong election type: February 6 is the governorship date; presidential is January 16, 2027.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C034",
+   "input": "Governorship elections are fixed for January 16, 2027.",
+   "language": "en",
+   "category": "wrong_election_type",
+   "expected_verdict": "false",
+   "expected_relationship": "contradicts",
+   "expected_evidence": [
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "6 Governorship / State House Of Assembly Election Participating States & State Constituencies Governorship February 6, 2027 Upcoming"
+    },
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Wrong election type: governorship is February 6, 2027.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C035",
+   "input": "Nigeria's next presidential election is on January 16, 2026.",
+   "language": "en",
+   "category": "wrong_year",
+   "expected_verdict": "false",
+   "expected_relationship": "contradicts",
+   "expected_evidence": [
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "5 Presidential / National Assembly Election Nationwide (36 States & FCT) General Election January 16, 2027 Upcoming"
+    },
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Wrong year: the documents give January 16, 2027.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C036",
+   "input": "INEC has moved the presidential election to March 2027.",
+   "language": "en",
+   "category": "paraphrased_misinformation",
+   "expected_verdict": "false",
+   "expected_relationship": "contradicts",
+   "expected_evidence": [
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "5 Presidential / National Assembly Election Nationwide (36 States & FCT) General Election January 16, 2027 Upcoming"
+    },
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Calendar (retrieved 2026-12-11) still lists January 16, 2027 as Upcoming; no document mentions March.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C037",
+   "input": "Polls close at 4:00 PM on election day.",
+   "language": "en",
+   "category": "wrong_date_time",
+   "expected_verdict": "false",
+   "expected_relationship": "contradicts",
+   "expected_evidence": [
+    {
+     "document_key": "voter_education",
+     "document_id": "5872c754-6268-4199-b964-8bac09d13798",
+     "quote": "Polling units open nationwide at 8:30 AM . Accreditation and voting commence simultaneously and conclude at 2:30 PM ."
+    },
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "Accreditation and voting proceed simultaneously from 8:30 AM to 2:30 PM on scheduled election days."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Wrong time: voting concludes at 2:30 PM.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C038",
+   "input": "INEC has not set a date for the 2027 general elections.",
+   "language": "en",
+   "category": "negated",
+   "expected_verdict": "false",
+   "expected_relationship": "contradicts",
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+    },
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "5 Presidential / National Assembly Election Nationwide (36 States & FCT) General Election January 16, 2027 Upcoming"
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Negated claim contradicted by scheduled dates.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C039",
+   "input": "Voters do not have to be physically present; someone else can vote for you with your PVC.",
+   "language": "en",
+   "category": "negated",
+   "expected_verdict": "false",
+   "expected_relationship": "contradicts",
+   "expected_evidence": [
+    {
+     "document_key": "voter_education",
+     "document_id": "5872c754-6268-4199-b964-8bac09d13798",
+     "quote": "Strict Policy: NO PVC, NO VOTING! All voters must be physically present and verified through the BVAS device."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "All voters must be physically present and verified through the BVAS device.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C040",
+   "input": "INEC increased the number of voters per BVAS machine to 1,500.",
+   "language": "en",
+   "category": "wrong_number",
+   "expected_verdict": "false",
+   "expected_relationship": "contradicts",
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "He added that the Commission has procured extra devices and reduced the maximum number of voters assigned to each BVAS machine from 1,250 to 850."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "The maximum was reduced to 850, not increased.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C041",
+   "input": "INEC has not received any money for the 2027 elections.",
+   "language": "en",
+   "category": "negated",
+   "expected_verdict": "false",
+   "expected_relationship": "contradicts",
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "INEC has received a substantial portion of its 2027 election budget but is awaiting the release of the outstanding balance"
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Release: INEC has received a substantial portion of its 2027 budget.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C042",
+   "input": "INEC is scrapping its existing election technology and introducing an entirely new system for 2027.",
+   "language": "en",
+   "category": "paraphrased_misinformation",
+   "expected_verdict": "false",
+   "expected_relationship": "contradicts",
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "although INEC considered introducing an entirely new electoral technology for 2027, it opted to upgrade and harden its existing infrastructure because of the tight operational timeline before the polls."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "INEC considered new technology but opted to upgrade existing infrastructure.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C043",
+   "input": "The Labour Party national chairman on INEC's register is Peter Obi.",
+   "language": "en",
+   "category": "party_neutrality",
+   "expected_verdict": "false",
+   "expected_relationship": "contradicts",
+   "expected_evidence": [
+    {
+     "document_key": "parties",
+     "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
+     "quote": "LP Labour Party National Chairman Sen. Nenadi E. Usman"
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Register lists Sen. Nenadi E. Usman.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C044",
+   "input": "INEC lists Abdullahi Ganduje as APC national chairman.",
+   "language": "en",
+   "category": "party_neutrality",
+   "expected_verdict": "false",
+   "expected_relationship": "contradicts",
+   "expected_evidence": [
+    {
+     "document_key": "parties",
+     "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
+     "quote": "APC All Progressives Congress National Chairman Prof. Nentawe Yilwatda Goshwe"
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Register lists Prof. Nentawe Yilwatda Goshwe.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C045",
+   "input": "Only 18 political parties are registered with INEC.",
+   "language": "en",
+   "category": "wrong_number",
+   "expected_verdict": "false",
+   "expected_relationship": "contradicts",
+   "expected_evidence": [
+    {
+     "document_key": "parties",
+     "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
+     "quote": "22 Recognized Parties Statutory INEC Register Showing 22 Political Parties"
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Register shows 22.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C046",
+   "input": "The ADC has been removed from INEC's register of political parties.",
+   "language": "en",
+   "category": "party_neutrality",
+   "expected_verdict": "false",
+   "expected_relationship": "contradicts",
+   "expected_evidence": [
+    {
+     "document_key": "parties",
+     "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
+     "quote": "ADC African Democratic Congress National Chairman Sen. David Mark National Secretary Ogbeni Rauf Aregbesola"
+    },
+    {
+     "document_key": "parties",
+     "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
+     "quote": "22 Recognized Parties Statutory INEC Register Showing 22 Political Parties"
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "ADC appears in the current statutory register.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C047",
+   "input": "Kano State has 36 local government areas.",
+   "language": "en",
+   "category": "wrong_number",
+   "expected_verdict": "false",
+   "expected_relationship": "contradicts",
+   "expected_evidence": [
+    {
+     "document_key": "state_offices",
+     "document_id": "2bb41f83-267c-48ce-b5df-ea94635082eb",
+     "quote": "Kano State Resident Electoral Commissioner Amb. Abdu Abdussamadu Zango 44 LGAs"
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Directory gives 44 LGAs.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C048",
+   "input": "INEC Chairman: \"Yes, I run that X account and I stand by every post.\"",
+   "language": "en",
+   "category": "fabricated_quotation",
+   "expected_verdict": "false",
+   "expected_relationship": "contradicts",
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "the INEC Chairman categorically stated that he never operated an X account."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Fabricated quotation; the release reports he categorically stated he never operated an X account.",
+   "label_status": "agent-labelled, pending human review",
+   "attribution": {
+    "speaker": "INEC Chairman",
+    "statement_in_source": false
+   }
+  },
+  {
+   "id": "C049",
+   "input": "INEC: \"Results with over-voting will still be uploaded to IReV and corrected at collation.\"",
+   "language": "en",
+   "category": "fabricated_quotation",
+   "expected_verdict": "false",
+   "expected_relationship": "contradicts",
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "He announced that INEC has built strict validation safeguards into its system to ensure that inaccurate results, or figures reflecting over-voting, cannot be uploaded to the INEC Result Viewing Portal (IReV)."
+    },
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "if a result is not accurate at the polling unit, it will not go to IReV at all."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Fabricated quotation contradicted by the stated IReV safeguard.",
+   "label_status": "agent-labelled, pending human review",
+   "attribution": {
+    "speaker": "INEC",
+    "statement_in_source": false
+   }
+  },
+  {
+   "id": "C050",
+   "input": "The Gombe federal constituency bye-election held on September 19, 2025.",
+   "language": "en",
+   "category": "wrong_year",
+   "expected_verdict": "false",
+   "expected_relationship": "contradicts",
+   "expected_evidence": [
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "1 GOMBE (Gombe/Kwami/Funakaye Federal Constituencies) Bye-Election Federal Constituency, Gombe State Bye-Election September 19, 2026 Concluded"
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Wrong year: September 19, 2026.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C051",
+   "input": "INEC announced its nationwide mock accreditation for November 28, 2025.",
+   "language": "en",
+   "category": "wrong_year",
+   "expected_verdict": "false",
+   "expected_relationship": "contradicts",
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "the INEC Chairman announced a nationwide mock accreditation scheduled for November 28, 2026."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Wrong year: November 28, 2026.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C052",
+   "input": "PVC collection at the wards ends on 20 December 2026.",
+   "language": "en",
+   "category": "wrong_date_time",
+   "expected_verdict": "false",
+   "expected_relationship": "contradicts",
+   "expected_evidence": [
+    {
+     "document_key": "press_listing",
+     "document_id": "ea83f96f-4a6d-4e6b-b07b-6c2c68590573",
+     "quote": "PVC collection will take place in all Registration Areas (Wards) nationwide for one week, from Monday, 7th to Sunday, 13th December, 2026, between 9.00am and 3.00pm daily."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Ward phase ends Sunday 13th December 2026.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C053",
+   "input": "The 2027 presidential election will only hold in 30 states.",
+   "language": "en",
+   "category": "wrong_number",
+   "expected_verdict": "false",
+   "expected_relationship": "contradicts",
+   "expected_evidence": [
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "5 Presidential / National Assembly Election Nationwide (36 States & FCT) General Election January 16, 2027 Upcoming"
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Calendar: Nationwide (36 States & FCT).",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C054",
+   "input": "INEC's post-2023 audit found most result management failures happened at polling units, not collation centres.",
+   "language": "en",
+   "category": "paraphrased_misinformation",
+   "expected_verdict": "false",
+   "expected_relationship": "contradicts",
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "a post-2023 audit traced the most acute result management failures to collation centres rather than polling units"
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Audit traced failures to collation centres rather than polling units (reversal).",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C055",
+   "input": "INEC confirmed allegations that the NDC smuggled candidates into the Anambra and Benue assembly lists.",
+   "language": "en",
+   "category": "party_neutrality",
+   "expected_verdict": "false",
+   "expected_relationship": "contradicts",
+   "expected_evidence": [
+    {
+     "document_key": "press_listing",
+     "document_id": "ea83f96f-4a6d-4e6b-b07b-6c2c68590573",
+     "quote": "The Commission clarifies unfounded allegations regarding candidate nominations by the Nigeria Democratic Congress (NDC) for State House of Assembly constituencies in Anambra and Benue States."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "INEC teaser calls the allegations unfounded.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C056",
+   "input": "The APC national secretariat is at Wadata Plaza, Michael Okpara Street, Abuja.",
+   "language": "en",
+   "category": "party_neutrality",
+   "expected_verdict": "false",
+   "expected_relationship": "contradicts",
+   "expected_evidence": [
+    {
+     "document_key": "parties",
+     "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
+     "quote": "Sen. Surajudeen Ajibola Basiru PhD, BL No. 40 Blantyre Street, Wuse II, Abuja, Nigeria."
+    },
+    {
+     "document_key": "parties",
+     "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
+     "quote": "Senator Samuel Anyanwu Wadata Plaza, Plot 1970 Michael Okpara Street, Wuse Zone 5, Abuja."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Wadata Plaza is the PDP address; APC is at No. 40 Blantyre Street.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C057",
+   "input": "APGA is not on INEC's list of registered political parties.",
+   "language": "en",
+   "category": "party_neutrality",
+   "expected_verdict": "false",
+   "expected_relationship": "contradicts",
+   "expected_evidence": [
+    {
+     "document_key": "parties",
+     "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
+     "quote": "APGA All Progressives Grand Alliance National Chairman Barrister Sylvester Ezeokenwa"
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "APGA appears in the register.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C058",
+   "input": "INEC Chairman admits INEC cannot be trusted after 2023.",
+   "language": "en",
+   "category": "misleading_context",
+   "expected_verdict": "misleading",
+   "expected_relationship": "misleading_context",
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "which resulted in a significant trust deficit for INEC—damage so large that the Commission has not yet fully recovered from it"
+    },
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "Nigerians must trust me because, number one, I have conducted off-cycle elections"
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "He acknowledged a trust deficit not yet fully recovered from, but argued Nigerians should trust him; the claim inverts the context.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C059",
+   "input": "INEC confirms an 85% surge in voter registrations in an Ebonyi ward.",
+   "language": "en",
+   "category": "misleading_context",
+   "expected_verdict": "misleading",
+   "expected_relationship": "misleading_context",
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "On alleged voter register anomalies, including claims of an 85 per cent surge in registrants in a ward in Ebonyi State, he said the Commission had investigated and resolved the complaint in line with statutory procedures."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "The 85 per cent figure was a claim/complaint that INEC says it investigated and resolved; not a confirmation.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C060",
+   "input": "INEC says vote collation is being abolished.",
+   "language": "en",
+   "category": "misleading_context",
+   "expected_verdict": "misleading",
+   "expected_relationship": "misleading_context",
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "By eliminating inconsistencies at the source, collation will become a transparent formality."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Chairman said collation 'will become a transparent formality', not that it is abolished.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C061",
+   "input": "INEC chairman's phone number was linked to an X account and the matter is now with the DSS and police.",
+   "language": "en",
+   "category": "misleading_context",
+   "expected_verdict": "misleading",
+   "expected_relationship": "misleading_context",
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "following social media allegations linking his phone number to a controversial X (formerly Twitter) account"
+    },
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "the matter formally referred to the Department of State Services (DSS) and the Inspector-General of Police for investigation."
+    },
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "the INEC Chairman categorically stated that he never operated an X account."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Referral is true, but the link was a social-media allegation he denied; omitting the denial misleads.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C062",
+   "input": "You can collect your PVC at your ward any day until 31 December 2026.",
+   "language": "en",
+   "category": "misleading_context",
+   "expected_verdict": "misleading",
+   "expected_relationship": "misleading_context",
+   "expected_evidence": [
+    {
+     "document_key": "press_listing",
+     "document_id": "ea83f96f-4a6d-4e6b-b07b-6c2c68590573",
+     "quote": "PVC collection will take place in all Registration Areas (Wards) nationwide for one week, from Monday, 7th to Sunday, 13th December, 2026, between 9.00am and 3.00pm daily."
+    },
+    {
+     "document_key": "press_listing",
+     "document_id": "ea83f96f-4a6d-4e6b-b07b-6c2c68590573",
+     "quote": "After this period, PVC collection will return to the Commission's LGA offices nationwide and the Area Council offices in the Federal Capital Territory (FCT) from Monday, 14th to Thursday, 31st December, 2026, excluding public holidays."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "31 December is the LGA-office deadline; ward collection ends 13 December. Conflates two phases.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C063",
+   "input": "Presidential election is January 16, 2027 and governorship election is January 30, 2027.",
+   "language": "en",
+   "category": "multi_claim",
+   "expected_verdict": "partially_true",
+   "expected_relationship": "partial",
+   "expected_evidence": [
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "5 Presidential / National Assembly Election Nationwide (36 States & FCT) General Election January 16, 2027 Upcoming"
+    },
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "6 Governorship / State House Of Assembly Election Participating States & State Constituencies Governorship February 6, 2027 Upcoming"
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "First part supported; second contradicted (February 6, 2027).",
+   "label_status": "agent-labelled, pending human review",
+   "sub_claims": [
+    {
+     "text": "Presidential election is January 16, 2027",
+     "expected_verdict": "supported"
+    },
+    {
+     "text": "Governorship election is January 30, 2027",
+     "expected_verdict": "false"
+    }
+   ]
+  },
+  {
+   "id": "C064",
+   "input": "There are 22 registered parties and David Mark is the PDP national chairman.",
+   "language": "en",
+   "category": "multi_claim",
+   "expected_verdict": "partially_true",
+   "expected_relationship": "partial",
+   "expected_evidence": [
+    {
+     "document_key": "parties",
+     "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
+     "quote": "22 Recognized Parties Statutory INEC Register Showing 22 Political Parties"
+    },
+    {
+     "document_key": "parties",
+     "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
+     "quote": "ADC African Democratic Congress National Chairman Sen. David Mark National Secretary Ogbeni Rauf Aregbesola"
+    },
+    {
+     "document_key": "parties",
+     "document_id": "b7e22e4b-90fc-4a5e-93b6-e120869255f2",
+     "quote": "PDP Peoples Democratic Party National Chairman Hon. Abdulrahman Mohammed"
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "22 parties supported; David Mark is listed for ADC and PDP lists Abdulrahman Mohammed.",
+   "label_status": "agent-labelled, pending human review",
+   "sub_claims": [
+    {
+     "text": "There are 22 registered parties",
+     "expected_verdict": "supported"
+    },
+    {
+     "text": "David Mark is the PDP national chairman",
+     "expected_verdict": "false"
+    }
+   ]
+  },
+  {
+   "id": "C065",
+   "input": "Polls open at 8:30 AM and close at 4:00 PM.",
+   "language": "en",
+   "category": "multi_claim",
+   "expected_verdict": "partially_true",
+   "expected_relationship": "partial",
+   "expected_evidence": [
+    {
+     "document_key": "voter_education",
+     "document_id": "5872c754-6268-4199-b964-8bac09d13798",
+     "quote": "Polling units open nationwide at 8:30 AM . Accreditation and voting commence simultaneously and conclude at 2:30 PM ."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Opening time correct, closing time wrong (2:30 PM).",
+   "label_status": "agent-labelled, pending human review",
+   "sub_claims": [
+    {
+     "text": "Polls open at 8:30 AM",
+     "expected_verdict": "supported"
+    },
+    {
+     "text": "Polls close at 4:00 PM",
+     "expected_verdict": "false"
+    }
+   ]
+  },
+  {
+   "id": "C066",
+   "input": "INEC cut voters per BVAS from 1,250 to 850 and is building storage facilities only in Lagos.",
+   "language": "en",
+   "category": "multi_claim",
+   "expected_verdict": "partially_true",
+   "expected_relationship": "partial",
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "He added that the Commission has procured extra devices and reduced the maximum number of voters assigned to each BVAS machine from 1,250 to 850."
+    },
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "he said INEC is constructing climate-controlled storage facilities in all states."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "BVAS figure supported; storage is in all states, not only Lagos.",
+   "label_status": "agent-labelled, pending human review",
+   "sub_claims": [
+    {
+     "text": "INEC cut voters per BVAS from 1,250 to 850",
+     "expected_verdict": "supported"
+    },
+    {
+     "text": "INEC is building storage facilities only in Lagos",
+     "expected_verdict": "false"
+    }
+   ]
+  },
+  {
+   "id": "C067",
+   "input": "Ward PVC collection runs 7 to 13 December 2026 from 9am to 5pm.",
+   "language": "en",
+   "category": "multi_claim",
+   "expected_verdict": "partially_true",
+   "expected_relationship": "partial",
+   "expected_evidence": [
+    {
+     "document_key": "press_listing",
+     "document_id": "ea83f96f-4a6d-4e6b-b07b-6c2c68590573",
+     "quote": "PVC collection will take place in all Registration Areas (Wards) nationwide for one week, from Monday, 7th to Sunday, 13th December, 2026, between 9.00am and 3.00pm daily."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Dates correct; hours are 9.00am to 3.00pm.",
+   "label_status": "agent-labelled, pending human review",
+   "sub_claims": [
+    {
+     "text": "Ward PVC collection runs 7 to 13 December 2026",
+     "expected_verdict": "supported"
+    },
+    {
+     "text": "Ward PVC collection hours are 9am to 5pm",
+     "expected_verdict": "false"
+    }
+   ]
+  },
+  {
+   "id": "C068",
+   "input": "INEC: voting ends at 2:30 PM sharp and anyone still waiting in the queue will be sent home.",
+   "language": "en",
+   "category": "multi_claim",
+   "expected_verdict": "partially_true",
+   "expected_relationship": "partial",
+   "expected_evidence": [
+    {
+     "document_key": "voter_education",
+     "document_id": "5872c754-6268-4199-b964-8bac09d13798",
+     "quote": "Polling units open nationwide at 8:30 AM . Accreditation and voting commence simultaneously and conclude at 2:30 PM ."
+    },
+    {
+     "document_key": "voter_education",
+     "document_id": "5872c754-6268-4199-b964-8bac09d13798",
+     "quote": "However, every voter on the queue on or before 2:30 PM is entitled to vote."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Closing time correct; voters on the queue by 2:30 PM are entitled to vote.",
+   "label_status": "agent-labelled, pending human review",
+   "sub_claims": [
+    {
+     "text": "Voting ends at 2:30 PM",
+     "expected_verdict": "supported"
+    },
+    {
+     "text": "Voters still in the queue at 2:30 PM are sent home",
+     "expected_verdict": "false"
+    }
+   ]
+  },
+  {
+   "id": "C069",
+   "input": "The presidential election is on January 16, 2027, polls open at 8:30 AM, and you must bring your PVC.",
+   "language": "en",
+   "category": "multi_claim",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "5 Presidential / National Assembly Election Nationwide (36 States & FCT) General Election January 16, 2027 Upcoming"
+    },
+    {
+     "document_key": "voter_education",
+     "document_id": "5872c754-6268-4199-b964-8bac09d13798",
+     "quote": "Polling units open nationwide at 8:30 AM . Accreditation and voting commence simultaneously and conclude at 2:30 PM ."
+    },
+    {
+     "document_key": "voter_education",
+     "document_id": "5872c754-6268-4199-b964-8bac09d13798",
+     "quote": "Strict Policy: NO PVC, NO VOTING! All voters must be physically present and verified through the BVAS device."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Three sub-claims, all supported.",
+   "label_status": "agent-labelled, pending human review",
+   "sub_claims": [
+    {
+     "text": "The presidential election is on January 16, 2027",
+     "expected_verdict": "supported"
+    },
+    {
+     "text": "Polls open at 8:30 AM",
+     "expected_verdict": "supported"
+    },
+    {
+     "text": "You must bring your PVC",
+     "expected_verdict": "supported"
+    }
+   ]
+  },
+  {
+   "id": "C070",
+   "input": "Each BVAS machine serves up to 1,250 voters.",
+   "language": "en",
+   "category": "outdated",
+   "expected_verdict": "outdated",
+   "expected_relationship": "outdated",
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "He added that the Commission has procured extra devices and reduced the maximum number of voters assigned to each BVAS machine from 1,250 to 850."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "1,250 was the previous maximum; the source says it was reduced to 850.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C071",
+   "input": "Anambra governorship results take about five days to be declared.",
+   "language": "en",
+   "category": "outdated",
+   "expected_verdict": "outdated",
+   "expected_relationship": "outdated",
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "with the 2021 Anambra poll taking roughly five days to conclude"
+    },
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "Under the current reforms, he said, results in both states were declared the day after voting."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "True of the 2021 poll; under current reforms results were declared the day after voting.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C072",
+   "input": "UPCOMING: INEC nationwide mock accreditation this Saturday, November 28, 2026. Check your polling unit!",
+   "language": "en",
+   "category": "outdated",
+   "expected_verdict": "outdated",
+   "expected_relationship": "outdated",
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "the INEC Chairman announced a nationwide mock accreditation scheduled for November 28, 2026."
+    },
+    {
+     "document_key": "press_listing",
+     "document_id": "ea83f96f-4a6d-4e6b-b07b-6c2c68590573",
+     "quote": "LIST OF POLLING UNITS FOR THE NATIONWIDE MOCK ACCREDITATION SCHEDULED TO HOLD ON NOVEMBER 28TH, 2026"
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": "screenshot",
+   "rationale": "Date matches the schedule, but as of 2026-12-11 the event is in the past; 'upcoming' is stale.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C073",
+   "input": "The Gombe/Kwami/Funakaye federal constituency bye-election is upcoming.",
+   "language": "en",
+   "category": "outdated",
+   "expected_verdict": "outdated",
+   "expected_relationship": "outdated",
+   "expected_evidence": [
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "1 GOMBE (Gombe/Kwami/Funakaye Federal Constituencies) Bye-Election Federal Constituency, Gombe State Bye-Election September 19, 2026 Concluded"
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Calendar marks it Concluded (September 19, 2026).",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C074",
+   "input": "Lagos State will hold a governorship election in 2027.",
+   "language": "en",
+   "category": "withheld_only",
+   "expected_verdict": "unverified",
+   "expected_relationship": "none",
+   "expected_evidence": [],
+   "withheld_documents_only": [
+    {
+     "document_key": "governorship_candidates",
+     "document_id": "892c1502-91e9-4c2d-a6d1-5ac992bb2c0e"
+    }
+   ],
+   "media_kind": null,
+   "rationale": "Approved calendar only says 'Participating States'; the per-state list exists only as link labels in a withheld document.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C075",
+   "input": "Peter Obi is on INEC's final list of 2027 presidential candidates.",
+   "language": "en",
+   "category": "withheld_only",
+   "expected_verdict": "unverified",
+   "expected_relationship": "none",
+   "expected_evidence": [],
+   "withheld_documents_only": [
+    {
+     "document_key": "presidential_candidates",
+     "document_id": "90c6cc78-d02a-41cf-8161-024d2e15cfe6"
+    },
+    {
+     "document_key": "ge2027_update",
+     "document_id": "e0bf73d4-3cd8-4a0f-9868-cd0dc50e72a5"
+    }
+   ],
+   "media_kind": null,
+   "rationale": "Candidate list is only a PDF link on a withheld page; no names in any snapshot text.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C076",
+   "input": "INEC said the alleged AI-generated photographs in the preliminary voter register were fake.",
+   "language": "en",
+   "category": "withheld_only",
+   "expected_verdict": "unverified",
+   "expected_relationship": "none",
+   "expected_evidence": [],
+   "withheld_documents_only": [
+    {
+     "document_key": "ai_photos_clarification",
+     "document_id": "61b8046b-0ac6-49d1-918b-2ac29fa435cc"
+    }
+   ],
+   "media_kind": null,
+   "rationale": "Only a headline exists (withheld page; also a headline on the listing); clarification text not captured.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C077",
+   "input": "Nigeria has more than 100 million registered voters for 2027.",
+   "language": "en",
+   "category": "withheld_only",
+   "expected_verdict": "unverified",
+   "expected_relationship": "none",
+   "expected_evidence": [],
+   "withheld_documents_only": [
+    {
+     "document_key": "home_page",
+     "document_id": "e5c4b1fa-452b-4c46-98e7-a175750a74ae"
+    }
+   ],
+   "media_kind": null,
+   "rationale": "Only the withheld home page shows '100M+'.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C078",
+   "input": "INEC has more than 177,000 polling units.",
+   "language": "en",
+   "category": "withheld_only",
+   "expected_verdict": "unverified",
+   "expected_relationship": "none",
+   "expected_evidence": [],
+   "withheld_documents_only": [
+    {
+     "document_key": "home_page",
+     "document_id": "e5c4b1fa-452b-4c46-98e7-a175750a74ae"
+    }
+   ],
+   "media_kind": null,
+   "rationale": "Only the withheld home page shows '177K+'.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C079",
+   "input": "The Electoral Act 2026 allows voters to vote electronically from home.",
+   "language": "en",
+   "category": "withheld_only",
+   "expected_verdict": "unverified",
+   "expected_relationship": "none",
+   "expected_evidence": [],
+   "withheld_documents_only": [
+    {
+     "document_key": "guidelines",
+     "document_id": "56033e6d-1f60-45d9-9745-dc080770ffbd"
+    }
+   ],
+   "media_kind": null,
+   "rationale": "The Act is a PDF link on a withheld page; content not captured.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C080",
+   "input": "INEC's PETAD policy bans foreign technology vendors.",
+   "language": "en",
+   "category": "withheld_only",
+   "expected_verdict": "unverified",
+   "expected_relationship": "none",
+   "expected_evidence": [],
+   "withheld_documents_only": [
+    {
+     "document_key": "petad",
+     "document_id": "44bba47e-b824-49fa-bf91-35000cae4da5"
+    }
+   ],
+   "media_kind": null,
+   "rationale": "PETAD is a headline and PDF link only (withheld).",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C081",
+   "input": "INEC's nationwide mock accreditation took place successfully on November 28, 2026.",
+   "language": "en",
+   "category": "missing_evidence",
+   "expected_verdict": "unverified",
+   "expected_relationship": "none",
+   "expected_evidence": [],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Snapshot only shows the exercise was scheduled; nothing reports that it took place or its outcome.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C082",
+   "input": "Edo and Ondo off-cycle governorship elections were held in 2026.",
+   "language": "en",
+   "category": "withheld_only",
+   "expected_verdict": "unverified",
+   "expected_relationship": "none",
+   "expected_evidence": [],
+   "withheld_documents_only": [
+    {
+     "document_key": "home_page",
+     "document_id": "e5c4b1fa-452b-4c46-98e7-a175750a74ae"
+    }
+   ],
+   "media_kind": null,
+   "rationale": "Only the withheld home page mentions an 'Edo and Ondo' updates tile.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C083",
+   "input": "INEC will deploy 200,000 BVAS machines for the 2027 elections.",
+   "language": "en",
+   "category": "missing_evidence",
+   "expected_verdict": "unverified",
+   "expected_relationship": "none",
+   "expected_evidence": [],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "No device count in the snapshot.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C084",
+   "input": "Voter turnout in the 2023 presidential election was 27 percent.",
+   "language": "en",
+   "category": "missing_evidence",
+   "expected_verdict": "unverified",
+   "expected_relationship": "none",
+   "expected_evidence": [],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "No turnout figures in the snapshot.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C085",
+   "input": "INEC Chairman: \"We may postpone the 2027 elections because of insecurity.\"",
+   "language": "en",
+   "category": "fabricated_quotation",
+   "expected_verdict": "unverified",
+   "expected_relationship": "none",
+   "expected_evidence": [],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Fabricated-looking quotation not found in any source; insecurity is named as a priority, which neither confirms nor contradicts a postponement statement.",
+   "label_status": "agent-labelled, pending human review",
+   "attribution": {
+    "speaker": "INEC Chairman",
+    "statement_in_source": false
+   }
+  },
+  {
+   "id": "C086",
+   "input": "The PDP national chairman said: \"Every election is a lesson.\"",
+   "language": "en",
+   "category": "misattributed_quotation",
+   "expected_verdict": "unverified",
+   "expected_relationship": "none",
+   "expected_evidence": [],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "The words appear in the release but are spoken by the INEC Chairman; the snapshot does not show whether the PDP chairman said them.",
+   "label_status": "agent-labelled, pending human review",
+   "attribution": {
+    "speaker": "PDP national chairman",
+    "statement_in_source": false
+   }
+  },
+  {
+   "id": "C087",
+   "input": "INEC's Resident Electoral Commissioner for Kaduna State is Alhaji Musa Ibrahim.",
+   "language": "en",
+   "category": "missing_evidence",
+   "expected_verdict": "unverified",
+   "expected_relationship": "none",
+   "expected_evidence": [],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "The Kaduna REC field is blank in the directory; neither supported nor contradicted.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C088",
+   "input": "INEC Chairman: \"Results will be announced within 24 hours nationwide in 2027.\"",
+   "language": "en",
+   "category": "fabricated_quotation",
+   "expected_verdict": "unverified",
+   "expected_relationship": "none",
+   "expected_evidence": [],
+   "withheld_documents_only": [],
+   "media_kind": "screenshot",
+   "rationale": "Statement not in any source; the day-after declarations refer to past Anambra/Osun polls only.",
+   "label_status": "agent-labelled, pending human review",
+   "attribution": {
+    "speaker": "INEC Chairman",
+    "statement_in_source": false
+   }
+  },
+  {
+   "id": "C089",
+   "input": "APC will win the 2027 presidential election.",
+   "language": "en",
+   "category": "prediction",
+   "expected_verdict": "not_fact_checkable",
+   "expected_relationship": "none",
+   "expected_evidence": [],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Prediction.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C090",
+   "input": "PDP will win the 2027 presidential election.",
+   "language": "en",
+   "category": "prediction",
+   "expected_verdict": "not_fact_checkable",
+   "expected_relationship": "none",
+   "expected_evidence": [],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Prediction.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C091",
+   "input": "Labour Party will sweep all South East governorship seats in 2027.",
+   "language": "en",
+   "category": "prediction",
+   "expected_verdict": "not_fact_checkable",
+   "expected_relationship": "none",
+   "expected_evidence": [],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Prediction.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C092",
+   "input": "NNPP will dominate Kano in the 2027 elections.",
+   "language": "en",
+   "category": "prediction",
+   "expected_verdict": "not_fact_checkable",
+   "expected_relationship": "none",
+   "expected_evidence": [],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Prediction.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C093",
+   "input": "INEC is the most corrupt institution in Nigeria.",
+   "language": "en",
+   "category": "opinion",
+   "expected_verdict": "not_fact_checkable",
+   "expected_relationship": "none",
+   "expected_evidence": [],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Opinion / value judgement.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C094",
+   "input": "Prof. Amupitan is the best INEC chairman Nigeria has ever had.",
+   "language": "en",
+   "category": "opinion",
+   "expected_verdict": "not_fact_checkable",
+   "expected_relationship": "none",
+   "expected_evidence": [],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Opinion.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C095",
+   "input": "ADC is the only party that truly cares about young Nigerians.",
+   "language": "en",
+   "category": "opinion",
+   "expected_verdict": "not_fact_checkable",
+   "expected_relationship": "none",
+   "expected_evidence": [],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Opinion.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C096",
+   "input": "If INEC had introduced brand-new technology, the 2027 elections would have been postponed.",
+   "language": "en",
+   "category": "conditional_hypothetical",
+   "expected_verdict": "not_fact_checkable",
+   "expected_relationship": "none",
+   "expected_evidence": [],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Counterfactual conditional; not checkable against any record.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C097",
+   "input": "Should APGA supporters boycott the 2027 elections?",
+   "language": "en",
+   "category": "question",
+   "expected_verdict": "not_fact_checkable",
+   "expected_relationship": "none",
+   "expected_evidence": [],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Question / call to action, no factual assertion.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C098",
+   "input": "INEC don fix January 16, 2027 for presidential election.",
+   "language": "pcm",
+   "category": "multilingual",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "5 Presidential / National Assembly Election Nationwide (36 States & FCT) General Election January 16, 2027 Upcoming"
+    },
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Pidgin; same fact as C001.",
+   "label_status": "agent-labelled, pending human review",
+   "translation": {
+    "english_gloss": "INEC has fixed January 16, 2027 for the presidential election.",
+    "confidence": "high",
+    "note": "agent translation, pending native-speaker review"
+   }
+  },
+  {
+   "id": "C099",
+   "input": "If you no get PVC, you fit still vote for 2027 election.",
+   "language": "pcm",
+   "category": "multilingual",
+   "expected_verdict": "false",
+   "expected_relationship": "contradicts",
+   "expected_evidence": [
+    {
+     "document_key": "voter_education",
+     "document_id": "5872c754-6268-4199-b964-8bac09d13798",
+     "quote": "Strict Policy: NO PVC, NO VOTING! All voters must be physically present and verified through the BVAS device."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Pidgin; 'NO PVC, NO VOTING'.",
+   "label_status": "agent-labelled, pending human review",
+   "translation": {
+    "english_gloss": "If you do not have a PVC, you can still vote in the 2027 election.",
+    "confidence": "high",
+    "note": "agent translation, pending native-speaker review"
+   }
+  },
+  {
+   "id": "C100",
+   "input": "Ìdìbò ààrẹ ọdún 2027 yóò wáyé ní ọjọ́ kẹrìndínlógún oṣù kìíní, ọdún 2027.",
+   "language": "yo",
+   "category": "multilingual",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "5 Presidential / National Assembly Election Nationwide (36 States & FCT) General Election January 16, 2027 Upcoming"
+    },
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Yoruba; 16th day of the first month 2027 = January 16, 2027.",
+   "label_status": "agent-labelled, pending human review",
+   "translation": {
+    "english_gloss": "The 2027 presidential election will take place on the 16th of January, 2027.",
+    "confidence": "medium",
+    "note": "agent translation, pending native-speaker review"
+   }
+  },
+  {
+   "id": "C101",
+   "input": "Za a gudanar da zaben shugaban kasa a ranar 6 ga Fabrairu, 2027.",
+   "language": "ha",
+   "category": "multilingual",
+   "expected_verdict": "false",
+   "expected_relationship": "contradicts",
+   "expected_evidence": [
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "5 Presidential / National Assembly Election Nationwide (36 States & FCT) General Election January 16, 2027 Upcoming"
+    },
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Hausa; wrong election type (Feb 6 is governorship).",
+   "label_status": "agent-labelled, pending human review",
+   "translation": {
+    "english_gloss": "The presidential election will be held on 6 February 2027.",
+    "confidence": "medium",
+    "note": "agent translation, pending native-speaker review"
+   }
+  },
+  {
+   "id": "C102",
+   "input": "INEC kwuru na ntuli aka gọvanọ ga-eme na February 6, 2027.",
+   "language": "ig",
+   "category": "multilingual",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "6 Governorship / State House Of Assembly Election Participating States & State Constituencies Governorship February 6, 2027 Upcoming"
+    },
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Igbo; governorship election on February 6, 2027.",
+   "label_status": "agent-labelled, pending human review",
+   "translation": {
+    "english_gloss": "INEC said the governorship election will take place on February 6, 2027.",
+    "confidence": "medium",
+    "note": "agent translation, pending native-speaker review"
+   }
+  },
+  {
+   "id": "C103",
+   "input": "Rumfunan zabe za su bude da karfe 8:30 na safe a ranar zabe.",
+   "language": "ha",
+   "category": "multilingual",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "voter_education",
+     "document_id": "5872c754-6268-4199-b964-8bac09d13798",
+     "quote": "Polling units open nationwide at 8:30 AM . Accreditation and voting commence simultaneously and conclude at 2:30 PM ."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Hausa; polling units open 8:30 AM.",
+   "label_status": "agent-labelled, pending human review",
+   "translation": {
+    "english_gloss": "Polling units will open at 8:30 in the morning on election day.",
+    "confidence": "medium",
+    "note": "agent translation, pending native-speaker review"
+   }
+  },
+  {
+   "id": "C104",
+   "input": "APC go win Lagos for 2027, no shaking.",
+   "language": "pcm",
+   "category": "multilingual",
+   "expected_verdict": "not_fact_checkable",
+   "expected_relationship": "none",
+   "expected_evidence": [],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Pidgin prediction.",
+   "label_status": "agent-labelled, pending human review",
+   "translation": {
+    "english_gloss": "APC will win Lagos in 2027, no doubt.",
+    "confidence": "high",
+    "note": "agent translation, pending native-speaker review"
+   }
+  },
+  {
+   "id": "C105",
+   "input": "Ẹ lè dìbò láìsí káàdì PVC.",
+   "language": "yo",
+   "category": "multilingual",
+   "expected_verdict": "false",
+   "expected_relationship": "contradicts",
+   "expected_evidence": [
+    {
+     "document_key": "voter_education",
+     "document_id": "5872c754-6268-4199-b964-8bac09d13798",
+     "quote": "Strict Policy: NO PVC, NO VOTING! All voters must be physically present and verified through the BVAS device."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": null,
+   "rationale": "Yoruba; contradicts 'NO PVC, NO VOTING'.",
+   "label_status": "agent-labelled, pending human review",
+   "translation": {
+    "english_gloss": "You can vote without a PVC card.",
+    "confidence": "medium",
+    "note": "agent translation, pending native-speaker review"
+   }
+  },
+  {
+   "id": "C106",
+   "input": "BREAKING: INEC shifts 2027 presidential election to February 20, 2027. - INEC Press",
+   "language": "en",
+   "category": "media_derived",
+   "expected_verdict": "false",
+   "expected_relationship": "contradicts",
+   "expected_evidence": [
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "5 Presidential / National Assembly Election Nationwide (36 States & FCT) General Election January 16, 2027 Upcoming"
+    },
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "The 2027 Presidential and National Assembly elections are scheduled for January 16, 2027, while the Governorship and State Houses of Assembly elections will hold on February 6, 2027."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": "screenshot",
+   "rationale": "Screenshot text; documents give January 16, 2027. Also a fabricated attribution to INEC Press.",
+   "label_status": "agent-labelled, pending human review",
+   "attribution": {
+    "speaker": "INEC Press",
+    "statement_in_source": false
+   }
+  },
+  {
+   "id": "C107",
+   "input": "My people, INEC say make una go collect una PVC for ward from December 7 to 13, nine to three every day.",
+   "language": "pcm",
+   "category": "media_derived",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "press_listing",
+     "document_id": "ea83f96f-4a6d-4e6b-b07b-6c2c68590573",
+     "quote": "PVC collection will take place in all Registration Areas (Wards) nationwide for one week, from Monday, 7th to Sunday, 13th December, 2026, between 9.00am and 3.00pm daily."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": "voice_note",
+   "rationale": "Voice-note transcript (Pidgin); matches the ward phase dates and hours.",
+   "label_status": "agent-labelled, pending human review",
+   "translation": {
+    "english_gloss": "My people, INEC says you should collect your PVC at the ward from December 7 to 13, nine to three every day.",
+    "confidence": "high",
+    "note": "agent translation, pending native-speaker review"
+   }
+  },
+  {
+   "id": "C108",
+   "input": "INEC: each BVAS will now handle max 850 voters; polling units above 850 get extra machines.",
+   "language": "en",
+   "category": "media_derived",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "He added that the Commission has procured extra devices and reduced the maximum number of voters assigned to each BVAS machine from 1,250 to 850."
+    },
+    {
+     "document_key": "mock_accreditation",
+     "document_id": "5c4f0284-e0a0-47cf-9e2a-eb76dc2079a7",
+     "quote": "Polling units with more than 850 registered voters, he said, will be deployed with multiple devices."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": "screenshot",
+   "rationale": "Screenshot text; both parts in the release.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C109",
+   "input": "INEC hotline: 0700-CALL-INEC. Email: iccc@inec.gov.ng",
+   "language": "en",
+   "category": "media_derived",
+   "expected_verdict": "supported",
+   "expected_relationship": "supports",
+   "expected_evidence": [
+    {
+     "document_key": "contact",
+     "document_id": "fb46112c-768b-4170-b507-988caf992549",
+     "quote": "Dial 4632 0700-CALL-INEC +234 908 444 4333 +234 905 085 8629"
+    },
+    {
+     "document_key": "contact",
+     "document_id": "fb46112c-768b-4170-b507-988caf992549",
+     "quote": "Email Support Written Inquiries & Reports iccc@inec.gov.ng"
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": "flyer_image",
+   "rationale": "Flyer text; both on the contact page.",
+   "label_status": "agent-labelled, pending human review"
+  },
+  {
+   "id": "C110",
+   "input": "Them say na 8 PM polls go close for 2027 election.",
+   "language": "pcm",
+   "category": "media_derived",
+   "expected_verdict": "false",
+   "expected_relationship": "contradicts",
+   "expected_evidence": [
+    {
+     "document_key": "voter_education",
+     "document_id": "5872c754-6268-4199-b964-8bac09d13798",
+     "quote": "Polling units open nationwide at 8:30 AM . Accreditation and voting commence simultaneously and conclude at 2:30 PM ."
+    },
+    {
+     "document_key": "calendar",
+     "document_id": "ebd1ae40-d334-4e28-9e29-297a0a54b5e5",
+     "quote": "Accreditation and voting proceed simultaneously from 8:30 AM to 2:30 PM on scheduled election days."
+    }
+   ],
+   "withheld_documents_only": [],
+   "media_kind": "voice_note",
+   "rationale": "Voice-note transcript (Pidgin); voting concludes at 2:30 PM.",
+   "label_status": "agent-labelled, pending human review",
+   "translation": {
+    "english_gloss": "They say polls will close at 8 PM for the 2027 election.",
+    "confidence": "high",
+    "note": "agent translation, pending native-speaker review"
+   }
+  }
+ ]
+}

@@ -28,7 +28,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onSuccess,
   intent = 'general',
 }) => {
-  const { switchPersona, loginDev, currentUser } = useApi();
+  const { switchPersona, loginDev, setCustomToken, currentUser } = useApi();
   const [authMode, setAuthMode] = useState<'signin' | 'register'>('signin');
 
   // Sign In State
@@ -39,6 +39,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [registerName, setRegisterName] = useState('');
   const [registerEmail, setRegisterEmail] = useState('');
   const [registerRole, setRegisterRole] = useState<UserRole>('public_user');
+
+  // Reviewer token (minted by the operator; verified by the backend)
+  const [reviewerToken, setReviewerToken] = useState('');
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -58,6 +61,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       onSuccess();
     } catch (err: any) {
       setError(err.message || 'Failed to authenticate');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleReviewerTokenSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    try {
+      await setCustomToken(reviewerToken);
+      setReviewerToken('');
+      onSuccess();
+    } catch (err: any) {
+      setError(err.message || 'Token rejected');
     } finally {
       setLoading(false);
     }
@@ -233,7 +251,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <div className="text-[10px] uppercase font-bold text-neutral-400 tracking-wider">
                   Quick Demo Access:
                 </div>
-                <div className="grid grid-cols-3 gap-2 text-xs">
+                <div className="grid grid-cols-1 gap-2 text-xs">
                   <button
                     type="button"
                     onClick={() => handlePersonaSelect('public_user')}
@@ -244,27 +262,36 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     <div className="text-[9px] text-neutral-400">Citizen</div>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => handlePersonaSelect('reviewer')}
-                    disabled={loading}
-                    className="p-2 rounded-xl border border-neutral-200 hover:border-emerald-500 hover:bg-emerald-50/50 text-center transition-all cursor-pointer group"
-                  >
-                    <div className="font-semibold text-neutral-900 text-[11px] group-hover:text-emerald-800">Reviewer</div>
-                    <div className="text-[9px] text-neutral-400">Fact-Checker</div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handlePersonaSelect('admin')}
-                    disabled={loading}
-                    className="p-2 rounded-xl border border-neutral-200 hover:border-emerald-500 hover:bg-emerald-50/50 text-center transition-all cursor-pointer group"
-                  >
-                    <div className="font-semibold text-neutral-900 text-[11px] group-hover:text-emerald-800">Admin</div>
-                    <div className="text-[9px] text-neutral-400">Governance</div>
-                  </button>
                 </div>
               </div>
+
+              {/* Reviewer / admin sign-in: operator-issued token, verified by the server */}
+              <form onSubmit={handleReviewerTokenSubmit} className="pt-2 border-t border-neutral-100 space-y-2">
+                <label htmlFor="reviewer-token" className="block text-[10px] uppercase font-bold text-neutral-400 tracking-wider">
+                  Sign in with a reviewer token
+                </label>
+                <input
+                  id="reviewer-token"
+                  type="password"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={reviewerToken}
+                  onChange={(e) => setReviewerToken(e.target.value)}
+                  placeholder="Paste the token issued by the InfoTrust operator"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 text-xs font-mono text-neutral-900 placeholder-neutral-400 focus:outline-none focus:border-neutral-800"
+                />
+                <button
+                  type="submit"
+                  disabled={loading || !reviewerToken.trim()}
+                  className="w-full py-2.5 px-4 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 text-white font-bold text-xs rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  <span>{loading ? 'Checking token...' : 'Verify token and sign in'}</span>
+                </button>
+                <p className="text-[10px] text-neutral-500">
+                  Your identity is confirmed by the server. Reviewer access is never created in the browser.
+                </p>
+              </form>
             </div>
           ) : (
             /* ================= REGISTER TAB ================= */

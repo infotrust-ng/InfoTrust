@@ -1,5 +1,8 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { safeStorage } from '../lib/safeStorage';
+import { defaultApiClient } from '../services/api';
+import { RecorderLike, VOICE_UNAVAILABLE_MESSAGE, isVoiceServiceFailure } from '../services/voiceAssistant';
+import { createMicRecorder, voiceCaptureSupported } from '../services/voiceRecorder';
 
 export type FontSizeOption = 'normal' | 'large' | 'larger';
 
@@ -9,18 +12,15 @@ interface AccessibilityContextType {
   reducedMotion: boolean;
   dyslexicFont: boolean;
   plainLanguage: boolean;
-  isSpeaking: boolean;
-  currentlySpeakingText: string | null;
+  /** True while the microphone is recording or the recording is being transcribed online. */
   isListening: boolean;
-  speechSupported: boolean;
+  /** Microphone capture is possible; transcription itself always needs the online service. */
   recognitionSupported: boolean;
   setFontSize: (size: FontSizeOption) => void;
   toggleHighContrast: () => void;
   toggleReducedMotion: () => void;
   toggleDyslexicFont: () => void;
   togglePlainLanguage: () => void;
-  speak: (text: string, lang?: string) => void;
-  stopSpeaking: () => void;
   startListening: (onResult: (transcript: string) => void, onError?: (err: string) => void) => void;
   stopListening: () => void;
   resetAccessibility: () => void;
@@ -67,17 +67,12 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
     return safeStorage.get(STORAGE_KEYS.PLAIN_LANGUAGE) === 'true';
   });
 
-  // 6. Speech Synthesis (TTS) State
-  const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
-  const [currentlySpeakingText, setCurrentlySpeakingText] = useState<string | null>(null);
-  const speechSupported = typeof window !== 'undefined' && 'speechSynthesis' in window;
-
-  // 7. Speech Recognition (STT) State
+  // 6. Voice input: ONLINE transcription only (no browser speech recognition).
   const [isListening, setIsListening] = useState<boolean>(false);
-  const [recognitionInstance, setRecognitionInstance] = useState<any>(null);
-  const recognitionSupported =
-    typeof window !== 'undefined' &&
-    !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
+  const recorderRef = useRef<RecorderLike | null>(null);
+  const callbacksRef = useRef<{ onResult: (t: string) => void; onError?: (e: string) => void } | null>(null);
+  const autoStopRef = useRef<number | null>(null);
+  const recognitionSupported = voiceCaptureSupported();
 
   // Apply DOM classes on root element
   useEffect(() => {
@@ -154,100 +149,73 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
     setReducedMotion(false);
     setDyslexicFont(false);
     setPlainLanguage(false);
-    stopSpeaking();
-    stopListening();
+    cancelListening();
   };
 
-  // Text-to-Speech implementation
-  const speak = (text: string, lang = 'en-NG') => {
-    if (!speechSupported) return;
-
-    window.speechSynthesis.cancel(); // Stop any pending audio
-
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = lang;
-    utterance.rate = 0.95; // Slightly slower pace for clearer comprehension
-
-    utterance.onstart = () => {
-      setIsSpeaking(true);
-      setCurrentlySpeakingText(text);
-    };
-
-    utterance.onend = () => {
-      setIsSpeaking(false);
-      setCurrentlySpeakingText(null);
-    };
-
-    utterance.onerror = () => {
-      setIsSpeaking(false);
-      setCurrentlySpeakingText(null);
-    };
-
-    window.speechSynthesis.speak(utterance);
+  const clearAutoStop = () => {
+    if (autoStopRef.current !== null) window.clearTimeout(autoStopRef.current);
+    autoStopRef.current = null;
   };
 
-  const stopSpeaking = () => {
-    if (speechSupported) {
-      window.speechSynthesis.cancel();
-      setIsSpeaking(false);
-      setCurrentlySpeakingText(null);
-    }
+  const cancelListening = () => {
+    clearAutoStop();
+    recorderRef.current?.cancel();
+    recorderRef.current = null;
+    callbacksRef.current = null;
+    setIsListening(false);
   };
 
-  // Speech-to-Text implementation
+  // Records from the microphone; stopListening() (or a 20 s limit) sends the
+  // audio to the backend for online transcription. No offline fallback.
   const startListening = (onResult: (transcript: string) => void, onError?: (err: string) => void) => {
-    if (!recognitionSupported) {
-      if (onError) onError('Speech recognition is not supported in this browser.');
+    if (recorderRef.current) return;
+    const recorder = navigator.onLine ? createMicRecorder() : null;
+    if (!recorder) {
+      if (onError) onError(VOICE_UNAVAILABLE_MESSAGE);
       return;
     }
-
-    try {
-      const SpeechRecognition =
-        (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-      const recognition = new SpeechRecognition();
-      recognition.lang = 'en-NG';
-      recognition.continuous = false;
-      recognition.interimResults = false;
-
-      recognition.onstart = () => {
-        setIsListening(true);
-      };
-
-      recognition.onresult = (event: any) => {
-        const transcript = event.results[0][0].transcript;
-        if (transcript) {
-          onResult(transcript);
-        }
+    recorderRef.current = recorder;
+    callbacksRef.current = { onResult, onError };
+    setIsListening(true);
+    recorder.start().then(
+      () => {
+        autoStopRef.current = window.setTimeout(() => stopListening(), 20000);
+      },
+      () => {
+        recorderRef.current = null;
+        callbacksRef.current = null;
         setIsListening(false);
-      };
-
-      recognition.onerror = (event: any) => {
-        setIsListening(false);
-        if (onError) onError(event.error || 'Speech input error');
-      };
-
-      recognition.onend = () => {
-        setIsListening(false);
-      };
-
-      setRecognitionInstance(recognition);
-      recognition.start();
-    } catch (e: any) {
-      setIsListening(false);
-      if (onError) onError(e?.message || 'Failed to start microphone');
-    }
+        if (onError) onError('Microphone access is blocked. Allow the microphone for this site, then try again.');
+      }
+    );
   };
 
   const stopListening = () => {
-    if (recognitionInstance) {
-      try {
-        recognitionInstance.stop();
-      } catch {
-        // Ignore stop error
-      }
+    clearAutoStop();
+    const recorder = recorderRef.current;
+    const callbacks = callbacksRef.current;
+    recorderRef.current = null;
+    callbacksRef.current = null;
+    if (!recorder || !callbacks) {
       setIsListening(false);
-      setRecognitionInstance(null);
+      return;
     }
+    recorder
+      .stop()
+      .then(async (rec) => {
+        const res = await defaultApiClient.transcribeVoice(rec.audio, rec.mimeType, rec.durationMs, null);
+        const transcript = res.data.transcript.trim();
+        if (transcript) callbacks.onResult(transcript);
+        else if (callbacks.onError) callbacks.onError("I didn't catch any speech. Please try again.");
+      })
+      .catch((err) => {
+        if (callbacks.onError) {
+          callbacks.onError(
+            isVoiceServiceFailure(err) ? VOICE_UNAVAILABLE_MESSAGE : "Sorry, that recording couldn't be used. Please try again."
+          );
+        }
+      })
+      .finally(() => setIsListening(false));
   };
 
   return (
@@ -258,18 +226,13 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
         reducedMotion,
         dyslexicFont,
         plainLanguage,
-        isSpeaking,
-        currentlySpeakingText,
         isListening,
-        speechSupported,
         recognitionSupported,
         setFontSize,
         toggleHighContrast,
         toggleReducedMotion,
         toggleDyslexicFont,
         togglePlainLanguage,
-        speak,
-        stopSpeaking,
         startListening,
         stopListening,
         resetAccessibility,

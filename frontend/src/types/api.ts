@@ -10,7 +10,7 @@ export type VerificationLabel =
 
 export type UserRole = 'public_user' | 'reviewer' | 'admin';
 
-export type SubmissionType = 'text' | 'url' | 'image' | 'pdf';
+export type SubmissionType = 'text' | 'url' | 'image' | 'pdf' | 'audio' | 'video';
 
 export type SubmissionStatus =
   | 'received'
@@ -117,10 +117,146 @@ export interface SubmissionVerdictPayload {
   claims?: SubmissionVerdictClaim[];
 }
 
+export type SubmissionStage =
+  | 'queued'
+  | 'extracting'
+  | 'retrieving_evidence'
+  | 'assessing'
+  | 'awaiting_review'
+  | 'completed'
+  | 'failed';
+
+export type MediaExtractionStatus = 'ok' | 'no_claims' | 'abstained' | 'failed' | 'unsupported';
+
+export type ClaimProvenance =
+  | { kind: 'timestamp'; start_ms: number; end_ms?: number | null; approximate?: boolean }
+  | {
+      kind: 'region';
+      page?: number | null;
+      box?: number[] | null;
+      description?: string | null;
+      approximate?: boolean;
+    }
+  | { kind: 'text_span'; start: number; end: number };
+
+export interface PreliminaryCitation {
+  document_id?: string;
+  title?: string | null;
+  source_url?: string | null;
+  excerpt?: string | null;
+}
+
+export type VerdictCategory =
+  | 'supported'
+  | 'false'
+  | 'misleading'
+  | 'partially_true'
+  | 'outdated'
+  | 'unverified'
+  | 'conflicting'
+  | 'not_fact_checkable';
+
+export type EvidenceStance = 'supports' | 'contradicts' | 'partial' | 'context' | 'outdated';
+
+export interface PreliminaryEvidence {
+  document_id?: string;
+  title?: string | null;
+  source_url?: string | null;
+  publisher?: string | null;
+  stance?: EvidenceStance | string | null;
+  quote?: string | null;
+  excerpt?: string | null;
+  retrieved_at?: string | null;
+  published_at?: string | null;
+}
+
+export interface PreliminaryValidation {
+  quotes_verified?: number;
+  quotes_rejected?: number;
+  grounding?: 'agrees' | 'disagrees' | 'not_applicable' | string;
+}
+
+export type AttributionCheck = 'statement_found_in_source' | 'not_found' | 'not_checked';
+
+export interface PreliminaryAssessment {
+  status: 'pending' | 'available' | 'unavailable';
+  label?: string | null;
+  summary?: string | null;
+  uncertainty?: string | null;
+  requires_human_review?: boolean;
+  review_reasons?: string[];
+  citations?: PreliminaryCitation[];
+  verdict_category?: VerdictCategory | string | null;
+  evidence?: PreliminaryEvidence[] | null;
+  validation?: PreliminaryValidation | null;
+  attribution_check?: AttributionCheck | string | null;
+}
+
+/** AuditEvent `claim.structure` payload (version 1), produced by extraction. */
+export interface ClaimStructure {
+  version?: number;
+  proposition?: string | null;
+  speaker?: string | null;
+  attribution?: 'reported_speech' | 'direct_quote' | 'none' | string | null;
+  original_context?: string | null;
+  negated?: boolean | null;
+  modality?: 'asserted' | 'conditional' | 'hypothetical' | 'question' | 'prediction' | 'opinion' | string | null;
+  kind?: 'factual' | 'opinion' | 'prediction' | 'satire' | 'other' | string | null;
+  subject?: string | null;
+  relation?: string | null;
+  object?: string | null;
+  dates?: string[] | null;
+  quantities?: string[] | null;
+  jurisdiction?: string | null;
+  election_type?: string | null;
+}
+
+export interface AnalysedClaim {
+  claim_id: string;
+  claim_text: string;
+  original_quote?: string | null;
+  provenance?: ClaimProvenance | null;
+  review_status?: 'pending' | 'under_review' | 'published' | string;
+  preliminary?: PreliminaryAssessment | null;
+  structure?: ClaimStructure | null;
+}
+
+export interface SubmissionAnalysis {
+  media_kind: SubmissionType;
+  language?: string | null;
+  extraction_status: MediaExtractionStatus;
+  extraction_note?: string | null;
+  authenticity_notice?: string | null;
+  /** Separate provenance/metadata report (never a fake/real score). */
+  authenticity?: MediaAuthenticityReport | null;
+  claims: AnalysedClaim[];
+}
+
+export interface MediaAuthenticityReport {
+  status: 'inconclusive' | 'signals_found' | 'provenance_verified' | 'provenance_invalid' | string;
+  c2pa?: { present: boolean; valid: boolean | null; issuer: string | null; note?: string } | null;
+  metadata?: { findings: { signal: string; detail?: string }[] } | null;
+  limitations?: string[];
+  notice?: string;
+}
+
 export interface SubmissionResult {
   id: string;
   status: SubmissionStatus;
+  stage?: SubmissionStage | null;
   result: SubmissionVerdictPayload | Record<string, any> | null;
+  analysis?: SubmissionAnalysis | null;
+}
+
+export interface CreateSubmissionPayload {
+  type: SubmissionType;
+  text?: string;
+  url?: string;
+  language?: string;
+  filename?: string;
+  media_type?: string;
+  content_base64?: string;
+  duration_ms?: number;
 }
 
 export interface UnextractedSubmissionItem {
@@ -295,7 +431,7 @@ export interface QAAnswerSource {
   published_at?: string | null;
   retrieved_at: string;
   superseded: boolean;
-  report_finding?: string | null;
+  report_finding?: PlainText | null;
 }
 
 export interface QAAnswerStatement {
@@ -328,5 +464,108 @@ export interface QAResponse {
   sources: QAAnswerSource[];
   caveats: QACaveat[];
   display: QADisplayBlock[];
+  /** Exact validated answer text the backend will speak, bound by an HMAC token. Null when not speakable. */
+  speech?: QASpeechBinding | null;
 }
 
+export interface QASpeechBinding {
+  text: string;
+  language: QALanguage;
+  speech_token: string;
+}
+
+export interface VoiceStatus {
+  available: boolean;
+  mode: 'online_only';
+  code: string | null;
+  message: string | null;
+  speech_languages: QALanguage[];
+  max_upload_bytes: number;
+  max_duration_ms: number;
+}
+
+export interface VoiceTranscription {
+  transcript: string;
+  language: QALanguage | null;
+  clarification_reasons: string[];
+  requires_confirmation: true;
+  model: string;
+}
+
+
+// --- Evidence document review (crawled official documents) ---
+
+export type ElectionType =
+  | 'presidential'
+  | 'governorship'
+  | 'senatorial'
+  | 'house_of_representatives'
+  | 'state_house_of_assembly'
+  | 'local_government'
+  | 'bye_election'
+  | 'general';
+
+export interface EvidenceReviewQueue {
+  pending_documents: string[];
+  pending_corrections: string[];
+  conflicts: unknown[];
+}
+
+export interface ReviewDocumentRepresentation {
+  document_id: string;
+  source_id: string | null;
+  series_key: string | null;
+  version_number: number | null;
+  canonical_url: string | null;
+  content_type: string | null;
+  title: string | null;
+  publisher: string | null;
+  content_hash: string | null;
+  text_sha256: string | null;
+  normalisation_version: string | number | null;
+  replacement_only: boolean | null;
+  jurisdiction: string | null;
+  election_type: string | null;
+  fact_key: string | null;
+  fact_value: unknown;
+  published_at: string | null;
+  retrieved_at: string | null;
+  effective_from: string | null;
+  effective_until: string | null;
+}
+
+export interface ReviewDocumentSeriesVersion {
+  id: string;
+  version_number: number | null;
+  content_hash: string | null;
+  reviewed: boolean;
+}
+
+export interface ReviewDocumentDetail {
+  representation: ReviewDocumentRepresentation;
+  review_digest: string;
+  text_content: string | null;
+  reviewed: boolean;
+  series_versions: ReviewDocumentSeriesVersion[];
+  acquisition: Record<string, unknown> | null;
+}
+
+export interface DocumentApprovalScope {
+  series_key: string;
+  version_number: number;
+  jurisdiction: string;
+  election_type: ElectionType;
+  effective_from: string | null;
+  effective_until: string | null;
+  replacement_only: boolean;
+}
+
+export interface DocumentApprovalRequest {
+  expected_review_digest: string;
+  scope: DocumentApprovalScope;
+}
+
+export interface DocumentApprovalResult {
+  approved: boolean;
+  already_approved: boolean;
+}

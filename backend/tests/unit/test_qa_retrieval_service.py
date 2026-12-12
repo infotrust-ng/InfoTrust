@@ -6,7 +6,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.db.base import Base
-from app.db.models import Assessment, Claim, Document, Report, ReportVersion, Source, User
+from app.db.models import DocumentSupersession, Assessment, Claim, Document, Report, ReportVersion, Source, User
 from app.modules.ai.qa_schemas import QuestionInput, RetrievalQuery, RetrievalRequest
 from app.services.qa_retrieval import retrieve_qa_evidence
 
@@ -18,7 +18,7 @@ def db_session():
         engine,
         tables=[
             Source.__table__,
-            Document.__table__,
+            Document.__table__, DocumentSupersession.__table__,
             Claim.__table__,
             Assessment.__table__,
             Report.__table__,
@@ -48,6 +48,9 @@ def test_retrieve_qa_evidence_official_and_published(db_session):
     db_session.add(source)
     db_session.flush()
 
+    reviewer = User(external_subject="document-reviewer-" + uuid.uuid4().hex, role="reviewer")
+    db_session.add(reviewer)
+    db_session.flush()
     doc = Document(
         source_id=source.id,
         canonical_url="https://inecnigeria.org/schedule-2027",
@@ -59,7 +62,7 @@ def test_retrieve_qa_evidence_official_and_published(db_session):
         text_content="Polling units open nationwide at 8:00 AM on election day.",
         content_hash="mock-hash-1",
         normalisation_version="v1",
-        is_public=True,
+        created_at=now, reviewed_by=reviewer.id, reviewed_at=now, is_public=True,
     )
     db_session.add(doc)
 

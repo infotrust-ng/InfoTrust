@@ -41,6 +41,16 @@ def _aware(value: datetime | None) -> datetime | None:
 
 
 ReportLabel = Literal[tuple(label.value for label in VerificationLabel)]  # type: ignore[valid-type]
+SourceAuthority = Literal[
+    "primary_official",
+    "official_correction",
+    "reviewed_secondary",
+    "reviewed_fact_check",
+    "historical_record",
+    "unreviewed",
+    "synthetic",
+    "unknown",
+]
 
 
 # --- question --------------------------------------------------------------
@@ -173,6 +183,22 @@ class QAEvidence(QAContract):
     superseded: bool = False
     report_label: ReportLabel | None = None
     claim_id: UUID | None = None
+    predecessors: tuple[UUID, ...] = ()
+    temporal_status: Literal["record", "previous", "future", "withdrawn"] = "record"
+    series_key: str | None = None
+    version_number: int | None = None
+    jurisdiction: str | None = None
+    election_type: str | None = None
+    fact_key: str | None = None
+    fact_value: str | None = None
+    effective_from: datetime | None = None
+    effective_until: datetime | None = None
+    # Internal provenance/ranking metadata; never rendered as citizen text.
+    source_type: str | None = None
+    source_name: str | None = None
+    source_authority: SourceAuthority | None = None
+    title: str | None = None
+    content_hash: str | None = None
 
     @field_validator("published_at", "retrieved_at")
     @classmethod
@@ -221,6 +247,9 @@ class AnswerEvidence(QAContract):
     publisher: str
     published_at: datetime | None
     superseded: bool
+    temporal_status: Literal["record", "previous", "future", "withdrawn"] = "record"
+    effective_from: datetime | None = None
+    effective_until: datetime | None = None
     report_label: ReportLabel | None
     excerpt: str
 
@@ -310,6 +339,9 @@ class AnswerSource(QAContract):
     published_at: datetime | None
     retrieved_at: datetime
     superseded: bool
+    temporal_status: Literal["record", "previous", "future", "withdrawn"] = "record"
+    effective_from: datetime | None = None
+    effective_until: datetime | None = None
     report_finding: PlainText | None = None  # plain wording of a published label
 
 
@@ -342,6 +374,7 @@ class QADiagnostics(QAContract):
     evidence_supplied: list[UUID] = Field(default_factory=list)
     evidence_sent_to_model: list[UUID] = Field(default_factory=list)
     evidence_withheld_unreviewed: list[UUID] = Field(default_factory=list)
+    evidence_gate: dict | None = None
     elapsed_ms: float = Field(ge=0)
 
 

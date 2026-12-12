@@ -480,3 +480,34 @@ def test_according_to_is_supported_without_inventing_speaker():
     )
     assert not result.triage.abstained
     assert result.triage.claims[0].requires_verification
+
+
+@pytest.mark.parametrize(
+    "languages,source,clip",
+    [
+        (["en"], "They did not deny the result.", "deny the result."),
+        (["pcm"], "Dem neva count di votes.", "count di votes."),
+        (["ha"], "Ba a sanar da sakamakon zaɓe ba.", "a sanar da sakamakon zaɓe"),
+        (["yo"], "Adé kò sùn.", "sùn."),
+        (["ig"], "Ha agụghị votu.", "votu."),
+        (["en", "yo"], "The report says Adé kò sùn.", "sùn."),
+        (["en"], "Ada denied the claim but Obi did not.", "Obi did not."),
+    ],
+)
+def test_clipping_the_source_span_cannot_hide_negation(languages, source, clip):
+    case = single(source, start=source.index(clip), end=source.index(clip) + len(clip),
+                  original_quote=clip, text=clip, attribution=None)
+    case["expected"]["language"].update(primary=languages[0], languages=languages,
+                                        mixed=len(languages) > 1)
+    result = execute(case)
+    assert "context_outside_quote" in result.review_reasons
+    assert result.triage.abstained and not result.triage.claims[0].requires_verification
+    assert result.requires_human_review
+
+
+def test_negative_question_retains_question_routing():
+    case = single("Adé kò sùn?", attribution=None)
+    case["expected"]["language"].update(primary="yo", languages=["yo"])
+    result = execute(case)
+    assert result.triage.abstained and not result.triage.claims[0].requires_verification
+    assert "claim_kind_uncertain" in result.review_reasons

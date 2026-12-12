@@ -60,6 +60,7 @@ from .qa_validation import (
     question_clarifications,
     spoken_date,
     validate_answer,
+    realign_entity_spans,
     validate_understanding,
 )
 from .schemas import TextInput
@@ -165,8 +166,9 @@ class QuestionAnsweringPipeline:
             )
             meta.update(model_version=reply.model_version, attempts=reply.attempts,
                         tokens=_tokens(reply))
-            understanding = ModelQuestionUnderstanding.model_validate(
-                reply.value.model_dump(), strict=True
+            understanding = realign_entity_spans(
+                question.text,
+                ModelQuestionUnderstanding.model_validate(reply.value.model_dump(), strict=True),
             )
             codes.extend(validate_understanding(question.text, understanding))
         except ProviderError as error:
@@ -201,6 +203,37 @@ class QuestionAnsweringPipeline:
         for text in dict.fromkeys(understanding.search_queries_en):
             if text != question.text:
                 queries.append(RetrievalQuery(text=text, language="en", origin="model_rewrite"))
+        # The model's English rewrite is the primary retrieval rendering. When
+        # the question was not English and a translation pipeline is available,
+        # add a translated English query as a best-effort second rendering.
+        # Failure never blocks retrieval; it is recorded as a diagnostic.
+        if language not in ("en", "und") and self.translation_pipeline is not None:
+            try:
+                translation = self.translation_pipeline.run(TranslationRequest(
+                    content_id=uuid5(
+                        NAMESPACE_URL, f"{question.question_id}/retrieval-translation"
+                    ),
+                    original_text=question.text,
+                    source_language=language,
+                    target_language="en",
+                    protected_spans=protected_spans(question.text),
+                ))
+                if translation.status == "review_required" and translation.translated_text:
+                    translated = translation.translated_text
+                    if translated != question.text and all(
+                        query.text != translated for query in queries
+                    ):
+                        queries.append(RetrievalQuery(
+                            text=translated, language="en", origin="model_rewrite",
+                        ))
+                else:
+                    codes.append("translation_rejected")
+            except Exception as error:  # noqa: BLE001 - retrieval must still run
+                codes.append("translation_error")
+                logger.warning("qa.retrieval_translation.failed", extra={"qa": {
+                    "question_id": str(question.question_id),
+                    "error_type": type(error).__name__,
+                }})
         retrieval = RetrievalRequest(
             question_id=question.question_id,
             queries=queries,
@@ -277,7 +310,8 @@ class QuestionAnsweringPipeline:
             evidence=[
                 AnswerEvidence(source_id=sid, kind=e.kind, publisher=e.publisher,
                                published_at=e.published_at, superseded=e.superseded,
-                               report_label=e.report_label, excerpt=e.excerpt)
+                               report_label=e.report_label, excerpt=e.excerpt, temporal_status=e.temporal_status,
+                               effective_from=e.effective_from, effective_until=e.effective_until)
                 for sid, e in by_local.items()
             ],
         )
@@ -307,6 +341,9 @@ class QuestionAnsweringPipeline:
         if outcome in ("out_of_scope", "insufficient_evidence"):
             return self._response(plan, outcome, audit, start, under_review=under_review)
 
+        if outcome == "conflicting_evidence":
+            return self._response(plan, outcome, audit, start, sources=selected,
+                                  under_review=under_review)
         statements, sources, outdated = [], {}, False
         for s in model.statements:
             cited = [by_local[sid] for sid in dict.fromkeys(s.source_ids)]
@@ -394,7 +431,8 @@ class QuestionAnsweringPipeline:
             AnswerSource(
                 evidence_id=e.evidence_id, kind=e.kind, publisher=e.publisher, url=e.url,
                 published_at=e.published_at, retrieved_at=e.retrieved_at,
-                superseded=e.superseded,
+                superseded=e.superseded, temporal_status=e.temporal_status,
+                effective_from=e.effective_from, effective_until=e.effective_until,
                 report_finding=PlainText(text=REPORT_FINDINGS[e.report_label], lang="en")
                 if e.report_label else None,
             )
@@ -416,6 +454,10 @@ class QuestionAnsweringPipeline:
             line = f"Source: {src.publisher}, {when}."
             if src.superseded:
                 line += " This source has been replaced by a newer one."
+            if src.temporal_status == "withdrawn":
+                line += " The correction was withdrawn."
+            elif src.temporal_status == "future" and src.effective_from:
+                line += f" This announcement takes effect on {spoken_date(src.effective_from)}."
             if src.report_finding:
                 line += " " + src.report_finding.text
             display.append(DisplayBlock(role="source", text=PlainText(text=line, lang="en")))

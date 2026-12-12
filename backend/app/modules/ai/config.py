@@ -67,6 +67,11 @@ class JEVConfig(Contract):
     max_retries: int = Field(default=2, ge=0, le=5)
     max_retry_after_seconds: float = Field(default=2.0, ge=0, le=10, allow_inf_nan=False)
     max_response_bytes: int = Field(default=262144, ge=1024, le=1048576)
+    # Client-side guard mirroring the vendor's 32 MiB body rule; kept conservative.
+    max_request_bytes: int = Field(default=1048576, ge=1024, le=8388608)
+    # Per-process concurrency cap; a fleet-wide quota remains the backend's job.
+    max_concurrency: int = Field(default=8, ge=1, le=128)
+    acquire_timeout_seconds: float = Field(default=2.0, ge=0.1, le=10.0, allow_inf_nan=False)
 
     @property
     def has_credentials(self) -> bool:

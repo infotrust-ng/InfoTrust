@@ -88,8 +88,11 @@ source positions remains distinct. This does not preserve permissive v1 acceptan
 of paraphrases, invented source details, coerced field types or contradictory
 relevance labels; custom providers must adopt the v2 prompt/validation rules.
 
-English/Pidgin marker checks reject dropped negation/modality within a contextual
-quote. Simple reporting links are checked conservatively; nested reporting or
+Removing a recognized negation cue from a contextual quote triggers
+`NEGATION_CONTEXT_LOSS`. The checks cover English, Nigerian Pidgin and bounded
+patterns in Hausa, Yorùbá and Standard Igbo. A clipped source span that omits
+a recognized cue in adjacent sentence context triggers review. Modality checks
+cover English/Pidgin. Simple reporting links are checked conservatively; nested reporting or
 unclear speaker roles escalate to review. Missing attribution, clipped context,
 conditional statements, visibly misclassified questions/opinions/predictions/satire,
 unclear claims and unknown relevance cause abstention. Model uncertainties also
@@ -131,10 +134,10 @@ exceptions and avoid logging requests, results or exception locals.
 - Backend fallback after ProviderError can still create rules-based candidates.
   Backend owners must review that behavior and quote-based deduplication before
   claiming these AI safeguards govern every downstream candidate.
-- Context patterns are conservative English/Pidgin heuristics, not a grammar parser.
+- Context checks use bounded written cues.
   They can reject valid multi-clause quotes, reporting constructions or negation
-  scoped to a different assertion. Mixed-language input containing ha/yo/ig relies
-  on the prompt, exact grounding and mandatory review for these semantic concerns.
+  scoped to a different assertion. Mixed-language extraction considers cues in reported languages. Meaning,
+  scope and correct language labels still require review.
 - Exact substrings can still omit essential context, bind a source incorrectly,
   or contain fabricated information supplied by the user. The checks do not prove
   atomicity, completeness, correct attribution, truth, fairness or source authenticity.

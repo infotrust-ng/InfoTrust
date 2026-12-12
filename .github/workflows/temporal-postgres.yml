@@ -1,0 +1,40 @@
+name: Temporal evidence on PostgreSQL
+on: [pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  temporal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: election_test
+          POSTGRES_USER: election
+          POSTGRES_PASSWORD: election_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U election -d election_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e "./backend[dev]"
+      - name: Verify temporal schema upgrades, concurrency and FTS on disposable PostgreSQL
+        working-directory: backend
+        env:
+          ENABLE_DEV_AUTH: "true"
+          JWT_DEV_SECRET: "temporal-ci-only"
+          PHASE3_TEST_DATABASE_URL: postgresql+psycopg://election:election_test_password@localhost:5432/election_test
+          PHASE3_PG_RESULTS: ../phase3-pg-benchmark.json
+        run: pytest -q tests/integration/test_temporal_postgres.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: temporal-postgres-benchmark
+          path: phase3-pg-benchmark.json
+          if-no-files-found: error

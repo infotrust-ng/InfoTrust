@@ -344,6 +344,9 @@ def test_submission_claim_cluster_and_approved_evidence():
     try:
         with SessionLocal() as db:
             user = User(external_subject=f"claim-test-{marker}", role="public_user", status="active")
+            reviewer = User(external_subject="evidence-review-" + marker, role="reviewer")
+            db.add(reviewer)
+            db.flush()
             source = Source(
                 name=f"Approved source {marker}", base_url=f"https://example.org/{marker}",
                 publisher="Official test publisher", source_type="official", allowed_domains=["example.org"],
@@ -359,7 +362,7 @@ def test_submission_claim_cluster_and_approved_evidence():
                 publisher=source.publisher, retrieved_at=datetime.now(timezone.utc),
                 content_type="text/plain", text_content=public_text,
                 content_hash=hashlib.sha256(public_text.encode()).hexdigest(),
-                normalisation_version="source-v1", is_public=True,
+                normalisation_version="source-v1", reviewed_by=reviewer.id, reviewed_at=datetime.now(timezone.utc), is_public=True,
             )
             db.add(public_doc)
             db.flush()
@@ -456,4 +459,5 @@ def test_submission_claim_cluster_and_approved_evidence():
                 db.execute(delete(Source).where(Source.id == source_id))
             if user_id:
                 db.execute(delete(User).where(User.id == user_id))
+            db.execute(delete(User).where(User.external_subject == "evidence-review-" + marker))
             db.commit()

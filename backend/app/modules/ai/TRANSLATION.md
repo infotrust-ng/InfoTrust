@@ -162,8 +162,9 @@ translation confidence rather than invented certainty.
 
 `preservation` holds eight required model self-checks. Literal checks independently
 compare numerical-token multisets, uppercase ASCII acronyms, and exact occurrence
-counts of caller-provided `protected_spans`. Basic en/pcm negation-marker presence
-is also compared when both languages are en/pcm. Any mismatch or model-reported
+counts of caller-provided `protected_spans`. Written negation-cue counts
+are compared for named source and target languages (en/pcm/ha/yo/ig). Mixed
+source text requires contextual review. Any mismatch or model-reported
 failed check produces `PRESERVATION_FAILED` with no translated text. Protected
 spans must already occur in the original; use them for known names, parties,
 locations and date literals. They are never invented or extracted by this module.

@@ -300,13 +300,13 @@ def test_gemini_adapter_security_and_retirement_checks():
 
 
 def test_settings_gemini_model_configuration():
-    """Verify backend settings default to non-retired gemini-2.0-flash."""
+    """Verify backend settings default to the live-verified gemini-3.5-flash-lite."""
     settings = Settings(
         app_env="development",
         enable_dev_auth=True,
         jwt_dev_secret="test-secret",
     )
-    assert settings.gemini_model == "gemini-2.0-flash"
+    assert settings.gemini_model == "gemini-3.5-flash-lite"
     assert settings.gemini_model not in KNOWN_RETIRED_MODELS
 
     # Setting a retired model with AI triage enabled raises ValueError

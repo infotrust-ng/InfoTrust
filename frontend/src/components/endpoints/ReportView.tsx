@@ -14,8 +14,6 @@ import {
   ShieldAlert,
   ExternalLink,
   RefreshCw,
-  Volume2,
-  VolumeX,
   Sparkles,
 } from 'lucide-react';
 
@@ -26,7 +24,7 @@ interface ReportViewProps {
 
 export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
   const { fetchReport, fetchReportVersions, fetchReportManifest, verifyReportManifestAction } = useApi();
-  const { isSpeaking, currentlySpeakingText, speak, stopSpeaking, plainLanguage, togglePlainLanguage } = useAccessibility();
+  const { plainLanguage, togglePlainLanguage } = useAccessibility();
   const [report, setReport] = useState<ReportPayload | null>(null);
   const [versions, setVersions] = useState<ReportPayload[]>([]);
   const [loading, setLoading] = useState(true);
@@ -47,15 +45,29 @@ export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
     setLoading(true);
     setError(null);
     try {
-      const [r, vers, manifestData] = await Promise.all([
+      // The report itself is required. Version history and the integrity
+      // manifest are optional, so an offline reader still sees the cached
+      // report even if those were never synced.
+      const [r, versResult, manifestResult] = await Promise.all([
         fetchReport(reportId),
-        fetchReportVersions(reportId),
-        fetchReportManifest(reportId),
+        fetchReportVersions(reportId).then(
+          (value) => ({ ok: true as const, value }),
+          () => ({ ok: false as const })
+        ),
+        fetchReportManifest(reportId).then(
+          (value) => ({ ok: true as const, value }),
+          () => ({ ok: false as const })
+        ),
       ]);
       setReport(r);
-      setVersions(vers);
-      setManifest(manifestData);
-      setReportHash(await calculateReportHash(manifestData));
+      setVersions(versResult.ok ? versResult.value : [r]);
+      if (manifestResult.ok) {
+        setManifest(manifestResult.value);
+        setReportHash(await calculateReportHash(manifestResult.value));
+      } else {
+        setManifest(null);
+        setReportHash('');
+      }
       setVerification(null);
       setVerificationError(null);
       setTamperedPayload(JSON.parse(JSON.stringify(r)));
@@ -215,37 +227,6 @@ export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
                 {plainLanguage ? 'Citizen Plain-Language Summary' : 'Evidentiary Summary'}
               </div>
               <div className="flex items-center gap-2">
-                {/* Audio Read-Aloud for Inclusivity */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (isSpeaking && currentlySpeakingText === report.summary) {
-                      stopSpeaking();
-                    } else {
-                      speak(
-                        `Report on election claim: ${report.claim}. Verdict: ${report.label}. Summary: ${report.summary}`,
-                        'en-NG'
-                      );
-                    }
-                  }}
-                  className={`px-2.5 py-1 rounded-lg border text-xs flex items-center gap-1.5 cursor-pointer transition-colors focus-visible:ring-2 ${
-                    isSpeaking && currentlySpeakingText === report.summary
-                      ? 'bg-rose-50 text-rose-700 border-rose-300'
-                      : 'bg-white hover:bg-emerald-50 text-neutral-700 hover:text-emerald-800 border-neutral-200'
-                  }`}
-                  title="Listen to this report read aloud in Nigerian English"
-                  aria-label="Listen to report audio narration"
-                >
-                  {isSpeaking && currentlySpeakingText === report.summary ? (
-                    <VolumeX className="w-3.5 h-3.5 text-rose-600" />
-                  ) : (
-                    <Volume2 className="w-3.5 h-3.5 text-emerald-600" />
-                  )}
-                  <span className="text-[11px] font-medium">
-                    {isSpeaking && currentlySpeakingText === report.summary ? 'Stop Audio' : 'Listen'}
-                  </span>
-                </button>
-
                 {/* Plain-Language Toggle */}
                 <button
                   type="button"

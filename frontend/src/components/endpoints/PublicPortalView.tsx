@@ -9,6 +9,7 @@ import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { PolicyModal, PolicyTopic } from '../common/PolicyModal';
 import { AuditProofModal } from '../common/AuditProofModal';
 import { ClaimSubmissionModal } from '../common/ClaimSubmissionModal';
+import { ListenToAnswerButton } from '../common/ListenToAnswerButton';
 import { calculateReportHash } from '../../services/crypto';
 import {
   Search,
@@ -22,12 +23,12 @@ import {
   ShieldCheck,
   ExternalLink,
   Globe,
-  Volume2,
-  VolumeX,
   Eye,
   MapPin,
   FileText,
   Radio,
+  AlertTriangle,
+  Check,
   ChevronDown,
   CheckCircle2,
   Shield,
@@ -40,7 +41,6 @@ import {
   Lock,
   ArrowRight,
   Menu,
-  Check,
   Activity,
   FileSearch,
   Share2,
@@ -101,12 +101,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   onSubmitClaim,
   onOpenA11y,
 }) => {
-  const { fetchFeed, askQaAction, currentUser, logout } = useApi();
+  const { fetchFeed, askQaAction, currentUser, logout, isOnline, usingCachedData } = useApi();
   const {
-    isSpeaking,
-    currentlySpeakingText,
-    speak,
-    stopSpeaking,
     isListening,
     startListening,
     stopListening,
@@ -196,31 +192,31 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       bullets: [
         'RFC 8785 deterministic canonicalization',
         'Primary INEC & legal document grounding',
-        'Nonpartisan double-blind auditing',
+        'Authorised reviewer approval before publication',
       ],
       icon: FileSearch,
       tag: 'TEXT & SPEECHES',
-      stat: '< 2.4s',
-      statLabel: 'Avg. Ingestion & Retrieval Speed',
+      stat: 'Text',
+      statLabel: 'Statements, quotes & speeches',
       actionLabel: 'Verify Statement',
       actionType: 'text' as VerificationType,
     },
     {
       id: 'forensics',
       num: '02',
-      title: 'Election Media Forensics',
-      subtitle: 'Result Sheet & Synthetic Media Detection',
+      title: 'Election Media Claim Checks',
+      subtitle: 'Claims in Images, Screenshots, Documents & Video',
       description:
-        'Examines uploaded Form EC8A result sheets, polling unit imagery, and viral election videos for doctored figures, deepfakes, and metadata tampering.',
+        'Extracts the factual claims shown or spoken in screenshots, PDFs and videos, with page regions or timestamps, and checks each one against reviewed official evidence. It does not determine whether media is genuine, edited or AI-generated.',
       bullets: [
-        'C2PA cryptographic provenance analysis',
-        'Frame-level synthetic artifact heatmaps',
-        'Reverse multimodal forensic matching',
+        'Claim extraction with page region or timestamp',
+        'Each claim checked against approved evidence',
+        'Human review before anything is published',
       ],
       icon: ImageIcon,
       tag: 'VISION & MULTIMODAL',
-      stat: '99.4%',
-      statLabel: 'Synthetic Artifact Accuracy',
+      stat: 'Claims',
+      statLabel: 'Not an authenticity test',
       actionLabel: 'Analyze Media',
       actionType: 'media' as VerificationType,
     },
@@ -230,16 +226,16 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       title: 'Election Voice Notes',
       subtitle: 'Regional Multilingual Speech Transcription',
       description:
-        'Transcribes regional audio recordings and WhatsApp voice notes across Hausa, Yoruba, Igbo, and Nigerian Pidgin to isolate verifiable election claims.',
+        'Transcribes uploaded voice notes and audio recordings online and isolates the verifiable election claims, with timestamps. English is verified; other languages are experimental.',
       bullets: [
-        'Multilingual whisper ASR pipelines',
-        'WhatsApp voice note parsing & isolation',
-        'Acoustic clone & pitch analysis',
+        'Online multilingual speech transcription',
+        'Uploaded or recorded voice notes',
+        'Timestamped claims sent for human review',
       ],
       icon: Radio,
       tag: 'AUDIO & VOICE',
-      stat: '4 Languages',
-      statLabel: 'Native Dialect Verification',
+      stat: 'English',
+      statLabel: 'Verified voice language',
       actionLabel: 'Verify Voice Note',
       actionType: 'audio' as VerificationType,
     },
@@ -249,16 +245,16 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       title: 'Observer & Newsroom API',
       subtitle: 'Institutional Election Verification Infrastructure',
       description:
-        'High-throughput RESTful endpoints and webhooks for election observation desks, newsrooms, and civic platforms to run automated batch fact-checks with zero latency.',
+        'REST endpoints for election observation desks, newsrooms, and civic platforms to submit claims and read published, human-reviewed fact-checks.',
       bullets: [
-        'Arbitrum Sepolia Merkle queries',
-        'Sub-200ms verdict resolution SLA',
-        'Cryptographic proof payload webhooks',
+        'Submission and published-report endpoints',
+        'Integrity hashes for published reports',
+        'Arbitrum Sepolia anchoring of published reports',
       ],
       icon: Share2,
       tag: 'DEVELOPER INFRASTRUCTURE',
-      stat: '100% On-Chain',
-      statLabel: 'Deterministic Merkle Proofs',
+      stat: 'REST',
+      statLabel: 'Published reports only',
       actionLabel: 'View API Reference',
       actionType: 'link' as VerificationType,
     },
@@ -272,9 +268,9 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       title: 'Evidence Grounding',
       subtitle: 'Primary Documents & Archival Records Only',
       description:
-        'Every conclusion must point to publicly auditable documents, archival video, or official records. No anonymous or uncorroborated sources are ever accepted.',
-      stat: '100% Verified',
-      statLabel: 'Auditable Sources Grounding',
+        'Every published conclusion must cite official records or approved source documents. Anonymous or uncorroborated sources are not used as evidence.',
+      stat: 'Cited',
+      statLabel: 'Approved sources only',
       icon: ShieldCheck,
       actionLabel: 'Inspect Standards',
     },
@@ -287,7 +283,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       description:
         'Any subject of a fact-check can request a formal review. Updated reports publish append-only cryptographic version histories anchored to Arbitrum Sepolia.',
       stat: 'Arbitrum L2',
-      statLabel: 'Immutable Version History',
+      statLabel: 'Append-only version history',
       icon: CheckCircle2,
       actionLabel: 'Review Policy',
     },
@@ -298,9 +294,9 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       title: 'Safe Abstention',
       subtitle: 'Zero Guesswork or Forced Verdicts',
       description:
-        'When evidence is insufficient, doctored, or contradictory, the platform labels the claim as INSUFFICIENT_EVIDENCE rather than forcing an ambiguous verdict.',
-      stat: 'Zero Mock',
-      statLabel: 'No Speculative Verdicts',
+        'When evidence is insufficient or contradictory, the claim is labelled as having insufficient evidence or sent to a human reviewer, rather than forcing a verdict.',
+      stat: 'Abstain',
+      statLabel: 'Not enough evidence is said plainly',
       icon: Lock,
       actionLabel: 'View Criteria',
     },
@@ -311,7 +307,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       title: 'Deterministic Auditing',
       subtitle: 'Offline Verification & RFC 8785 JSON',
       description:
-        'All verdict calculations, Merkle paths, and algorithmic decision trees are open to independent public recalculation offline with zero proprietary obscurity.',
+        'Published reports are serialised as canonical RFC 8785 JSON, so anyone can recompute a report\'s integrity hash offline and compare it with the published one.',
       stat: 'RFC 8785',
       statLabel: 'Canonical Hash Standard',
       icon: FileText,
@@ -326,8 +322,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       title: 'Omnichannel Ingestion',
       subtitle: 'Citizens, Web & API Submissions',
       description:
-        'Citizens, newsrooms, and civil observers submit statements, voice notes, viral images, or video clips across Web, API, and WhatsApp.',
-      tag: 'SHA-256 Ingest Hashing',
+        'Citizens, newsrooms, and civil observers submit statements, links, voice notes, screenshots, PDFs, or video clips through the web app or the API.',
+      tag: 'Private, validated uploads',
       icon: Upload,
     },
     {
@@ -337,7 +333,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       subtitle: 'Multimodal Disaggregation',
       description:
         'Extracts verifiable factual claims from rhetorical noise. Safely abstains if ambiguous or purely subjective opinion.',
-      tag: 'Hallucination Guardrail',
+      tag: 'Quotes checked against the source',
       icon: Cpu,
     },
     {
@@ -346,18 +342,18 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       title: 'Evidentiary Retrieval',
       subtitle: 'Official Repositories & Archives',
       description:
-        'Retrieves primary source documentation from official state gazettes, Hansard transcripts, and accredited historical registries.',
-      tag: 'Deterministic Citation Tree',
+        'Searches only source documents that an InfoTrust reviewer has approved, such as INEC notices, timetables and official records.',
+      tag: 'Approved sources only',
       icon: FileSearch,
     },
     {
       num: '04',
       phase: 'REVIEW',
       title: 'Human Editorial Rigor',
-      subtitle: 'Accredited Double-Blind Sign-Off',
+      subtitle: 'Authorised Reviewer Approval',
       description:
-        'Independent fact-checkers verify evidence match, audit corroboration chains, and set definitive nonpartisan final verdicts.',
-      tag: 'Double-Blind Audit Sign-off',
+        'Automated checks are only preliminary. An authorised InfoTrust reviewer checks the evidence and approves the finding before anything is published.',
+      tag: 'Reviewer approval required',
       icon: UserCheck,
     },
     {
@@ -366,7 +362,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       title: 'On-Chain Merkle Proof',
       subtitle: 'Arbitrum Sepolia Commitment',
       description:
-        'Verdict, evidence citations, and canonical RFC 8785 JSON committed to Arbitrum Sepolia contract as an immutable Merkle root.',
+        'After approval, the published report (finding, citations, canonical RFC 8785 JSON) is hashed and the hash is anchored on the Arbitrum Sepolia test network.',
       tag: 'Arbitrum Sepolia · RFC 8785',
       icon: Lock,
     },
@@ -396,6 +392,11 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   useEffect(() => {
     loadFeed();
   }, []);
+
+  // Refresh as soon as the connection comes back, replacing cached data.
+  useEffect(() => {
+    if (isOnline && usingCachedData) loadFeed();
+  }, [isOnline]);
 
   const handleSearchSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -450,9 +451,9 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   const handleMicClick = () => {
     if (isListening) {
       stopListening();
-      setVoiceNotice(null);
+      setVoiceNotice('Transcribing online...');
     } else {
-      setVoiceNotice('Listening... Speak your statement or claim.');
+      setVoiceNotice('Recording... Speak your statement or claim, then press the microphone again to finish.');
       startListening(
         (transcript) => {
           setSearchQuery(transcript);
@@ -1172,8 +1173,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       ? 'bg-rose-100 text-rose-600 animate-pulse'
                       : 'hover:bg-neutral-100 text-neutral-400 hover:text-neutral-700'
                   }`}
-                  title="Voice speech input"
-                  aria-label="Voice search input"
+                  title="Voice input (online transcription)"
+                  aria-label={isListening ? 'Stop recording and transcribe' : 'Voice search input (online)'}
                 >
                   <Mic className="w-4 h-4" />
                 </button>
@@ -1239,7 +1240,6 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 setUploadedPreview(null);
                 setQaResponse(null);
                 setQaError(null);
-                stopSpeaking();
               }}
               className="text-emerald-700 hover:underline cursor-pointer font-medium"
             >
@@ -1254,7 +1254,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               <div className="text-xs">
                 <div className="font-bold text-emerald-900">Querying Grounded Electoral Intelligence (POST /api/v1/qa/ask)...</div>
                 <div className="text-emerald-700 text-[11px]">
-                  Synthesizing verified official gazettes and published human-reviewed electoral findings.
+                  Searching approved official sources and published human-reviewed findings.
                 </div>
               </div>
             </div>
@@ -1281,6 +1281,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               <div className="text-base sm:text-lg font-extrabold text-neutral-950 tracking-tight">
                 {extractPlainText(qaResponse.headline)}
               </div>
+              <ListenToAnswerButton speech={qaResponse.speech} />
 
               {/* Statements */}
               <div className="space-y-2">
@@ -1320,7 +1321,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                             {src.publisher || 'Official Electoral Registry'}
                           </div>
                           <div className="text-[10px] text-neutral-500 font-mono truncate">
-                            {src.kind === 'official_source' ? 'Government Gazette / Record' : 'Published Verified Report'}
+                            {src.kind === 'official_source' ? 'Official Source' : 'Published Reviewed Report'}
                           </div>
                         </div>
                         <ExternalLink className="w-3.5 h-3.5 text-neutral-400 group-hover:text-emerald-700 flex-shrink-0" />
@@ -1396,7 +1397,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
           {loading ? (
             <div className="text-center py-12 text-xs text-neutral-400">
-              Searching verified cryptographic registry...
+              Searching published reports...
             </div>
           ) : filteredReports.length === 0 ? (
             <div className="text-center py-12 bg-white rounded-2xl border border-neutral-200 p-8 space-y-3">
@@ -1416,8 +1417,6 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredReports.map((report) => {
-                const speakingThis = isSpeaking && currentlySpeakingText === report.summary;
-
                 return (
                   <article
                     key={report.report_id}
@@ -1427,38 +1426,6 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       <div className="flex items-center justify-between gap-2">
                         <LabelBadge label={report.label} size="sm" />
                         <div className="flex items-center gap-1.5">
-                          {/* Audio Speech Read-Aloud Button */}
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (speakingThis) {
-                                stopSpeaking();
-                              } else {
-                                speak(
-                                  `Claim: ${report.claim}. Verdict: ${report.label}. Summary: ${report.summary}`,
-                                  'en-NG'
-                                );
-                              }
-                            }}
-                            className={`px-2 py-1 rounded-lg border text-xs flex items-center gap-1 cursor-pointer transition-colors ${
-                              speakingThis
-                                ? 'bg-rose-50 text-rose-700 border-rose-300'
-                                : 'bg-neutral-50 hover:bg-neutral-100 text-neutral-600 border-neutral-200'
-                            }`}
-                            title="Listen"
-                            aria-label={`Listen to verdict about ${report.claim}`}
-                          >
-                            {speakingThis ? (
-                              <VolumeX className="w-3 h-3 text-rose-600" />
-                            ) : (
-                              <Volume2 className="w-3 h-3 text-neutral-600" />
-                            )}
-                            <span className="text-[10px] font-medium hidden sm:inline">
-                              {speakingThis ? 'Stop' : 'Listen'}
-                            </span>
-                          </button>
-
                           <span className="text-[10px] font-mono text-neutral-400">
                             v{report.version}
                           </span>
@@ -1522,7 +1489,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             Cryptographic Integrity in an Age of Disinformation
           </h2>
           <p className="text-sm text-neutral-600 leading-relaxed">
-            Unlike traditional fact-checking that relies on unverifiable claims, infoTrust combines multimodal artificial intelligence, human editorial verification, and cryptographic anchoring on Arbitrum Sepolia.
+            infoTrust combines automated claim extraction and evidence search, approval by an authorised human reviewer, and integrity hashes for published reports anchored on Arbitrum Sepolia.
           </p>
         </div>
 
@@ -1540,7 +1507,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   Tamper-Proof Anchoring
                 </h3>
                 <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed font-normal">
-                  Every fact-check is canonicalized via RFC 8785 and committed into Merkle trees on Arbitrum Sepolia. Anyone can mathematically verify verdicts offline.
+                  Every published fact-check is canonicalised via RFC 8785 and its hash is anchored on Arbitrum Sepolia, so anyone can check offline that a published report has not been altered.
                 </p>
               </div>
               <div className="pt-6">
@@ -1555,10 +1522,10 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   02
                 </div>
                 <h3 className="text-sm sm:text-base font-extrabold text-neutral-950 tracking-wider uppercase leading-snug group-hover:text-emerald-900 transition-colors">
-                  Multimodal Forensics
+                  Multimodal Claim Checks
                 </h3>
                 <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed font-normal">
-                  Accepts text statements, manipulated imagery, audio voice notes, and viral video. Evidence retrieval prevents hallucinations and abstains when unverified.
+                  Accepts text statements, links, images, PDFs, voice notes, and video, and extracts the claims they contain. It checks claims, not whether media is genuine, and abstains when evidence is missing.
                 </p>
               </div>
               <div className="pt-6">
@@ -1576,7 +1543,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   Human Editorial Rigor
                 </h3>
                 <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed font-normal">
-                  Independent fact-checkers verify evidence, audit claims, and set definitive final verdicts adhering to strict nonpartisan double-blind guidelines.
+                  Automated checks are preliminary. An authorised InfoTrust reviewer checks the evidence and approves the finding before anything is published.
                 </p>
               </div>
               <div className="pt-6">
@@ -1594,7 +1561,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   Nationwide Reach
                 </h3>
                 <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed font-normal">
-                  Full native coverage in Hausa, Igbo, Yorùbá, Nigerian Pidgin, and English, serving voters and election observers across all 36 states and the FCT.
+                  English is fully supported. Nigerian Pidgin and Yorùbá voice are experimental; Hausa and Igbo voice are not yet supported. Text questions are accepted in all five languages.
                 </p>
               </div>
               <div className="pt-6">
@@ -1694,7 +1661,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                             isActive ? 'text-emerald-300' : 'text-neutral-400 group-hover:text-emerald-700'
                           }`}
                         >
-                          {svc.num} {isActive ? '/ VERIFIED' : ''}
+                          {svc.num} {isActive ? '/ SELECTED' : ''}
                         </span>
                       </div>
 
@@ -1807,7 +1774,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         <div className="flex flex-col sm:flex-row items-center justify-between gap-6 pt-8 mt-8 border-t border-neutral-200/70">
           <div className="text-xs text-neutral-500 flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
-            <span>Select any card or number to inspect verified service capabilities</span>
+            <span>Select any card or number to inspect service capabilities</span>
           </div>
 
           <div className="flex items-center gap-6 sm:gap-8">
@@ -1873,13 +1840,17 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         <div className="max-w-3xl mb-16 space-y-3">
           <div className="inline-flex items-center gap-2 text-xs font-bold text-emerald-700 uppercase tracking-wider bg-emerald-50 border border-emerald-200/60 px-3 py-1 rounded-full">
             <Activity className="w-4 h-4 text-emerald-600" />
-            <span>Deterministic Verification Pipeline</span>
+            <span>Verification Pipeline</span>
           </div>
           <h2 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold text-neutral-950 tracking-tight leading-tight">
             How infoTrust Verifies Information
           </h2>
           <p className="text-sm sm:text-base text-neutral-600 leading-relaxed max-w-2xl">
-            A deterministic, multi-stage architecture engineered to stop false consensus before publication with cryptographic audit trails.
+            A multi-stage process in which automated checks are preliminary and an authorised reviewer approves every finding before it is published.
+          </p>
+          <p className="inline-flex items-center gap-2 text-xs font-bold text-amber-900 bg-amber-50 border border-amber-300 px-3 py-1 rounded-full">
+            <AlertTriangle className="w-3.5 h-3.5 text-amber-700" aria-hidden="true" />
+            <span>Illustrative example — not a real verification result. Sample data only.</span>
           </p>
         </div>
 
@@ -2029,42 +2000,37 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                                     <span>Web</span>
                                   </span>
                                   <span className="px-2 py-0.5 rounded hover:text-neutral-900 flex items-center gap-1 text-neutral-500">
-                                    <Radio className="w-2.5 h-2.5" />
-                                    <span>WhatsApp</span>
-                                  </span>
-                                  <span className="px-2 py-0.5 rounded hover:text-neutral-900 flex items-center gap-1 text-neutral-500">
                                     <Terminal className="w-2.5 h-2.5" />
                                     <span>API</span>
                                   </span>
                                 </div>
-                                <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold flex items-center gap-1">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                  GATEWAY LIVE
+                                <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-300 font-bold flex items-center gap-1">
+                                  ILLUSTRATIVE
                                 </span>
                               </div>
 
                               {/* Incoming Statement Payload */}
                               <div className="p-2.5 bg-white rounded-xl border border-neutral-200 text-xs text-neutral-800 font-medium leading-relaxed">
-                                <span className="text-neutral-400 block text-[9.5px] font-mono mb-0.5">INCOMING PAYLOAD:</span>
-                                &ldquo;Breaking: Federal Gazette confirms nationwide civil service baseline wage adjustment to ₦70,000.&rdquo;
+                                <span className="text-neutral-400 block text-[9.5px] font-mono mb-0.5">SAMPLE SUBMISSION:</span>
+                                &ldquo;INEC says the 2027 presidential election will hold on [sample date]. Honestly, nobody will even turn up.&rdquo;
                                 
                                 {/* Audio Attachment Pill */}
                                 <div className="mt-2 flex items-center gap-2 px-2.5 py-1 rounded-lg bg-neutral-100/80 border border-neutral-200/80 text-[10.5px] font-mono text-neutral-700">
                                   <Mic className="w-3 h-3 text-emerald-700" />
-                                  <span className="font-semibold">voice_hausa_14s.ogg</span>
-                                  <span className="text-neutral-400">· 184 KB</span>
+                                  <span className="font-semibold">sample_voice_note.ogg</span>
+                                  <span className="text-neutral-400">· sample</span>
                                   <span className="text-emerald-700 font-bold ml-auto tracking-tighter">▂▃▅▇▅▃▂</span>
                                 </div>
                               </div>
 
-                              {/* Live Cryptographic SHA-256 Hash */}
+                              {/* Upload handling (illustrative) */}
                               <div className="p-2 rounded-xl bg-neutral-100/90 border border-neutral-200/90 font-mono text-[9.5px] space-y-1">
                                 <div className="flex items-center justify-between text-neutral-500 font-semibold">
-                                  <span>CANONICAL RFC 8785 HASH</span>
-                                  <span className="text-emerald-700 font-bold">STATUS: COMMITTED</span>
+                                  <span>UPLOAD CHECKS</span>
+                                  <span className="text-neutral-700 font-bold">STATUS: STORED PRIVATELY</span>
                                 </div>
-                                <div className="text-neutral-700 truncate bg-white px-2 py-1 rounded border border-neutral-200/80 select-all font-mono">
-                                  sha256: 7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069
+                                <div className="text-neutral-700 truncate bg-white px-2 py-1 rounded border border-neutral-200/80 font-mono">
+                                  Type, size and length checked · sample, not a real upload
                                 </div>
                               </div>
                             </div>
@@ -2093,10 +2059,10 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                                       <span className="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-900 font-mono font-bold text-[9px] uppercase">
                                         Factual Assertion
                                       </span>
-                                      <span className="text-[9.5px] font-mono text-emerald-700 font-semibold">99.4% Verifiable</span>
+                                      <span className="text-[9.5px] font-mono text-neutral-600 font-semibold">Attributed to INEC</span>
                                     </div>
                                     <p className="text-neutral-800 font-medium text-[11.5px]">
-                                      &ldquo;Statutory wage baseline established at ₦70,000.&rdquo;
+                                      &ldquo;The 2027 presidential election will hold on [sample date].&rdquo;
                                     </p>
                                   </div>
                                   <span className="px-1.5 py-0.5 rounded bg-neutral-100 text-[9.5px] font-mono font-semibold text-neutral-600 whitespace-nowrap">
@@ -2109,24 +2075,24 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                                   <div className="text-xs">
                                     <div className="flex items-center gap-1.5 mb-0.5">
                                       <span className="px-1.5 py-0.2 rounded bg-neutral-100 text-neutral-600 font-mono font-bold text-[9px] uppercase">
-                                        Rhetorical Noise
+                                        Not Fact-Checkable
                                       </span>
-                                      <span className="text-[9.5px] font-mono text-neutral-400">Non-Factual</span>
+                                      <span className="text-[9.5px] font-mono text-neutral-400">Prediction / opinion</span>
                                     </div>
                                     <p className="text-neutral-500 line-through text-[11.5px]">
-                                      &ldquo;Politicians are doing this only for political goodwill.&rdquo;
+                                      &ldquo;Honestly, nobody will even turn up.&rdquo;
                                     </p>
                                   </div>
                                   <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[9.5px] font-mono font-semibold whitespace-nowrap">
-                                    Abstained
+                                    Not checked
                                   </span>
                                 </div>
                               </div>
 
                               {/* Guardrail Metrics */}
                               <div className="flex items-center justify-between text-[9.5px] font-mono text-neutral-500 pt-0.5">
-                                <span>Model Temp: 0.0 (Deterministic)</span>
-                                <span className="text-emerald-700 font-bold">Hallucination Risk: 0.00%</span>
+                                <span>Illustrative stage output</span>
+                                <span className="text-emerald-700 font-bold">Quotes must match the source</span>
                               </div>
                             </div>
                           )}
@@ -2138,10 +2104,10 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                               <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white border border-neutral-200 text-xs">
                                 <Search className="w-3 h-3 text-neutral-400 flex-shrink-0" />
                                 <span className="font-mono text-neutral-700 truncate text-[11px]">
-                                  Query: &ldquo;Federal Gazette minimum wage 2024&rdquo;
+                                  Query: &ldquo;INEC timetable 2027 presidential election date&rdquo;
                                 </span>
-                                <span className="ml-auto text-[9.5px] font-mono text-emerald-700 font-bold whitespace-nowrap">
-                                  98.2% Match
+                                <span className="ml-auto text-[9.5px] font-mono text-amber-800 font-bold whitespace-nowrap">
+                                  Sample
                                 </span>
                               </div>
 
@@ -2152,14 +2118,14 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                                   <div className="flex items-center justify-between">
                                     <span className="font-bold text-neutral-900 flex items-center gap-1.5 text-[11.5px]">
                                       <FileCheck2 className="w-3.5 h-3.5 text-emerald-700" />
-                                      Federal Gazette Vol. 111 No. 58
+                                      INEC election timetable (sample source)
                                     </span>
                                     <span className="text-[9px] font-mono bg-emerald-50 text-emerald-800 px-1.5 py-0.2 rounded font-bold border border-emerald-200">
-                                      PRIMARY RECORD
+                                      APPROVED SOURCE
                                     </span>
                                   </div>
                                   <p className="text-[10.5px] text-neutral-600 line-clamp-1 italic bg-neutral-50 p-1 rounded border border-neutral-100">
-                                    &ldquo;National Minimum Wage (Amendment) Act 2024 baseline established at ₦70,000...&rdquo;
+                                    Sample quote: the passage in the timetable that states the presidential election date.
                                   </p>
                                 </div>
 
@@ -2168,22 +2134,22 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                                   <div className="flex items-center justify-between">
                                     <span className="font-bold text-neutral-900 flex items-center gap-1.5 text-[11.5px]">
                                       <FileSearch className="w-3.5 h-3.5 text-emerald-700" />
-                                      National Assembly Hansard #2024-07
+                                      INEC press release (sample source)
                                     </span>
                                     <span className="text-[9px] font-mono bg-neutral-100 text-neutral-700 px-1.5 py-0.2 rounded font-semibold">
-                                      LEGISLATIVE RECORD
+                                      CONTEXT
                                     </span>
                                   </div>
                                   <p className="text-[10.5px] text-neutral-600 line-clamp-1 italic bg-neutral-50 p-1 rounded border border-neutral-100">
-                                    &ldquo;Concurrence passed by the Senate on minimum wage statutory baseline...&rdquo;
+                                    Sample quote: a later notice that could update or confirm the timetable.
                                   </p>
                                 </div>
                               </div>
 
                               {/* Retrieval Integrity Seal */}
                               <div className="flex items-center justify-between text-[9.5px] font-mono text-neutral-500 pt-0.5">
-                                <span>Grounding: 100% Primary Gazette</span>
-                                <span className="text-emerald-700 font-bold">Unverified Citations: 0</span>
+                                <span>Quotes must appear in the source text</span>
+                                <span className="text-amber-800 font-bold">Illustrative</span>
                               </div>
                             </div>
                           )}
@@ -2191,53 +2157,49 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                           {/* Step 4: Actual Editorial Audit Console UI Demo */}
                           {idx === 3 && (
                             <div className="rounded-2xl bg-neutral-50/90 border border-neutral-200/80 p-3.5 space-y-2.5 font-sans">
-                              {/* Auditor Cards Grid */}
+                              {/* Preliminary check vs reviewer decision (illustrative) */}
                               <div className="grid grid-cols-2 gap-2 text-xs">
                                 <div className="p-2 bg-white rounded-xl border border-neutral-200 space-y-1">
                                   <div className="flex items-center justify-between">
-                                    <span className="text-[9.5px] font-mono font-bold text-neutral-500">AUDITOR #A12</span>
-                                    <span className="text-[9.5px] font-mono font-bold text-emerald-700 flex items-center gap-0.5">
-                                      <Check className="w-2.5 h-2.5" /> TRUE
-                                    </span>
+                                    <span className="text-[9.5px] font-mono font-bold text-neutral-500">AUTOMATED CHECK</span>
+                                    <span className="text-[9.5px] font-mono font-bold text-amber-800">PRELIMINARY</span>
                                   </div>
                                   <p className="text-[10.5px] text-neutral-600 line-clamp-2">
-                                    Cross-checked Gazette Vol. 111. Primary citations verified accurate.
+                                    Compares the claimed date with the quoted timetable passage.
                                   </p>
                                 </div>
 
                                 <div className="p-2 bg-white rounded-xl border border-neutral-200 space-y-1">
                                   <div className="flex items-center justify-between">
-                                    <span className="text-[9.5px] font-mono font-bold text-neutral-500">AUDITOR #B09</span>
-                                    <span className="text-[9.5px] font-mono font-bold text-emerald-700 flex items-center gap-0.5">
-                                      <Check className="w-2.5 h-2.5" /> TRUE
-                                    </span>
+                                    <span className="text-[9.5px] font-mono font-bold text-neutral-500">REVIEWER</span>
+                                    <span className="text-[9.5px] font-mono font-bold text-neutral-700">APPROVAL NEEDED</span>
                                   </div>
                                   <p className="text-[10.5px] text-neutral-600 line-clamp-2">
-                                    Zero nonpartisan conflicts detected. Statutory concurrence verified.
+                                    An authorised InfoTrust reviewer reads the evidence and approves or changes the finding.
                                   </p>
                                 </div>
                               </div>
 
-                              {/* Audit Rubric Checklist */}
+                              {/* Review checklist */}
                               <div className="p-2 bg-white rounded-xl border border-neutral-200 text-[9.5px] font-mono space-y-1 text-neutral-600">
-                                <div className="flex items-center gap-1.5 text-emerald-700 font-semibold">
-                                  <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                                  <span>Double-blind consensus protocol preserved</span>
+                                <div className="flex items-center gap-1.5 text-neutral-700 font-semibold">
+                                  <CheckCircle2 className="w-3 h-3 text-neutral-500" />
+                                  <span>Did INEC say this? Checked separately from whether it is accurate</span>
                                 </div>
-                                <div className="flex items-center gap-1.5 text-emerald-700 font-semibold">
-                                  <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                                  <span>Grounded in official gazetted primary evidence</span>
+                                <div className="flex items-center gap-1.5 text-neutral-700 font-semibold">
+                                  <CheckCircle2 className="w-3 h-3 text-neutral-500" />
+                                  <span>Nothing is published without reviewer approval</span>
                                 </div>
                               </div>
 
-                              {/* Definitive Verdict Banner */}
-                              <div className="flex items-center justify-between p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-mono">
-                                <span className="text-emerald-900 font-bold flex items-center gap-1.5 text-[11px]">
-                                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
-                                  FINAL AUDIT VERDICT: TRUE
+                              {/* Outcome placeholder: no fabricated verdict */}
+                              <div className="flex items-center justify-between p-2 rounded-xl bg-amber-50 border border-amber-300 text-xs font-mono">
+                                <span className="text-amber-950 font-bold flex items-center gap-1.5 text-[11px]">
+                                  <ShieldCheck className="w-3.5 h-3.5 text-amber-700" />
+                                  Illustrative outcome
                                 </span>
-                                <span className="text-[9.5px] text-emerald-800 font-semibold">
-                                  Consensus: 100%
+                                <span className="text-[9.5px] text-amber-900 font-semibold">
+                                  Not a real verification result
                                 </span>
                               </div>
                             </div>
@@ -2257,36 +2219,33 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                                 </span>
                               </div>
 
-                              {/* Merkle Root & Block Details */}
+                              {/* Report hash (sample) */}
                               <div className="p-2 bg-white rounded-xl border border-neutral-200 text-[9.5px] font-mono space-y-1">
                                 <div className="flex items-center justify-between text-neutral-500 font-semibold">
-                                  <span>MERKLE ROOT HASH</span>
-                                  <span className="text-emerald-700 font-bold">IMMUTABLE ANCHOR</span>
+                                  <span>REPORT HASH</span>
+                                  <span className="text-amber-800 font-bold">SAMPLE</span>
                                 </div>
-                                <div className="text-neutral-800 bg-neutral-50 p-1.5 rounded border border-neutral-200/80 truncate font-mono select-all font-semibold">
-                                  0x8f2d5a71c8901be4498ec0d2217f7b7640c4a45318ec8785committed
+                                <div className="text-neutral-800 bg-neutral-50 p-1.5 rounded border border-neutral-200/80 truncate font-mono font-semibold">
+                                  0x… (sample hash, not a real anchor)
                                 </div>
                                 <div className="flex items-center justify-between text-neutral-500 pt-0.5">
-                                  <span>Block: #19,842,109</span>
-                                  <span>Tx: 0x4b78...e912 (Gas: 21,430)</span>
+                                  <span>Only after reviewer approval</span>
+                                  <span>Test network</span>
                                 </div>
                               </div>
 
-                              {/* Canonical RFC 8785 JSON Snippet */}
+                              {/* Canonical RFC 8785 JSON Snippet (sample) */}
                               <div className="p-2 bg-neutral-900 text-neutral-200 rounded-xl font-mono text-[9px] leading-relaxed border border-neutral-800">
-                                <span className="text-emerald-400 font-semibold">{`{"verdict":"TRUE","claimId":"vfy-2024-0842","merkleRoot":"0x8f2d...","proofValid":true}`}</span>
+                                <span className="text-emerald-400 font-semibold">{`{"sample":true,"finding":"<set by reviewer>","citations":["<approved source>"],"hash":"<sample>"}`}</span>
                               </div>
 
                               {/* Verification Action */}
                               <div className="flex items-center justify-between text-[9.5px] font-mono text-neutral-600 pt-0.5">
-                                <span className="text-emerald-700 font-semibold flex items-center gap-1">
-                                  <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                                  Mathematically Verifiable Offline
+                                <span className="text-neutral-700 font-semibold flex items-center gap-1">
+                                  <CheckCircle2 className="w-3 h-3 text-neutral-500" />
+                                  Hash can be recomputed offline
                                 </span>
-                                <span className="text-neutral-500 underline cursor-pointer hover:text-emerald-700 flex items-center gap-0.5">
-                                  <span>Arbiscan Explorer</span>
-                                  <ExternalLink className="w-2.5 h-2.5" />
-                                </span>
+                                <span className="text-amber-800 font-semibold">Illustrative</span>
                               </div>
                             </div>
                           )}
@@ -2392,32 +2351,32 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       <div className="mt-3 p-2.5 rounded-xl bg-neutral-50 border border-neutral-200/80 font-mono text-[10px] text-neutral-600 space-y-1">
                         {idx === 0 && (
                           <div className="flex items-center justify-between">
-                            <span>INGEST HASH:</span>
-                            <span className="text-emerald-700 font-bold truncate max-w-[170px]">sha256: 7f83b165...</span>
+                            <span>SAMPLE CLAIM:</span>
+                            <span className="text-emerald-700 font-bold truncate max-w-[170px]">2027 presidential election date</span>
                           </div>
                         )}
                         {idx === 1 && (
                           <div className="flex items-center justify-between">
                             <span>SAFE ABSTENTION:</span>
-                            <span className="text-emerald-700 font-bold">Active (0% Hallucination)</span>
+                            <span className="text-emerald-700 font-bold">Opinions are not checked</span>
                           </div>
                         )}
                         {idx === 2 && (
                           <div className="flex items-center justify-between">
-                            <span>OFFICIAL RECORD:</span>
-                            <span className="text-emerald-700 font-bold">Gazette Vol. 111 No. 58</span>
+                            <span>SAMPLE SOURCE:</span>
+                            <span className="text-emerald-700 font-bold">INEC timetable (sample)</span>
                           </div>
                         )}
                         {idx === 3 && (
                           <div className="flex items-center justify-between">
-                            <span>EDITORIAL CONSENSUS:</span>
-                            <span className="text-emerald-700 font-bold">Double-Blind 100%</span>
+                            <span>OUTCOME:</span>
+                            <span className="text-amber-800 font-bold">Illustrative — reviewer approval needed</span>
                           </div>
                         )}
                         {idx === 4 && (
                           <div className="flex items-center justify-between">
                             <span>L2 COMMITMENT:</span>
-                            <span className="text-emerald-700 font-bold">Arbitrum Sepolia 421614</span>
+                            <span className="text-emerald-700 font-bold">Arbitrum Sepolia (test network)</span>
                           </div>
                         )}
                       </div>
@@ -2433,7 +2392,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         <div className="mt-12 flex items-center justify-between text-xs text-neutral-500 border-t border-neutral-200/60 pt-6">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
-            <span>Deterministic 5-stage pipeline committing Merkle roots to Arbitrum Sepolia</span>
+            <span>Illustrative example — not a real verification result</span>
           </div>
           <div className="font-mono text-neutral-400 hidden sm:block">
             ACTIVE STAGE: {activePipelineStep + 1} / 5
@@ -2442,7 +2401,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       </section>
 
       {/* =========================================================================
-          SECTION 4: AUDIT PROOFS & BLOCKCHAIN (Zero-Mock Transparency)
+          SECTION 4: AUDIT PROOFS & BLOCKCHAIN (Verifiable Published Reports)
           ========================================================================= */}
       <section id="audit-proofs" className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 w-full py-16 sm:py-24 border-b border-neutral-200/80">
         <div className="relative pt-6 sm:pt-10">
@@ -2499,7 +2458,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         </span>
                       </div>
 
-                      {/* Infographic Visual: Animated Merkle Tree Demonstrating Zero-Mock Proofs */}
+                      {/* Infographic Visual: Animated Merkle Tree Diagram */}
                       <div className="my-auto py-2 relative flex flex-col items-center justify-center space-y-2.5">
                         {/* Level 0: Immutable Merkle Root Anchor Node */}
                         <div className="relative group w-full">
@@ -2551,7 +2510,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                               </div>
                               <div className="text-[8px] font-mono text-emerald-700 font-semibold flex items-center gap-1">
                                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
-                                <span>Zero Variance</span>
+                                <span>Canonical form</span>
                               </div>
                             </div>
                           </div>
@@ -2565,7 +2524,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                                 Evidence Digest
                               </div>
                               <div className="text-[9.5px] font-mono font-bold text-neutral-900 truncate">
-                                Gazette Proofs
+                                Cited Sources
                               </div>
                               <div className="text-[8px] font-mono text-teal-700 font-semibold flex items-center gap-1">
                                 <span className="w-1.5 h-1.5 rounded-full bg-teal-500 inline-block" />
@@ -2578,31 +2537,31 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         {/* Level 2: Primary Ground-Truth Evidence Leaves */}
                         <div className="w-full">
                           <div className="text-[8.5px] font-mono font-bold text-neutral-400 uppercase tracking-wider mb-1 text-center">
-                            Primary Evidence Leaves (Zero Simulated Data)
+                            Report Leaves (diagram, not live data)
                           </div>
                           <div className="grid grid-cols-4 gap-1.5 w-full">
                             <div className="bg-white rounded-lg p-1.5 border border-neutral-200/80 shadow-2xs text-center">
-                              <div className="text-[8px] font-mono uppercase text-neutral-500 font-bold truncate">Gov Gazette</div>
+                              <div className="text-[8px] font-mono uppercase text-neutral-500 font-bold truncate">Finding</div>
                               <div className="text-[9px] font-mono font-bold text-emerald-700 flex items-center justify-center gap-0.5 mt-0.5">
-                                <Check className="w-2.5 h-2.5 text-emerald-600" /> Primary
+                                <Check className="w-2.5 h-2.5 text-emerald-600" /> Reviewed
                               </div>
                             </div>
                             <div className="bg-white rounded-lg p-1.5 border border-neutral-200/80 shadow-2xs text-center">
-                              <div className="text-[8px] font-mono uppercase text-neutral-500 font-bold truncate">Hansard</div>
+                              <div className="text-[8px] font-mono uppercase text-neutral-500 font-bold truncate">Citations</div>
                               <div className="text-[9px] font-mono font-bold text-emerald-700 flex items-center justify-center gap-0.5 mt-0.5">
-                                <Check className="w-2.5 h-2.5 text-emerald-600" /> Official
+                                <Check className="w-2.5 h-2.5 text-emerald-600" /> Approved
                               </div>
                             </div>
                             <div className="bg-white rounded-lg p-1.5 border border-neutral-200/80 shadow-2xs text-center">
-                              <div className="text-[8px] font-mono uppercase text-neutral-500 font-bold truncate">C2PA Media</div>
+                              <div className="text-[8px] font-mono uppercase text-neutral-500 font-bold truncate">Version</div>
                               <div className="text-[9px] font-mono font-bold text-emerald-700 flex items-center justify-center gap-0.5 mt-0.5">
-                                <Check className="w-2.5 h-2.5 text-emerald-600" /> Provenance
+                                <Check className="w-2.5 h-2.5 text-emerald-600" /> History
                               </div>
                             </div>
                             <div className="bg-white rounded-lg p-1.5 border border-neutral-200/80 shadow-2xs text-center">
-                              <div className="text-[8px] font-mono uppercase text-neutral-500 font-bold truncate">Biometrics</div>
+                              <div className="text-[8px] font-mono uppercase text-neutral-500 font-bold truncate">Timestamp</div>
                               <div className="text-[9px] font-mono font-bold text-emerald-700 flex items-center justify-center gap-0.5 mt-0.5">
-                                <Check className="w-2.5 h-2.5 text-emerald-600" /> Verified
+                                <Check className="w-2.5 h-2.5 text-emerald-600" /> Published
                               </div>
                             </div>
                           </div>
@@ -2611,14 +2570,14 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         {/* Terminal Proof Code */}
                         <div className="w-full bg-neutral-950 text-emerald-400 p-2.5 rounded-xl font-mono text-[9px] border border-neutral-800 space-y-1">
                           <div className="flex items-center justify-between text-neutral-400 border-b border-neutral-800/80 pb-1">
-                            <span className="text-[8.5px] uppercase tracking-wider text-neutral-400">Zero-Mock Verification Rule</span>
+                            <span className="text-[8.5px] uppercase tracking-wider text-neutral-400">Report Hash Rule</span>
                             <span className="text-emerald-400 font-bold flex items-center gap-1 text-[8.5px]">
-                              <CheckCircle2 className="w-2.5 h-2.5" /> Pure Math · Offline Auditable
+                              <CheckCircle2 className="w-2.5 h-2.5" /> Recomputable offline
                             </span>
                           </div>
                           <div className="text-neutral-300 truncate">sha256("ELECTION_REPORT:v1" || 0x00 || rfc8785_bytes)</div>
                           <div className="text-emerald-400/90 text-[8px] leading-tight">
-                            Anyone can independently recalculate and verify proofs offline with curl or in browser.
+                            Anyone can recompute a published report's hash offline or in the browser and compare it.
                           </div>
                         </div>
                       </div>
@@ -2692,7 +2651,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                                   {latest.integrity?.hash || '0x' + latest.report_id.replace(/-/g, '')}
                                 </div>
                                 <div className="text-[8px] text-emerald-400 pt-1">
-                                  Citations: {latest.evidence?.length || 0} primary official documents
+                                  Citations: {latest.evidence?.length || 0} source documents
                                 </div>
                               </div>
 
@@ -2719,7 +2678,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                             Awaiting Initial Editorial Publication
                           </div>
                           <p className="text-[11px] text-neutral-500 max-w-xs mx-auto leading-relaxed">
-                            No published reports are currently committed on this database instance. Once a submission completes double-blind human review and is published, its live Merkle root and Arbitrum commitment receipt will appear here.
+                            No published reports are available on this instance yet. Once an authorised InfoTrust reviewer approves and publishes a report, its integrity hash and anchoring details will appear here.
                           </p>
                           <div className="pt-2">
                             <span className="text-[10px] font-mono px-3 py-1 rounded-full bg-neutral-100 text-neutral-600 border border-neutral-200">
@@ -2738,12 +2697,12 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               <div className="lg:col-span-7 space-y-4 lg:pl-6">
                 {/* Shortened, Punchy Title */}
                 <h2 className="text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-extrabold text-white tracking-tight leading-tight">
-                  Zero-Mock Transparency
+                  Verifiable Published Reports
                 </h2>
 
                 {/* Shortened, Meaningful Description */}
                 <p className="text-sm sm:text-base lg:text-lg text-emerald-50/95 leading-relaxed font-normal">
-                  Every verdict is anchored to Arbitrum Sepolia as a deterministic Merkle root (RFC 8785). With zero simulated data, anyone can independently verify any claim mathematically offline or live on-chain.
+                  Each published, reviewer-approved report is serialised as canonical RFC 8785 JSON and hashed, and the hashes are batched into Merkle roots for anchoring on Arbitrum Sepolia (a test network). Anyone can recompute a report's hash to check it has not changed since publication.
                 </p>
 
                 {/* Evidentiary Integrity Notice: Guaranteeing Immutability vs. Factual Truth */}
@@ -2753,7 +2712,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     <span>Evidentiary Notice: Cryptographic Integrity vs. Factual Truth</span>
                   </div>
                   <p className="text-[11.5px] text-emerald-100/80">
-                    Cryptographic hashing (RFC 8785) and Arbitrum Sepolia commitments guarantee <strong>data immutability, audit trail provenance, and tamper detection</strong>. They mathematically prove that an election report cannot be altered or backdated after publication. Factual accuracy is established upstream through double-blind accredited editorial review and verifiable government gazette citations, never by blockchain consensus alone.
+                    Hashing (RFC 8785) and Arbitrum Sepolia anchoring provide <strong>tamper detection</strong>: they show whether a published report has been changed since it was anchored. They do not show that the report is factually correct. Factual accuracy comes from the cited evidence and from an authorised InfoTrust reviewer who checks it and approves the finding before publication.
                   </p>
                 </div>
 
@@ -2923,7 +2882,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           </h2>
 
           <p className="text-sm sm:text-base lg:text-lg text-emerald-900/85 font-medium max-w-2xl mx-auto leading-relaxed">
-            Don't just consume news—verify its origin, cryptographic lineage, and evidentiary integrity. Experience real-time media forensics and immutable public audits in minutes.
+            Don't just consume news—check the claims in it against approved official sources, with every published finding approved by a human reviewer and protected by a verifiable integrity hash.
           </p>
 
           <div className="pt-2 flex justify-center">
@@ -2968,12 +2927,12 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   </div>
 
                   <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed max-w-sm">
-                    Experience the pinnacle of cryptographic verification and multi-agent media forensics with our curated open intelligence platform.
+                    Evidence-based checks of Nigerian election claims, approved by human reviewers, with verifiable integrity hashes for published reports.
                   </p>
 
                   <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/90 border border-emerald-200/90 text-[11px] font-mono text-emerald-900 shadow-xs">
                     <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                    <span>Arbitrum L2 Mainnet · Zero-Mock</span>
+                    <span>Arbitrum Sepolia testnet</span>
                   </div>
                 </div>
 

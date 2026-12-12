@@ -9,7 +9,7 @@ from sqlalchemy import or_, select
 from app.core.config import get_settings
 from app.db.models import Document, Submission
 from app.db.session import SessionLocal
-from app.services.storage import ObjectNotFound, ObjectStorage, StorageSettings, build_storage
+from app.services.storage import ObjectNotFound, ObjectStorage, build_storage_from_settings
 from app.workers.celery_app import celery_app
 
 
@@ -77,12 +77,7 @@ def purge_expired_private_content(
 )
 def purge_private_uploads() -> dict[str, int]:
     settings = get_settings()
-    storage = build_storage(StorageSettings(
-        endpoint_url=settings.s3_endpoint_url,
-        bucket=settings.s3_bucket,
-        access_key=settings.s3_access_key,
-        secret_key=settings.s3_secret_key,
-    ))
+    storage = build_storage_from_settings(settings)
     cutoff = datetime.now(timezone.utc) - timedelta(days=settings.private_upload_retention_days)
     try:
         with SessionLocal() as db:
