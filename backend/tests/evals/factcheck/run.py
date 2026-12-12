@@ -818,10 +818,10 @@ def main(argv=None):
             provider, provider_name = OfflineProvider(), "offline fake (every provider call raises; network blocked)"
 
     sys.path.insert(0, str(HERE))
-    from snapshot_source import SnapshotTextUnavailable, load_snapshot
+    from snapshot_source import SnapshotTextInvalid, SnapshotTextUnavailable, load_snapshot
     try:
         snapshot = load_snapshot()
-    except SnapshotTextUnavailable as exc:
+    except (SnapshotTextUnavailable, SnapshotTextInvalid) as exc:
         raise SystemExit(f"Fact-check benchmark needs the private evidence text: {exc}")
     claims, questions = load("claims.json"), load("questions.json")
     claim_cases, question_cases = claims["cases"], questions["cases"]

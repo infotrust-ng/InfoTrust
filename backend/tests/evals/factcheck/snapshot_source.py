@@ -24,7 +24,11 @@ WITHHELD_NOTE = ("Full text not redistributed (licence of the source pages uncon
 
 
 class SnapshotTextUnavailable(RuntimeError):
-    """The full document text is not available in this checkout."""
+    """No private copy is configured (``INFOTRUST_FACTCHECK_SNAPSHOT`` unset): skip."""
+
+
+class SnapshotTextInvalid(RuntimeError):
+    """A private copy is configured but missing, unreadable or not matching: fail loudly."""
 
 
 def load_manifest() -> dict:
@@ -49,21 +53,28 @@ def make_manifest(full: dict) -> dict:
 
 
 def load_snapshot() -> dict:
-    """Manifest merged with verified full text. Raises ``SnapshotTextUnavailable``."""
+    """Manifest merged with verified full text.
+
+    Raises ``SnapshotTextUnavailable`` when no copy is configured, and
+    ``SnapshotTextInvalid`` when a configured copy cannot be used.
+    """
     manifest = load_manifest()
     location = os.environ.get(ENV, "").strip()
     if not location:
         raise SnapshotTextUnavailable(WITHHELD_NOTE)
     path = Path(location).expanduser()
     if not path.is_file():
-        raise SnapshotTextUnavailable(f"{ENV} does not point to a readable file.")
-    full = json.loads(path.read_text(encoding="utf-8"))
-    texts = {doc["id"]: doc.get("text") for doc in full.get("documents", [])}
+        raise SnapshotTextInvalid(f"{ENV} does not point to a readable file.")
+    try:
+        full = json.loads(path.read_text(encoding="utf-8"))
+        texts = {doc["id"]: doc.get("text") for doc in full.get("documents", [])}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise SnapshotTextInvalid(f"{ENV} is not a valid snapshot file ({type(exc).__name__}).") from exc
     merged = dict(manifest)
     merged["documents"] = []
     for doc in manifest["documents"]:
         text = texts.get(doc["id"])
         if not isinstance(text, str) or hashlib.sha256(text.encode()).hexdigest() != doc["text_sha256"]:
-            raise SnapshotTextUnavailable(f"Text for document {doc['id']} is missing or does not match the manifest.")
+            raise SnapshotTextInvalid(f"Text for document {doc['id']} is missing or does not match the manifest.")
         merged["documents"].append({**doc, "text": text})
     return merged

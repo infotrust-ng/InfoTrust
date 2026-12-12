@@ -52,8 +52,12 @@ synthetic construction; *template* = organiser labels from generator templates. 
    - 72 questions: 58 answerable, 14 not answerable.
    - Evidence: **17 real public INEC web pages** (calendar, voter guidelines, press releases, parties, state offices,
      contact). The repository holds only a metadata manifest (`evidence_snapshot.json`: title, URL, retrieval date,
-     role, SHA-256 and length of each text) plus short quoted excerpts in the labels (about 1.5k characters per label
-     file, each attributed to its source page by document ID). These are public institutional pages. The only contact detail is the
+     role, SHA-256 and length of each text) plus the quoted excerpts that the labels use as citation targets, each
+     attributed to its source page by document ID. Measured volume: 56 unique quotes (6.2k characters) in
+     `claims.json` and 52 (5.4k) in `questions.json`, 7.7k unique characters together, covering between 5% (state
+     offices) and 46% (election calendar) of each of the 7 pages; `build_dataset.py`, `tests/evals/rag/corpus.py` and
+     one retrieval test repeat some of them. **Whether this quotation is acceptable is an open owner and organiser
+     decision**; if not, the label quotes must also move to the private copy. These are public institutional pages. The only contact detail is the
      institutional address `iccc@inec.gov.ng`; public officials appear in their official roles.
 3. **Collection process:** the pages were fetched once on 2026-12-11 by an owner-authorised, rate-limited read (one
    request per 10 s, robots checked; no terms page exists). The snapshot was taken read-only. *Agent-labelled* by "agent
@@ -65,7 +69,7 @@ synthetic construction; *template* = organiser labels from generator templates. 
    facts, or as proof that any document was approved.
 6. **Distribution:** **licence of the INEC page text is unconfirmed** (no terms page), so the full text is no longer
    redistributed: the benchmark loads it from a private copy (`INFOTRUST_FACTCHECK_SNAPSHOT`), checked against the
-   manifest hashes. Labels, questions and short excerpts stay public. **Note:** earlier commits of the public InfoTrust
+   manifest hashes. Labels, questions and their quoted excerpts stay public (volume in §2). **Note:** earlier commits of the public InfoTrust
    history (from PR #40) still contain the full text. Removing it from history needs an authorised history rewrite.
    The organisers will be asked whether redistribution is permitted.
 7. **Maintenance:** team. Re-snapshot only with organiser confirmation of the public-page boundary.

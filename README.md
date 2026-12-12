@@ -102,7 +102,7 @@ includes the organisers' synthetic starter claims (CC BY 4.0), synthetic held-ou
 independent agents, and synthetic benchmark fixtures. The fact-check benchmark uses 17 **public** INEC web pages
 (snapshot of 2026-12-11). Because their redistribution licence is unconfirmed, this repository holds only a metadata
 manifest (title, URL, dates, SHA-256 of each page's text: `backend/tests/evals/factcheck/evidence_snapshot.json`) and
-short quoted excerpts used as citation targets in the labels. Running that benchmark needs a private copy of the text
+the quoted excerpts the labels use as citation targets (7.7k characters, up to 46% of one page; see the datasheet). Running that benchmark needs a private copy of the text
 (`INFOTRUST_FACTCHECK_SNAPSHOT`); the synthetic benchmarks run without it. Earlier commits of the public history
 (PR #40 to this release) contain the full text. See [`docs/submission/DATASHEET.md`](docs/submission/DATASHEET.md).
 

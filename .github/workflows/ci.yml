@@ -18,12 +18,13 @@ jobs:
 
       - name: Check required docs and coordination ledgers
         run: |
-          for f in \
-            Docs/BACKEND.md \
-            multi-agent-orchestrator/agentmeeting.md \
-            multi-agent-orchestrator/coordination.md \
-            multi-agent-orchestrator/resolution.md \
-            multi-agent-orchestrator/state.json; do
+          required="Docs/BACKEND.md"
+          # The coordination ledgers exist only in the product repository, not in
+          # the hackathon submission copy, which excludes internal agent material.
+          if [ -d multi-agent-orchestrator ]; then
+            required="$required multi-agent-orchestrator/agentmeeting.md multi-agent-orchestrator/coordination.md multi-agent-orchestrator/resolution.md multi-agent-orchestrator/state.json"
+          fi
+          for f in $required; do
             test -s "$f" || { echo "Missing or empty required file: $f"; exit 1; }
           done
 
