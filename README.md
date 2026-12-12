@@ -1,6 +1,6 @@
 # InfoTrust
 > Evidence-grounded verification of Nigerian electoral claims, with human review before anything is published.
-> **Track:** 1 — AI and Trustworthy Electoral Information (examples 1A–1D) | **Team:** InfoTrust | **Status:** Prototype
+> **Track:** 1 — AI and Trustworthy Electoral Information (examples 1A–1D) | **Team:** NKWERA | **Status:** Prototype
 
 This prototype is **not approved for operational electoral deployment**. Taking part in, or winning, the AI4Elections
 hackathon is not approval for operational use, and no electoral institution has endorsed InfoTrust.
@@ -144,7 +144,8 @@ claims are kept in their original language, and verification needs live translat
 Pidgin and Yoruba are experimental, and Hausa and Igbo are unsupported. Accessibility notes: `Docs/ACCESSIBILITY.md`.
 
 ## Team and contributions
-Team: InfoTrust (see repository contributors).
+Team NKWERA. Members and roles are credited in the demo (`docs/submission/DEMO_VIDEO_SCRIPT.md`, 02:25–02:45); see also
+the repository contributors.
 
 ## Licence and acknowledgements
 InfoTrust code and documentation: MIT (`LICENSE`). Third-party material keeps its own terms: organiser starter data
