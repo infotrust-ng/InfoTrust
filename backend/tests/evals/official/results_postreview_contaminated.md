@@ -1,6 +1,6 @@
 # Official dataset evaluation: postreview_contaminated
 
-Commit `e0d8aa2cf4d5` · triage `triage-v1` · matching `match-v2` · provider calls: 0 · network: blocked
+Commit `687ad8b1bca1` · triage `triage-v1` · matching `match-v2` · provider calls: 0 · network: blocked
 
 All data is the organisers' fictional synthetic pack. Labels are official unless marked derived. Nothing is human-validated.
 
@@ -24,17 +24,17 @@ All data is the organisers' fictional synthetic pack. Labels are official unless
 |---|---|---|---|---|---|---|---|---|
 | all | en | 20 | 1.0 | 1.0 | 1.0 | 20 | 0 | 0 |
 | all | pcm | 20 | 1.0 | 1.0 | 1.0 | 8 | 0 | 12 |
-| all | ha | 20 | 0.45 | 0.65 | 0.5766 | 1 | 0 | 19 |
+| all | ha | 20 | 0.4 | 0.6 | 0.5405 | 1 | 0 | 19 |
 | all | yo | 20 | 0.45 | 0.65 | 0.5902 | 0 | 0 | 20 |
 | all | ig | 20 | 0.5 | 0.75 | 0.6092 | 1 | 0 | 19 |
 | dev 001-010 | en | 10 | 1.0 | 1.0 | 1.0 | 10 | 0 | 0 |
 | dev 001-010 | pcm | 10 | 1.0 | 1.0 | 1.0 | 3 | 0 | 7 |
-| dev 001-010 | ha | 10 | 0.7 | 0.8 | 0.7768 | 1 | 0 | 9 |
+| dev 001-010 | ha | 10 | 0.6 | 0.8 | 0.7268 | 1 | 0 | 9 |
 | dev 001-010 | yo | 10 | 0.8 | 0.9 | 0.8643 | 0 | 0 | 10 |
 | dev 001-010 | ig | 10 | 0.8 | 1.0 | 0.8667 | 1 | 0 | 9 |
 | held-out 011-020 | en | 10 | 1.0 | 1.0 | 1.0 | 10 | 0 | 0 |
 | held-out 011-020 | pcm | 10 | 1.0 | 1.0 | 1.0 | 5 | 0 | 5 |
-| held-out 011-020 | ha | 10 | 0.2 | 0.5 | 0.3765 | 0 | 0 | 10 |
+| held-out 011-020 | ha | 10 | 0.2 | 0.4 | 0.3543 | 0 | 0 | 10 |
 | held-out 011-020 | yo | 10 | 0.1 | 0.4 | 0.3161 | 0 | 0 | 10 |
 | held-out 011-020 | ig | 10 | 0.2 | 0.5 | 0.3518 | 0 | 0 | 10 |
 

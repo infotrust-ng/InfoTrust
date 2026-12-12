@@ -279,7 +279,7 @@
   }
  },
  "hard_negative_false_matches": 5,
- "median_ms": 1.056,
+ "median_ms": 0.957,
  "errors": [
   {
    "id": "V3-001",
@@ -325,6 +325,7 @@
    "pred": false,
    "similarity": 0.3516,
    "differences": [
+    "named_entity",
     "number_or_date",
     "election_type"
    ]
@@ -421,7 +422,7 @@
    "variation": "hausa",
    "equivalent": true,
    "pred": false,
-   "similarity": 0.3041,
+   "similarity": 0.1384,
    "differences": [
     "number_or_date"
    ]
@@ -613,7 +614,7 @@
    "variation": "hausa",
    "equivalent": true,
    "pred": false,
-   "similarity": 0.3898,
+   "similarity": 0.3312,
    "differences": []
   },
   {

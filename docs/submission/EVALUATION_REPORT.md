@@ -134,8 +134,9 @@ already-used sets (contaminated, not acceptance evidence):
 **Net result:** on every set above the shipped `match-v2` has the same false-acceptance figures as `match-v1`, and
 it improves only the *ranking* of held-out Hausa, Yoruba and Igbo questions; it does not measurably improve accepted
 matches. A second review round found two further bypasses (unmarked Yoruba "ma" counted as a negation; glossary pronouns
-such as Ita, Kai, Temi exempted from the name guard), fixed in a later commit with identical metrics; 28 review pairs are
-now regression tests. Known remaining gaps: tense or refusal words swapped with nothing in their place ("za ta dage" vs
+such as Ita, Kai, Temi exempted from the name guard), and a third round found lone glossary words that are also places or
+surnames (Gano, Bude); both were fixed with identical v3, held-out FAQ and safety metrics (Hausa dev Recall@1 0.7 → 0.6);
+33 review pairs are now regression tests and the reviewer found no remaining blocker. Known remaining gaps: tense or refusal words swapped with nothing in their place ("za ta dage" vs
 "ta dage", "ta ki dage" vs "ta dage") are not vetoed (also true of `match-v1`), and "PDP wọn idibo aare" vs "PDP rigged
 idibo aare" matches (unnatural Yoruba; low risk). Matches remain reviewer-only and must be confirmed. The FAQ Recall@k and MRR figures rank by similarity and ignore the guards, so they show what a
 reviewer would see near the top of a list, not what would be accepted.
@@ -256,7 +257,7 @@ PYTHONPATH=.:.. python tests/evals/factcheck/run.py --claims-mode verifier --pro
 PYTHONPATH=.:.. python tests/evals/factcheck/run.py --claims-mode verifier --provider label-oracle
 PYTHONPATH=.:.. python tests/evals/fact_grounding/run.py --output /tmp/fg.json   # 126/126
 PYTHONPATH=.:.. python tests/evals/temporal/run.py --output /tmp/t.json          # 162/162
-pytest            # backend: 2283 passed, 15 skipped, 1 xfailed with the private text; 2100 passed, 198 skipped, 1 xfailed without (Python 3.14, SQLite)
+pytest            # backend: 2297 passed, 15 skipped, 1 xfailed with the private text; 2114 passed, 198 skipped, 1 xfailed without (Python 3.14, SQLite)
 cd ../blockchain && pytest tests   # 103 passed, 3 skipped
 cd ../frontend && npm ci && npm run build && npm test   # 81 passed (build first: bundle checks read dist/)
 ```

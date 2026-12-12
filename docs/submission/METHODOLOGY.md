@@ -62,9 +62,10 @@ flowchart LR
    (`app/services/claim_lexicon.py`, `match-v2`) maps common Hausa, Yoruba, Igbo and Pidgin election terms, numbers,
    days and months to English words first; it also adds negation cues written without tone marks and hedging words
    ("iya", "lè", "nwere ike"). It applies only when the text has at least two glossary hits in one language, never
-   hides tense, negation or modality words from the guards, and does not exempt numbers, known ambiguous place and person
-   names (Ido, Owo, Kudi…) or its pronoun list from the name guard. Two independent review rounds found bypasses in
-   earlier drafts (28 pairs, now regression tests); other bypasses may remain, so matches stay reviewer-only.
+   hides tense, negation or modality words from the guards, and exempts from the name guard only words inside a matched
+   multi-word glossary phrase — never lone glossary words (which may be places or surnames, such as Gano or Bude),
+   numbers or its pronoun list. Three independent review rounds found bypasses in earlier drafts (33 pairs, now
+   regression tests); other bypasses may remain, so matches stay reviewer-only.
    **Vetoes:** a different
    count of negation cues, antonym pairs (late/on time…), numbers or amounts, dates, Nigerian states, named entities and
    speakers (capitalised names, including sentence-initial and ALL-CAPS names that are not common words), one or two
