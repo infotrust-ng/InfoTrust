@@ -3,7 +3,24 @@
  * hands the audio to the backend; nothing is recognised or synthesised on the
  * device. Browser-only (not loaded by Node tests).
  */
-import type { Playback, RecorderLike, Recording } from './voiceAssistant';
+import type { LevelSource, Playback, RecorderLike, Recording } from './voiceAssistant';
+
+/**
+ * Waveform metering only: an AnalyserNode reads amplitude so the visualizer
+ * can follow real audio. It performs no speech recognition or synthesis.
+ */
+function makeAnalyser(context: AudioContext): AnalyserNode {
+  const analyser = context.createAnalyser();
+  analyser.fftSize = 1024;
+  analyser.smoothingTimeConstant = 0.5;
+  analyser.minDecibels = -90;
+  analyser.maxDecibels = -15;
+  return analyser;
+}
+
+function closeContext(context: AudioContext | null) {
+  if (context && context.state !== 'closed') void context.close().catch(() => {});
+}
 
 const PREFERRED_TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/ogg', 'audio/mp4'];
 
@@ -21,13 +38,21 @@ export function createMicRecorder(): RecorderLike | null {
   let recorder: MediaRecorder | null = null;
   let chunks: Blob[] = [];
   let startedAt = 0;
+  let meter: AudioContext | null = null;
+  let level: LevelSource | null = null;
 
   const release = () => {
     stream?.getTracks().forEach((t) => t.stop());
     stream = null;
+    level = null;
+    closeContext(meter);
+    meter = null;
   };
 
   return {
+    get level() {
+      return level;
+    },
     async start() {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
       const mimeType = PREFERRED_TYPES.find((t) => MediaRecorder.isTypeSupported(t));
@@ -38,6 +63,17 @@ export function createMicRecorder(): RecorderLike | null {
       };
       recorder.start();
       startedAt = performance.now();
+      try {
+        // Same stream as the recording: no second permission prompt, released with it.
+        meter = new AudioContext();
+        const analyser = makeAnalyser(meter);
+        meter.createMediaStreamSource(stream).connect(analyser);
+        if (meter.state === 'suspended') void meter.resume().catch(() => {});
+        level = analyser;
+      } catch {
+        closeContext(meter);
+        meter = null; // Recording still works; the waveform stays flat.
+      }
     },
     stop(): Promise<Recording> {
       return new Promise((resolve, reject) => {
@@ -79,13 +115,37 @@ export function createMicRecorder(): RecorderLike | null {
 export function playAudio(audio: Blob): Playback {
   const url = URL.createObjectURL(audio);
   const el = new Audio(url);
+  // Route the answer through an analyser only when the context is already running:
+  // a suspended context would silence the element, so then we play it without metering.
+  let meter: AudioContext | null = null;
+  let level: LevelSource | null = null;
+  let context: AudioContext | null = null;
+  try {
+    context = new AudioContext();
+    if (context.state === 'running') {
+      const analyser = makeAnalyser(context);
+      context.createMediaElementSource(el).connect(analyser);
+      analyser.connect(context.destination);
+      meter = context;
+      level = analyser;
+    } else closeContext(context);
+  } catch {
+    closeContext(context);
+    meter = null;
+    level = null;
+  }
   let finish: () => void = () => {};
   let fail: (e: unknown) => void = () => {};
   const done = new Promise<void>((resolve, reject) => {
     finish = resolve;
     fail = reject;
   });
-  const cleanup = () => URL.revokeObjectURL(url);
+  const cleanup = () => {
+    URL.revokeObjectURL(url);
+    level = null;
+    closeContext(meter);
+    meter = null;
+  };
   el.onended = () => {
     cleanup();
     finish();
@@ -100,6 +160,9 @@ export function playAudio(audio: Blob): Playback {
   });
   return {
     done,
+    get level() {
+      return level;
+    },
     stop() {
       el.pause();
       cleanup();
