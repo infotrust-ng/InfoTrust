@@ -45,22 +45,42 @@ def _audit(db: Session, user: User, event: str, entity: str, entity_id: uuid.UUI
 
 
 REVIEW_QUEUE_WINDOW = 200
+WAITING_BONUS_HOURS = 6   # +1 ordering point per 6 hours waiting
+WAITING_BONUS_CAP = 30    # an item waiting 7.5 days outranks a fresh "high" item
 
 
-def review_queue(db: Session, limit: int = 20) -> list[dict]:
-    """Pending assessments ordered by transparent triage priority, then age.
+def _waiting_bonus(created_at: datetime, now: datetime) -> int:
+    if created_at.tzinfo is None:
+        created_at = created_at.replace(tzinfo=timezone.utc)
+    hours = max(0.0, (now - created_at).total_seconds() / 3600)
+    return min(WAITING_BONUS_CAP, int(hours // WAITING_BONUS_HOURS))
 
-    Priority is computed over the oldest ``REVIEW_QUEUE_WINDOW`` pending items
-    (bounded work per request), so nothing waits forever behind newer urgent
-    items: an old item always enters the window first. Priority never changes
-    a label, and the reasons are returned so the reviewer can see why.
+
+def review_queue(db: Session, limit: int = 20, *, now: datetime | None = None) -> list[dict]:
+    """Pending assessments ordered by transparent triage priority plus waiting time.
+
+    Bounded work per request: the window is the ``REVIEW_QUEUE_WINDOW`` oldest
+    *and* the ``REVIEW_QUEUE_WINDOW`` newest pending items, so a new urgent
+    claim is visible during a backlog and the oldest items are always
+    considered. A capped waiting bonus lets long-waiting items rise, so a
+    low-priority item is not starved by a steady flow of higher ones. Priority
+    never changes a label, and the reasons are returned to the reviewer.
     """
+    now = now or datetime.now(timezone.utc)
     newer = aliased(Assessment)
-    assessments = db.scalars(select(Assessment).where(
+    pending = select(Assessment).where(
         Assessment.status.in_(("awaiting_review", "assessed")),
         ~select(newer.id).where(newer.claim_id == Assessment.claim_id,
                                 newer.version > Assessment.version).exists(),
-    ).order_by(Assessment.created_at, Assessment.id).limit(REVIEW_QUEUE_WINDOW)).all()
+    )
+    oldest = db.scalars(pending.order_by(Assessment.created_at, Assessment.id)
+                        .limit(REVIEW_QUEUE_WINDOW)).all()
+    newest = db.scalars(pending.order_by(Assessment.created_at.desc(), Assessment.id.desc())
+                        .limit(REVIEW_QUEUE_WINDOW)).all()
+    # Oldest first, then the newer items not already in the oldest window
+    # (both lists come from the same ordering, so this stays in arrival order).
+    seen = {a.id for a in oldest}
+    assessments = [*oldest, *(a for a in reversed(newest) if a.id not in seen)]
     claims = {c.id: c for c in db.scalars(select(Claim).where(
         Claim.id.in_([a.claim_id for a in assessments])))} if assessments else {}
     counts = cluster_occurrences(db, [c.normalised_claim for c in claims.values()])
@@ -73,10 +93,16 @@ def review_queue(db: Session, limit: int = 20) -> list[dict]:
             language=claim.claim_language if claim else None,
             occurrences=counts.get(cluster_key(claim.normalised_claim), 1) if claim else 1,
         )
-        rows.append((-triage.score, position, {
+        priority = triage.as_dict()
+        bonus = _waiting_bonus(a.created_at, now)
+        priority["waiting_bonus"] = bonus
+        if bonus:
+            priority["reasons"] = [*priority["reasons"],
+                                   f"+{bonus} ordering points for time waiting (not part of the priority score)"]
+        rows.append((-(triage.score + bonus), position, {
             "assessment_id": str(a.id), "claim_id": str(a.claim_id), "label": a.label,
             "status": a.status, "created_at": a.created_at.isoformat(),
-            "priority": triage.as_dict(),
+            "priority": priority,
         }))
     rows.sort(key=lambda row: (row[0], row[1]))
     return [row[2] for row in rows[:limit]]

@@ -50,13 +50,20 @@ flowchart LR
    and vague hearsay are recognised as not directly fact-checkable and down-weighted. Hearsay or questions that still
    name a specific harmful event stay at full priority. Every point comes with a reason a reviewer can read.
    **Neutrality:** no party, candidate or identity features; a test swaps 10 party and candidate names and requires
-   identical output. **Language floor:** electoral claims in Hausa, Yoruba or Igbo (thin rule vocabulary) are never
-   placed below "normal". The reviewer queue is sorted by priority over the oldest 200 pending items, so old items cannot starve.
+   identical output. **Language floor:** factual electoral claims in Hausa, Yoruba or Igbo (thin rule vocabulary) are
+   not placed below "normal" (opinions and predictions can still be "low"). The reviewer queue considers the 200 oldest
+   and the 200 newest pending items (bounded work; a new urgent claim is visible during a backlog) and orders them by
+   priority plus a capped, disclosed waiting bonus (+1 per 6 h, at most +30), so long-waiting items rise. With more than
+   400 pending items, items in the middle of the backlog wait until the backlog shrinks. Reach counts submissions, not
+   distinct people, so repeated resubmission by one account can add up to +10 (rate-limited).
 4. **Claim matching (1B)** — `app/services/claim_matching.py`. The corpus is the public payload of the latest version of
    each published, public report, so it contains no private data. Similarity combines character trigrams (for typos)
    and content words, with abbreviation, misspelling, number-word and Pidgin normalisation. **Vetoes:** a different
    count of negation cues, antonym pairs (late/on time…), numbers or amounts, dates, Nigerian states, named entities and
-   speakers (capitalised names), election type, or modality (may/plans to/if). Matches go to **reviewers only**, carry
+   speakers (capitalised names, including sentence-initial and ALL-CAPS names that are not common words), one or two
+   key words swapped for different words ("APC won…"/"PDP won…"), election type, or modality (may/plans to/if). Negation
+   cues are counted for English, Pidgin, Hausa, Yoruba and Igbo on both sides before accents are removed. The corpus is
+   the newest 2,000 published reports; older ones are not matched. Matches go to **reviewers only**, carry
    the earlier label and publication date, are flagged stale after 30 days, and always say `reviewer_must_confirm`.
    Matching earlier fact-checks (1B) is kept separate from retrieving supporting documents (step 5).
 5. **Evidence retrieval.** PostgreSQL full-text search over **reviewer-approved** documents and published reports. Each
@@ -92,8 +99,9 @@ flowchart LR
 ## 3. Data used
 Organiser starter data (`misinformation_claims_synthetic.jsonl`), two blind synthetic held-out sets written by
 independent agents (Track 1 triage and matching), and the project's fact-check, fact-grounding, temporal and RAG benchmark
-fixtures. Real public INEC pages were fetched once (17 pages, rate-limited, 2026-12-11) into a private local database for
-the owner's review. They are not in the repository and none has been approved yet. See `DATASHEET.md`.
+fixtures. Real public INEC pages were fetched once (17 pages, rate-limited, 2026-12-11) for the owner's review. Their
+text is also in the public repository as a benchmark snapshot (`backend/tests/evals/factcheck/evidence_snapshot.json`,
+with simulated approvals inside an isolated test database). In the real system none has been approved. See `DATASHEET.md`.
 
 ## 4. Evaluation method
 - **Separation of data:** implementer-written unit examples are kept apart from blind held-out sets. Rules were frozen

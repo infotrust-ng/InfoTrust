@@ -251,6 +251,8 @@ export interface TriagePriority {
   reasons: string[];
   version: string;
   notice: string;
+  /** Review-queue only: ordering points for time waiting; not part of score. */
+  waiting_bonus?: number;
 }
 
 export interface SubmissionAnalysis {

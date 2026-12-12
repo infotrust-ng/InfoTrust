@@ -6,8 +6,9 @@ Required for submission. Be candid: honest limits score better than hidden ones.
 - [x] **No live/institutional system accessed or tested.** There is no integration with, scanning of, probing of or
   automation against any electoral system. One boundary case is disclosed: on 2026-12-11, 17 *public* pages of the INEC
   website (press releases, election calendar, voter guidelines) were fetched once, by an owner-authorised, rate-limited
-  read (one request per 10 s, robots checked), as candidate public evidence. Nothing was tested, submitted or logged in. The data stays in a private local
-  database, unapproved and outside the repository. Further fetching is paused until the organisers confirm that
+  read (one request per 10 s, robots checked), as candidate public evidence. Nothing was tested, submitted or logged in. The staged documents stay unapproved in a
+  private local database; their text is also in the public repository as a benchmark snapshot (see `DATASHEET.md`;
+  licence unconfirmed). Further fetching is paused until the organisers confirm that
   reading published public pages is permitted. The crawler is admin-triggered only (no scheduled crawl), and sources stay
   disabled until an admin approves them.
 - [x] **Only synthetic, public or authorised data** (see `DATASHEET.md`). No personal data in the repository. No scraping of personal data.
@@ -49,6 +50,9 @@ Required for submission. Be candid: honest limits score better than hidden ones.
 | Matching negation flips (v1 first run: 2/8 matched) | **Fixed:** 0/8 (v1), 0/5 (v2) |
 | Triage buried non-English claims (v1: 13/28 urgent → low) | **Mitigated:** floor and vocabulary; v2: 3/25 urgent → low |
 | Matching predicate changes (v2: 6 false matches) | **Open; mitigated** by reviewer-only must-confirm display |
+| Independent code review (2026-12-12): decimals truncated, sentence-initial/ALL-CAPS party names ignored, Yoruba/Igbo negation lost, crash on a 5,000-digit number, review-queue starvation, broken report link | **Fixed with regression tests**; v2 re-run 3 false matches (contaminated, see Evaluation report) |
+| Triage treats state names as specific but not towns (review finding) | **Fixed:** any "in/at <Place>" counts |
+| Reach counts submissions, not distinct people | **Open, disclosed:** one account can add up to +10 priority (rate-limited); never affects truth |
 | Unreviewed earlier "Track 1" code leaked other users' private claims | **Removed** at the owner's instruction; the new matcher uses published reports only (tested) |
 | Remaining false abstention (≈39%) | **Open** |
 

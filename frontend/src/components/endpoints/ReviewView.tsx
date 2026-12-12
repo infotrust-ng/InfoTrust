@@ -384,7 +384,7 @@ export const ReviewView: React.FC = () => {
                       <ul className="space-y-1">
                         {(claimDetail.previous_fact_checks?.matches || []).map((m) => (
                           <li key={`${m.report_id}-${m.version}`}>
-                            <a className="underline font-medium" href={m.public_url} target="_blank" rel="noreferrer">“{m.claim}”</a>
+                            <a className="underline font-medium" href={`/api/v1/reports/${encodeURIComponent(m.report_id)}`} target="_blank" rel="noreferrer">“{m.claim}”</a>
                             {m.label ? <> · published label: <strong>{m.label}</strong></> : null}
                             {m.published_at ? <> · {m.published_at.slice(0, 10)}</> : null}
                             {m.stale ? <> · <strong>older than 30 days: re-check the evidence</strong></> : null}

@@ -28,6 +28,8 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass
+from decimal import Decimal
+from functools import lru_cache
 from datetime import datetime, timezone
 
 from sqlalchemy import select
@@ -101,16 +103,23 @@ _NUMBER_WORDS = {
 _MONTH_ABBR = {"jan": "january", "feb": "february", "apr": "april", "jun": "june", "jul": "july",
                "aug": "august", "sep": "september", "sept": "september", "oct": "october",
                "nov": "november", "dec": "december"}
-_UNIT_ABBR = {"hrs": "hours", "hr": "hour", "mins": "minutes", "no.": "number", "ur": "your", "pple": "people",
-              "natl": "national", "sth": "south", "nth": "north", "w": "west", "e": "east"}
+_UNIT_ABBR = {"hrs": "hours", "hr": "hour", "mins": "minutes", "ur": "your", "pple": "people",
+              "natl": "national", "sth": "south", "nth": "north"}
+MAX_PROFILE_CHARS = 2000   # claims are sentences; longer text is cut before matching
+_MAX_DIGITS = 18           # longer digit runs are compared as opaque strings
 _MONEY = re.compile(r"(?<![a-z0-9])(?:n|ngn|#)?\s?(\d[\d,]*)(\.\d+)?\s?(k|m|million|thousand)?(?![a-z0-9])")
 _ORDINAL = re.compile(r"\b(\d+)(?:st|nd|rd|th)\b")
 
 
 def _money(match: re.Match) -> str:
-    whole = int(match.group(1).replace(",", "") or 0)
+    digits = match.group(1).replace(",", "") or "0"
+    frac = (match.group(2) or "")[1:]
+    if len(digits) + len(frac) > _MAX_DIGITS:
+        return f" {digits}{'.' + frac if frac else ''} "  # opaque, never int()-parsed
     factor = {"k": 1000, "thousand": 1000, "m": 1_000_000, "million": 1_000_000}.get(match.group(3) or "", 1)
-    return f" {whole * factor} "
+    value = Decimal(f"{digits}.{frac}" if frac else digits) * factor
+    text = format(value.normalize(), "f")
+    return f" {text} "  # "2.5" stays distinct from "2"
 
 
 def _fold(text: str) -> str:
@@ -182,13 +191,31 @@ def _phrases(folded: str, table, fuzzy: bool = False) -> frozenset[str]:
 _ANTONYMS = (
     ("late", "on time"), ("closed", "opened"), ("failed", "worked"), ("won", "lost"), ("valid", "invalid"),
     ("present", "absent"), ("increased", "decreased"), ("real", "fake"), ("allowed", "banned"),
-    ("cancelled", "confirmed"), ("arrived", "not arrived"),
+    ("cancelled", "confirmed"), ("arrived", "not arrived"), ("used", "bypassed"), ("approved", "rejected"),
+    ("released", "withheld"), ("paid", "refused"), ("disqualified", "cleared"), ("accepted", "rejected"),
+    ("legal", "illegal"), ("true", "false"), ("started", "stopped"), ("extended", "shortened"),
 )
+# Words that may start a sentence without being a name (sentence-initial
+# capitals are otherwise treated as possible names, parties or speakers).
+_COMMON_STARTERS = frozenset(
+    "breaking urgent news update alert election elections voting voters voter polls poll results result "
+    "people everybody everyone nobody somebody all some many most no yes please share forward pass "
+    "today tomorrow yesterday now tonight this that these those there here they we you he she it i "
+    "if when while after before because so but and or also again only even still just officials "
+    "official agents agent thugs police soldiers party parties candidate candidates governor president "
+    "polling ballot ballots materials collation counting vote votes rumour rumours report reports "
+    "dem e una na make abeg oga my our your their his her its".split())
 # Pidgin "no work" means "failed": a predicate, not a negation of the claim.
 _PIDGIN_PREDICATES = ((re.compile(r"\bno\s+(?:dey\s+)?work\b"), "failed"),)
 _SENTENCE_START = re.compile(r"(?:^|[.!?:;]\s+)(\w+)")
 _ENTITY_IGNORE = frozenset({"inec", "commission", "electoral", "state", "lga", "pu", "pus", "the", "a", "an",
                             "bvas", "pvc", "sms", "breaking", "urgent", "national", "stadium"})
+
+
+_KNOWN_VOCAB = frozenset(
+    set(_CANON) | set(_CANON.values()) | {w for k in _ELECTION_TYPES for w in k.split()}
+    | set(_MONTHS) | set(_DAYS) | {"may"} | set(_NUMBER_WORDS) | {w for pair in _ANTONYMS for p in pair for w in p.split()}
+)
 
 
 def _polarity_terms(folded: str) -> frozenset[str]:
@@ -206,14 +233,19 @@ def _polarity_terms(folded: str) -> frozenset[str]:
 def _entity_words(text: str) -> frozenset[str]:
     """Capitalised words that are not sentence-initial: names, places, parties, speakers."""
     letters = [ch for ch in text if ch.isalpha()]
-    if letters and sum(ch.isupper() for ch in letters) / len(letters) > 0.6:
-        return frozenset()  # ALL-CAPS text: capitals carry no signal
+    all_caps = bool(letters) and sum(ch.isupper() for ch in letters) / len(letters) > 0.6
     starts = {m.start(1) for m in _SENTENCE_START.finditer(text)}
     found = set()
     for match in re.finditer(r"[^\W\d_][\w'’-]*", text):
         word = match.group(0)
-        if match.start() in starts or not word[0].isupper() or any(ch.isdigit() for ch in word):
+        if not word[0].isupper() or any(ch.isdigit() for ch in word):
             continue
+        if match.start() in starts or all_caps:
+            # Sentence-initial or ALL-CAPS: still a possible name unless it is
+            # common vocabulary (a missed match is safer than a wrong one).
+            bare = _fold(word)
+            if bare in _COMMON_STARTERS or bare in _KNOWN_VOCAB or bare in _STOP:
+                continue
         for part in re.split(r"[-'’]", _fold(word)):
             part = _CANON.get(part, part)
             if part and part not in _ENTITY_IGNORE and part not in _STOP:
@@ -238,14 +270,27 @@ class _Profile:
     words: frozenset[str] = frozenset()
 
 
+_ALL_LANGUAGES = frozenset({"en", "pcm", "ha", "yo", "ig"})
+
+
 def profile(text: str, language: str | None = None) -> _Profile:
+    """Profile a claim. ``language`` is accepted for API stability; negation
+    cues of every supported language are counted on both sides so that the
+    comparison is symmetric whatever language label each side carries."""
+    return _profile_cached((text or "")[:MAX_PROFILE_CHARS])
+
+
+@lru_cache(maxsize=8192)
+def _profile_cached(text: str) -> _Profile:
     folded = _fold(text)
+    # Count negation before diacritics are folded away (Yoruba "kò",
+    # Igbo "-ghị"), after the same Pidgin predicate rewrite.
+    raw = unicodedata.normalize("NFC", text.casefold())
     for pattern, replacement in _PIDGIN_PREDICATES:
         folded = pattern.sub(replacement, folded)
+        raw = pattern.sub(replacement, raw)
     tokens = _tokens(folded)
-    langs = {language} if language else {"en", "pcm"}
-    langs |= {"en", "pcm"}
-    negations = sum(negation_markers(folded, langs).values())
+    negations = sum(negation_markers(raw, _ALL_LANGUAGES).values())
     return _Profile(
         tokens=tuple(tokens), grams=frozenset(_trigrams(tokens)),
         negated=negations % 2 == 1, negations=negations,
@@ -265,6 +310,21 @@ def similarity(a: _Profile, b: _Profile) -> float:
     words = _jaccard(set(a.tokens), set(b.tokens))
     chars = _jaccard(set(a.grams), set(b.grams))
     return round(0.4 * words + 0.6 * chars, 4)
+
+
+def _inflection_of(word: str, others: tuple[str, ...]) -> bool:
+    """'holds'/'hold', 'postponed'/'postpones': same word, different ending."""
+    for other in others:
+        if abs(len(word) - len(other)) > 3:
+            continue
+        shorter = min(len(word), len(other))
+        prefix = 0
+        while prefix < shorter and word[prefix] == other[prefix]:
+            prefix += 1
+        # "hold"/"holds" (one is a prefix), "postponed"/"postpones" (differ in the last 2)
+        if (prefix == shorter and shorter >= 3) or (prefix >= 4 and prefix >= shorter - 2):
+            return True
+    return False
 
 
 def guard_differences(a: _Profile, b: _Profile) -> list[str]:
@@ -288,6 +348,14 @@ def guard_differences(a: _Profile, b: _Profile) -> list[str]:
         diffs.append("election_type")
     if a.tentative != b.tentative or a.conditional != b.conditional:
         diffs.append("modality")
+    # One or two words swapped for other unknown words in an otherwise identical
+    # claim ("APC won…" / "PDP won…", "approved" / "rejected"): treat as a
+    # different claim. Known shared vocabulary (canonical synonyms) is exempt.
+    only_a = {t for t in set(a.tokens) - set(b.tokens) if not _inflection_of(t, b.tokens)}
+    only_b = {t for t in set(b.tokens) - set(a.tokens) if not _inflection_of(t, a.tokens)}
+    if 1 <= len(only_a) <= 2 and len(only_a) == len(only_b) and \
+            len(set(a.tokens) & set(b.tokens)) >= 2 * len(only_a):
+        diffs.append("substituted_term")
     return diffs
 
 
@@ -328,7 +396,10 @@ def match_published_reports(db: Session, claim_text: str, *, claim_language: str
         text = payload.get("claim")
         if not isinstance(text, str) or not text.strip():
             continue
-        other = profile(text)
+        try:
+            other = profile(text)
+        except Exception:  # one malformed report must not break every claim view
+            continue
         score = similarity(target, other)
         if score < MATCH_THRESHOLD or guard_differences(target, other):
             continue
@@ -343,7 +414,7 @@ def match_published_reports(db: Session, claim_text: str, *, claim_language: str
             "similarity": score,
             "stale": age_days is None or age_days > STALE_AFTER_DAYS,
             "reuse": "reviewer_must_confirm",
-            "public_url": f"/reports/{version.report_id}",
+            "public_url": f"/api/v1/reports/{version.report_id}",
         })
     matches.sort(key=lambda m: (-float(m["similarity"]), str(m["report_id"])))
     return {"version": MATCH_VERSION, "matches": matches[:max(0, limit)], "notice": NOTICE}

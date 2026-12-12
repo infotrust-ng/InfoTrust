@@ -45,7 +45,8 @@ Triage check-worthiness, held-out v2 (acceptance, run once, rules frozen):
 | Hausa (ha) | 19 | 0.90 | 0.90 | 0.90 | seed vocabulary + language floor |
 | Yoruba (yo) | 18 | 0.70 | 0.78 | 0.74 | lowest; recall CI 0.45–0.94 |
 | Igbo (ig) | 18 | 0.83 | 1.00 | 0.91 | author least confident in Igbo labels |
-| Claim matching, all pairs | 100 | 0.70 | 0.29 | 0.41 | 0/5 negation flips matched; ha/yo/ig recall 0 |
+| Claim matching, all pairs | 100 | 0.70 | 0.29 | 0.41 | acceptance run; 0/5 negation flips matched; ha/yo/ig recall 0 |
+| Claim matching, post-review re-run (contaminated) | 100 | 0.77 | 0.21 | 0.33 | stricter vetoes after independent review; 3 false matches |
 | Fact-check verdicts, ideal judge | 110 | 1.00 (each definitive class) | 0.50–0.67 | macro 0.64 | 0/25 false acceptance; 60/60 citations |
 
 Test-set construction: blind agents with no access to code. v1 became development data after its failures were analysed,
@@ -57,8 +58,8 @@ verdicts. Full details: `EVALUATION_REPORT.md`.
 - **False positive** (a harmless or legitimate post placed high): reviewer time is spent. No content is removed or
   labelled, so the speaker is not harmed.
 - **False negative in triage** (urgent claim placed normal or low; 10/25 in v2): a harmful falsehood is checked later.
-  Voters bear this. Mitigations: language floor; reach still raises priority; the queue window is oldest-first, so items are not starved.
-- **False match** (6/100 in v2, from predicate changes): a reviewer could be pointed to the wrong earlier report.
+  Voters bear this. Mitigations: language floor; reach still raises priority; the queue considers the oldest and newest pending items and adds a capped waiting bonus, so long-waiting items rise (with more than 400 pending, mid-backlog items wait).
+- **False match** (6/100 in v2 acceptance, 3/100 after the review fixes; predicate changes): a reviewer could be pointed to the wrong earlier report.
   Mitigations: reviewer-only display, must-confirm, label and date shown, never automatic.
 - **Missed match** (recall 0.29): duplicated reviewer effort, but safe.
 - **Wrong verdict:** no supported↔false flips and no definitive verdict without eligible evidence in the benchmark.

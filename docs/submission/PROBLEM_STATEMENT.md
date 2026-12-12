@@ -30,7 +30,7 @@ abstain rarely and can repeat the false premise. Neither keeps a tamper-evident 
 - **Triage (1A):** a transparent priority score for the reviewer queue (harm if false, check-worthiness, reach), with the
   reasons shown. Party and candidate names are ignored. It never says whether a claim is true.
 - **Matching (1B):** finds earlier *published* fact-checks of the same claim. Differences in negation, numbers, dates,
-  places, names, election type or certainty veto a match, and a reviewer must confirm that the old report still applies.
+  places, names, election type or certainty veto a match (tested mainly in English and Pidgin), and a reviewer must confirm that the old report still applies.
 - **Evidence verification:** extracts individual claims, retrieves only reviewer-approved evidence, checks temporal and
   jurisdictional eligibility, requires verbatim quotations, and abstains when evidence is missing or conflicting.
 - **Provenance (1C):** canonical SHA-256 hashes of every published version, with Merkle anchoring on Arbitrum One when

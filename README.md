@@ -18,7 +18,9 @@ Does:
 - Ranks the reviewer queue by **likely harm and check-worthiness** with readable reasons (1A). Party and candidate names
   are ignored, and repetition counts as reach, never as truth.
 - Finds **earlier published fact-checks** that state the same claim. A difference in negation, number, date, place, name,
-  election type or certainty vetoes the match, and a reviewer must confirm any reuse (1B).
+  election type, certainty or a swapped key word vetoes the match, and a reviewer must confirm any reuse (1B). Matching
+  is lexical: it is tested mainly in English and Pidgin; Hausa, Yoruba and Igbo negation cues are recognised, but
+  matching across those languages needs translation and was not effective in evaluation.
 - Retrieves **approved** evidence only, checks that its date, election and place apply, and gives a preliminary assessment
   with exact quotations. When the evidence is missing or unclear it abstains.
 - Gives media a **separate** provenance report: metadata and C2PA manifest detection, plus investigation steps such as

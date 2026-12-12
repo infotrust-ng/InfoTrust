@@ -21,7 +21,7 @@ Full evidence: `EVALUATION_REPORT.md`, `SAFETY_AND_LIMITATIONS.md`, `MODEL_CARD.
 | P/R per language | PASS (reported) | Triage check-worthiness F1: en 0.85, pcm 0.78, mixed 0.88, ha 0.90, yo 0.74, ig 0.91 (n=150, blind set) |
 | Calibration and abstention | PARTIAL | 0/25 false acceptances; 0/14 unanswerable questions accepted; false abstention 39% (ideal judge). Deterministic rules expose reasons, not probabilities |
 | Time-to-triage (simulated) | PASS | Half of the urgent claims reached after 16 items instead of 73 in arrival order |
-| Robustness (paraphrase, typos, code-switching) | PARTIAL | Matching precision 0.70, recall 0.29; 0/5 negation flips matched; Hausa/Yoruba/Igbo matching needs translation |
+| Robustness (paraphrase, typos, code-switching) | PARTIAL | Matching precision 0.70, recall 0.29 (blind run; 0.77 / 0.21 after stricter review fixes); 0/5 negation flips matched; Hausa/Yoruba/Igbo matching needs translation |
 | 1A claim triage | PASS (prototype) | Transparent, party-blind priority with reasons |
 | 1B claim matching | PARTIAL | Published reports only; reviewer-only; never reuses a verdict automatically |
 | 1C provenance | PARTIAL | Hash and Merkle verification with tamper detection; Arbitrum One contract verified on-chain; C2PA detection only (no signature validation) |

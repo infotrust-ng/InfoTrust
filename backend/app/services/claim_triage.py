@@ -111,6 +111,16 @@ _SPECIFIC = re.compile(
     r"\b(?:\d+|monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tomorrow|"
     r"january|february|march|april|may|june|july|august|september|october|november|december|"
     r"lga|ward|state|polling\s+unit|inec|commission|governorship|presidential|senat\w*|" + _STATES + r")\b", re.I)
+# Any named place ("in Ikeja", "at Port Harcourt"), so that towns and LGAs count
+# like state names; checked on the original casing.
+_NAMED_PLACE = re.compile(r"\b(?:in|at|from|for)\s+[A-Z][\w'’-]{2,}")
+MAX_TRIAGE_CHARS = 4000
+
+
+def _specific(original: str, clean: str) -> bool:
+    return bool(_SPECIFIC.search(clean) or _NAMED_PLACE.search(original))
+
+
 _UNSAFE_OVERGENERALISATION = re.compile(r"\b(?:proves?|entire|whole|all\s+(?:the\s+)?(?:results|votes)|everywhere)\b", re.I)
 # Languages for which the rules hold only a thin seed vocabulary.
 LOW_COVERAGE_LANGUAGES = frozenset({"ha", "yo", "ig"})
@@ -160,6 +170,7 @@ def classify_kind(text: str) -> tuple[str, str | None]:
 def triage_claim(text: str, *, impact_level: str | None = None, occurrences: int = 1,
                  synthetic_media_attached: bool = False, language: str | None = None) -> TriageResult:
     """Score how urgently a human should review ``text``. Deterministic; no I/O."""
+    text = (text or "")[:MAX_TRIAGE_CHARS]
     clean = _clean(text)
     reasons: list[str] = []
     score = 0
@@ -194,8 +205,9 @@ def triage_claim(text: str, *, impact_level: str | None = None, occurrences: int
         reasons.append(f"Seen {occurrences} times (reach raises urgency; it says nothing about truth).")
 
     checkworthy = kind == "factual" and (electoral or bool(harms))
-    specific_hearsay = kind == "hearsay_insufficient_context" and bool(_SPECIFIC.search(clean)) and bool(harms)
-    if specific_hearsay or (kind == "question" and harms and _SPECIFIC.search(clean)):
+    specific = _specific(text, clean)
+    specific_hearsay = kind == "hearsay_insufficient_context" and specific and bool(harms)
+    if specific_hearsay or (kind == "question" and harms and specific):
         # Hearsay or a question that still names a specific harmful event stays
         # reviewable at full priority ("they say the election was moved to Sunday").
         checkworthy = True
@@ -206,7 +218,7 @@ def triage_claim(text: str, *, impact_level: str | None = None, occurrences: int
         # Non-checkable kinds keep only part of their harm score: a human should
         # still see a vague 'stay at home' rumour, but after concrete claims.
         score = score // 3 if kind != "hearsay_insufficient_context" else score // 2
-    if checkworthy and not _SPECIFIC.search(clean):
+    if checkworthy and not specific:
         reasons.append("Few specific details (place, date, number); context may be needed.")
     if not electoral and not harms:
         score = min(score, 5)
