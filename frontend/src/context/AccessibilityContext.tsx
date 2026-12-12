@@ -19,6 +19,8 @@ interface AccessibilityContextType {
   voicePhase: VoiceInputPhase;
   /** The analyser of the microphone stream being recorded (same stream, no second capture), or null. */
   getVoiceLevel: () => LevelSource | null;
+  /** Discards the current voice input: releases the microphone, uploads nothing. */
+  cancelListening: () => void;
   /** Microphone capture is possible; transcription itself always needs the online service. */
   recognitionSupported: boolean;
   setFontSize: (size: FontSizeOption) => void;
@@ -164,10 +166,18 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
     autoStopRef.current = null;
   };
 
+  // Every start opens a new session; a stale callback from an earlier session
+  // (permission prompt answered late, transcription finishing after a cancel)
+  // checks its session id and changes nothing.
+  const sessionRef = useRef(0);
+  const recordingRef = useRef(false);
+
   const cancelListening = () => {
+    sessionRef.current += 1;
     clearAutoStop();
     recorderRef.current?.cancel();
     recorderRef.current = null;
+    recordingRef.current = false;
     callbacksRef.current = null;
     setIsListening(false);
     setVoicePhase('idle');
@@ -182,16 +192,24 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
       if (onError) onError(VOICE_UNAVAILABLE_MESSAGE);
       return;
     }
+    const session = ++sessionRef.current;
     recorderRef.current = recorder;
+    recordingRef.current = false;
     callbacksRef.current = { onResult, onError };
     setIsListening(true);
     setVoicePhase('requesting');
     recorder.start().then(
       () => {
-        if (recorderRef.current === recorder) setVoicePhase('recording');
+        if (sessionRef.current !== session) {
+          recorder.cancel(); // stopped or cancelled while the permission prompt was open
+          return;
+        }
+        recordingRef.current = true;
+        setVoicePhase('recording');
         autoStopRef.current = window.setTimeout(() => stopListening(), 20000);
       },
       () => {
+        if (sessionRef.current !== session) return;
         recorderRef.current = null;
         callbacksRef.current = null;
         setIsListening(false);
@@ -202,25 +220,32 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const stopListening = () => {
-    clearAutoStop();
     const recorder = recorderRef.current;
     const callbacks = callbacksRef.current;
-    recorderRef.current = null;
-    callbacksRef.current = null;
-    if (!recorder || !callbacks) {
-      setIsListening(false);
+    if (!recorder || !callbacks) return;
+    if (!recordingRef.current) {
+      // Still waiting for permission: nothing was recorded, so just cancel.
+      cancelListening();
       return;
     }
+    clearAutoStop();
+    const session = sessionRef.current;
+    recorderRef.current = null;
+    recordingRef.current = false;
+    callbacksRef.current = null;
     setVoicePhase('transcribing');
     recorder
       .stop()
       .then(async (rec) => {
+        if (sessionRef.current !== session) return; // cancelled: never upload
         const res = await defaultApiClient.transcribeVoice(rec.audio, rec.mimeType, rec.durationMs, null);
+        if (sessionRef.current !== session) return;
         const transcript = res.data.transcript.trim();
         if (transcript) callbacks.onResult(transcript);
         else if (callbacks.onError) callbacks.onError("I didn't catch any speech. Please try again.");
       })
       .catch((err) => {
+        if (sessionRef.current !== session) return;
         if (callbacks.onError) {
           callbacks.onError(
             isVoiceServiceFailure(err) ? VOICE_UNAVAILABLE_MESSAGE : "Sorry, that recording couldn't be used. Please try again."
@@ -228,10 +253,17 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
         }
       })
       .finally(() => {
+        if (sessionRef.current !== session) return;
         setIsListening(false);
         setVoicePhase('idle');
       });
   };
+
+  // The provider outlives the views; never leave the microphone on when it unmounts.
+  useEffect(() => () => {
+    sessionRef.current += 1;
+    recorderRef.current?.cancel();
+  }, []);
 
   return (
     <AccessibilityContext.Provider
@@ -244,6 +276,7 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
         isListening,
         voicePhase,
         getVoiceLevel,
+        cancelListening,
         recognitionSupported,
         setFontSize,
         toggleHighContrast,

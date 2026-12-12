@@ -66,6 +66,8 @@ async function shot(page: Page, name: string) {
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name) })
 }
 
+// The loud test compares against the quiet test's measurement, so keep file order.
+test.describe.configure({ mode: 'serial' })
 test.beforeAll(() => fs.rmSync(RESULTS, { force: true }))
 
 test.beforeEach(async ({ request }, info) => {
@@ -115,7 +117,8 @@ test('loud speech: taller bars, one microphone stream, stop transcribes and rest
   const r = await sample(page, 3000)
   save('loud', r)
   const all = JSON.parse(fs.readFileSync(RESULTS, 'utf8'))
-  if (all.quiet) expect(r.mean).toBeGreaterThan(all.quiet.mean * 1.5)
+  expect(all.quiet, 'run the quiet-speech test first (same file, serial)').toBeDefined()
+  expect(r.mean).toBeGreaterThan(all.quiet.mean * 1.5)
   await expect(wave(page)).toHaveAttribute('data-voice', 'heard')
   // Attachment, microphone (as stop) and CHECK CLAIM stay available while recording.
   await expect(page.getByRole('button', { name: 'Upload any media (image, video, audio, document)' })).toBeVisible()
@@ -139,6 +142,7 @@ test('loud speech: taller bars, one microphone stream, stop transcribes and rest
 
 test('transcribing state is shown and the microphone cannot restart mid-transcription', () => withMic(FILES.loud, {}, async (page, context) => {
   await stubVoiceApi(context)
+  await instrument(page)
   // Hold the transcription so the transcribing state can be observed.
   let release: () => void = () => {}
   const held = new Promise<void>((r) => (release = r))
@@ -148,12 +152,79 @@ test('transcribing state is shown and the microphone cannot restart mid-transcri
   })
   await openHome(page)
   await startRecording(page)
-  await micStop(page).click()
+  await micStop(page).focus()
+  await page.keyboard.press('Enter')
   await expect(wave(page)).toHaveAttribute('data-phase', 'transcribing')
   await expect(wave(page)).toHaveAttribute('data-level', '0.000')
-  await expect(page.locator('form:has(#search-input) button[aria-label="Stop recording and transcribe"]')).toBeDisabled()
+  const mic = page.getByRole('button', { name: 'Transcribing your recording' })
+  await expect(mic).toHaveAttribute('aria-disabled', 'true')
+  await expect(mic).toBeFocused() // keyboard focus stays on the microphone button
+  await mic.click({ force: true }) // a click while transcribing starts nothing
+  await expect(wave(page)).toHaveAttribute('data-phase', 'transcribing')
   release()
   await expect(page.locator('#search-input')).toHaveValue('When do polls open?', { timeout: 10_000 })
+  expect(await page.evaluate(() => (window as any).__tracks.length)).toBe(1)
+}))
+
+test('stop while the permission prompt is open: microphone released when access arrives, nothing uploaded', () => withMic(FILES.loud, {}, async (page, context) => {
+  const errors = watchConsole(page)
+  const calls = await stubVoiceApi(context)
+  await instrument(page)
+  // Hold getUserMedia open, as a pending permission prompt does.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __grant: () => void }
+    const gum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+    let open: () => void = () => {}
+    const gate = new Promise<void>((r) => (open = r))
+    w.__grant = () => open()
+    navigator.mediaDevices.getUserMedia = async (c) => { await gate; return gum(c) }
+  })
+  await openHome(page)
+  await micStart(page).click()
+  await expect(wave(page)).toHaveAttribute('data-phase', 'requesting')
+  await micStop(page).click()
+  await expect(wave(page)).toHaveCount(0)
+  await expect(micStart(page)).toBeVisible()
+  await page.evaluate(() => (window as any).__grant())
+  await expect.poll(() => page.evaluate(() => (window as any).__tracks.length)).toBe(1)
+  await expect.poll(() => page.evaluate(() => (window as any).__tracks.every((t: MediaStreamTrack) => t.readyState === 'ended'))).toBe(true)
+  await page.waitForTimeout(500)
+  await expect(wave(page)).toHaveCount(0)
+  expect(calls.filter((p) => /voice\/transcribe/.test(p))).toEqual([])
+  await expect(page.getByText(/couldn't be used|Microphone access is blocked/)).toHaveCount(0)
+  // A fresh recording still works afterwards.
+  await micStart(page).click()
+  await expect(wave(page)).toHaveAttribute('data-phase', 'recording')
+  await micStop(page).click()
+  await expect(page.locator('#search-input')).toHaveValue('When do polls open?', { timeout: 10_000 })
+  expect(errors).toEqual([])
+}))
+
+test('leaving the homepage mid-recording releases the microphone and uploads nothing', () => withMic(FILES.loud, {}, async (page, context) => {
+  const calls = await stubVoiceApi(context)
+  await instrument(page)
+  await openHome(page)
+  await startRecording(page)
+  await page.getByRole('button', { name: 'Open Verification Workspace' }).click()
+  await expect(page.locator('#search-input')).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => (window as any).__tracks.every((t: MediaStreamTrack) => t.readyState === 'ended'))).toBe(true)
+  await expect.poll(() => page.evaluate(() => (window as any).__meters.map((c: AudioContext) => c.state))).toEqual(['closed'])
+  await page.waitForTimeout(500)
+  expect(calls.filter((p) => /voice\/transcribe/.test(p))).toEqual([])
+}))
+
+test('transcription failure: input restored, error shown, no waveform left', () => withMic(FILES.loud, {}, async (page, context) => {
+  await stubVoiceApi(context)
+  await instrument(page)
+  await context.route(/\/voice\/transcribe(\?|$)/, (route) => route.fulfill({ status: 500, json: { error: { code: 'INTERNAL', message: 'failed' } } }))
+  await openHome(page)
+  await startRecording(page)
+  await micStop(page).click()
+  await expect(page.getByText(/couldn't be used|unavailable/i).first()).toBeVisible({ timeout: 10_000 })
+  await expect(wave(page)).toHaveCount(0)
+  await expect(page.locator('#search-input')).toBeVisible()
+  await expect(micStart(page)).toBeVisible()
+  await expect.poll(() => page.evaluate(() => (window as any).__tracks.every((t: MediaStreamTrack) => t.readyState === 'ended'))).toBe(true)
 }))
 
 test('permission denied: no waveform left behind, blocked-microphone notice', () => withMic(FILES.silence, { grant: false }, async (page, context) => {

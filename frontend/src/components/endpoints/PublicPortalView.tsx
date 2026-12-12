@@ -109,6 +109,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
     getVoiceLevel,
     startListening,
     stopListening,
+    cancelListening,
     plainLanguage,
     highContrast,
     toggleHighContrast,
@@ -456,7 +457,13 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
     }
   };
 
+  // Leaving the homepage mid-recording discards the recording: microphone off, nothing uploaded.
+  const cancelVoiceRef = useRef(cancelListening);
+  cancelVoiceRef.current = cancelListening;
+  useEffect(() => () => cancelVoiceRef.current(), []);
+
   const handleMicClick = () => {
+    if (voicePhase === 'transcribing') return; // aria-disabled: keeps keyboard focus on the button
     if (isListening) {
       stopListening();
       setVoiceNotice('Transcribing online...');
@@ -599,6 +606,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {voicePhase === 'transcribing'
           ? 'Recording stopped. Transcribing your claim.'
+          : voicePhase === 'requesting'
+          ? 'Waiting for microphone permission.'
           : isListening
           ? 'Microphone active. Speak your claim.'
           : loading
@@ -1211,15 +1220,21 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 <button
                   type="button"
                   onClick={handleMicClick}
-                  disabled={voicePhase === 'transcribing'}
+                  aria-disabled={voicePhase === 'transcribing' ? true : undefined}
                   aria-pressed={voicePhase === 'recording' || voicePhase === 'requesting'}
-                  className={`p-1.5 sm:p-2 rounded-full cursor-pointer transition-colors flex-shrink-0 disabled:cursor-wait disabled:opacity-60 ${
+                  className={`p-1.5 sm:p-2 rounded-full cursor-pointer transition-colors flex-shrink-0 aria-disabled:cursor-wait aria-disabled:opacity-60 ${
                     isListening
                       ? 'bg-emerald-100 text-emerald-800'
                       : 'hover:bg-neutral-100 text-neutral-400 hover:text-neutral-700'
                   }`}
                   title="Voice input (online transcription)"
-                  aria-label={isListening ? 'Stop recording and transcribe' : 'Voice search input (online)'}
+                  aria-label={
+                    voicePhase === 'transcribing'
+                      ? 'Transcribing your recording'
+                      : isListening
+                      ? 'Stop recording and transcribe'
+                      : 'Voice search input (online)'
+                  }
                 >
                   <Mic className="w-4 h-4" />
                 </button>
