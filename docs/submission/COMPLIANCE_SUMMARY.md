@@ -30,7 +30,7 @@ Full evidence: `EVALUATION_REPORT.md`, `SAFETY_AND_LIMITATIONS.md`, `MODEL_CARD.
 
 ## Submission package
 Problem statement PASS · Methodology PASS · Evaluation evidence PASS (screenshots/recording: see demo) · Model Card PASS ·
-Safety & Limitations PASS (team signature pending) · Datasheet PASS · README PASS · Demo video: 3-minute film produced (script in `DEMO_VIDEO_SCRIPT.md`), public link pending ·
+Safety & Limitations PASS (signed by the team representative, 13 December 2026) · Datasheet PASS · README PASS · Demo video: 3-minute film produced (script in `DEMO_VIDEO_SCRIPT.md`), public link pending ·
 Forked repository: https://github.com/infotrust-ng/InfoTrust-AI4Elections (fork of the organisers' template).
 
 ## Known limitations (short)

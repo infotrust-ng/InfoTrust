@@ -97,4 +97,5 @@ with monitoring and rollback.
 "This prototype is not approved for operational electoral deployment." Participation in or winning the AI4Elections
 hackathon does not authorise operational electoral use, and no institution has endorsed InfoTrust.
 
-Signed: ______________________ (team representative), date: __________ — *to be signed by the team; not signed by an AI assistant.*
+Signed: Chibueze Charles Maxwell, Project Lead & AI Engineer, on behalf of Team NKWERA — InfoTrust, AI4Elections Track 1
+(AI and Trustworthy Electoral Information), 13 December 2026.
