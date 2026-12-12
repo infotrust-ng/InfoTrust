@@ -37,7 +37,7 @@ synthetic construction; *template* = organiser labels from generator templates. 
 4. **Preprocessing:** none. Labels were never edited after creation.
 5. **Uses:** v2 is the acceptance set. v1 was used for acceptance once, then for development (its failures were analysed).
    **Must not** be used to tune rules before acceptance, or presented as human-labelled.
-6. **Distribution:** in the repository, CC BY 4.0; checksums included.
+6. **Distribution:** in the repository, under the repository licence (MIT); checksums included.
 7. **Maintenance:** team. Create a new blind set (v3) for any future acceptance after rule changes that used v2 failures.
 8. **Known limitations and biases:** agent writing in Hausa, Yoruba and Igbo has not been checked by native speakers; v2
    has no non-English hard negatives in matching; small per-language counts (wide CIs); and the agent's view of harm
