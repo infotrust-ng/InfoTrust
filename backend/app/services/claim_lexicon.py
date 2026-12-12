@@ -110,7 +110,8 @@ _LEX: dict[str, dict[str, str]] = {
     },
 }
 # Ambiguous with names, places or English words: never mapped, never exempted from the name guard.
-_AMBIGUOUS = frozenset("owo akoko kudi ibo isi ise itu ido ojo oge echi okan daya uku ato ano taa yau ego".split())
+_AMBIGUOUS = frozenset("owo akoko kudi ibo isi ise itu ido ojo oge echi okan daya uku ato ano taa yau ego "
+                       "gano bude rufe sanda tare iwe ara ala ike ime aje eti juma laraba nawa gini".split())
 for _table in _LEX.values():
     for _k in [k for k in _table if k in _AMBIGUOUS and k not in {"ibo", "taa", "yau", "ato", "ano"}]:
         del _table[_k]
@@ -179,10 +180,13 @@ def localise(folded: str) -> Localised:
     table: dict[str, str] = dict(_LEX["en"])
     for lang in sorted(languages):
         table.update(_LEX[lang])
+    # Only words inside a matched multi-word glossary phrase are vocabulary ("Katin Zaɓe ta
+    # Dindindin"); a lone glossary word may be a name or place (Gano, Bude) and stays a name.
     vocabulary = set()
     for lang in languages:
         for entry in hits[lang]:
-            vocabulary.update(w for w in re.split(r"[\s']+", entry) if w)
+            if " " in entry:
+                vocabulary.update(w for w in re.split(r"[\s']+", entry) if w)
     vocabulary -= _AMBIGUOUS | _NUMERIC | STOP
     phrases = sorted((k for k in table if " " in k), key=len, reverse=True)
     if phrases:

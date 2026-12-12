@@ -106,6 +106,12 @@ REVIEW_PAIRS = [
     ("Temi so pe ajo eleto idibo ti fagile idibo", "Ajo eleto idibo ti fagile idibo"),
     ("Yaya ya ce hukumar zabe ta dage zabe", "Hukumar zabe ta dage zabe"),
     ("Mara kwuru na INEC kagbuo ntuli aka", "INEC kagbuo ntuli aka"),
+    # third review round
+    ("Hukumar zabe ta dage zabe a Gano", "Hukumar zabe ta dage zabe"),
+    ("Hukumar zabe ta dage zabe, in ji Gwamna Bude", "Hukumar zabe ta dage zabe, in ji Gwamna"),
+    ("Rufe ya ce hukumar zabe ta dage zabe", "Hukumar zabe ta dage zabe"),
+    ("Nawa said hukumar zabe ta dage zabe", "Hukumar zabe ta dage zabe"),
+    ("Gini kwuru na INEC kagbuo ntuli aka", "INEC kagbuo ntuli aka"),
 ]
 
 

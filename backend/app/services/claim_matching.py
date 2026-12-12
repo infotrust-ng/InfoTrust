@@ -292,11 +292,11 @@ def _profile_cached(text: str) -> _Profile:
     unlocalised = _fold(mark_yoruba_pronoun(text))
     local = localise(unlocalised)
     folded, languages = local.text, local.languages
-    # Only glossary vocabulary found in this text's detected language is "not a name"; the
-    # glossary's question words are exempt only at the start of a sentence. Its pronoun and
+    # Only words inside a matched glossary phrase of a detected language are "not a name"; the
+    # glossary's question words are exempt only at the start of a sentence of a question. Its pronoun and
     # filler list is never exempt (many of those words are also names: Ita, Kai, Temi, Abi).
     not_names = local.vocabulary
-    starters = _LEXICON_QUESTIONS if languages else frozenset()
+    starters = _LEXICON_QUESTIONS if languages and text.rstrip().endswith("?") else frozenset()
     # Count negation before diacritics are folded away (Yoruba "kò",
     # Igbo "-ghị"), after the same Pidgin predicate rewrite.
     raw = unicodedata.normalize("NFC", text.casefold())
