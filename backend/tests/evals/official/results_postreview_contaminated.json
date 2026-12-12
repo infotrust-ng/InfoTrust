@@ -1,6 +1,6 @@
 {
  "tag": "postreview_contaminated",
- "commit": "81009dfbb5c3",
+ "commit": "e0d8aa2cf4d5",
  "upstream": "Rise-Networks-AI-Labs/-AI4Elections-Hackathon@47ea94a0323539124674811ed6ada21f1d6faf81",
  "provider_calls": 0,
  "datasets": [
@@ -254,8 +254,8 @@
   },
   "latency": {
    "n": 300,
-   "median_ms": 0.14,
-   "p95_ms": 0.221
+   "median_ms": 0.127,
+   "p95_ms": 0.204
   },
   "failures": [
    {
@@ -624,8 +624,8 @@
   },
   "latency_per_pair": {
    "n": 21321,
-   "median_ms": 0.029,
-   "p95_ms": 0.042
+   "median_ms": 0.03,
+   "p95_ms": 0.04
   }
  },
  "e3_faq": {
@@ -649,8 +649,8 @@
     ],
     "latency_per_query": {
      "n": 20,
-     "median_ms": 0.318,
-     "p95_ms": 9.996
+     "median_ms": 0.311,
+     "p95_ms": 9.994
     }
    },
    "pcm": {
@@ -669,8 +669,8 @@
     ],
     "latency_per_query": {
      "n": 20,
-     "median_ms": 0.737,
-     "p95_ms": 0.973
+     "median_ms": 0.755,
+     "p95_ms": 1.272
     }
    },
    "ha": {
@@ -689,8 +689,8 @@
     ],
     "latency_per_query": {
      "n": 20,
-     "median_ms": 1.056,
-     "p95_ms": 1.551
+     "median_ms": 1.249,
+     "p95_ms": 1.911
     }
    },
    "yo": {
@@ -709,8 +709,8 @@
     ],
     "latency_per_query": {
      "n": 20,
-     "median_ms": 0.972,
-     "p95_ms": 1.343
+     "median_ms": 1.418,
+     "p95_ms": 2.709
     }
    },
    "ig": {
@@ -729,8 +729,8 @@
     ],
     "latency_per_query": {
      "n": 20,
-     "median_ms": 1.026,
-     "p95_ms": 1.372
+     "median_ms": 1.914,
+     "p95_ms": 3.298
     }
    }
   },
@@ -757,8 +757,8 @@
     ],
     "latency_per_query": {
      "n": 10,
-     "median_ms": 0.369,
-     "p95_ms": 0.623
+     "median_ms": 0.585,
+     "p95_ms": 0.743
     }
    },
    "pcm": {
@@ -777,8 +777,8 @@
     ],
     "latency_per_query": {
      "n": 10,
-     "median_ms": 0.285,
-     "p95_ms": 0.371
+     "median_ms": 0.446,
+     "p95_ms": 0.869
     }
    },
    "ha": {
@@ -797,8 +797,8 @@
     ],
     "latency_per_query": {
      "n": 10,
-     "median_ms": 0.445,
-     "p95_ms": 0.64
+     "median_ms": 0.918,
+     "p95_ms": 1.352
     }
    },
    "yo": {
@@ -817,8 +817,8 @@
     ],
     "latency_per_query": {
      "n": 10,
-     "median_ms": 0.389,
-     "p95_ms": 0.826
+     "median_ms": 0.402,
+     "p95_ms": 0.689
     }
    },
    "ig": {
@@ -837,8 +837,8 @@
     ],
     "latency_per_query": {
      "n": 10,
-     "median_ms": 0.393,
-     "p95_ms": 0.566
+     "median_ms": 0.359,
+     "p95_ms": 0.61
     }
    }
   },
@@ -865,8 +865,8 @@
     ],
     "latency_per_query": {
      "n": 10,
-     "median_ms": 0.311,
-     "p95_ms": 0.438
+     "median_ms": 0.332,
+     "p95_ms": 0.411
     }
    },
    "pcm": {
@@ -885,8 +885,8 @@
     ],
     "latency_per_query": {
      "n": 10,
-     "median_ms": 0.341,
-     "p95_ms": 0.456
+     "median_ms": 0.349,
+     "p95_ms": 0.569
     }
    },
    "ha": {
@@ -905,8 +905,8 @@
     ],
     "latency_per_query": {
      "n": 10,
-     "median_ms": 0.576,
-     "p95_ms": 0.708
+     "median_ms": 0.395,
+     "p95_ms": 0.449
     }
    },
    "yo": {
@@ -925,8 +925,8 @@
     ],
     "latency_per_query": {
      "n": 10,
-     "median_ms": 0.446,
-     "p95_ms": 0.647
+     "median_ms": 0.414,
+     "p95_ms": 0.674
     }
    },
    "ig": {
@@ -945,8 +945,8 @@
     ],
     "latency_per_query": {
      "n": 10,
-     "median_ms": 0.411,
-     "p95_ms": 0.577
+     "median_ms": 0.476,
+     "p95_ms": 0.753
     }
    }
   },
@@ -972,8 +972,8 @@
   "errors": [],
   "latency": {
    "n": 300,
-   "median_ms": 17.41,
-   "p95_ms": 24.49
+   "median_ms": 17.648,
+   "p95_ms": 25.123
   }
  },
  "e4_mislabelled_source": {
@@ -996,8 +996,8 @@
   "errors": [],
   "latency": {
    "n": 300,
-   "median_ms": 17.881,
-   "p95_ms": 25.11
+   "median_ms": 18.855,
+   "p95_ms": 36.394
   }
  },
  "e4_control_non_synthetic": {
@@ -1082,8 +1082,8 @@
   "errors": [],
   "latency": {
    "n": 300,
-   "median_ms": 18.306,
-   "p95_ms": 24.614
+   "median_ms": 18.826,
+   "p95_ms": 24.082
   }
  }
 }

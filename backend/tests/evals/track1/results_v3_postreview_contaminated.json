@@ -279,7 +279,7 @@
   }
  },
  "hard_negative_false_matches": 5,
- "median_ms": 0.895,
+ "median_ms": 1.056,
  "errors": [
   {
    "id": "V3-001",
@@ -434,6 +434,7 @@
    "pred": false,
    "similarity": 0.1251,
    "differences": [
+    "named_entity",
     "number_or_date"
    ]
   },
@@ -643,6 +644,7 @@
    "pred": false,
    "similarity": 0.2485,
    "differences": [
+    "named_entity",
     "number_or_date",
     "modality"
    ]
@@ -823,6 +825,7 @@
    "pred": false,
    "similarity": 0.1952,
    "differences": [
+    "named_entity",
     "election_type"
    ]
   },
@@ -951,7 +954,9 @@
    "equivalent": true,
    "pred": false,
    "similarity": 0.0933,
-   "differences": []
+   "differences": [
+    "named_entity"
+   ]
   },
   {
    "id": "V3-133",

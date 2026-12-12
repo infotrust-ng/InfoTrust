@@ -1,6 +1,6 @@
 # Official dataset evaluation: postreview_contaminated
 
-Commit `81009dfbb5c3` · triage `triage-v1` · matching `match-v2` · provider calls: 0 · network: blocked
+Commit `e0d8aa2cf4d5` · triage `triage-v1` · matching `match-v2` · provider calls: 0 · network: blocked
 
 All data is the organisers' fictional synthetic pack. Labels are official unless marked derived. Nothing is human-validated.
 

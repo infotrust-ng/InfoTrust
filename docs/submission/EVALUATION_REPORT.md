@@ -114,7 +114,7 @@ pcm" was **not met** for yo, ig and pcm. Real cross-language matching needs tran
 need authorised providers or new dependencies (future work). v3 has now been used and is no longer blind.
 
 **Independent review and the shipped matcher (contaminated re-run).** An independent review of `8c72336` found that
-the draft glossary *did* remove vetoes in some cases (19 pairs, e.g. unmarked Yoruba "ma"/"ko" hidden as filler words,
+the draft glossary *did* remove vetoes in some cases (19 pairs in the first round, e.g. unmarked Yoruba "ma"/"ko" hidden as filler words,
 English place names such as Ido or Owo treated as vocabulary, the names Okan/Daya both read as the number 1, Hausa
 "babu" cancelling a negation). The fix (`fix(matching)` commit after `46b5fec`) gates the glossary on language
 detection and keeps tense, negation and modality words visible; all 19 pairs are regression tests. Re-running on the
@@ -131,9 +131,13 @@ already-used sets (contaminated, not acceptance evidence):
 | Official derived pairs | false acceptance | 0 / 21,321 | 0 / 21,321 | 0 / 21,321 |
 | v2 (contaminated) | P / R | 0.77 / 0.21 | 0.79 / 0.23 | 0.77 / 0.21 |
 
-**Net result:** the shipped `match-v2` keeps every guard and every false-acceptance figure of `match-v1`, adds 19
-regression tests, and improves only the *ranking* of held-out Hausa, Yoruba and Igbo questions; it does not measurably
-improve accepted matches. The FAQ Recall@k and MRR figures rank by similarity and ignore the guards, so they show what a
+**Net result:** on every set above the shipped `match-v2` has the same false-acceptance figures as `match-v1`, and
+it improves only the *ranking* of held-out Hausa, Yoruba and Igbo questions; it does not measurably improve accepted
+matches. A second review round found two further bypasses (unmarked Yoruba "ma" counted as a negation; glossary pronouns
+such as Ita, Kai, Temi exempted from the name guard), fixed in a later commit with identical metrics; 28 review pairs are
+now regression tests. Known remaining gaps: tense or refusal words swapped with nothing in their place ("za ta dage" vs
+"ta dage", "ta ki dage" vs "ta dage") are not vetoed (also true of `match-v1`), and "PDP wọn idibo aare" vs "PDP rigged
+idibo aare" matches (unnatural Yoruba; low risk). Matches remain reviewer-only and must be confirmed. The FAQ Recall@k and MRR figures rank by similarity and ignore the guards, so they show what a
 reviewer would see near the top of a list, not what would be accepted.
 
 **Contamination disclosure.** During development one progress printout showed the FAQ "all rows" aggregate (which
