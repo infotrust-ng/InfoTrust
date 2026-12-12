@@ -2,6 +2,7 @@
 
 All numbers below were produced by the commands in §9 on 2026-12-12. Sets are **small, synthetic and agent-labelled**.
 They show behaviour and failure modes. They are **not** estimates of production accuracy.
+Short commit hashes cited below refer to the InfoTrust development repository, https://github.com/infotrust-ng/InfoTrust.
 
 ## 1. Objective and success criteria
 Track 1 brief success criteria: precision/recall per language (en, pcm, others), calibration and abstention rate,
@@ -11,7 +12,9 @@ numeric targets, and none are invented here.
 ## 2. Test data
 | Set | Source | Size | Labels | Used for |
 |---|---|---|---|---|
-| Official starter | Organisers' `misinformation_claims_synthetic.jsonl` @ `47ea94a` | 300 (207 unique, 9 templates) | template truth labels | triage workflow check only |
+| Official starter | Organisers' `misinformation_claims_synthetic.jsonl` @ `47ea94a` | 300 (207 unique, 9 templates) | template truth labels | triage (contaminated: visible while rules were written), derived duplicate pairs, fact-check safety (§4g) |
+| Official FAQ | Organisers' `voter_info_faq_multilingual.csv` @ `47ea94a` | 20 questions × en, pcm, ha, yo, ig | parallel rows (official); no answers supplied | cross-lingual matching; dev 001–010, held-out 011–020 (§4b-2) |
+| Track 1 held-out **v3** | new blind independent agent, no access to code, data or earlier sets | 160 matching pairs (14 anchors; 83 equivalent / 77 hard negatives) | agent, not human-verified | **acceptance** for `match-v2` (baseline sealed before changes; run once after freeze) |
 | Track 1 held-out **v1** | blind independent agent | 120 triage, 80 matching pairs | agent, not human-verified | first acceptance run, then **development** (failures analysed) |
 | Track 1 held-out **v2** | new blind independent agent, no access to code or v1 | 150 triage, 100 matching pairs | agent, not human-verified | **acceptance** (run once, rules frozen) |
 | Fact-check benchmark | project benchmark (`tests/evals/factcheck`) | 110 claims, 72 questions, 7 approved fixture docs | agent-written, unreviewed | verdict and gate metrics |
@@ -83,6 +86,66 @@ to reviewers, always with `reviewer_must_confirm`, the earlier label and date, a
 never shown to uploaders and never reused automatically. Hausa, Yoruba and Igbo matching needs live translation, which
 was not available.
 
+### 4b-2. Claim matching `match-v1` → `match-v2` (held-out v3 and the official FAQ)
+`match-v2` adds an offline Hausa/Yoruba/Igbo/Pidgin election glossary in front of the unchanged lexical matcher, plus
+negation cues written without tone marks and hedging words. Order of work: the release matcher
+(`a4d1c0f`) was scored on v3 and the result sealed unread (`results_v3_baseline_sealed.json`, committed in `d39f598`);
+the glossary was built from general vocabulary and FAQ rows 001–010 only; rules were frozen in `8c72336`; then v3 and
+FAQ 011–020 were scored once.
+
+| Set | Metric | `match-v1` (release) | `match-v2` first draft (`8c72336`, acceptance run) |
+|---|---|---|---|
+| v3, all 160 pairs | P / R / F1 | 0.773 / 0.205 / 0.324 (TP 17, FP 5, FN 66) | 0.783 / 0.217 / 0.340 (TP 18, FP 5, FN 65) |
+| v3 | hard negatives wrongly matched | 5 / 77 | 5 / 77 (same items: partial overlap 2, antonym 1, speaker 1, modality 1) |
+| v3 | negation flips · number · place · date · election type wrongly matched | 0/17 · 0/13 · 0/11 · 0/3 · 0/4 | unchanged |
+| v3 | recall en / pcm / mixed | 0.31 / 0.36 / 0.36 | 0.31 / 0.36 / 0.36 |
+| v3 | recall ha / yo / ig | 0.00 / 0.00 / 0.00 | **0.10** / 0.00 / 0.00 |
+| FAQ held-out 011–020 (query → archive of 20 English questions) | Recall@1 ha / yo / ig | 0.0 / 0.0 / 0.1 | 0.3 / 0.2 / 0.2 |
+| FAQ held-out 011–020 | Recall@3 · MRR (ha / yo / ig) | 0.1 / 0.2 / 0.3 · 0.14 / 0.18 / 0.27 | 0.7 / 0.7 / 0.4 · 0.53 / 0.45 / 0.32 |
+| FAQ held-out 011–020 | accepted correct / wrong (each language) | 0 / 0 | 0 / 0 |
+| FAQ dev 001–010 (*used to build the glossary*) | Recall@1 ha / yo / ig; accepted | 0.3 / 0.1 / 0.2; 0 | 0.7 / 0.9 / 0.8; 5 of 10 each, 0 wrong |
+| Official claims, 21,321 derived different-claim pairs | false acceptance | 0 | 0 |
+| v2 (contaminated, regression only) | P / R | 0.77 / 0.21 | 0.79 / 0.23 (no new false match) |
+
+**Reading (first draft).** Precision did not fall and no new wrong match appeared, but the gain did not generalise: dev questions
+improved strongly, held-out questions only in ranking (nothing new is accepted), and v3 gained a single Hausa pair. The
+v3 errors show why: full sentences need compound numerals ("kọkànlélógún" = 21), much wider vocabulary and the English
+side's capitalised words ("Ward", "State") trip the name guard. The plan's criterion "recall improves for ha, yo, ig and
+pcm" was **not met** for yo, ig and pcm. Real cross-language matching needs translation or a multilingual model, which
+need authorised providers or new dependencies (future work). v3 has now been used and is no longer blind.
+
+**Independent review and the shipped matcher (contaminated re-run).** An independent review of `8c72336` found that
+the draft glossary *did* remove vetoes in some cases (19 pairs in the first round, e.g. unmarked Yoruba "ma"/"ko" hidden as filler words,
+English place names such as Ido or Owo treated as vocabulary, the names Okan/Daya both read as the number 1, Hausa
+"babu" cancelling a negation). The fix (`fix(matching)` commit after `46b5fec`) gates the glossary on language
+detection and keeps tense, negation and modality words visible; all 19 pairs are regression tests. Re-running on the
+already-used sets (contaminated, not acceptance evidence):
+
+| Set | Metric | `match-v1` | `match-v2` first draft | `match-v2` shipped |
+|---|---|---|---|---|
+| v3 | P / R / F1 | 0.773 / 0.205 / 0.324 | 0.783 / 0.217 / 0.340 | 0.773 / 0.205 / 0.324 (fixes V3-078, loses V3-098) |
+| v3 | hard negatives wrongly matched | 5 / 77 | 5 / 77 | 5 / 77 |
+| v3 | recall ha / yo / ig / pcm / mixed | 0 / 0 / 0 / 0.36 / 0.36 | 0.10 / 0 / 0 / 0.36 / 0.36 | 0 / 0 / 0 / 0.29 / 0.45 |
+| FAQ held-out | Recall@1 ha / yo / ig | 0.0 / 0.0 / 0.1 | 0.3 / 0.2 / 0.2 | 0.2 / 0.1 / 0.2 |
+| FAQ held-out | accepted correct / wrong | 0 / 0 | 0 / 0 | 0 / 0 |
+| FAQ dev | accepted (ha / yo / ig), wrong | 0 / 0 / 0, 0 | 5 / 5 / 5, 0 | 1 / 0 / 1, 0 |
+| Official derived pairs | false acceptance | 0 / 21,321 | 0 / 21,321 | 0 / 21,321 |
+| v2 (contaminated) | P / R | 0.77 / 0.21 | 0.79 / 0.23 | 0.77 / 0.21 |
+
+**Net result:** on every set above the shipped `match-v2` has the same false-acceptance figures as `match-v1`, and
+it improves only the *ranking* of held-out Hausa, Yoruba and Igbo questions; it does not measurably improve accepted
+matches. A second review round found two further bypasses (unmarked Yoruba "ma" counted as a negation; glossary pronouns
+such as Ita, Kai, Temi exempted from the name guard), and a third round found lone glossary words that are also places or
+surnames (Gano, Bude); both were fixed with identical v3, held-out FAQ and safety metrics (Hausa dev Recall@1 0.7 → 0.6);
+33 review pairs are now regression tests and the reviewer found no remaining blocker. Known remaining gaps: tense or refusal words swapped with nothing in their place ("za ta dage" vs
+"ta dage", "ta ki dage" vs "ta dage") are not vetoed (also true of `match-v1`), and "PDP wọn idibo aare" vs "PDP rigged
+idibo aare" matches (unnatural Yoruba; low risk). Matches remain reviewer-only and must be confirmed. The FAQ Recall@k and MRR figures rank by similarity and ignore the guards, so they show what a
+reviewer would see near the top of a list, not what would be accepted.
+
+**Contamination disclosure.** During development one progress printout showed the FAQ "all rows" aggregate (which
+includes 011–020) once; no held-out text was read and no rule was changed after it. Held-out FAQ text (ha/yo/ig of
+011–020) and v3 items were read only after the final run, for the error analysis above.
+
 ### 4c. Fact-checking pipeline (benchmark, 110 claims and 72 questions)
 | Metric | offline (no model) | label-oracle (ideal judge) |
 |---|---|---|
@@ -123,6 +186,28 @@ Provider timeouts and quota errors (429/503) are covered by unit tests: bounded 
 (`test_jev_provider.py`, `test_gemini_provider.py`, `test_media_extraction.py`). An unavailable assessment provider gives
 `REVIEW_REQUIRED` (`app/services/assessment.py`).
 
+### 4g. Organisers' official datasets (offline, 0 provider calls)
+`backend/tests/evals/official/run_official_eval.py` verifies the SHA-256 of all nine organiser files against `47ea94a`,
+validates schemas (claims: 300 rows, 0 problems; FAQ: 20 rows, `answer_en` empty in all), blocks the network, removes
+provider keys and `DATABASE_URL` from the environment (a local `.env` file is not read by the harness's own code but
+could be by imported settings; the judge is a stub and the database in-memory SQLite, so no provider or real database
+is used), and writes `results_<tag>.json` and `.md` (`baseline` = release `a4d1c0f`, `final` =
+`8c72336`). Triage, duplicate and safety results are identical in both.
+- **Triage (official labels; contaminated, rules unchanged):** check-worthy proxy (label ≠ unverifiable) P 0.870,
+  R 1.000, F1 0.931 (TP 248, FP 37, FN 0, TN 15). The 37 false positives are vague rumours the organisers label
+  unverifiable; triage ranks them for review (conservative). Not tuned: there is no uncontaminated triage set for this
+  data. Reads to reach 80% of false+misleading claims: arrival order 239, `spread_score` 237, InfoTrust 144 of 300.
+  Swapping party or place changes no score. The organisers' "pcm" rows are English text, so no Pidgin result is claimed.
+- **Fact-check safety (worst case):** all 300 claims loaded as **approved** evidence documents of a synthetic source,
+  with a judge that always agrees with the organiser label: **0/300 definitive verdicts** (291 insufficient evidence,
+  9 review required), 0 judge calls. With the source mistyped as `official`: 0/300. Sensitivity control (all synthetic
+  markers removed, evaluation only): the judge is reached 43 times and 28 verdicts appear, so synthetic detection — not a
+  retrieval failure — is what blocks them. Verdict accuracy is **not measurable** on this pack (no evidence corpus).
+- **Not used:** `results_synthetic.csv`, `anomaly_labels_HELD_OUT.csv` (a Track 2 answer key), `polling_units_synthetic.csv`,
+  `logistics_deliveries_synthetic.csv`, `accessibility_barriers_survey_synthetic.csv` and `incident_reports_synthetic.csv`
+  (Tracks 2–5; see `DATASHEET.md`). Synthetic results are never displayed as election results. The FAQ is a Track 3
+  file in the organisers' mapping; it is used here only as parallel text for matching.
+
 ## 5. Human-in-the-loop impact
 No consenting reviewers were available, so **no human time study was done** and no time-saving percentage is claimed.
 The simulation in §4a counts items read. Reviewer agreement with human labels: not measured (labels are agent-written).
@@ -152,7 +237,8 @@ WCAG audit: not performed for this submission (see `Docs/ACCESSIBILITY.md`).
 ## 8. Failure cases
 1. Matching misses predicate changes (paid / refused, disqualified / cleared). Mitigation: reviewer-only, must-confirm.
 2. Matching recall is low for abbreviations and heavy shorthand ("Kogi guber elex holds Nov 11" was missed in v1).
-3. Hausa, Yoruba and Igbo matching does not work without translation (recall 0).
+3. Hausa, Yoruba and Igbo matching fails without translation (v3 recall 0 for all three with the shipped glossary);
+   held-out FAQ questions rank better but are not accepted.
 4. Triage places 10 of 25 urgent v2 items below "high" (7 normal, 3 low), mostly unfamiliar phrasings.
 5. Fact-checking abstains on about 39% of answerable claims even with an ideal judge, mainly jurisdiction and
    fact-frame rules. Abstention is safe but costs usefulness.
@@ -163,13 +249,16 @@ WCAG audit: not performed for this submission (see `Docs/ACCESSIBILITY.md`).
 ```bash
 cd backend
 python tests/evals/track1/run_track1_eval.py heldout_v2 > /tmp/v2.json      # triage + matching acceptance
+python tests/evals/track1/score_matching.py heldout_v3 --out /tmp/v3.json   # matching acceptance (v3), checksum-verified
+python tests/evals/official/run_official_eval.py --tag final               # official datasets; add
+#   --data-dir <organiser repo>/data/synthetic to verify all nine organiser files, not only the two copied here
 # fact-check benchmark: needs the private INEC text (licence unconfirmed), hash-checked against the manifest
 export INFOTRUST_FACTCHECK_SNAPSHOT=/private/path/factcheck_evidence_snapshot.json
 PYTHONPATH=.:.. python tests/evals/factcheck/run.py --claims-mode verifier --provider offline
 PYTHONPATH=.:.. python tests/evals/factcheck/run.py --claims-mode verifier --provider label-oracle
 PYTHONPATH=.:.. python tests/evals/fact_grounding/run.py --output /tmp/fg.json   # 126/126
 PYTHONPATH=.:.. python tests/evals/temporal/run.py --output /tmp/t.json          # 162/162
-pytest            # backend: 2237 passed, 15 skipped with the private text; 2054 passed, 198 skipped without (Python 3.14, SQLite)
+pytest            # backend: 2297 passed, 15 skipped, 1 xfailed with the private text; 2114 passed, 198 skipped, 1 xfailed without (Python 3.14, SQLite)
 cd ../blockchain && pytest tests   # 103 passed, 3 skipped
 cd ../frontend && npm ci && npm run build && npm test   # 81 passed (build first: bundle checks read dist/)
 ```

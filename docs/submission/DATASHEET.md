@@ -7,8 +7,8 @@ synthetic construction; *template* = organiser labels from generator templates. 
 ---
 
 ## Datasheet: Organiser starter claims (`backend/tests/evals/track1/official/misinformation_claims_synthetic.jsonl`)
-1. **Motivation:** created by the AI4Elections organisers (Rise Networks) as Track 1 starter data. Used here only to
-   check that the triage workflow runs.
+1. **Motivation:** created by the AI4Elections organisers (Rise Networks) as Track 1 starter data. Used here for the
+   triage workflow, derived duplicate-matching pairs and the fact-check safety check (`tests/evals/official/`).
 2. **Composition:** 300 records (`claim_id, text, label, language, channel, synthetic_media_attached, spread_score, note`).
    Labels: false 102, true 80, misleading 66, unverifiable 52. Language field: en 195, pcm 105, but the generator assigns
    language at random, so "pcm" rows are English text. 207 unique texts from 9 templates. Fully synthetic; no personal data.
@@ -21,6 +21,44 @@ synthetic construction; *template* = organiser labels from generator templates. 
    Hausa, Yoruba or Igbo.
 
 ---
+
+## Datasheet: Organiser multilingual voter FAQ (`backend/tests/evals/official/data/voter_info_faq_multilingual.csv`)
+1. **Motivation:** organiser starter data for voter-information assistants (Track 3 in the organisers' mapping); used here as official parallel rows for
+   cross-lingual claim matching (each non-English question should match its English question).
+2. **Composition:** 20 questions (`faq_id, topic, en, pcm_draft, ha, yo, ig, answer_en`), 8 topics. All
+   five language columns filled; `answer_en` is empty in every row, so no answer ground truth exists. Fictional; no
+   personal data.
+3. **Collection process:** organisers' generator, with ha/yo/ig added later upstream; copied unmodified from `47ea94a`.
+4. **Preprocessing:** none. Split by question: development FAQ-001..010 (used to build the matching glossary), held-out
+   FAQ-011..020 (scored once after the rules were frozen).
+5. **Uses:** offline matching evaluation only. **Must not** be shown to users as official voter guidance.
+6. **Distribution:** CC BY 4.0, © Rise Networks. SHA-256 pinned in `tests/evals/official/datasets.py` (`53db6b76…6a183`).
+7. **Maintenance:** owned by the organisers.
+8. **Known limitations:** 20 rows only (per-language n=10 per split); translations not verified by native speakers and
+   some spellings are non-standard; the Pidgin column is a draft.
+
+## Datasheet: Track 1 held-out v3 (`backend/tests/evals/track1/heldout_v3/`)
+1. **Motivation:** fresh blind acceptance data for claim matching after v2 was used for development.
+2. **Composition:** 160 pairs over 14 English anchors; candidates en 50, pcm 25, ha 22, yo 22, ig 22, mixed 19; 83
+   equivalent / 77 hard negatives (negation 17, number 13, place 11, modality 10, antonym 5, speaker 5, partial overlap
+   5, election type 4, unrelated 4, date 3). Fictional parties and people; no personal data.
+3. **Collection process:** written on 2026-12-12 by a separate Claude subagent with no access to the repository, the
+   organiser data or earlier sets; checksums in `SHA256SUMS`. *Agent-labelled*; low-confidence items are marked.
+4. **Preprocessing:** none; labels never edited.
+5. **Uses:** acceptance for `match-v2` — run once against the sealed `match-v1` baseline. Now used: a new blind set is
+   needed for any later acceptance.
+6. **Distribution:** repository licence (MIT).
+7. **Maintenance:** team.
+8. **Known limitations:** Hausa, Yoruba, Igbo and code-switched items need native-speaker review; small categories
+   (synonym 1, typo 3, word order 3, date 3) give noisy per-category scores.
+
+## Datasheet: Organiser files not used
+Organiser track mapping as recorded in `tests/evals/official/datasets.py`: `results_synthetic.csv` (900 rows; Tracks
+2, 4), `anomaly_labels_HELD_OUT.csv` (900; the Track 2 answer key), `polling_units_synthetic.csv` (900; Tracks 2, 3, 5),
+`logistics_deliveries_synthetic.csv` (300; Tracks 2, 5), `accessibility_barriers_survey_synthetic.csv` (500; Tracks 3,
+4), `incident_reports_synthetic.csv` (400; Tracks 4, 5; one fixed sentence per category, no claim content) and
+`DATA_DICTIONARY.md`. They are outside InfoTrust's scope, verified by checksum in the evaluation inventory, not copied
+into this repository and never displayed. Synthetic election results must never be presented as official results.
 
 ## Datasheet: Track 1 held-out v1 and v2 (`backend/tests/evals/track1/heldout/`, `heldout_v2/`)
 1. **Motivation:** independent acceptance data for triage (1A) and claim matching (1B). Each set was written by a separate
@@ -102,4 +140,4 @@ synthetic construction; *template* = organiser labels from generator templates. 
   are never used for evaluation or published.
 - **Staged INEC documents** in the local demo database: unreviewed; awaiting the owner's own approval decisions.
 - **Provider-call ledgers and runtime logs:** git-ignored (`*.jsonl`, `*.log`, `/delivery-evidence/`). The only `*.jsonl`
-  exceptions are the synthetic Track 1 sets above.
+  exceptions are the synthetic Track 1 sets above (including `heldout_v3`).
