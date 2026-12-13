@@ -60,7 +60,12 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException):
-        code = "HTTP_ERROR" if exc.status_code < 500 else "SERVICE_UNAVAILABLE"
+        # Rate limiting and provider-busy errors carry a stable machine code
+        # (RATE_LIMITED / PROVIDER_BUSY); every other HTTP error uses the generic
+        # code so clients can tell "slow down" from "bad request".
+        code = getattr(exc, "code", None) or (
+            "HTTP_ERROR" if exc.status_code < 500 else "SERVICE_UNAVAILABLE"
+        )
         return JSONResponse(
             {"error": {"code": code, "message": str(exc.detail), "details": None},
              "request_id": request.state.request_id},

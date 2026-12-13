@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from enum import StrEnum
+import threading
 from urllib.parse import urlsplit
 
 import jwt
@@ -21,11 +22,31 @@ class Principal:
     role: Role
 
 
+# A PyJWKClient holds the JWKS cache. Building one per request (as before) meant
+# every authenticated call re-fetched the identity provider's keys, so a slow or
+# unavailable JWKS endpoint became an availability risk for the whole API.
+# One process-wide client per URL keeps the cache and bounds refreshes to the
+# configured lifespan.
+_JWKS_CLIENTS: dict[str, PyJWKClient] = {}
+_JWKS_LOCK = threading.Lock()
+
+
 def _jwks_client(url: str) -> PyJWKClient:
     parsed = urlsplit(url)
     if parsed.scheme != "https" or not parsed.hostname:
         raise ValueError("JWKS URL must use HTTPS")
-    return PyJWKClient(url, cache_jwk_set=True, lifespan=300, timeout=3)
+    with _JWKS_LOCK:
+        client = _JWKS_CLIENTS.get(url)
+        if client is None:
+            client = PyJWKClient(url, cache_jwk_set=True, lifespan=300, timeout=3)
+            _JWKS_CLIENTS[url] = client
+        return client
+
+
+def clear_jwks_cache() -> None:
+    """Test seam: forget cached clients (e.g. between settings overrides)."""
+    with _JWKS_LOCK:
+        _JWKS_CLIENTS.clear()
 
 
 def decode_access_token(token: str, settings: Settings) -> Principal:
@@ -48,11 +69,19 @@ def decode_access_token(token: str, settings: Settings) -> Principal:
         subject = claims["sub"]
         if not isinstance(subject, str) or not subject.strip():
             raise ValueError("invalid subject")
-        role = claims.get("role", Role.PUBLIC_USER)
-        if settings.jwt_jwks_url and settings.jwt_audience == "authenticated" and role == "authenticated":
+        # ``app_role`` is an explicit application role claim (for example a
+        # Supabase custom claim set by a server-side hook). It takes precedence
+        # over the provider's database role, which for Supabase is literally
+        # "authenticated" and carries no InfoTrust meaning.
+        claim_role = claims.get("app_role", claims.get("role", Role.PUBLIC_USER))
+        if (
+            settings.jwt_jwks_url
+            and settings.jwt_audience == "authenticated"
+            and claim_role == "authenticated"
+        ):
             # Supabase's authenticated database role grants ordinary InfoTrust access only.
-            role = Role.PUBLIC_USER
-        return Principal(subject=subject, role=Role(role))
+            claim_role = Role.PUBLIC_USER
+        return Principal(subject=subject, role=Role(claim_role))
     except (jwt.PyJWTError, ValueError, KeyError) as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

@@ -80,6 +80,16 @@ Local reviewer sign-in (development only; refused when `APP_ENV=production`):
 cd backend && python -c "from app.core.config import get_settings; from app.core.security import Role, create_dev_token; \
 print(create_dev_token('local-reviewer', Role.REVIEWER, get_settings()))"
 ```
+Paste the token into **Sign in → Reviewer or administrator token**.
+
+### Accounts and sign-in
+The API verifies JWTs and never stores passwords. With a Supabase project
+configured (`VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` in the build plus
+`JWT_JWKS_URL`/`JWT_ISSUER`/`JWT_AUDIENCE=authenticated` on the API), the browser
+offers real email/password sign-up and sign-in and refreshes sessions before
+expiry. Without it, only operator-issued reviewer tokens (and local dev auth) are
+offered. Disabled accounts are blocked even with a valid token; auth endpoints are
+rate-limited. Full model, Supabase setup and limitations: [`Docs/AUTH.md`](Docs/AUTH.md).
 Paste the token into **Sign in → Sign in with a reviewer token**.
 
 Tests: `cd backend && pytest` · `cd blockchain && pytest tests` · `cd frontend && npm run build && npm test && npm run lint` (build first: the bundle checks read `dist/`).
@@ -91,7 +101,7 @@ Track 1 evaluation: `cd backend && python tests/evals/track1/run_track1_eval.py 
 | Runtime | `APP_ENV`, `CORS_ORIGINS`, `CORS_ORIGIN_REGEX` |
 | Database / Redis / Celery | `DATABASE_URL` (PostgreSQL), `REDIS_URL` (Celery broker and rate limits) |
 | Uploads | `MAX_UPLOAD_BYTES` (20 MB), `PRIVATE_UPLOAD_RETENTION_DAYS` (30) |
-| Auth | `JWT_ISSUER`, `JWT_AUDIENCE`, `JWT_JWKS_URL`, `JWT_DEV_SECRET`, `ENABLE_DEV_AUTH` |
+| Auth | `JWT_ISSUER`, `JWT_AUDIENCE` (`authenticated` for Supabase), `JWT_JWKS_URL`, `JWT_DEV_SECRET`, `ENABLE_DEV_AUTH`, `RATE_LIMIT_AUTH_PER_MINUTE`; frontend: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` |
 | AI (Gemini) | `AI_MOCK_MODE`, `AI_TEXT_TRIAGE_ENABLED`, `AI_CLAIM_EXTRACTION_ENABLED`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_MODEL_VERSION`, `GEMINI_PROMPT_VERSION` |
 | JEV (advisory) | `JEV_ENABLED`, `JEV_ENDPOINT`, `JEV_API_KEY`/`TYPESAFE_API_KEY`, `JEV_MODEL`, `JEV_VERSION` |
 | Retrieval | `RETRIEVAL_TIMEOUT_MS`, `RETRIEVAL_MAX_ATTEMPTS`, `RETRIEVAL_CANDIDATE_LIMIT` |

@@ -12,12 +12,10 @@ import { SubmissionsView } from './components/endpoints/SubmissionsView';
 import { ReviewView } from './components/endpoints/ReviewView';
 import { SourcesView } from './components/endpoints/SourcesView';
 import { NotificationsView } from './components/endpoints/NotificationsView';
-import { AuthView } from './components/endpoints/AuthView';
 import { HealthView } from './components/endpoints/HealthView';
 import { LiveDemoView } from './components/endpoints/LiveDemoView';
 import { ApiExplorerView } from './components/endpoints/ApiExplorerView';
 import { PublicPortalView } from './components/endpoints/PublicPortalView';
-import { AuthPageView } from './components/endpoints/AuthPageView';
 import { AuthModal } from './components/common/AuthModal';
 import { AppErrorBoundary } from './components/common/AppErrorBoundary';
 import { OfflineNotice } from './components/common/OfflineNotice';
@@ -26,7 +24,7 @@ import { X, ArrowLeft } from 'lucide-react';
 
 const AppContent: React.FC = () => {
   const { currentUser } = useApi();
-  const [viewMode, setViewMode] = useState<'portal' | 'auth' | 'submissions' | 'report' | 'expert'>('portal');
+  const [viewMode, setViewMode] = useState<'portal' | 'submissions' | 'report' | 'expert'>('portal');
   const [authIntent, setAuthIntent] = useState<'submit' | 'general'>('general');
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [pendingActionAfterAuth, setPendingActionAfterAuth] = useState<(() => void) | null>(null);
@@ -181,20 +179,6 @@ const AppContent: React.FC = () => {
         />
       )}
 
-      {viewMode === 'auth' && (
-        <AuthPageView
-          intent={authIntent}
-          onBack={() => setViewMode('portal')}
-          onSuccess={() => {
-            if (authIntent === 'submit') {
-              setViewMode('submissions');
-            } else {
-              setViewMode('portal');
-            }
-          }}
-        />
-      )}
-
       {viewMode === 'submissions' && (
         <div className="max-w-4xl mx-auto px-4 sm:px-6 w-full flex-1 pt-6 pb-12 space-y-4">
           <div className="flex items-center justify-between bg-white/95 backdrop-blur-md border border-neutral-200/80 rounded-2xl p-4 sm:px-6 shadow-xs">
@@ -257,6 +241,10 @@ const AppContent: React.FC = () => {
               setPublicReportId(null);
             }}
             onOpenA11y={() => setA11yOpen(true)}
+            onOpenAuth={() => {
+              setAuthIntent('general');
+              setAuthModalOpen(true);
+            }}
           />
 
           {/* Centered Workspace Canvas: Sidebar replaced by Breno-style Floating Nav */}
@@ -292,7 +280,10 @@ const AppContent: React.FC = () => {
                 <PublicPortalView
                   onSelectReport={handleSelectReport}
                   onOpenWorkspace={() => setViewMode('expert')}
-                  onOpenAuth={() => setViewMode('auth')}
+                  onOpenAuth={() => {
+                    setAuthIntent('general');
+                    setAuthModalOpen(true);
+                  }}
                   onSubmitClaim={() => setViewMode('submissions')}
                 />
               )}
@@ -310,7 +301,7 @@ const AppContent: React.FC = () => {
                     <button
                       onClick={() => {
                         setAuthIntent('submit');
-                        setViewMode('auth');
+                        setAuthModalOpen(true);
                       }}
                       className="px-4 py-2 bg-neutral-900 text-white rounded-xl text-xs font-semibold hover:bg-neutral-800 cursor-pointer"
                     >
@@ -331,7 +322,7 @@ const AppContent: React.FC = () => {
                     <button
                       onClick={() => {
                         setAuthIntent('general');
-                        setViewMode('auth');
+                        setAuthModalOpen(true);
                       }}
                       className="px-4 py-2 bg-neutral-900 text-white rounded-xl text-xs font-semibold hover:bg-neutral-800 cursor-pointer"
                     >
@@ -346,7 +337,6 @@ const AppContent: React.FC = () => {
               {activeTab === 'notifications' && (
                 <NotificationsView onSelectReport={handleSelectReport} />
               )}
-              {activeTab === 'auth' && <AuthView />}
               {activeTab === 'health' && <HealthView />}
               {activeTab === 'demo' && <LiveDemoView />}
               {activeTab === 'api-explorer' && <ApiExplorerView />}

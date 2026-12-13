@@ -44,6 +44,7 @@ from app.schemas.submissions import (
     SubmissionType,
     can_transition,
 )
+from app.services.accounts import ensure_active
 from app.services.assessment import assessment_impact
 from app.services.storage import ObjectStorage
 from app.services.temporal_eligibility import current_document
@@ -502,10 +503,12 @@ def _ensure_user(db: Session, principal: Principal) -> User:
         user = User(external_subject=principal.subject, display_name=None, role=principal.role.value, status="active")
         db.add(user)
         db.flush()
-    elif user.role != principal.role.value:
-        # Authentication remains authoritative. Keeping the local projection in
-        # sync avoids stale role information being used by non-HTTP workers.
-        user.role = principal.role.value
+    else:
+        ensure_active(user)
+        if user.role != principal.role.value:
+            # Authentication remains authoritative. Keeping the local projection in
+            # sync avoids stale role information being used by non-HTTP workers.
+            user.role = principal.role.value
     return user
 
 

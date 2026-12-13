@@ -331,4 +331,22 @@ def test_auth_config_hides_demo_personas_in_production():
         app.dependency_overrides.clear()
     assert data["dev_auth_enabled"] is False
     assert data["reviewer_token_required"] is True
+    assert data["external_auth_ready"] is False
     assert "disabled" in data["message"]
+
+
+def test_auth_config_reports_when_supabase_accounts_are_ready():
+    settings = Settings(
+        app_env="production",
+        enable_dev_auth=False,
+        jwt_jwks_url="https://project.supabase.co/auth/v1/.well-known/jwks.json",
+        jwt_issuer="https://project.supabase.co/auth/v1",
+        jwt_audience="authenticated",
+    )
+    app.dependency_overrides[get_settings] = lambda: settings
+    try:
+        data = TestClient(app).get("/api/v1/auth/config").json()["data"]
+    finally:
+        app.dependency_overrides.clear()
+    assert data["jwks_configured"] is True
+    assert data["external_auth_ready"] is True

@@ -1,19 +1,8 @@
-import React, { useState, useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { useApi } from '../../context/ApiContext';
-import { UserRole } from '../../types/api';
 import { InfoTrustLogo } from './InfoTrustLogo';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
-import {
-  X,
-  LogIn,
-  UserPlus,
-  ShieldCheck,
-  UserCheck,
-  KeyRound,
-  Sparkles,
-  ArrowRight,
-  Shield,
-} from 'lucide-react';
+import { ArrowRight, KeyRound, LogIn, Mail, ShieldCheck, UserPlus, X } from 'lucide-react';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -22,132 +11,112 @@ interface AuthModalProps {
   intent?: 'submit' | 'general';
 }
 
-export const AuthModal: React.FC<AuthModalProps> = ({
-  isOpen,
-  onClose,
-  onSuccess,
-  intent = 'general',
-}) => {
-  const { switchPersona, loginDev, setCustomToken, currentUser, devAuthEnabled, authConfig } = useApi();
-  const [authMode, setAuthMode] = useState<'signin' | 'register'>('signin');
+/**
+ * The single sign-in surface for the portal and the expert workspace.
+ *
+ * Three mutually exclusive modes, chosen from verified capabilities:
+ *  - real accounts (Supabase email/password) when the build has a project and the
+ *    API verifies its JWTs;
+ *  - development sign-in (server-issued demo tokens) when the API allows it;
+ *  - operator-issued bearer token otherwise (always available).
+ */
+export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess, intent = 'general' }) => {
+  const {
+    currentUser,
+    devAuthEnabled,
+    externalAuthEnabled,
+    authConfig,
+    loginDev,
+    switchPersona,
+    setCustomToken,
+    signInWithPassword,
+    registerWithPassword,
+  } = useApi();
 
-  // Sign In State
-  const [signInIdentifier, setSignInIdentifier] = useState('');
-  const [signInRole, setSignInRole] = useState<UserRole>('public_user');
-
-  // Register State
-  const [registerName, setRegisterName] = useState('');
-  const [registerEmail, setRegisterEmail] = useState('');
-  const [registerRole, setRegisterRole] = useState<UserRole>('public_user');
-
-  // Reviewer token (minted by the operator; verified by the backend)
+  const [mode, setMode] = useState<'signin' | 'register'>('signin');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [devSubject, setDevSubject] = useState('');
   const [reviewerToken, setReviewerToken] = useState('');
-
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const modalRef = useRef<HTMLDivElement>(null);
-
-  // WCAG 2.2 Focus Trap and Escape listener
   useFocusTrap(modalRef, isOpen, onClose);
 
   if (!isOpen) return null;
 
-  const handlePersonaSelect = async (role: UserRole) => {
+  const withFeedback = async (action: () => Promise<void>) => {
     setLoading(true);
     setError(null);
+    setNotice(null);
     try {
-      await switchPersona(role);
-      onSuccess();
-    } catch (err: any) {
-      setError(err.message || 'Failed to authenticate');
+      await action();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Authentication failed.');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleReviewerTokenSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    setError(null);
-    try {
+  const handleAccountSubmit = (event: React.FormEvent) =>
+    withFeedback(async () => {
+      event.preventDefault();
+      if (!email.trim() || !password) throw new Error('Enter your email and password.');
+      if (mode === 'register') {
+        if (password.length < 8) throw new Error('Choose a password of at least 8 characters.');
+        const outcome = await registerWithPassword(email.trim(), password);
+        if (outcome.needsConfirmation) {
+          setMode('signin');
+          setNotice('Account created. Check your email to confirm it, then sign in.');
+          return;
+        }
+        onSuccess();
+        return;
+      }
+      await signInWithPassword(email.trim(), password);
+      onSuccess();
+    });
+
+  const handleDevSubmit = (event: React.FormEvent) =>
+    withFeedback(async () => {
+      event.preventDefault();
+      if (!devSubject.trim()) throw new Error('Enter an email or username for the demo session.');
+      await loginDev(devSubject.trim(), 'public_user');
+      onSuccess();
+    });
+
+  const handleDemoCitizen = () =>
+    withFeedback(async () => {
+      await switchPersona('public_user');
+      onSuccess();
+    });
+
+  const handleTokenSubmit = (event: React.FormEvent) =>
+    withFeedback(async () => {
+      event.preventDefault();
       await setCustomToken(reviewerToken);
       setReviewerToken('');
       onSuccess();
-    } catch (err: any) {
-      setError(err.message || 'Token rejected');
-    } finally {
-      setLoading(false);
-    }
-  };
+    });
 
-  const handleSignInSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!signInIdentifier.trim()) {
-      setError('Please enter your email or username');
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    try {
-      await loginDev(signInIdentifier.trim(), signInRole);
-      onSuccess();
-    } catch (err: any) {
-      setError(err.message || 'Sign in failed');
-    } finally {
-      setLoading(false);
-    }
-  };
+  const title = externalAuthEnabled
+    ? mode === 'register'
+      ? 'Create your account'
+      : 'Sign in to InfoTrust'
+    : devAuthEnabled
+      ? 'Development sign-in'
+      : 'Reviewer sign-in';
 
-  const handleRegisterSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!registerName.trim()) {
-      setError('Please enter your name');
-      return;
-    }
-    const email = registerEmail.trim() || `${registerName.trim().toLowerCase().replace(/\s+/g, '.')}@infotrust.org`;
-    setLoading(true);
-    setError(null);
-    try {
-      await loginDev(email, registerRole);
-      onSuccess();
-    } catch (err: any) {
-      setError(err.message || 'Registration failed');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Always available: the operator-issued token is the only sign-in that exists
-  // in production. It is verified by the backend before any identity is shown.
-  const reviewerTokenForm = (
-    <form onSubmit={handleReviewerTokenSubmit} className="space-y-2">
-      <label htmlFor="reviewer-token" className="block text-[10px] uppercase font-bold text-neutral-400 tracking-wider">
-        Sign in with a reviewer token
-      </label>
-      <input
-        id="reviewer-token"
-        type="password"
-        autoComplete="off"
-        spellCheck={false}
-        value={reviewerToken}
-        onChange={(e) => setReviewerToken(e.target.value)}
-        placeholder="Paste the token issued by the InfoTrust operator"
-        className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 text-xs font-mono text-neutral-900 placeholder-neutral-400 focus:outline-none focus:border-neutral-800"
-      />
-      <button
-        type="submit"
-        disabled={loading || !reviewerToken.trim()}
-        className="w-full py-2.5 px-4 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 text-white font-bold text-xs rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5"
-      >
-        <KeyRound className="w-3.5 h-3.5" />
-        <span>{loading ? 'Checking token...' : 'Verify token and sign in'}</span>
-      </button>
-      <p className="text-[10px] text-neutral-500">
-        Your identity is confirmed by the server. Reviewer access is never created in the browser.
-      </p>
-    </form>
-  );
+  const subtitle = externalAuthEnabled
+    ? intent === 'submit'
+      ? 'Create a verified account to submit claims and follow their review.'
+      : 'Sign in to submit claims, follow reviews and use the workspace.'
+    : devAuthEnabled
+      ? 'This deployment allows demo accounts. Reviewer and admin access still needs an operator token.'
+      : authConfig?.message ||
+        'Use a reviewer token issued by the InfoTrust operator. Reviewer access is never created in the browser.';
 
   return (
     <div
@@ -155,15 +124,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
       }}
     >
       <div
         ref={modalRef}
         className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl border border-neutral-200/90 overflow-hidden text-neutral-900 animate-in zoom-in-95 duration-150"
       >
-        {/* Close Button */}
         <button
           onClick={onClose}
           className="absolute top-4 right-4 p-2 rounded-full text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition-colors cursor-pointer z-10"
@@ -173,199 +141,175 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         </button>
 
         <div className="p-6 sm:p-8 space-y-5">
-          {/* Brand Header */}
           <div className="text-center space-y-1.5 pt-1">
             <div className="flex justify-center mb-1">
               <InfoTrustLogo size="md" showWordmark={true} />
             </div>
             <h2 id="auth-modal-title" className="text-xl font-extrabold text-neutral-950 tracking-tight">
-              {devAuthEnabled
-                ? authMode === 'signin'
-                  ? 'Welcome Back'
-                  : 'Create an Account'
-                : 'Reviewer Sign-In'}
+              {title}
             </h2>
-            <p className="text-xs text-neutral-500 max-w-xs mx-auto">
-              {devAuthEnabled
-                ? intent === 'submit'
-                  ? 'Sign in or register to submit a claim for multi-agent verification.'
-                  : 'Sign in to access verified fact-checks and cryptographic tools.'
-                : authConfig?.message ||
-                  'Demo sign-in is disabled on this deployment. Use a token issued by the InfoTrust operator.'}
-            </p>
+            <p className="text-xs text-neutral-500 max-w-xs mx-auto">{subtitle}</p>
           </div>
 
-          {/* Mode Switcher Tabs (development only) */}
-          {devAuthEnabled && (
-          <div role="tablist" className="grid grid-cols-2 p-1 bg-neutral-100 rounded-2xl text-xs font-semibold">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={authMode === 'signin'}
-              onClick={() => {
-                setAuthMode('signin');
-                setError(null);
-              }}
-              className={`py-2 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                authMode === 'signin'
-                  ? 'bg-white text-neutral-950 shadow-xs font-bold'
-                  : 'text-neutral-500 hover:text-neutral-900'
-              }`}
-            >
-              <LogIn className="w-3.5 h-3.5" />
-              <span>Sign In</span>
-            </button>
+          {externalAuthEnabled && (
+            <>
+              <div role="tablist" className="grid grid-cols-2 p-1 bg-neutral-100 rounded-2xl text-xs font-semibold">
+                {(['signin', 'register'] as const).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="tab"
+                    aria-selected={mode === value}
+                    onClick={() => {
+                      setMode(value);
+                      setError(null);
+                      setNotice(null);
+                    }}
+                    className={`py-2 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                      mode === value
+                        ? 'bg-white text-neutral-950 shadow-xs font-bold'
+                        : 'text-neutral-500 hover:text-neutral-900'
+                    }`}
+                  >
+                    {value === 'signin' ? (
+                      <>
+                        <LogIn className="w-3.5 h-3.5" /> Sign in
+                      </>
+                    ) : (
+                      <>
+                        <UserPlus className="w-3.5 h-3.5" /> Create account
+                      </>
+                    )}
+                  </button>
+                ))}
+              </div>
 
-            <button
-              type="button"
-              role="tab"
-              aria-selected={authMode === 'register'}
-              onClick={() => {
-                setAuthMode('register');
-                setError(null);
-              }}
-              className={`py-2 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                authMode === 'register'
-                  ? 'bg-white text-neutral-950 shadow-xs font-bold'
-                  : 'text-neutral-500 hover:text-neutral-900'
-              }`}
-            >
-              <UserPlus className="w-3.5 h-3.5" />
-              <span>Register</span>
-            </button>
-          </div>
-          )}
-
-          {/* Error Banner */}
-          {error && (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
-              {error}
-            </div>
-          )}
-
-          {/* Form Body (development personas only) */}
-          {devAuthEnabled && (authMode === 'signin' ? (
-            /* ================= SIGN IN TAB ================= */
-            <div className="space-y-4">
-              <form onSubmit={handleSignInSubmit} className="space-y-3">
+              <form onSubmit={handleAccountSubmit} className="space-y-3">
                 <div>
-                  <label htmlFor="signin-id" className="block text-[11px] font-semibold text-neutral-700 mb-1">
-                    Email or Username
+                  <label htmlFor="auth-email" className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                    Email address
                   </label>
                   <input
-                    id="signin-id"
-                    type="text"
+                    id="auth-email"
+                    type="email"
                     required
-                    value={signInIdentifier}
-                    onChange={(e) => setSignInIdentifier(e.target.value)}
-                    placeholder="e.g. adebayo@observer.ng or reviewer"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    placeholder="you@example.org"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 text-xs text-neutral-900 placeholder-neutral-400 focus:outline-none focus:border-neutral-800"
                   />
                 </div>
-
-                <div className="flex items-center gap-2">
-                  <select
-                    value={signInRole}
-                    onChange={(e) => setSignInRole(e.target.value as UserRole)}
-                    className="px-3 py-2 rounded-xl border border-neutral-200 text-xs text-neutral-700 bg-white focus:outline-none focus:border-neutral-800"
-                    aria-label="Select role"
-                  >
-                    <option value="public_user">Citizen / Public</option>
-                    <option value="reviewer">Fact-Checker / Reviewer</option>
-                    <option value="admin">Platform Admin</option>
-                  </select>
-
-                  <button
-                    type="submit"
-                    disabled={loading || !signInIdentifier.trim()}
-                    className="flex-1 py-2.5 px-4 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-bold text-xs rounded-xl transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5"
-                  >
-                    <span>{loading ? 'Signing in...' : 'Sign In'}</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
+                <div>
+                  <label htmlFor="auth-password" className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                    Password
+                  </label>
+                  <input
+                    id="auth-password"
+                    type="password"
+                    required
+                    autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    placeholder={mode === 'register' ? 'At least 8 characters' : 'Your password'}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 text-xs text-neutral-900 placeholder-neutral-400 focus:outline-none focus:border-neutral-800"
+                  />
                 </div>
-              </form>
-
-              {/* 1-Click Fast Personas */}
-              <div className="pt-2 border-t border-neutral-100 space-y-2">
-                <div className="text-[10px] uppercase font-bold text-neutral-400 tracking-wider">
-                  Quick Demo Access:
-                </div>
-                <div className="grid grid-cols-1 gap-2 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => handlePersonaSelect('public_user')}
-                    disabled={loading}
-                    className="p-2 rounded-xl border border-neutral-200 hover:border-emerald-500 hover:bg-emerald-50/50 text-center transition-all cursor-pointer group"
-                  >
-                    <div className="font-semibold text-neutral-900 text-[11px] group-hover:text-emerald-800">Public User</div>
-                    <div className="text-[9px] text-neutral-400">Citizen</div>
-                  </button>
-
-                </div>
-              </div>
-            </div>
-          ) : (
-            /* ================= REGISTER TAB ================= */
-            <form onSubmit={handleRegisterSubmit} className="space-y-3">
-              <div>
-                <label htmlFor="reg-name" className="block text-[11px] font-semibold text-neutral-700 mb-1">
-                  Full Name
-                </label>
-                <input
-                  id="reg-name"
-                  type="text"
-                  required
-                  value={registerName}
-                  onChange={(e) => setRegisterName(e.target.value)}
-                  placeholder="e.g. Adebayo Johnson"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 text-xs text-neutral-900 placeholder-neutral-400 focus:outline-none focus:border-neutral-800"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="reg-email" className="block text-[11px] font-semibold text-neutral-700 mb-1">
-                  Email Address
-                </label>
-                <input
-                  id="reg-email"
-                  type="email"
-                  value={registerEmail}
-                  onChange={(e) => setRegisterEmail(e.target.value)}
-                  placeholder="e.g. adebayo@observer.ng"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 text-xs text-neutral-900 placeholder-neutral-400 focus:outline-none focus:border-neutral-800"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
-                  Account Type
-                </label>
-                <select
-                  value={registerRole}
-                  onChange={(e) => setRegisterRole(e.target.value as UserRole)}
-                  className="w-full px-3.5 py-2 rounded-xl border border-neutral-200 text-xs text-neutral-700 bg-white focus:outline-none focus:border-neutral-800"
-                >
-                  <option value="public_user">Citizen / Public Contributor</option>
-                  <option value="reviewer">Accredited Fact-Checker</option>
-                </select>
-              </div>
-
-              <div className="pt-2">
                 <button
                   type="submit"
-                  disabled={loading || !registerName.trim()}
+                  disabled={loading || !email.trim() || !password}
                   className="w-full py-2.5 px-4 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-bold text-xs rounded-xl transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5"
                 >
-                  <span>{loading ? 'Creating Account...' : 'Create infoTrust Account'}</span>
+                  <Mail className="w-3.5 h-3.5" />
+                  <span>
+                    {loading
+                      ? mode === 'register'
+                        ? 'Creating account…'
+                        : 'Signing in…'
+                      : mode === 'register'
+                        ? 'Create account'
+                        : 'Sign in'}
+                  </span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
+              </form>
+            </>
+          )}
+
+          {!externalAuthEnabled && devAuthEnabled && (
+            <form onSubmit={handleDevSubmit} className="space-y-3">
+              <div>
+                <label htmlFor="dev-subject" className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                  Email or username
+                </label>
+                <input
+                  id="dev-subject"
+                  type="text"
+                  value={devSubject}
+                  onChange={(event) => setDevSubject(event.target.value)}
+                  placeholder="citizen@example.org"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 text-xs text-neutral-900 placeholder-neutral-400 focus:outline-none focus:border-neutral-800"
+                />
               </div>
+              <button
+                type="submit"
+                disabled={loading || !devSubject.trim()}
+                className="w-full py-2.5 px-4 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-bold text-xs rounded-xl transition-all cursor-pointer"
+              >
+                {loading ? 'Signing in…' : 'Start demo session'}
+              </button>
+              <button
+                type="button"
+                onClick={handleDemoCitizen}
+                disabled={loading}
+                className="w-full py-2 px-4 border border-neutral-200 hover:border-emerald-400 hover:bg-emerald-50/50 disabled:opacity-50 text-neutral-700 rounded-xl text-xs font-medium transition-all cursor-pointer"
+              >
+                Use the demo citizen
+              </button>
             </form>
-          ))}
-          <div className="pt-2 border-t border-neutral-100">
-            {reviewerTokenForm}
-          </div>
+          )}
+
+          {error && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium" role="alert">
+              {error}
+            </div>
+          )}
+          {notice && (
+            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium" role="status">
+              {notice}
+            </div>
+          )}
+
+          <form onSubmit={handleTokenSubmit} className="space-y-2 pt-3 border-t border-neutral-100">
+            <label htmlFor="reviewer-token" className="block text-[10px] uppercase font-bold text-neutral-400 tracking-wider">
+              Reviewer or administrator token
+            </label>
+            <input
+              id="reviewer-token"
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              value={reviewerToken}
+              onChange={(event) => setReviewerToken(event.target.value)}
+              placeholder="Paste the token issued by the InfoTrust operator"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 text-xs font-mono text-neutral-900 placeholder-neutral-400 focus:outline-none focus:border-neutral-800"
+            />
+            <button
+              type="submit"
+              disabled={loading || !reviewerToken.trim()}
+              className="w-full py-2.5 px-4 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 text-white font-bold text-xs rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5"
+            >
+              <KeyRound className="w-3.5 h-3.5" />
+              <span>{loading ? 'Checking token…' : 'Verify token and sign in'}</span>
+            </button>
+            <p className="text-[10px] text-neutral-500 flex items-start gap-1.5">
+              <ShieldCheck className="w-3 h-3 mt-0.5 shrink-0" />
+              <span>
+                Your identity is confirmed by the server. Roles always come from the token
+                {currentUser.subject !== 'anonymous' ? `; signed in as ${currentUser.subject}.` : '.'}
+              </span>
+            </p>
+          </form>
         </div>
       </div>
     </div>

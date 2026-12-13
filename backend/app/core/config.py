@@ -97,6 +97,11 @@ class Settings(BaseSettings):
     rate_limit_qa_per_minute: int = Field(default=20, ge=1, le=10_000)
     rate_limit_voice_per_minute: int = Field(default=10, ge=1, le=10_000)
     rate_limit_submissions_per_hour: int = Field(default=20, ge=1, le=10_000)
+    # Authentication endpoints are cheap but unauthenticated; bound token checks
+    # and development token minting per client so they cannot be used as a free
+    # amplification surface (each /auth/me triggers a JWKS lookup at most once
+    # per cache lifespan, but failed tokens still cost a verification attempt).
+    rate_limit_auth_per_minute: int = Field(default=30, ge=1, le=10_000)
     rate_limit_provider_concurrency: int = Field(default=4, ge=1, le=256)
     blockchain_rpc_url: str = "https://arb1.arbitrum.io/rpc"
     blockchain_chain_id: int = 42161
