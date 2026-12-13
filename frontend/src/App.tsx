@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ApiProvider, useApi } from './context/ApiContext';
 import { AccessibilityProvider } from './context/AccessibilityContext';
 import { AccessibilityToolbar } from './components/common/AccessibilityToolbar';
@@ -21,7 +21,7 @@ import { AuthPageView } from './components/endpoints/AuthPageView';
 import { AuthModal } from './components/common/AuthModal';
 import { AppErrorBoundary } from './components/common/AppErrorBoundary';
 import { OfflineNotice } from './components/common/OfflineNotice';
-import { VoiceAssistantPanel } from './components/common/VoiceAssistantPanel';
+import { VoiceMode } from './components/voice/VoiceMode';
 import { X, ArrowLeft } from 'lucide-react';
 
 const AppContent: React.FC = () => {
@@ -37,6 +37,24 @@ const AppContent: React.FC = () => {
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [a11yOpen, setA11yOpen] = useState(false);
+  const [voiceOpen, setVoiceOpen] = useState(false);
+
+  // "V" enters the voice-first interface from anywhere except a text field.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (voiceOpen || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      const typing =
+        target?.isContentEditable ||
+        ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName || '');
+      if (event.key.toLowerCase() === 'v' && !typing) {
+        event.preventDefault();
+        setVoiceOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [voiceOpen]);
 
   const handleAuthSuccess = () => {
     setAuthModalOpen(false);
@@ -124,7 +142,22 @@ const AppContent: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#fafafa] flex flex-col text-neutral-900 font-sans relative overflow-x-hidden">
       <OfflineNotice />
-      <VoiceAssistantPanel />
+      {!voiceOpen && (
+        <button
+          type="button"
+          className="voice-launcher"
+          onClick={() => setVoiceOpen(true)}
+          aria-label="Talk to InfoTrust — open the voice interface"
+          title="Talk to InfoTrust (V)"
+        >
+          <span className="voice-launcher__dot" aria-hidden="true" />
+          <span>Talk to InfoTrust</span>
+          <kbd className="hidden rounded border border-emerald-200/40 px-1.5 py-0.5 text-[10px] font-mono text-emerald-100/80 sm:inline">
+            V
+          </kbd>
+        </button>
+      )}
+      <VoiceMode open={voiceOpen} onClose={() => setVoiceOpen(false)} />
       {/* View Mode Router */}
       <AppErrorBoundary scope="section" resetKey={`${viewMode}:${publicReportId ?? ''}`}>
       {viewMode === 'portal' && (

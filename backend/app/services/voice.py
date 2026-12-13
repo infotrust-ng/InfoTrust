@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from time import perf_counter
 
 from app.core.config import Settings
+from app.modules.ai.providers.elevenlabs_voice import ElevenLabsVoiceProvider
 from app.modules.ai.providers.voice import GeminiVoiceProvider, VoiceProviderError
 from app.modules.ai.qa_schemas import QAResponse
 from app.modules.ai.voice_policy import clarification_reasons
@@ -65,6 +66,9 @@ _PROVIDER_CODE_MAP = {
     "CONFIGURATION_ERROR": "VOICE_NOT_CONFIGURED",
     "PROVIDER_TIMEOUT": "VOICE_PROVIDER_TIMEOUT",
     "RATE_LIMIT": "VOICE_RATE_LIMITED",
+    # 402/403 from ElevenLabs: the key works but the configured voice or feature
+    # is not allowed on this plan (free-tier library voices do this).
+    "PROVIDER_VOICE_FORBIDDEN": "VOICE_FORBIDDEN",
 }
 
 
@@ -76,12 +80,31 @@ def _unavailable(error: VoiceProviderError) -> VoiceUnavailable:
 
 
 def voice_configured(settings: Settings) -> bool:
-    return bool(settings.voice_enabled and settings.gemini_api_key.strip())
+    return bool(settings.voice_enabled and voice_provider_name(settings))
 
 
-def build_voice_provider(settings: Settings) -> GeminiVoiceProvider:
-    if not voice_configured(settings):
+def voice_provider_name(settings: Settings) -> str | None:
+    """Who supplies the voice. ElevenLabs wins when both keys are present."""
+    if settings.elevenlabs_api_key.strip():
+        return "elevenlabs"
+    if settings.gemini_api_key.strip():
+        return "gemini"
+    return None
+
+
+def build_voice_provider(settings: Settings) -> GeminiVoiceProvider | ElevenLabsVoiceProvider:
+    provider = voice_provider_name(settings)
+    if provider is None:
         raise VoiceUnavailable("VOICE_NOT_CONFIGURED")
+    if provider == "elevenlabs":
+        return ElevenLabsVoiceProvider(
+            api_key=settings.elevenlabs_api_key.strip(),
+            base_url=settings.elevenlabs_base_url,
+            voice_id=settings.elevenlabs_voice_id,
+            tts_model=settings.elevenlabs_tts_model,
+            stt_model=settings.elevenlabs_stt_model,
+            timeout_seconds=settings.voice_timeout_seconds,
+        )
     return GeminiVoiceProvider(
         api_key=settings.gemini_api_key.strip(),
         transcribe_model=settings.gemini_transcribe_model,
@@ -91,11 +114,29 @@ def build_voice_provider(settings: Settings) -> GeminiVoiceProvider:
     )
 
 
+def agent_configured(settings: Settings) -> bool:
+    """A browser-side ElevenLabs ConvAI session can only exist with key + agent."""
+    return bool(
+        settings.voice_enabled
+        and settings.elevenlabs_api_key.strip()
+        and settings.elevenlabs_agent_id.strip()
+    )
+
+
 def voice_status(settings: Settings) -> dict:
     available = voice_configured(settings)
+    provider = voice_provider_name(settings)
+    if provider == "elevenlabs":
+        tts_model, stt_model = settings.elevenlabs_tts_model, settings.elevenlabs_stt_model
+    elif provider == "gemini":
+        tts_model, stt_model = settings.gemini_tts_model, settings.gemini_transcribe_model
+    else:
+        tts_model = stt_model = None
+    agent_available = agent_configured(settings)
     return {
         "available": available,
         "mode": "online_only",
+        "provider": provider,
         "code": None if available else "VOICE_NOT_CONFIGURED",
         "message": None if available else UNAVAILABLE_MESSAGE,
         "speech_languages": list(settings.voice_speech_languages) if available else [],
@@ -104,6 +145,18 @@ def voice_status(settings: Settings) -> dict:
         ] if available else [],
         "max_upload_bytes": settings.voice_max_upload_bytes,
         "max_duration_ms": settings.voice_max_duration_ms,
+        # Voice-first UI contract: the orb, its wake phrase and the optional
+        # ElevenLabs Conversational AI session. Additive fields; older clients
+        # only read `available`, `mode`, `code` and `message`.
+        "wake_phrase": settings.voice_wake_phrase,
+        "agent": {
+            "available": agent_available,
+            "id": settings.elevenlabs_agent_id.strip() or None,
+            "wake_phrase": settings.voice_wake_phrase,
+            "session_endpoint": "/api/v1/voice/agent-session" if agent_available else None,
+        },
+        "tts": {"available": available, "provider": provider, "model": tts_model},
+        "stt": {"available": available, "provider": provider, "model": stt_model},
     }
 
 
@@ -114,10 +167,10 @@ def _token_key(settings: Settings) -> bytes | None:
     secret = settings.voice_token_secret.strip()
     if secret:
         return hashlib.sha256(b"infotrust-voice-token|" + secret.encode()).digest()
-    api_key = settings.gemini_api_key.strip()
-    if api_key:
-        # Derived one-way from the server-only provider key: never leaves the server.
-        return hmac.new(api_key.encode(), b"infotrust-voice-token-v1", hashlib.sha256).digest()
+    for api_key in (settings.elevenlabs_api_key.strip(), settings.gemini_api_key.strip()):
+        if api_key:
+            # Derived one-way from the server-only provider key: never leaves the server.
+            return hmac.new(api_key.encode(), b"infotrust-voice-token-v1", hashlib.sha256).digest()
     return None
 
 
@@ -248,14 +301,15 @@ def transcribe(
     mime = validate_audio(audio, content_type, declared_duration_ms, settings)
     started = perf_counter()
     try:
-        result = provider.transcribe(audio, mime)
+        result = provider.transcribe(audio, mime, language)
     except VoiceProviderError as error:
         raise _unavailable(error) from None
     text = " ".join(result.text.split())[: settings.voice_max_transcript_chars]
+    resolved_language = language or result.language or "und"
     record = SpeechTranscription(
         request_id=uuid.uuid4(),
         text=text,
-        language=language or "und",
+        language=resolved_language,
         language_source="user_selected" if language else "provider_detected",
         provider=provider.provider,
         model=result.model,
@@ -264,10 +318,24 @@ def transcribe(
     )
     return TranscriptionResult(
         transcript=record.text,
-        language=language,
+        language=record.language if record.language != "und" else None,
         clarification_reasons=list(clarification_reasons(record, selected_language=language)),
         model=result.model,
     )
+
+
+def strip_wake_phrase(text: str, settings: Settings) -> tuple[str, bool]:
+    """Remove a leading wake phrase ("Hey InfoTrust, …") from a spoken turn.
+
+    Returns ``(remaining_text, phrase_was_present)``. Only a leading phrase is
+    removed; an occurrence later in the sentence is left alone because it is
+    part of the question ("did InfoTrust say …").
+    """
+    phrase = " ".join(settings.voice_wake_phrase.split()).lower()
+    normalized = " ".join(text.split())
+    if not phrase or not normalized.lower().startswith(phrase):
+        return normalized, False
+    return normalized[len(phrase):].lstrip(" ,.:;!?—–-"), True
 
 
 def pcm_to_wav(pcm: bytes, sample_rate_hz: int) -> bytes:

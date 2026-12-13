@@ -148,6 +148,7 @@
     "PROVIDER_REJECTED": "automatic_check_failed",
     "PROVIDER_TIMEOUT": "delay",
     "PROVIDER_UNAVAILABLE": "delay",
+    "PROVIDER_VOICE_FORBIDDEN": "automatic_check_failed",
     "RATE_LIMIT": "delay",
     "RATE_LIMITED": "automatic_check_failed",
     "REQUEST_REJECTED": "automatic_check_failed",
@@ -266,6 +267,7 @@
         "PROVIDER_REJECTED": "automatic_check_failed",
         "PROVIDER_TIMEOUT": "delay",
         "PROVIDER_UNAVAILABLE": "delay",
+        "PROVIDER_VOICE_FORBIDDEN": "automatic_check_failed",
         "RATE_LIMIT": "delay",
         "RATE_LIMITED": "automatic_check_failed",
         "REQUEST_REJECTED": "automatic_check_failed",
@@ -402,6 +404,7 @@
       "codes": {
         "FABRICATED_SOURCE_REFERENCE": "answer_unavailable",
         "FRAMING_TEMPLATES_UNAVAILABLE": "answer_unavailable",
+        "PROVIDER_VOICE_FORBIDDEN": "answer_unavailable",
         "UNGROUNDED_NAME": "answer_unavailable",
         "UNGROUNDED_NUMBER": "answer_unavailable",
         "UNKNOWN_LABEL": "answer_unavailable",

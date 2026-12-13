@@ -26,6 +26,10 @@ Does:
   with exact quotations. When the evidence is missing or unclear it abstains.
 - Gives media a **separate** provenance report: metadata and C2PA manifest detection, plus investigation steps such as
   reverse image search. It never issues a fake/real verdict (1D).
+- Offers a **voice-first interface**: open the orb (button or `V`), speak, and it stops when you pause, checks approved
+  evidence, and speaks only the validated answer with ElevenLabs speech. Wake phrase: “Hey InfoTrust”. The text UI is
+  replaced by the orb while a session is open. Voice is optional and every flow still works by typing:
+  [`Docs/VOICE_FIRST.md`](Docs/VOICE_FIRST.md).
 - Publishes only after an authorised reviewer approves. Every published version is hashed (SHA-256 over RFC 8785
   canonical JSON). When a relayer key is configured, versions are batched into a Merkle root and anchored on Arbitrum One
   (chain 42161), so anyone can check that a report was not changed after publication (1C).

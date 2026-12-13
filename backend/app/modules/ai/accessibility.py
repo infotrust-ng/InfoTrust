@@ -190,6 +190,7 @@ _FAILURE_CODES = (
     "NEGATION_CONTEXT_LOSS",
     "PROVIDER_ERROR",
     "PROVIDER_REJECTED",
+    "PROVIDER_VOICE_FORBIDDEN",
     "RESPONSE_TOO_LARGE",
     "SCHEMA_VALIDATION_ERROR",
     "TRUNCATED_RESPONSE",
@@ -389,6 +390,9 @@ _VOICE_CODES: dict[str, str] = {
             "UNREVIEWED_VERDICT",
             "FRAMING_TEMPLATES_UNAVAILABLE",
             "UNKNOWN_LABEL",
+            # ElevenLabs 402/403: the key works but the voice/feature is not on
+            # the plan (free-tier library voices). Not a citizen error.
+            "PROVIDER_VOICE_FORBIDDEN",
         ),
         "answer_unavailable",
     ),

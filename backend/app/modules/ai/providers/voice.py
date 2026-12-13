@@ -75,6 +75,9 @@ class SynthesizedAudio:
 class Transcript:
     text: str
     model: str
+    # Provider-detected language (ISO 639-1 where known); None when the provider
+    # does not report one. Never inferred from the UI selection.
+    language: str | None = None
 
 
 CallObserver = Callable[[str, str, int | str], None]
@@ -107,7 +110,7 @@ class GeminiVoiceProvider:
 
     # --- public ---------------------------------------------------------
 
-    def transcribe(self, audio: bytes, mime_type: str) -> Transcript:
+    def transcribe(self, audio: bytes, mime_type: str, language: str | None = None) -> Transcript:  # noqa: ARG002 - language kept for the shared contract
         payload = {
             "contents": [{
                 "role": "user",

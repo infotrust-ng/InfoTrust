@@ -36,6 +36,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const {
     currentUser,
     switchPersona,
+    devAuthEnabled,
     serverLive,
     serverLatency,
     checkHealth,
@@ -153,7 +154,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </div>
 
                   <div className="py-1">
-                    <div className="px-3 py-1 text-[10px] text-neutral-400 uppercase font-semibold">Switch Persona</div>
+                    <div className="px-3 py-1 text-[10px] text-neutral-400 uppercase font-semibold">
+                      {devAuthEnabled ? 'Switch Persona' : 'Demo personas'}
+                    </div>
+                    {devAuthEnabled ? (
+                      <>
                     <button
                       onClick={() => {
                         switchPersona('public_user');
@@ -193,6 +198,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                       </div>
                       <span className="text-[10px] text-neutral-400 font-mono">admin</span>
                     </button>
+                      </>
+                    ) : (
+                      <p className="px-3 py-2 text-[11px] text-neutral-500 leading-relaxed">
+                        Demo personas are disabled on this deployment. Sign in with a reviewer token issued by the
+                        InfoTrust operator.
+                      </p>
+                    )}
                   </div>
 
                   <div className="border-t border-neutral-100 pt-1">

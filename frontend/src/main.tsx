@@ -3,7 +3,12 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App'
 import { AppErrorBoundary } from './components/common/AppErrorBoundary'
+import { installAudioUnlock } from './services/audioContext'
 import { registerServiceWorker } from './pwa/registerServiceWorker'
+
+// Unlock Web Audio on the very first gesture so the voice orb can meter and play
+// without the browser's "AudioContext was not allowed to start" warning.
+installAudioUnlock()
 
 declare global {
   interface Window {

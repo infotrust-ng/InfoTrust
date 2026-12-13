@@ -28,7 +28,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onSuccess,
   intent = 'general',
 }) => {
-  const { switchPersona, loginDev, setCustomToken, currentUser } = useApi();
+  const { switchPersona, loginDev, setCustomToken, currentUser, devAuthEnabled, authConfig } = useApi();
   const [authMode, setAuthMode] = useState<'signin' | 'register'>('signin');
 
   // Sign In State
@@ -118,6 +118,37 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
+  // Always available: the operator-issued token is the only sign-in that exists
+  // in production. It is verified by the backend before any identity is shown.
+  const reviewerTokenForm = (
+    <form onSubmit={handleReviewerTokenSubmit} className="space-y-2">
+      <label htmlFor="reviewer-token" className="block text-[10px] uppercase font-bold text-neutral-400 tracking-wider">
+        Sign in with a reviewer token
+      </label>
+      <input
+        id="reviewer-token"
+        type="password"
+        autoComplete="off"
+        spellCheck={false}
+        value={reviewerToken}
+        onChange={(e) => setReviewerToken(e.target.value)}
+        placeholder="Paste the token issued by the InfoTrust operator"
+        className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 text-xs font-mono text-neutral-900 placeholder-neutral-400 focus:outline-none focus:border-neutral-800"
+      />
+      <button
+        type="submit"
+        disabled={loading || !reviewerToken.trim()}
+        className="w-full py-2.5 px-4 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 text-white font-bold text-xs rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5"
+      >
+        <KeyRound className="w-3.5 h-3.5" />
+        <span>{loading ? 'Checking token...' : 'Verify token and sign in'}</span>
+      </button>
+      <p className="text-[10px] text-neutral-500">
+        Your identity is confirmed by the server. Reviewer access is never created in the browser.
+      </p>
+    </form>
+  );
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/60 backdrop-blur-sm animate-in fade-in duration-150"
@@ -148,16 +179,24 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <InfoTrustLogo size="md" showWordmark={true} />
             </div>
             <h2 id="auth-modal-title" className="text-xl font-extrabold text-neutral-950 tracking-tight">
-              {authMode === 'signin' ? 'Welcome Back' : 'Create an Account'}
+              {devAuthEnabled
+                ? authMode === 'signin'
+                  ? 'Welcome Back'
+                  : 'Create an Account'
+                : 'Reviewer Sign-In'}
             </h2>
             <p className="text-xs text-neutral-500 max-w-xs mx-auto">
-              {intent === 'submit'
-                ? 'Sign in or register to submit a claim for multi-agent verification.'
-                : 'Sign in to access verified fact-checks and cryptographic tools.'}
+              {devAuthEnabled
+                ? intent === 'submit'
+                  ? 'Sign in or register to submit a claim for multi-agent verification.'
+                  : 'Sign in to access verified fact-checks and cryptographic tools.'
+                : authConfig?.message ||
+                  'Demo sign-in is disabled on this deployment. Use a token issued by the InfoTrust operator.'}
             </p>
           </div>
 
-          {/* Mode Switcher Tabs */}
+          {/* Mode Switcher Tabs (development only) */}
+          {devAuthEnabled && (
           <div role="tablist" className="grid grid-cols-2 p-1 bg-neutral-100 rounded-2xl text-xs font-semibold">
             <button
               type="button"
@@ -195,6 +234,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <span>Register</span>
             </button>
           </div>
+          )}
 
           {/* Error Banner */}
           {error && (
@@ -203,8 +243,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </div>
           )}
 
-          {/* Form Body */}
-          {authMode === 'signin' ? (
+          {/* Form Body (development personas only) */}
+          {devAuthEnabled && (authMode === 'signin' ? (
             /* ================= SIGN IN TAB ================= */
             <div className="space-y-4">
               <form onSubmit={handleSignInSubmit} className="space-y-3">
@@ -264,34 +304,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
                 </div>
               </div>
-
-              {/* Reviewer / admin sign-in: operator-issued token, verified by the server */}
-              <form onSubmit={handleReviewerTokenSubmit} className="pt-2 border-t border-neutral-100 space-y-2">
-                <label htmlFor="reviewer-token" className="block text-[10px] uppercase font-bold text-neutral-400 tracking-wider">
-                  Sign in with a reviewer token
-                </label>
-                <input
-                  id="reviewer-token"
-                  type="password"
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={reviewerToken}
-                  onChange={(e) => setReviewerToken(e.target.value)}
-                  placeholder="Paste the token issued by the InfoTrust operator"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 text-xs font-mono text-neutral-900 placeholder-neutral-400 focus:outline-none focus:border-neutral-800"
-                />
-                <button
-                  type="submit"
-                  disabled={loading || !reviewerToken.trim()}
-                  className="w-full py-2.5 px-4 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 text-white font-bold text-xs rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5"
-                >
-                  <KeyRound className="w-3.5 h-3.5" />
-                  <span>{loading ? 'Checking token...' : 'Verify token and sign in'}</span>
-                </button>
-                <p className="text-[10px] text-neutral-500">
-                  Your identity is confirmed by the server. Reviewer access is never created in the browser.
-                </p>
-              </form>
             </div>
           ) : (
             /* ================= REGISTER TAB ================= */
@@ -350,7 +362,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </button>
               </div>
             </form>
-          )}
+          ))}
+          <div className="pt-2 border-t border-neutral-100">
+            {reviewerTokenForm}
+          </div>
         </div>
       </div>
     </div>

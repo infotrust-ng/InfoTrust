@@ -65,6 +65,33 @@ Before deploying to production, ensure the following checks pass:
    - `BATCH_CONFIRMATIONS_REQUIRED` is `12` for Arbitrum One.
 5. **Secrets Hygiene**:
    - Never commit `.env` files. Only commit `.env.example` templates ([backend/.env.example](../backend/.env.example), [frontend/.env.example](../frontend/.env.example), [blockchain/.env.example](../blockchain/.env.example)).
+6. **Voice (ElevenLabs)**:
+   - `ELEVENLABS_API_KEY` enables the voice orb. `ELEVENLABS_VOICE_ID` must be a
+     voice the plan may use (free-tier keys cannot use library voices; 402/403 is
+     reported as `VOICE_FORBIDDEN`).
+   - Optional: `ELEVENLABS_AGENT_ID` for Conversational AI mode and
+     `VOICE_AGENT_TOOL_SECRET` for its server-side RAG tool. With no secret the
+     tool endpoint stays closed (fail closed).
+   - After deploy, `GET /api/v1/voice/status` must report `available: true` and
+     `GET /api/v1/qa/status` must report `available: true` before the orb can
+     complete a turn.
+
+### 2.1 Deploy the API before the frontend
+
+On 2026-12-13 the frontend was live against an older API: the console showed
+`/api/v1/voice/status 404` because the Render service predated the voice routes,
+while Vercel already served a bundle that called them. The API is the capability
+source for the UI, so deploy it first and verify:
+
+```bash
+curl -s https://api.infotrust.ng/api/v1/voice/status
+curl -s https://api.infotrust.ng/api/v1/qa/status
+curl -s https://api.infotrust.ng/api/v1/auth/config
+```
+
+All three must return `200`. A 404 is handled honestly by the UI (it reports the
+voice service as not deployed and offers typed search), but voice only works once
+the API routes exist.
 
 ---
 

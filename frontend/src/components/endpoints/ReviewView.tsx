@@ -29,6 +29,7 @@ export const ReviewView: React.FC = () => {
   const {
     currentUser,
     switchPersona,
+    devAuthEnabled,
     fetchReviewQueue,
     fetchUnextractedQueue,
     fetchClaimDetail,
@@ -231,9 +232,15 @@ export const ReviewView: React.FC = () => {
           </span>
           <button
             onClick={() => switchPersona('reviewer')}
-            className="px-2.5 py-1 bg-neutral-900 text-white rounded-lg text-xs font-medium cursor-pointer"
+            disabled={!devAuthEnabled}
+            title={
+              devAuthEnabled
+                ? undefined
+                : 'Demo personas are disabled on this deployment. Sign in with a reviewer token instead.'
+            }
+            className="px-2.5 py-1 bg-neutral-900 text-white rounded-lg text-xs font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            Switch to Reviewer
+            {devAuthEnabled ? 'Switch to Reviewer' : 'Reviewer token required'}
           </button>
         </div>
       )}

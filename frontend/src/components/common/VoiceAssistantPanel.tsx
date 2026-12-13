@@ -14,13 +14,12 @@ import {
   VoiceState,
 } from '../../services/voiceAssistant';
 import { createMicRecorder, playAudio } from '../../services/voiceRecorder';
+import { primeAudioContext } from '../../services/audioContext';
 import { VoiceWave, type WavePhase } from './VoiceWave';
 
 /** Short tones so blind users know when recording starts and stops. */
 function makeCuePlayer() {
-  let ctx: AudioContext | null = null;
-  const tone = (freq: number, at: number, dur = 0.09) => {
-    if (!ctx) return;
+  const tone = (ctx: AudioContext, freq: number, at: number, dur = 0.09) => {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.frequency.value = freq;
@@ -33,12 +32,14 @@ function makeCuePlayer() {
   };
   return (cue: Cue) => {
     try {
-      ctx = ctx ?? new AudioContext();
-      if (cue === 'listen') tone(880, 0);
+      // The shared context is unlocked by the gesture that started the turn.
+      const ctx = primeAudioContext();
+      if (!ctx) return;
+      if (cue === 'listen') tone(ctx, 880, 0);
       else if (cue === 'done') {
-        tone(740, 0);
-        tone(494, 0.1);
-      } else tone(220, 0, 0.2);
+        tone(ctx, 740, 0);
+        tone(ctx, 494, 0.1);
+      } else tone(ctx, 220, 0, 0.2);
     } catch {
       /* audio not available */
     }

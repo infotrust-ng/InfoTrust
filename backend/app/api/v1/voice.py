@@ -1,30 +1,42 @@
-"""Online voice endpoints: status, transcription (transcript only) and speech.
+"""Voice-first endpoints: status, transcription, speech, agent session and RAG tool.
 
-Thin handlers; logic lives in ``app.services.voice``. There is no offline or
-browser fallback: provider problems return 503 with a ``VOICE_*`` code and the
-message "Voice is unavailable — online service required."
+Thin handlers; logic lives in ``app.services.voice`` and the ElevenLabs provider.
+There is no offline or browser fallback: provider problems return 503 with a
+``VOICE_*`` code and the message "Voice is unavailable — online service required."
+
+The Conversational AI endpoints are optional: ``/agent-session`` mints a signed
+WebSocket URL when an agent is configured, and ``/agent/rag`` is the authenticated
+webhook tool that gives that agent InfoTrust's grounded answer. Neither endpoint
+ever lets the voice provider choose a verdict.
 """
 
 from __future__ import annotations
 
+import hmac
 import logging
 import uuid
+from types import SimpleNamespace
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel, Field
+from pydantic import AliasChoices, BaseModel, Field
+from sqlalchemy.orm import Session
 
+from app.api.dependencies import get_db
+from app.api.v1 import qa as qa_api
+from app.api.v1.qa import AskQuestionInput
 from app.core.config import Settings, get_settings
 from app.core.rate_limit import RateLimitedRoute, provider_slot, provider_slot_async, rate_limit
-from app.modules.ai.providers.voice import GeminiVoiceProvider
+from app.modules.ai.providers.voice import GeminiVoiceProvider, VoiceProviderError
 from app.services import voice as voice_service
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/voice", tags=["voice"], route_class=RateLimitedRoute)
 AppConfig = Annotated[Settings, Depends(get_settings)]
+Database = Annotated[Session, Depends(get_db)]
 Language = Literal["en", "pcm", "ha", "yo", "ig"]
 
 
@@ -36,6 +48,43 @@ class SpeakInput(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
     language: Language
     speech_token: str = Field(min_length=10, max_length=200)
+
+
+class AgentToolInput(BaseModel):
+    """The ElevenLabs agent's webhook-tool request: one citizen question.
+
+    ``query`` is the documented body field; ``question`` is accepted as an alias
+    so the tool works whatever the agent's body schema is named.
+    """
+
+    query: str = Field(
+        min_length=1, max_length=1000, validation_alias=AliasChoices("query", "question")
+    )
+    language: Language | None = None
+    conversation_id: str | None = Field(default=None, max_length=128)
+
+
+def _speakable(data: dict) -> str:
+    binding = data.get("speech") or {}
+    if isinstance(binding, dict) and binding.get("text"):
+        return str(binding["text"])
+    parts: list[str] = []
+    for block in data.get("display") or []:
+        value = block.get("text") if isinstance(block, dict) else None
+        text = value.get("text") if isinstance(value, dict) else value
+        if isinstance(text, str) and text.strip():
+            parts.append(text.strip())
+    return " ".join(parts)
+
+
+def _tool_answer(answer: str, outcome: str, sources: list[dict], *, available: bool = True) -> dict:
+    return {
+        "answer": answer,
+        "outcome": outcome,
+        "available": available,
+        "sources": sources[:5],
+        "spoken": True,
+    }
 
 
 def _request_id(request: Request) -> str:
@@ -68,6 +117,57 @@ def voice_status(request: Request, settings: AppConfig):
     return {"data": voice_service.voice_status(settings), "request_id": _request_id(request)}
 
 
+@router.post("/agent-session", dependencies=[Depends(rate_limit("voice"))])
+def agent_session(request: Request, settings: AppConfig):
+    """Mint a short-lived ElevenLabs Conversational AI session for the browser.
+
+    The API key never leaves the server. The returned signed URL is valid for a
+    single real-time session; when the operator has not configured an agent the
+    endpoint says so instead of pretending the orb can use one.
+    """
+    if not voice_service.agent_configured(settings):
+        logger.warning("voice.agent.unavailable", extra={"voice": {"code": "VOICE_AGENT_NOT_CONFIGURED"}})
+        return JSONResponse(
+            status_code=503,
+            content={
+                "error": {
+                    "code": "VOICE_AGENT_NOT_CONFIGURED",
+                    "message": (
+                        "The real-time voice agent is not enabled on this deployment. "
+                        "The voice orb still works with live transcription and speech."
+                    ),
+                    "details": None,
+                },
+                "request_id": _request_id(request),
+            },
+        )
+    try:
+        provider = voice_service.build_voice_provider(settings)
+        with provider_slot(settings):
+            session = provider.agent_signed_url(settings.elevenlabs_agent_id.strip())
+    except voice_service.VoiceUnavailable as error:
+        return _unavailable(request, error.code)
+    except VoiceProviderError as error:
+        logger.warning("voice.agent.provider_error", extra={"voice": {"code": error.code}})
+        return _unavailable(request, "VOICE_AGENT_UNAVAILABLE")
+    except Exception:  # noqa: BLE001 - provider details must not leak to clients
+        logger.exception("voice.agent.session_failed")
+        return _unavailable(request, "VOICE_AGENT_UNAVAILABLE")
+    return {
+        "data": {
+            **session,
+            "provider": "elevenlabs",
+            "wake_phrase": settings.voice_wake_phrase,
+            "speech_languages": list(settings.voice_speech_languages),
+            "experimental_languages": [
+                code for code in settings.voice_experimental_languages
+                if code in settings.voice_speech_languages
+            ],
+        },
+        "request_id": _request_id(request),
+    }
+
+
 async def _read_capped(request: Request, limit: int) -> bytes | None:
     declared = request.headers.get("content-length")
     if declared and declared.isdigit() and int(declared) > limit:
@@ -78,6 +178,95 @@ async def _read_capped(request: Request, limit: int) -> bytes | None:
         if len(body) > limit:
             return None
     return bytes(body)
+
+
+@router.post("/agent/rag")
+def agent_rag(
+    body: AgentToolInput,
+    request: Request,
+    db: Database,
+    settings: AppConfig,
+):
+    """Server-side tool for the ElevenLabs agent: citizen question in, grounded answer out.
+
+    The agent never answers from its own knowledge. This endpoint runs the same
+    retrieval and evidence gate as ``POST /api/v1/qa/ask`` and gives the agent only
+    the validated answer text plus publisher/URL citations, which are displayed,
+    not read aloud. It is closed unless ``VOICE_AGENT_TOOL_SECRET`` is configured,
+    so the deployment never exposes an unauthenticated model proxy.
+    """
+    secret = settings.voice_agent_tool_secret.strip()
+    if not secret:
+        return JSONResponse(
+            status_code=403,
+            content={
+                "error": {
+                    "code": "VOICE_AGENT_TOOL_CLOSED",
+                    "message": "The voice agent RAG tool is not enabled on this deployment.",
+                    "details": None,
+                },
+                "request_id": _request_id(request),
+            },
+        )
+    presented = request.headers.get("x-infotrust-agent-secret", "")
+    if not hmac.compare_digest(presented, secret):
+        logger.warning("voice.agent.rag_unauthorized")
+        return JSONResponse(
+            status_code=401,
+            content={
+                "error": {
+                    "code": "VOICE_AGENT_UNAUTHORIZED",
+                    "message": "Invalid voice agent tool secret.",
+                    "details": None,
+                },
+                "request_id": _request_id(request),
+            },
+        )
+
+    text, _phrase = voice_service.strip_wake_phrase(body.query, settings)
+    if len(text.strip()) < 3:
+        return _tool_answer(
+            "I'm listening. What would you like me to check?", "needs_clarification", []
+        )
+    if not qa_api.qa_available(settings):
+        return _tool_answer(
+            "I can't check the records right now because grounded answering is not "
+            "configured on this deployment.",
+            "unavailable",
+            [],
+            available=False,
+        )
+    try:
+        result = qa_api.answer_for_voice(
+            db,
+            settings,
+            text,
+            language=body.language,
+            correlation_id=_request_id(request),
+        )
+    except Exception:  # noqa: BLE001 - a tool failure must never 500 the agent mid-sentence
+        logger.exception("voice.agent.rag_failed")
+        return _tool_answer(
+            "Sorry, I couldn't check the records just now. Please try again.",
+            "unavailable",
+            [],
+            available=False,
+        )
+    if isinstance(result, JSONResponse):
+        return _tool_answer(
+            "I can't check the records right now. Please try again in a moment.",
+            "unavailable",
+            [],
+            available=False,
+        )
+    data = result.get("data", {})
+    answer = _speakable(data) or "I don't have an answer to that yet."
+    sources = [
+        {"publisher": source.get("publisher"), "url": source.get("url")}
+        for source in data.get("sources", [])
+        if isinstance(source, dict)
+    ]
+    return _tool_answer(answer, str(data.get("outcome", "unavailable")), sources)
 
 
 @router.post("/transcribe", dependencies=[Depends(rate_limit("voice"))])

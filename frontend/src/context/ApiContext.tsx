@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import {
   AskQaInput,
+  AuthConfig,
   AuthMe,
   ClaimDetailResponse,
   DocumentApprovalRequest,
@@ -11,6 +12,7 @@ import {
   NotificationPreference,
   NotificationPreferenceInput,
   QAResponse,
+  QaStatus,
   ReportPayload,
   ReviewDecision,
   ReviewDocumentDetail,
@@ -28,7 +30,6 @@ import {
 } from '../types/api';
 import { ApiClient, ApiError, ReportManifest, ReportVerificationResult } from '../services/api';
 import { safeStorage } from '../lib/safeStorage';
-import { createLocalDevJwt } from '../services/crypto';
 import { feedKey, isUnreachable, offlineCache } from '../services/offlineCache';
 
 interface ApiContextType {
@@ -43,6 +44,13 @@ interface ApiContextType {
   lastSyncedAt: string | null;
   /** True while the portal is showing cached data because the server is unreachable. */
   usingCachedData: boolean;
+  /** Backend auth capabilities; null until loaded. */
+  authConfig: AuthConfig | null;
+  /** True only when the backend confirms development personas can sign in. */
+  devAuthEnabled: boolean;
+  /** Grounded answering capability; null until checked (404 on old APIs → true). */
+  qaAvailable: boolean | null;
+  qaMessage: string | null;
   checkHealth: () => Promise<void>;
   loginDev: (subject: string, role: UserRole) => Promise<void>;
   setCustomToken: (token: string) => Promise<AuthMe>;
@@ -124,8 +132,15 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [lastHealthCheck, setLastHealthCheck] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [usingCachedData, setUsingCachedData] = useState<boolean>(false);
+  const [authConfig, setAuthConfig] = useState<AuthConfig | null>(null);
+  const [qaStatus, setQaStatus] = useState<QaStatus | null>(null);
 
   const apiClient = new ApiClient();
+
+  // Only the backend can say whether demo personas are real on this deployment.
+  const devAuthEnabled = authConfig?.dev_auth_enabled === true;
+  const qaAvailable = qaStatus?.available ?? null;
+  const qaMessage = qaStatus?.message ?? null;
 
   // Monitor network connectivity
   useEffect(() => {
@@ -169,6 +184,47 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => clearInterval(interval);
   }, []);
 
+  // Capabilities, not guesses: the UI must not offer a demo sign-in or a
+  // grounded-answer button that this deployment cannot serve. An older API that
+  // lacks these routes is handled explicitly (no dev auth; answering assumed
+  // available and its own 503 still explains itself).
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await apiClient.getAuthConfig();
+        if (!cancelled) setAuthConfig(res.data);
+      } catch {
+        if (!cancelled) {
+          setAuthConfig({
+            dev_auth_enabled: false,
+            reviewer_token_required: true,
+            jwks_configured: false,
+            message:
+              'This deployment does not advertise its sign-in options. Use a reviewer token issued by the InfoTrust operator.',
+          });
+        }
+      }
+      const fallback: QaStatus = {
+        available: true,
+        provider: null,
+        model: null,
+        code: null,
+        message: null,
+        retrieval: { available: true, approved_sources_only: true },
+      };
+      try {
+        const res = await apiClient.getQaStatus();
+        if (!cancelled) setQaStatus(res.data);
+      } catch {
+        if (!cancelled) setQaStatus(fallback);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Validate session on token change or startup
   const refreshUserIdentity = async (activeToken: string | null) => {
     if (!activeToken) {
@@ -200,35 +256,42 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [token]);
 
   const loginDev = async (subject: string, role: UserRole) => {
-    let accessToken: string;
-    if (role === 'public_user') {
-      try {
-        const res = await apiClient.getDevToken(subject, role);
-        accessToken = res.data.access_token;
-      } catch {
-        // Fallback to local dev signature if dev-token endpoint unavailable
-        accessToken = await createLocalDevJwt(subject, role);
-      }
-    } else {
+    if (!devAuthEnabled) {
+      throw new Error(
+        authConfig?.message ||
+          'Demo sign-in is disabled on this deployment. Use a reviewer token issued by the InfoTrust operator.'
+      );
+    }
+    if (role !== 'public_user') {
       // Reviewer/admin identities are issued by the operator, never self-signed
       // in the browser. Use "Sign in with a reviewer token" instead.
       throw new Error(
         'Reviewer and admin access needs a token issued by the InfoTrust operator. Use "Sign in with a reviewer token".'
       );
     }
-
+    let accessToken: string;
+    try {
+      accessToken = (await apiClient.getDevToken(subject, role)).data.access_token;
+    } catch (err) {
+      if (err instanceof ApiError && (err.statusCode === 404 || err.statusCode === 403)) {
+        throw new Error(
+          'Demo sign-in is disabled on this deployment. Use a reviewer token issued by the InfoTrust operator.'
+        );
+      }
+      throw new Error('Could not reach the InfoTrust server to start a demo session.');
+    }
+    // Never keep an identity the backend did not confirm. The browser must not
+    // mint its own token: an unverified "citizen" would submit and then get 401.
+    let me: AuthMe;
+    try {
+      me = (await apiClient.getMe({ token: accessToken })).data;
+    } catch {
+      throw new Error('The server rejected the demo session token. Please try again.');
+    }
     setToken(accessToken);
     safeStorage.set('election_auth_token', accessToken);
-
-    try {
-      const meRes = await apiClient.getMe({ token: accessToken });
-      setCurrentUser(meRes.data);
-      safeStorage.set('election_current_user', JSON.stringify(meRes.data));
-    } catch {
-      const fallbackUser: AuthMe = { subject, role };
-      setCurrentUser(fallbackUser);
-      safeStorage.set('election_current_user', JSON.stringify(fallbackUser));
-    }
+    setCurrentUser(me);
+    safeStorage.set('election_current_user', JSON.stringify(me));
   };
 
   // Accepts a token only after the backend confirms it (GET /auth/me). The identity
@@ -495,6 +558,10 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         lastHealthCheck,
         lastSyncedAt,
         usingCachedData,
+        authConfig,
+        devAuthEnabled,
+        qaAvailable,
+        qaMessage,
         checkHealth,
         loginDev,
         setCustomToken,
