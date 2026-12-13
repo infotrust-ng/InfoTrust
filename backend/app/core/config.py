@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     app_env: str = "development"
+    # Production demos can hide /metrics, /docs and /openapi.json. Default keeps the
+    # developer experience; the Render blueprint sets EXPOSE_OPS=false.
+    expose_ops: bool = True
     database_url: str = "postgresql+psycopg://election:election@localhost:5432/election"
     redis_url: str = "redis://localhost:6379/0"
     s3_endpoint_url: str = "http://localhost:9000"

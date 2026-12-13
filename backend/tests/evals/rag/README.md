@@ -14,6 +14,20 @@ PYTHONPATH=. python tests/evals/rag/run_eval.py --split heldout --output /tmp/ra
 `dev` is for development and threshold investigation. `heldout` must not be used
 to tune thresholds or expected answers.
 
+To exercise the **production retrieval path** (PostgreSQL full-text search instead of
+the SQLite `ILIKE` fallback), point the runner at a disposable PostgreSQL database.
+The fixture evidence tables are dropped and recreated:
+
+```bash
+python tests/evals/rag/run_eval.py --split heldout \
+  --database-url "postgresql+psycopg://user:pass@host:5432/disposable" \
+  --output /tmp/rag-heldout-pg.json
+```
+
+CI runs both splits against PostgreSQL in `.github/workflows/rag-postgres.yml` and
+publishes the JSON as an artifact. The SQLite numbers must not be presented as the
+production retrieval result.
+
 ## Data separation
 
 - `corpus.py` contains genuine public-record excerpts and clearly labelled

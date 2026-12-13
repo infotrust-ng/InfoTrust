@@ -107,3 +107,43 @@ def test_live_never_echoes_a_malformed_commit_value(monkeypatch):
     monkeypatch.setenv("GIT_COMMIT", "<script>secret-token</script>")
     with TestClient(app) as client:
         assert client.get("/api/v1/health/live").json()["data"]["commit"] == "unknown"
+
+
+def _production_settings(**overrides):
+    from app.core.config import Settings
+
+    values = dict(
+        app_env="production",
+        expose_ops=False,
+        enable_dev_auth=False,
+        jwt_jwks_url="https://idp.example/.well-known/jwks.json",
+        jwt_issuer="https://idp.example",
+        jwt_audience="election-api",
+    )
+    values.update(overrides)
+    return Settings(**values)
+
+
+def test_ops_endpoints_can_be_disabled(monkeypatch):
+    import app.main as main_module
+    from app.main import create_app
+
+    monkeypatch.setattr(main_module, "get_settings", lambda: _production_settings())
+    with TestClient(create_app()) as client:
+        assert client.get("/metrics").status_code == 404
+        assert client.get("/docs").status_code == 404
+        assert client.get("/openapi.json").status_code == 404
+        assert client.get("/api/v1/health/live").status_code == 200
+
+
+def test_ops_endpoints_available_in_development(monkeypatch):
+    import app.main as main_module
+    from app.core.config import Settings
+    from app.main import create_app
+
+    settings = Settings(app_env="development", expose_ops=True, enable_dev_auth=True,
+                        jwt_dev_secret="x" * 32)
+    monkeypatch.setattr(main_module, "get_settings", lambda: settings)
+    with TestClient(create_app()) as client:
+        assert client.get("/metrics").status_code == 200
+        assert client.get("/docs").status_code == 200

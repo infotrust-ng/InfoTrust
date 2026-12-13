@@ -41,7 +41,13 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
 def create_app() -> FastAPI:
     configure_logging()
     settings = get_settings()
-    app = FastAPI(title="Electoral Information API", version="0.1.0")
+    app = FastAPI(
+        title="Electoral Information API",
+        version="0.1.0",
+        docs_url="/docs" if settings.expose_ops else None,
+        redoc_url=None,
+        openapi_url="/openapi.json" if settings.expose_ops else None,
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.parsed_cors_origins(),
@@ -56,6 +62,8 @@ def create_app() -> FastAPI:
 
     @app.get("/metrics", include_in_schema=False)
     def metrics():
+        if not settings.expose_ops:
+            raise HTTPException(status_code=404, detail="Not found")
         return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
     @app.exception_handler(HTTPException)

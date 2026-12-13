@@ -205,3 +205,33 @@ def test_missing_reviewer_row_is_allowed_until_first_write():
     db = _db()
     principal = Principal(subject="new-reviewer", role=Role.REVIEWER)
     assert review_api.active_reviewer(principal, db) is principal
+
+
+def test_provider_role_claim_does_not_grant_privileges_with_external_jwks(monkeypatch):
+    """An IdP `role: reviewer` without an explicit app_role stays public_user."""
+    settings = Settings(
+        app_env="production",
+        enable_dev_auth=False,
+        jwt_jwks_url="https://idp.example/.well-known/jwks.json",
+        jwt_issuer="https://idp.example",
+        jwt_audience="election-api",
+    )
+
+    class FakeJwks:
+        def get_signing_key_from_jwt(self, _token):
+            return SimpleNamespace(key="public-key")
+
+    claims = {
+        "sub": "idp-user",
+        "role": "reviewer",
+        "aud": settings.jwt_audience,
+        "iss": settings.jwt_issuer,
+        "exp": datetime.now(timezone.utc) + timedelta(hours=1),
+    }
+    monkeypatch.setattr(security, "_jwks_client", lambda _url: FakeJwks())
+    monkeypatch.setattr(security.jwt, "decode", lambda *_a, **_k: claims)
+
+    assert decode_access_token("token", settings).role == Role.PUBLIC_USER
+
+    claims["app_role"] = "reviewer"
+    assert decode_access_token("token", settings).role == Role.REVIEWER

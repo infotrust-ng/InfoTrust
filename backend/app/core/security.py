@@ -73,14 +73,17 @@ def decode_access_token(token: str, settings: Settings) -> Principal:
         # Supabase custom claim set by a server-side hook). It takes precedence
         # over the provider's database role, which for Supabase is literally
         # "authenticated" and carries no InfoTrust meaning.
-        claim_role = claims.get("app_role", claims.get("role", Role.PUBLIC_USER))
-        if (
-            settings.jwt_jwks_url
-            and settings.jwt_audience == "authenticated"
-            and claim_role == "authenticated"
-        ):
-            # Supabase's authenticated database role grants ordinary InfoTrust access only.
-            claim_role = Role.PUBLIC_USER
+        # With an external identity provider, a provider "role"/"database role" claim
+        # is not an InfoTrust role. Only the explicit namespaced ``app_role`` maps to
+        # reviewer/admin; Supabase's ordinary ``authenticated`` role stays public_user.
+        # This prevents an IdP that allows custom ``role`` claims from granting
+        # reviewer/admin by accident.
+        if settings.jwt_jwks_url:
+            claim_role = claims.get("app_role", Role.PUBLIC_USER.value)
+        else:
+            claim_role = claims.get("app_role", claims.get("role", Role.PUBLIC_USER.value))
+        if isinstance(claim_role, str) and claim_role == "authenticated":
+            claim_role = Role.PUBLIC_USER.value
         return Principal(subject=subject, role=Role(claim_role))
     except (jwt.PyJWTError, ValueError, KeyError) as exc:
         raise HTTPException(
