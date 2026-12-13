@@ -2,11 +2,14 @@
 
 import importlib.util
 import pathlib
+import sys
 
 SCRIPT = pathlib.Path(__file__).resolve().parents[2] / "scripts" / "production_preflight.py"
 spec = importlib.util.spec_from_file_location("production_preflight", SCRIPT)
 assert spec and spec.loader
 preflight = importlib.util.module_from_spec(spec)
+# dataclasses resolve their module through sys.modules during class creation.
+sys.modules[spec.name] = preflight
 spec.loader.exec_module(preflight)
 
 
