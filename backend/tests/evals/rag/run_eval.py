@@ -90,8 +90,11 @@ def build_session(doc_keys, include_reports=True, database_url: str | None = Non
         elif url.startswith("postgres://"):
             url = "postgresql+psycopg://" + url[len("postgres://"):]
         engine = create_engine(url)
-        Base.metadata.drop_all(engine, tables=EVIDENCE_TABLES)
-        Base.metadata.create_all(engine, tables=EVIDENCE_TABLES)
+        # PostgreSQL enforces the foreign keys (Document->submissions, Claim->documents,
+        # ...), so a subset cannot be created out of context. The database passed here
+        # is disposable by contract; recreate the full fixture schema.
+        Base.metadata.drop_all(engine)
+        Base.metadata.create_all(engine)
     else:
         engine = create_engine(
             "sqlite+pysqlite:///:memory:",
