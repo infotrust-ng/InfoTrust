@@ -1,0 +1,71 @@
+name: Sync submission fork
+
+# Every push to main is applied to the public AI4Elections submission fork
+# (infotrust-ng/InfoTrust-AI4Elections) as one commit on top of its main.
+# Internal material and the fork's own README/render.yaml/.gitignore are never
+# copied; anything the script cannot classify safely is held (job fails, no push).
+# Requires the FORK_SYNC_SSH_KEY secret: the private half of a write-enabled
+# deploy key installed on the fork only.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      before:
+        description: "Product commit the fork currently matches (full SHA)"
+        required: true
+      after:
+        description: "Product commit to sync to (full SHA, default: main)"
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-submission-fork
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'infotrust-ng/InfoTrust'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          path: product
+
+      - name: Check the deploy key is configured
+        env:
+          KEY: ${{ secrets.FORK_SYNC_SSH_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::error::FORK_SYNC_SSH_KEY is not set; the submission fork was NOT updated. See .github/scripts/sync-submission-fork.sh."
+            exit 1
+          fi
+
+      - name: Clone the submission fork
+        env:
+          KEY: ${{ secrets.FORK_SYNC_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/fork_sync
+          chmod 600 ~/.ssh/fork_sync
+          # GitHub's published SSH host key (ed25519).
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > ~/.ssh/known_hosts
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/fork_sync -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+          git clone --quiet --branch main git@github.com:infotrust-ng/InfoTrust-AI4Elections.git fork
+
+      - name: Apply this push to the fork
+        env:
+          BEFORE: ${{ github.event.inputs.before || github.event.before }}
+          AFTER: ${{ github.event.inputs.after || github.sha }}
+        run: |
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/fork_sync -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+          bash product/.github/scripts/sync-submission-fork.sh product fork "$BEFORE" "$AFTER"
+
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/.ssh/fork_sync
