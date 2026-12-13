@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { useApi } from '../../context/ApiContext';
+import { externalAuthConfigured } from '../../services/supabaseAuth';
 import { InfoTrustLogo } from './InfoTrustLogo';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { ArrowRight, KeyRound, LogIn, Mail, ShieldCheck, UserPlus, X } from 'lucide-react';
@@ -267,6 +268,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
                 Use the demo citizen
               </button>
             </form>
+          )}
+
+          {externalAuthConfigured() && !externalAuthEnabled && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] leading-relaxed" role="status">
+              This build has account sign-in configured, but the API does not enable it
+              (JWT audience/JWKS). Use an operator-issued token below, or ask the operator to
+              finish the Supabase configuration in <code>Docs/AUTH.md</code>.
+            </div>
           )}
 
           {error && (
