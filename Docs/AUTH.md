@@ -97,7 +97,10 @@ Supabase auth hook (server-side, signed by Supabase):
 { "app_role": "reviewer" }
 ```
 
-The API reads `app_role` before `role` and still rejects any value outside
+With an external JWKS provider configured, the API now ignores the provider's `role`/database-role claim entirely:
+**only `app_role` can grant reviewer/admin**, and Supabase's ordinary `authenticated` role maps to `public_user`. An IdP
+that allows custom `role` claims therefore cannot escalate an account by accident; grant privileges only through the
+namespaced `app_role` claim. The API still rejects any value outside
 `public_user | reviewer | admin`. Do not source this claim from user-editable
 metadata.
 

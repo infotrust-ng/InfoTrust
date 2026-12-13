@@ -100,7 +100,7 @@ Track 1 evaluation: `cd backend && python tests/evals/track1/run_track1_eval.py 
 ### Configuration (names only; see `backend/.env.example`)
 | Area | Variables |
 |---|---|
-| Runtime | `APP_ENV`, `CORS_ORIGINS`, `CORS_ORIGIN_REGEX`, `EXPOSE_OPS` (false hides `/metrics`, `/docs`, `/openapi.json`) |
+| Runtime | `APP_ENV`, `CORS_ORIGINS`, `CORS_ORIGIN_REGEX`, `EXPOSE_OPS` (false hides `/metrics`, `/docs`, `/openapi.json`), `TRUSTED_PROXY_IPS` (per-citizen rate limits behind Render/Railway), `PUBLIC_API_BASE_URL` |
 | Database / Redis / Celery | `DATABASE_URL` (PostgreSQL), `REDIS_URL` (Celery broker and rate limits) |
 | Uploads | `MAX_UPLOAD_BYTES` (20 MB), `PRIVATE_UPLOAD_RETENTION_DAYS` (30) |
 | Auth | `JWT_ISSUER`, `JWT_AUDIENCE` (`authenticated` for Supabase), `JWT_JWKS_URL`, `JWT_DEV_SECRET`, `ENABLE_DEV_AUTH`, `RATE_LIMIT_AUTH_PER_MINUTE`; frontend: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` |

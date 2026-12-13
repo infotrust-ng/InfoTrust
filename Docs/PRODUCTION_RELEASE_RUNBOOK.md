@@ -79,7 +79,8 @@ Schema and data integrity checks on the rehearsal database:
 Application compatibility on the rehearsal database:
 
 - Start the release image against the rehearsal database with production-equivalent settings (`APP_ENV=production`, real JWKS issuer, `AI_MOCK_MODE=false`).
-- `/api/v1/health/live` and `/api/v1/health/ready` return 200.
+- `/api/v1/health/live` returns 200 and reports the deployed commit; `/api/v1/health/ready` returns 200 only when the
+  database is reachable **and** `alembic_version` exists (an unmigrated schema now returns 503).
 - The reviewer queue, published report read, submission result and public feed endpoints respond correctly. Unauthenticated reviewer actions return 401.
 - The backend test suite's PostgreSQL acceptance tests pass against an equivalent disposable database.
 
