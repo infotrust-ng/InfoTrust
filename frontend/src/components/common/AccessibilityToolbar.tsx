@@ -263,7 +263,7 @@ export const AccessibilityToolbar: React.FC<AccessibilityToolbarProps> = ({ isOp
           <button
             type="button"
             onClick={resetAccessibility}
-            className="text-neutral-500 hover:text-neutral-800 flex items-center gap-1.5 font-medium cursor-pointer"
+            className="text-neutral-600 hover:text-neutral-900 flex items-center gap-1.5 font-medium cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Reset to Defaults</span>

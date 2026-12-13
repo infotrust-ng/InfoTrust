@@ -193,7 +193,6 @@ const AppContent: React.FC = () => {
           type="button"
           className="voice-launcher"
           onClick={() => setVoiceOpen(true)}
-          aria-label="Talk to InfoTrust — open the voice interface"
           title="Talk to InfoTrust (V)"
         >
           <span className="voice-launcher__dot" aria-hidden="true" />

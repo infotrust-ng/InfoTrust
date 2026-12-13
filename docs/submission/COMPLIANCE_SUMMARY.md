@@ -36,6 +36,7 @@ Forked repository: https://github.com/infotrust-ng/InfoTrust-AI4Elections (fork 
 ## Known limitations (short)
 No deepfake detection. C2PA signatures not verified. English supported; Pidgin partial; Hausa, Yoruba and Igbo experimental.
 Verdicts are limited to reviewer-approved evidence. Frequent abstention. No human time study or load test.
-Accessibility: two shipped WCAG 2.2 AA blockers (zoom lock, removed form focus rings) were fixed on 2026-12-13 and are
-covered by browser tests; an independent WCAG audit and screen-reader usability test have not been performed.
+Accessibility: two shipped WCAG 2.2 AA blockers (zoom lock, removed form focus rings) were fixed on 2026-12-13, covered
+by browser tests, and a new axe-core WCAG 2.0/2.1/2.2 A+AA scan reports 0 critical/serious violations on the portal,
+sign-in dialog and report view. An independent WCAG audit and screen-reader usability test have not been performed.
 Not approved for operational electoral deployment.

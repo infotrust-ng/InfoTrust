@@ -137,8 +137,16 @@ been performed for this submission.
 - `cd frontend && npx playwright test --project=chromium` — portal/voice/PWA suites pass; `e2e/a11y.spec.ts`
   (zoom, focus ring, accessible name, main landmark, security headers) and `e2e/routing.spec.ts` (shared report link,
   Back to portal, unknown-path normalisation) pass.
-- **Not performed:** independent WCAG 2.2 AA audit, NVDA/TalkBack screen-reader walkthrough, 400% zoom visual review,
-  usability testing with disabled participants. These are required before any conformance statement.
+- **Automated axe-core scan** (new 2026-12-13): `e2e/axe.spec.ts` runs axe-core (WCAG 2.0/2.1/2.2 A+AA tags) on the
+  public portal, the sign-in dialog and the report deep-link view and **fails the suite on any critical or serious
+  violation**. Current result: **0 critical / 0 serious** on all three; full results are attached as JSON on failure.
+  Fixes driven by the scan: decorative low-alpha step numerals given a solid AA-contrast token, service/principles cards no
+  longer nest interactive controls or expose mismatched names (a keyboard "Show details" control replaces the duplicate
+  card role), the voice launcher no longer overrides its visible name, and small badges/segmented tabs moved off
+  below-4.5:1 colour pairs.
+- **Still required:** independent WCAG 2.2 AA audit, NVDA/TalkBack screen-reader walkthrough, 400% zoom visual review,
+  usability testing with disabled participants. axe-core covers only part of WCAG; automated results are not a
+  conformance statement.
 
 ## 4. Alignment with INEC PWD Framework & Nigerian Civic Groups
 

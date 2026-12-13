@@ -1612,7 +1612,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             {/* Column 01: TAMPER-PROOF ANCHORING */}
             <div className="p-7 sm:p-9 flex flex-col justify-between group hover:bg-emerald-50/50 transition-all duration-300">
               <div className="space-y-4">
-                <div className="text-4xl sm:text-5xl font-extrabold text-emerald-700/25 tracking-tight font-mono group-hover:text-emerald-700/50 transition-colors select-none">
+                <div aria-hidden="true" className="text-4xl sm:text-5xl font-extrabold text-emerald-600 tracking-tight font-mono group-hover:text-emerald-700 transition-colors select-none">
                   01
                 </div>
                 <h3 className="text-sm sm:text-base font-extrabold text-neutral-950 tracking-wider uppercase leading-snug group-hover:text-emerald-900 transition-colors">
@@ -1630,7 +1630,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             {/* Column 02: MULTIMODAL FORENSICS */}
             <div className="p-7 sm:p-9 flex flex-col justify-between group hover:bg-emerald-50/50 transition-all duration-300">
               <div className="space-y-4">
-                <div className="text-4xl sm:text-5xl font-extrabold text-emerald-700/25 tracking-tight font-mono group-hover:text-emerald-700/50 transition-colors select-none">
+                <div aria-hidden="true" className="text-4xl sm:text-5xl font-extrabold text-emerald-600 tracking-tight font-mono group-hover:text-emerald-700 transition-colors select-none">
                   02
                 </div>
                 <h3 className="text-sm sm:text-base font-extrabold text-neutral-950 tracking-wider uppercase leading-snug group-hover:text-emerald-900 transition-colors">
@@ -1648,7 +1648,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             {/* Column 03: HUMAN EDITORIAL RIGOR */}
             <div className="p-7 sm:p-9 flex flex-col justify-between group hover:bg-emerald-50/50 transition-all duration-300">
               <div className="space-y-4">
-                <div className="text-4xl sm:text-5xl font-extrabold text-emerald-700/25 tracking-tight font-mono group-hover:text-emerald-700/50 transition-colors select-none">
+                <div aria-hidden="true" className="text-4xl sm:text-5xl font-extrabold text-emerald-600 tracking-tight font-mono group-hover:text-emerald-700 transition-colors select-none">
                   03
                 </div>
                 <h3 className="text-sm sm:text-base font-extrabold text-neutral-950 tracking-wider uppercase leading-snug group-hover:text-emerald-900 transition-colors">
@@ -1666,7 +1666,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             {/* Column 04: NATIONWIDE REACH */}
             <div className="p-7 sm:p-9 flex flex-col justify-between group hover:bg-emerald-50/50 transition-all duration-300">
               <div className="space-y-4">
-                <div className="text-4xl sm:text-5xl font-extrabold text-emerald-700/25 tracking-tight font-mono group-hover:text-emerald-700/50 transition-colors select-none">
+                <div aria-hidden="true" className="text-4xl sm:text-5xl font-extrabold text-emerald-600 tracking-tight font-mono group-hover:text-emerald-700 transition-colors select-none">
                   04
                 </div>
                 <h3 className="text-sm sm:text-base font-extrabold text-neutral-950 tracking-wider uppercase leading-snug group-hover:text-emerald-900 transition-colors">
@@ -1718,14 +1718,6 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     ? 'lg:flex-[2.2] xl:flex-[2.3] lg:h-[460px] min-h-[460px] -translate-y-2 z-20 shadow-[0_25px_60px_-15px_rgba(6,78,59,0.35)]'
                     : 'lg:flex-1 lg:h-[350px] min-h-[350px] translate-y-0 z-10 shadow-xs hover:shadow-xl'
                 }`}
-                role="button"
-                tabIndex={0}
-                aria-label={`Activate ${svc.title}`}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    setActiveServiceIdx(idx);
-                  }
-                }}
               >
                 {/* Layer 1: Inactive White Background with Subtle Border (Fades smoothly out on active) */}
                 <div
@@ -1750,6 +1742,14 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
                 {/* Card Content (Always mounted, smoothly transitions colors, typography, and controls) */}
                 <div className="relative z-10 flex-1 flex flex-col justify-between p-6 sm:p-7">
+                  {/* Keyboard path for selecting a card without nesting controls. */}
+                  <button
+                    type="button"
+                    onClick={() => setActiveServiceIdx(idx)}
+                    className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-30 focus:rounded focus:bg-white focus:px-2 focus:py-1 focus:text-xs focus:font-semibold focus:text-emerald-900"
+                  >
+                    Show details for {svc.title}
+                  </button>
                   {/* Top Row: Circular Icon Badge & Step / Tag */}
                   <div>
                     <div className="flex items-center justify-between gap-3">
@@ -2534,7 +2534,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       className={`flex-1 py-1.5 px-2 rounded-lg font-mono text-[10.5px] font-bold transition-all cursor-pointer ${
                         auditMode === 'architecture'
                           ? 'bg-white text-emerald-950 shadow-xs'
-                          : 'text-neutral-500 hover:text-neutral-800'
+                          : 'text-neutral-600 hover:text-neutral-900'
                       }`}
                     >
                       Architecture Model
@@ -2545,7 +2545,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       className={`flex-1 py-1.5 px-2 rounded-lg font-mono text-[10.5px] font-bold transition-all cursor-pointer ${
                         auditMode === 'live'
                           ? 'bg-white text-emerald-950 shadow-xs'
-                          : 'text-neutral-500 hover:text-neutral-800'
+                          : 'text-neutral-600 hover:text-neutral-900'
                       }`}
                     >
                       Live Reports Feed ({reports.length})
@@ -2681,8 +2681,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
                         {/* Terminal Proof Code */}
                         <div className="w-full bg-neutral-950 text-emerald-400 p-2.5 rounded-xl font-mono text-[9px] border border-neutral-800 space-y-1">
-                          <div className="flex items-center justify-between text-neutral-500 border-b border-neutral-800/80 pb-1">
-                            <span className="text-[8.5px] uppercase tracking-wider text-neutral-500">Report Hash Rule</span>
+                          <div className="flex items-center justify-between text-neutral-300 border-b border-neutral-800/80 pb-1">
+                            <span className="text-[8.5px] uppercase tracking-wider text-neutral-300">Report Hash Rule</span>
                             <span className="text-emerald-400 font-bold flex items-center gap-1 text-[8.5px]">
                               <CheckCircle2 className="w-2.5 h-2.5" /> Recomputable offline
                             </span>
@@ -2892,23 +2892,23 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       ? 'bg-emerald-50/80 border border-emerald-300/80 shadow-xl shadow-emerald-950/10 -translate-y-1'
                       : 'hover:bg-emerald-50/30 border border-transparent hover:border-emerald-200/50'
                   }`}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`Activate ${item.title}`}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      setActivePrincipleIdx(idx);
-                    }
-                  }}
                 >
+                  <button
+                    type="button"
+                    onClick={() => setActivePrincipleIdx(idx)}
+                    className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-30 focus:rounded focus:bg-white focus:px-2 focus:py-1 focus:text-xs focus:font-semibold focus:text-emerald-900"
+                  >
+                    Show principle: {item.title}
+                  </button>
                   <div className="space-y-4">
                     {/* Top Row: Large Monospace Step Number & Tag Pill */}
                     <div className="flex items-center justify-between">
                       <div
+                        aria-hidden="true"
                         className={`text-4xl sm:text-5xl font-extrabold tracking-tight font-mono select-none transition-colors ${
                           isActive
-                            ? 'text-emerald-700/60'
-                            : 'text-emerald-700/25 group-hover:text-emerald-700/50'
+                            ? 'text-emerald-700'
+                            : 'text-emerald-600 group-hover:text-emerald-700'
                         }`}
                       >
                         {item.num}
@@ -2917,7 +2917,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         className={`text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded-full transition-colors ${
                           isActive
                             ? 'bg-white text-emerald-900 border border-emerald-200/80 shadow-xs'
-                            : 'bg-neutral-100/80 text-neutral-500 border border-neutral-200/60'
+                            : 'bg-neutral-100/80 text-neutral-600 border border-neutral-200/60'
                         }`}
                       >
                         {item.tag}

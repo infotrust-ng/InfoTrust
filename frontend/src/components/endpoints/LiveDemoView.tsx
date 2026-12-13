@@ -111,7 +111,7 @@ export const LiveDemoView: React.FC = () => {
                   ? 'bg-neutral-900 text-white font-semibold'
                   : isPassed
                   ? 'bg-white text-neutral-900 font-medium'
-                  : 'text-neutral-500 hover:text-neutral-800'
+                  : 'text-neutral-600 hover:text-neutral-900'
               }`}
             >
               <div className="text-[10px] opacity-70">Step {num}</div>

@@ -244,7 +244,7 @@ The simulation in §4a counts items read. Reviewer agreement with human labels: 
 - **Low bandwidth:** PWA with a cached feed (frontend tests); not field-tested.
 
 ## 7. Usability and accessibility testing
-No user study with participants. Automated checks: 104 frontend unit/bundle tests, including voice-session, sign-in and
+No user study with participants. Automated checks: 110 frontend unit/bundle tests, including voice-session, sign-in and
 accessibility helpers, and source guards (no browser speech, no provider branding or language choice in voice).
 Voice (the voice-first orb and the homepage claim-input microphone, each driven by the recording's own microphone
 stream): browser tests in Chromium only, using its fake capture device fed with synthetic speech-like audio and mocked
@@ -253,9 +253,11 @@ microphone released on stop and close, one capture stream per recording, keyboar
 claim bar keeps its size on desktop and mobile; `e2e/voice-wave.spec.ts`, `e2e/hero-wave.spec.ts`). Live ElevenLabs
 calls were not exercised (no provider key); the transport is covered by unit tests with a mocked HTTP client. Not verified with a physical microphone, or in Safari or Firefox; in browsers that start
 audio suspended, the answer-audio waveform may stay flat while the answer still plays.
-WCAG audit: the 2026-12-13 review fixed two shipped AA blockers (zoom lock, removed form focus rings) and added
-browser-level checks; an independent WCAG 2.2 AA audit, screen-reader walkthrough and usability test with disabled
-participants have **not** been performed (see `Docs/ACCESSIBILITY.md`).
+WCAG audit: the 2026-12-13 review fixed two shipped AA blockers (zoom lock, removed form focus rings), added
+keyboard/routing/live-region checks and an **axe-core scan** (`e2e/axe.spec.ts`, WCAG 2.0/2.1/2.2 A+AA tags) over the
+portal, sign-in dialog and report view — currently **0 critical / 0 serious** violations. An independent WCAG 2.2 AA
+audit, screen-reader walkthrough and usability test with disabled participants have **not** been performed
+(see `Docs/ACCESSIBILITY.md`).
 
 ## 8. Failure cases
 1. Matching misses predicate changes (paid / refused, disqualified / cleared). Mitigation: reviewer-only, must-confirm.
