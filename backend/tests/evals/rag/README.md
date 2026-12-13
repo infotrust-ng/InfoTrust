@@ -24,9 +24,9 @@ python tests/evals/rag/run_eval.py --split heldout \
   --output /tmp/rag-heldout-pg.json
 ```
 
-CI runs both splits against PostgreSQL in `.github/workflows/rag-postgres.yml` and
-publishes the JSON as an artifact. The SQLite numbers must not be presented as the
-production retrieval result.
+CI runs both splits against PostgreSQL in `.github/workflows/rag-postgres.yml`, publishes the JSON as an artifact, and
+**fails the job** if clean/noisy Recall@8 or answerable-hit rate drops below the configured floors (dev 0.90, held-out
+0.80). The SQLite numbers must not be presented as the production retrieval result.
 
 ## Data separation
 

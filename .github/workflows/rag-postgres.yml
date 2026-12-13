@@ -54,6 +54,24 @@ jobs:
                   print(f"- recall@8: {overall['recall_at_k']:.4f}  precision@8: {overall['precision_at_k']:.4f}  MRR: {overall['mrr']:.4f}")
                   print(f"- answerable hit rate: {overall['answerable_hit_rate']}  unanswerable abstention: {overall['unanswerable_abstention_rate']}")
                   print()
+
+          # Regression gate: the production retrieval path must not silently fall back
+          # to the SQLite behaviour or lose ranking quality. Deterministic fixtures, so
+          # these thresholds are stable; keep a margin below the measured baseline.
+          floors = {"dev": 0.90, "heldout": 0.80}
+          failures = []
+          for split, floor in floors.items():
+              clean = json.load(open(f"rag-{split}-postgres.json"))["conditions"]["clean"]["overall"]
+              noisy = json.load(open(f"rag-{split}-postgres.json"))["conditions"]["noisy"]["overall"]
+              for condition, overall in (("clean", clean), ("noisy", noisy)):
+                  if overall["recall_at_k"] < floor:
+                      failures.append(f"{split}/{condition} recall@8 {overall['recall_at_k']:.4f} < {floor}")
+                  if overall["answerable_hit_rate"] is not None and overall["answerable_hit_rate"] < floor:
+                      failures.append(f"{split}/{condition} answerable hit rate {overall['answerable_hit_rate']:.4f} < {floor}")
+          if failures:
+              print("::error::Retrieval regression: " + "; ".join(failures))
+              raise SystemExit(1)
+          print("Retrieval gate passed: PostgreSQL recall@8 and answerable hit rate are above the configured floors.")
           PY
       - uses: actions/upload-artifact@v4
         with:
