@@ -79,3 +79,36 @@ test('Accessibility LocalStorage Keys standard check', () => {
   assert.strictEqual(STORAGE_KEYS.HIGH_CONTRAST, 'elec_a11y_high_contrast');
   assert.strictEqual(STORAGE_KEYS.REDUCED_MOTION, 'elec_a11y_reduced_motion');
 });
+
+// ---------------------------------------------------------------------------
+// Regression guards for the WCAG 2.2 AA blockers fixed on 2026-12-13.
+// These read the shipped source/bundle rather than re-implementing a11y maths,
+// so the exact regressions that shipped cannot come back unnoticed.
+// ---------------------------------------------------------------------------
+import fs from 'node:fs';
+import path from 'node:path';
+
+test('WCAG 2.2 1.4.4: viewport must allow zoom and text scaling', () => {
+  const html = fs.readFileSync(path.resolve('index.html'), 'utf8');
+  assert.ok(!/user-scalable\s*=\s*no/i.test(html), 'viewport must not disable user scaling');
+  assert.ok(!/maximum-scale\s*=\s*1(\.0)?["',\s]/i.test(html), 'viewport must not cap maximum-scale at 1');
+});
+
+test('WCAG 2.2 2.4.7/2.4.11: form controls must not have their focus outline removed', () => {
+  const css = fs.readFileSync(path.resolve('src/index.css'), 'utf8');
+  // The old bug: a rule targeting input/select/textarea set outline: none !important.
+  const formOutlineRemoval = /(?:input|select|textarea)[^{}]*\{[^{}]*outline\s*:\s*none\s*!important/gi;
+  assert.strictEqual(css.match(formOutlineRemoval), null, 'form controls must keep a visible focus outline');
+  assert.ok(/input:focus-visible[^{}]*\{[^{}]*outline\s*:/i.test(css), 'a visible :focus-visible outline is required for inputs');
+});
+
+test('WCAG 2.2 1.3.1/4.1.2: primary search field has an accessible name', () => {
+  const portal = fs.readFileSync(path.resolve('src/components/endpoints/PublicPortalView.tsx'), 'utf8');
+  assert.ok(/id="search-input"[\s\S]{0,220}aria-label=/.test(portal), 'search input needs an aria-label or label');
+});
+
+test('WCAG 2.2 1.3.1/2.4.1: portal exposes a main landmark and a bypass link', () => {
+  const portal = fs.readFileSync(path.resolve('src/components/endpoints/PublicPortalView.tsx'), 'utf8');
+  assert.ok(/<main\s+id="main-content"/.test(portal), 'portal must contain a <main id="main-content"> landmark');
+  assert.ok(/className="skip-to-content"/.test(portal), 'portal must keep a skip link');
+});

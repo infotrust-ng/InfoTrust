@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApi } from '../../context/ApiContext';
+import { resolveDefaultApiBaseUrl } from '../../services/api';
 import { EndpointPill } from '../common/EndpointPill';
 import { CodeBlock } from '../common/CodeBlock';
 import { Play } from 'lucide-react';
@@ -386,7 +387,9 @@ export const ApiExplorerView: React.FC = () => {
         headers['Content-Type'] = 'application/json';
       }
 
-      const res = await fetch(requestPath, {
+      // Production serves the PWA from Vercel and the API from Render; a bare
+      // fetch('/api/v1/...') would hit the static host and return index.html.
+      const res = await fetch(`${resolveDefaultApiBaseUrl()}${requestPath}`, {
         method: selectedEndpoint.method,
         headers,
         body: selectedEndpoint.method !== 'GET' && requestBody.trim() ? requestBody : undefined,

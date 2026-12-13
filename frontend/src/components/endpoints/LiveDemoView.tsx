@@ -166,7 +166,7 @@ export const LiveDemoView: React.FC = () => {
             <span className="text-[10px] font-semibold text-neutral-400 uppercase">Model & Governance Policy</span>
             <div className="p-4 bg-neutral-50 rounded-xl border border-neutral-200 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-neutral-900">Gemini & JEV Output:</span>
+                <span className="font-semibold text-neutral-900">Evidence-grounded assessment:</span>
                 <LabelBadge label="CONTRADICTED" size="sm" />
               </div>
               <p className="text-neutral-600">

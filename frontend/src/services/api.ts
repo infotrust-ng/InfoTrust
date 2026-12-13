@@ -68,7 +68,7 @@ export interface ReportVerificationResult {
   independently_verified: boolean;
 }
 
-function resolveDefaultApiBaseUrl(): string {
+export function resolveDefaultApiBaseUrl(): string {
   try {
     const envUrl = (import.meta as unknown as { env?: Record<string, string | undefined> })?.env?.VITE_API_URL;
     if (envUrl) {
@@ -525,7 +525,7 @@ export class ApiClient {
     }
   }
 
-  /** A short-lived ElevenLabs Conversational AI session for this browser tab. */
+  /** A short-lived speech-provider Conversational AI session for this browser tab. */
   async getVoiceAgentSession(options?: RequestOptions) {
     return this.request<VoiceAgentSession>('/api/v1/voice/agent-session', {
       method: 'POST',

@@ -190,7 +190,7 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({
             <div className="space-y-4">
               <h3 className="font-bold text-neutral-950 text-sm">1. Public Interest & Fair Use</h3>
               <p>
-                infoTrust is provided free of charge as democratic civic infrastructure. All published verification reports, evidentiary citations, and cryptographic manifests are released under the Creative Commons CC-BY-NC 4.0 license for public, civic, and academic use.
+                infoTrust is provided free of charge as democratic civic infrastructure. All published verification reports, evidentiary citations, and cryptographic manifests are released under the Creative Commons Attribution 4.0 (CC BY 4.0) license for public, civic, and academic use.
               </p>
 
               <h3 className="font-bold text-neutral-950 text-sm">2. Non-Commercial API SLA</h3>

@@ -424,6 +424,10 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       try {
         const qa = await askQaAction({
           text: query,
+          // The portal UI is English-only; the API accepts pcm/ha/yo/ig when a
+          // reviewed language selector is introduced. Sending the field keeps the
+          // browser contract aligned with the backend contract.
+          selected_language: 'en',
           entered_by: isListening ? 'voice' : 'keyboard',
           transcript_confirmed: isListening ? true : undefined,
         });
@@ -789,6 +793,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       {/* =========================================================================
           HERO & MEDIA CAROUSEL WRAPPER: Both fit inside the same initial 100vh fold
           ========================================================================= */}
+      <main id="main-content">
       <div className="relative w-full min-h-screen lg:h-screen lg:max-h-screen flex flex-col justify-between text-white overflow-hidden shadow-md">
         {/* Realistic Background Image (owner-confirmed redistribution rights, 2026-12-12) */}
         <div className="absolute inset-0 z-0">
@@ -1176,6 +1181,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 <input
                   id="search-input"
                   type="text"
+                  aria-label="Ask a question about Nigerian elections or paste a claim to check"
                   value={searchQuery}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -1350,19 +1356,36 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
               {/* Statements */}
               <div className="space-y-2">
-                {qaResponse.statements.map((stmt, idx) => (
-                  <div key={idx} className="text-xs sm:text-sm text-neutral-800 leading-relaxed bg-neutral-50 p-3 rounded-xl border border-neutral-200/80 flex items-start gap-2">
-                    <span className="text-emerald-700 font-bold font-mono text-xs mt-0.5">[{idx + 1}]</span>
-                    <div>
-                      <span>{extractPlainText(stmt.text)}</span>
-                      {stmt.translation && (
-                        <p className="text-xs text-neutral-500 mt-1 italic">
-                          Translation: {extractPlainText(stmt.translation)}
-                        </p>
-                      )}
+                {qaResponse.statements.map((stmt, idx) => {
+                  // Map each statement's evidence ids to the numbered citation list so a
+                  // reader can trace a sentence to the exact source it quotes.
+                  const refs = stmt.source_ids
+                    .map((id) => qaResponse.sources.findIndex((src) => src.evidence_id === id))
+                    .filter((sourceIndex) => sourceIndex >= 0);
+                  return (
+                    <div key={idx} className="text-xs sm:text-sm text-neutral-800 leading-relaxed bg-neutral-50 p-3 rounded-xl border border-neutral-200/80 flex items-start gap-2">
+                      <span className="text-emerald-700 font-bold font-mono text-xs mt-0.5">[{idx + 1}]</span>
+                      <div>
+                        <span>{extractPlainText(stmt.text)}</span>
+                        {stmt.outdated && (
+                          <span className="ml-2 inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-800">
+                            Outdated
+                          </span>
+                        )}
+                        {refs.length > 0 && (
+                          <span className="ml-1.5 font-mono text-[10px] text-emerald-700">
+                            {refs.map((sourceIndex) => `[${sourceIndex + 1}]`).join(' ')}
+                          </span>
+                        )}
+                        {stmt.translation && (
+                          <p className="text-xs text-neutral-500 mt-1 italic">
+                            Translation: {extractPlainText(stmt.translation)}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               {/* Cited Sources */}
@@ -1382,12 +1405,19 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         className="p-2.5 bg-neutral-50 hover:bg-emerald-50/50 border border-neutral-200 rounded-xl flex items-center justify-between text-xs transition-colors group"
                       >
                         <div className="min-w-0 pr-2">
+                          <div className="font-mono text-[10px] text-emerald-700 font-bold">[{idx + 1}]</div>
                           <div className="font-bold text-neutral-900 group-hover:text-emerald-800 truncate">
                             {src.publisher || 'Official Electoral Registry'}
                           </div>
                           <div className="text-[10px] text-neutral-500 font-mono truncate">
                             {src.kind === 'official_source' ? 'Official Source' : 'Published Reviewed Report'}
+                            {src.published_at ? ` · ${src.published_at}` : ''}
                           </div>
+                          {src.superseded && (
+                            <div className="mt-1 inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-800">
+                              Superseded — shown for history only
+                            </div>
+                          )}
                         </div>
                         <ExternalLink className="w-3.5 h-3.5 text-neutral-400 group-hover:text-emerald-700 flex-shrink-0" />
                       </a>
@@ -2939,6 +2969,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       {/* =========================================================================
           SECTION 6: FULLWIDTH LIGHT GREEN CTA & TRANSFORMED FOOTER (Breno Waves)
           ========================================================================= */}
+      </main>
+
       <section className="w-full bg-gradient-to-b from-emerald-300 via-emerald-200 to-emerald-300 pt-16 sm:pt-24 lg:pt-28 pb-0 relative overflow-hidden">
         {/* Subtle luminous background ambient glow */}
         <div
