@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { VoiceSession, readLevel, stripWakePhrase, VOICE_UNAVAILABLE, NO_SPEECH } from '../src/services/voiceSession.ts';
+import { VoiceSession, readLevel, stripWakePhrase, VOICE_UNAVAILABLE, NO_SPEECH, voiceFailureMessage } from '../src/services/voiceSession.ts';
 import { defaultApiClient } from '../src/services/api.ts';
 
 const flush = async () => {
@@ -256,4 +256,11 @@ test('a bare wake phrase re-opens listening without asking the RAG', async () =>
   assert.equal(calls.ask.length, 0);
   assert.equal(session.getSnapshot().phase, 'listening');
   session.dispose();
+});
+
+test('provider failure codes become actionable messages, not the generic fallback', () => {
+  assert.match(voiceFailureMessage('VOICE_FORBIDDEN'), /Speech-to-Text/);
+  assert.match(voiceFailureMessage('VOICE_RATE_LIMITED'), /rate-limited/);
+  assert.match(voiceFailureMessage('VOICE_PROVIDER_TIMEOUT'), /too long/);
+  assert.equal(voiceFailureMessage(undefined), VOICE_UNAVAILABLE);
 });

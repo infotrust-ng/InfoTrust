@@ -68,6 +68,7 @@ class ElevenLabsVoiceProvider:
         base_url: str = "https://api.elevenlabs.io/v1",
         timeout_seconds: float = 30.0,
         max_response_bytes: int = 8 * 1024 * 1024,
+        zero_retention: bool = False,
         transport: httpx.BaseTransport | None = None,
         observer: CallObserver | None = None,
     ) -> None:
@@ -81,6 +82,7 @@ class ElevenLabsVoiceProvider:
         self.stt_model = stt_model
         self.timeout_seconds = timeout_seconds
         self.max_response_bytes = max_response_bytes
+        self.zero_retention = zero_retention
         self.transport = transport
         # Hook (model, purpose, status) for call accounting; never sees content.
         self.observer = observer
@@ -101,7 +103,7 @@ class ElevenLabsVoiceProvider:
             "POST",
             "/speech-to-text",
             purpose="transcribe",
-            params={"enable_logging": "false"},
+            params=self._privacy_params(),
             files=files,
             data=data,
         )
@@ -123,7 +125,7 @@ class ElevenLabsVoiceProvider:
             "POST",
             f"/text-to-speech/{self.voice_id}",
             purpose="speak",
-            params={"output_format": DEFAULT_TTS_OUTPUT_FORMAT, "enable_logging": "false"},
+            params={"output_format": DEFAULT_TTS_OUTPUT_FORMAT, **self._privacy_params()},
             json_body=payload,
         )
         if not audio:
@@ -132,6 +134,14 @@ class ElevenLabsVoiceProvider:
         if len(audio) % 2:
             raise VoiceProviderError("MALFORMED_RESPONSE")
         return SynthesizedAudio(pcm=audio, sample_rate_hz=PCM_SAMPLE_RATE_HZ, model=self.tts_model)
+
+    def _privacy_params(self) -> dict[str, str]:
+        """``enable_logging=false`` is Zero Retention Mode, an enterprise feature.
+
+        Sending it with an ordinary key makes ElevenLabs reject the request with
+        403, which surfaced as a misleading "voice unavailable" error.
+        """
+        return {"enable_logging": "false"} if self.zero_retention else {}
 
     def agent_signed_url(self, agent_id: str) -> dict:
         """A short-lived signed WebSocket URL for the browser's ConvAI session."""

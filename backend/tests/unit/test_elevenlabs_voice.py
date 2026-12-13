@@ -55,7 +55,7 @@ def _provider(handler, **kwargs) -> tuple[ElevenLabsVoiceProvider, list[httpx.Re
 # --- transport ---------------------------------------------------------------
 
 
-def test_tts_requests_pcm_24k_and_privacy_off():
+def test_tts_requests_pcm_24k_by_default():
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, content=b"\x00\x00" * 1200)
 
@@ -69,7 +69,9 @@ def test_tts_requests_pcm_24k_and_privacy_off():
     assert request.method == "POST"
     assert request.url.path.endswith("/v1/text-to-speech/EXAVITQu4vr4xnSDxMaL")
     assert request.url.params["output_format"] == "pcm_24000"
-    assert request.url.params["enable_logging"] == "false"
+    # Zero Retention Mode is enterprise-only: an ordinary key must not be asked
+    # for it, or ElevenLabs rejects the call with 403.
+    assert "enable_logging" not in request.url.params
     assert request.headers["xi-api-key"] == "xi-test-key"
     body = json.loads(request.content)
     assert body == {"text": "Polls open at 8:30 am.", "model_id": "eleven_multilingual_v2"}
@@ -88,11 +90,25 @@ def test_stt_sends_multipart_and_maps_language_codes():
     request = seen[0]
     assert request.method == "POST"
     assert request.url.path.endswith("/v1/speech-to-text")
-    assert request.url.params["enable_logging"] == "false"
+    assert "enable_logging" not in request.url.params
     body = request.content
     assert b'name="model_id"' in body and b"scribe_v3" in body
     assert b'name="file"; filename="recording.webm"' in body
     assert b'name="tag_audio_events"' in body
+
+
+def test_zero_retention_is_opt_in_for_enterprise_keys():
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/speech-to-text"):
+            return httpx.Response(200, json={"text": "hello", "language_code": "en"})
+        return httpx.Response(200, content=b"\x00\x00" * 100)
+
+    provider, seen = _provider(handler, zero_retention=True)
+    provider.synthesize("hello", "en")
+    provider.transcribe(b"x" * 64, "audio/webm")
+
+    assert seen[0].url.params["enable_logging"] == "false"
+    assert seen[1].url.params["enable_logging"] == "false"
 
 
 def test_stt_forwards_explicit_language():

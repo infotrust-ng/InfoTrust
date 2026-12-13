@@ -40,6 +40,7 @@ export type VoiceLanguageCode = 'en' | 'pcm' | 'ha' | 'yo' | 'ig';
 
 export interface VoiceSessionStatus {
   available: boolean;
+  code?: string | null;
   message?: string | null;
   provider?: string | null;
   wake_phrase?: string;
@@ -86,6 +87,31 @@ export const TOO_SHORT = 'That was too short to check. Try a full question.';
 export const THINKING = 'Checking approved sources…';
 
 const DEFAULT_WAKE = 'hey infotrust';
+
+/**
+ * Turn a backend ``VOICE_*`` code into an actionable message.
+ *
+ * The API intentionally keeps provider responses free of account details, so
+ * without this mapping every provider failure collapsed into “online service
+ * required” — which hid the real cause (for example a key without Speech-to-Text
+ * permission, or a voice the plan may not use).
+ */
+export function voiceFailureMessage(code?: string | null): string {
+  switch (code) {
+    case 'VOICE_FORBIDDEN':
+      return 'The voice provider rejected this account or voice for its plan. Use an ElevenLabs key with Speech-to-Text access, and a voice your plan allows.';
+    case 'VOICE_NOT_CONFIGURED':
+      return 'Voice is not configured on this deployment (missing provider key).';
+    case 'VOICE_RATE_LIMITED':
+      return 'The voice service is rate-limited right now. Wait a moment and try again.';
+    case 'VOICE_PROVIDER_TIMEOUT':
+      return 'The voice service took too long to respond. Try again.';
+    case 'VOICE_AGENT_NOT_CONFIGURED':
+      return 'The real-time voice agent is not enabled on this deployment.';
+    default:
+      return VOICE_UNAVAILABLE;
+  }
+}
 
 /** Remove a leading wake phrase. Returns the remaining text and whether it was present. */
 export function stripWakePhrase(text: string, phrase: string = DEFAULT_WAKE): { text: string; present: boolean } {
@@ -210,7 +236,7 @@ export class VoiceSession {
     try {
       const status = await this.deps.checkStatus();
       if (!status.available) {
-        this.fail(status.message || VOICE_UNAVAILABLE);
+        this.fail(status.message || voiceFailureMessage(status.code) || VOICE_UNAVAILABLE);
         return;
       }
       this.set({
@@ -421,7 +447,7 @@ export class VoiceSession {
       if (seq !== this.seq) return;
       const code = (error as { code?: string } | null)?.code;
       if (typeof code === 'string' && code.startsWith('VOICE_')) {
-        this.fail(VOICE_UNAVAILABLE);
+        this.fail(voiceFailureMessage(code), true);
         return;
       }
       this.fail("Sorry, that recording couldn't be used. Try again.", true);
@@ -484,9 +510,15 @@ export class VoiceSession {
         this.set({ level: readLevel(playback.level) });
       }, 90);
       await playback.done;
-    } catch {
+    } catch (error) {
       if (seq !== this.seq) return;
-      this.fail(VOICE_UNAVAILABLE);
+      const code = (error as { code?: string } | null)?.code;
+      this.fail(
+        typeof code === 'string' && code.startsWith('VOICE_')
+          ? voiceFailureMessage(code)
+          : 'The answer could not be played. Try again.',
+        true
+      );
       return;
     }
     if (seq !== this.seq) return;
