@@ -68,6 +68,23 @@ the turn manually for anyone who prefers push-to-talk (and for browsers where th
 voice-activity detector is slow to adapt); it is the same transcribe → RAG → speak
 path.
 
+### Microphone permission
+
+- The microphone is requested **only from an explicit Start/click**, never on
+  page load. Browsers show a permission prompt and a persistent recording
+  indicator; a website cannot open the mic silently.
+- `VoiceSession.start()` acquires `getUserMedia` **before** it awaits
+  `/voice/status`. This is deliberate: Safari only honours the request while the
+  click's transient activation is alive, and an awaited network call consumed it.
+  The capability check happens after the stream exists.
+- If voice is not configured, the stream is released immediately and the reason
+  is shown; the permission grant remains for a later successful start.
+- If the site was previously **denied**, the browser will not prompt again. The
+  dialog checks the Permissions API and tells the citizen to allow the microphone
+  in the browser's site settings, then reload.
+- “Hey InfoTrust” is a wake phrase *inside* the open voice interface; it is not an
+  always-on listener. There is no background microphone use when the orb is closed.
+
 ## 3. ElevenLabs integration
 
 Two modes, chosen from configuration and reported by `GET /voice/status`:

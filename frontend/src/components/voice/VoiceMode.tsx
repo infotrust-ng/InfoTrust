@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Mic, RotateCcw, X } from 'lucide-react';
 import { useApi } from '../../context/ApiContext';
 import { defaultApiClient } from '../../services/api';
@@ -65,26 +65,37 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose }) => {
     []
   );
 
+  const [micPermission, setMicPermission] = useState<'granted' | 'denied' | 'prompt' | 'unknown'>('unknown');
+
   const snap = useSyncExternalStore(engine.subscribe, engine.getSnapshot);
   const blocked = qaAvailable === false;
   const unavailable = snap.phase === 'unavailable';
 
   useEffect(() => {
-    if (!open) {
-      engine.stop();
-      return;
-    }
-    let cancelled = false;
-    void (async () => {
-      await engine.init();
-      if (cancelled || blocked) return;
-      await engine.start();
-    })();
+    if (!open) engine.stop();
+    // The capability check and microphone request both happen in start(), i.e.
+    // after an explicit Start/click. Checking here would put an await before
+    // getUserMedia and break Safari's gesture requirement.
     return () => {
-      cancelled = true;
       engine.stop();
     };
-  }, [open, engine, blocked]);
+  }, [open, engine]);
+
+  useEffect(() => {
+    if (!open || !navigator.permissions?.query) return;
+    let cancelled = false;
+    void navigator.permissions
+      .query({ name: 'microphone' as PermissionName })
+      .then((status) => {
+        if (!cancelled) setMicPermission(status.state);
+      })
+      .catch(() => {
+        if (!cancelled) setMicPermission('unknown');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -100,10 +111,14 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose }) => {
 
   if (!open) return null;
 
-  const caption = blocked
-    ? qaMessage ||
-      'Grounded question answering is not configured on this deployment, so voice answers are unavailable. Search and published reports still work.'
-    : snap.message || (unavailable ? qaMessage || CAPTION.unavailable : CAPTION[snap.phase]);
+  const caption =
+    snap.message ||
+    (blocked
+      ? qaMessage ||
+        'Grounded question answering is not configured on this deployment, so voice answers are unavailable. Search and published reports still work.'
+      : unavailable
+        ? qaMessage || CAPTION.unavailable
+        : CAPTION[snap.phase]);
   const listening = snap.phase === 'listening';
   const busy = snap.phase === 'thinking' || snap.phase === 'speaking' || snap.phase === 'requesting';
 
@@ -136,7 +151,6 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose }) => {
           phase={snap.phase}
           level={snap.level}
           onClick={() => {
-            if (blocked) return;
             if (snap.phase === 'listening' || snap.phase === 'requesting') engine.stop();
             else if (snap.phase === 'thinking' || snap.phase === 'speaking') return;
             else void engine.start();
@@ -190,7 +204,7 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose }) => {
               if (snap.phase === 'listening' || snap.phase === 'requesting') engine.stop();
               else void engine.start();
             }}
-            disabled={blocked}
+            disabled={snap.phase === 'requesting' || snap.phase === 'thinking' || snap.phase === 'speaking'}
           >
             <Mic className="h-4 w-4" aria-hidden="true" />
             <span>
@@ -236,6 +250,13 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose }) => {
           Say “{snap.wakePhrase}” and your question, or just speak — the turn ends when you pause. Audio is
           transcribed by ElevenLabs; InfoTrust keeps no recording.
         </p>
+
+        {micPermission === 'denied' && (
+          <p className="max-w-lg text-center text-[11px] leading-relaxed text-amber-200/90" role="status">
+            Microphone access is blocked for this site. Allow it in the browser’s site settings (the lock icon
+            in the address bar), then reload this page.
+          </p>
+        )}
       </main>
     </div>
   );
