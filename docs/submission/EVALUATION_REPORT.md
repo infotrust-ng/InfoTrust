@@ -208,6 +208,23 @@ is used), and writes `results_<tag>.json` and `.md` (`baseline` = release `a4d1c
   (Tracks 2–5; see `DATASHEET.md`). Synthetic results are never displayed as election results. The FAQ is a Track 3
   file in the organisers' mapping; it is used here only as parallel text for matching.
 
+### 4g-2. Retrieval on the production PostgreSQL path (2026-12-13)
+The deterministic RAG harness originally ran only on in-memory SQLite, where retrieval falls back to `ILIKE`; those
+numbers must not be read as production retrieval. On 2026-12-13 the harness gained a disposable-PostgreSQL mode and a
+CI job (`.github/workflows/rag-postgres.yml`) that exercises the same `to_tsvector`/`ts_rank_cd` path the API uses.
+
+| Split / condition | Cases | Recall@8 | Precision@8 | MRR | Answerable hit rate |
+|---|---|---|---|---|---|
+| dev / clean | 36 (34 answerable) | **0.9485** | 0.2537 | **0.8245** | **1.00** |
+| dev / noisy | 36 (34) | 0.9485 | 0.2537 | 0.8245 | 1.00 |
+| held-out / clean | 14 (9) | **0.8519** | 0.1250 | **0.8056** | **0.89** |
+| held-out / noisy | 14 (9) | 0.8519 | 0.1250 | 0.8056 | 0.89 |
+
+Retrieval-only abstention on the unanswerable cases was 0/2 (dev) and 0/5 (held-out): retrieval returns candidates, and
+abstention is decided later by the deterministic evidence gate. Precision@8 is low by construction (K = 8 over a small
+fixture corpus; a perfect ranking scores ≈1/relevant-count). These are fixture-corpus retrieval metrics, not live answer
+correctness. Answer generation, citation support and latency remain unverified without a live provider.
+
 ## 5. Human-in-the-loop impact
 No consenting reviewers were available, so **no human time study was done** and no time-saving percentage is claimed.
 The simulation in §4a counts items read. Reviewer agreement with human labels: not measured (labels are agent-written).
