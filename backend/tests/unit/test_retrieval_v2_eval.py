@@ -119,7 +119,8 @@ def test_confusion_and_citation_metrics():
     )
     assert citation.citation_correctness == 0.5
     assert citation.supported_claim_accuracy == 1.0
-    assert citation.unsupported_claim_rate == 1.0
+    # Of the two cited claims, one is human-labelled unsupported.
+    assert citation.unsupported_claim_rate == 0.5
 
 
 def test_aggregate_reports_nulls_instead_of_fake_citation_scores():
