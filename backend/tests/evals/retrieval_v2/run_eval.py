@@ -138,7 +138,9 @@ def build_session(database_url: str, corpus: dict[str, Any]):
         session.add(Document(
             id=document_id, source_id=source_ids.get(str(record.get("source_key"))),
             created_at=_ts(record.get("retrieved_at")) or datetime.now().astimezone(),
-            reviewed_at=datetime.now().astimezone(), reviewed_by=user.id,
+            # Review metadata must also predate the evaluated as-of clock: the
+            # production filter known_version() excludes documents reviewed after known_at.
+            reviewed_at=_ts("2020-01-02T00:00:00Z"), reviewed_by=user.id,
             canonical_url=record.get("canonical_url"), title=record.get("title"),
             publisher=record.get("source_key"), published_at=_ts(record.get("published_at")),
             retrieved_at=_ts(record.get("retrieved_at")) or datetime.now().astimezone(),
