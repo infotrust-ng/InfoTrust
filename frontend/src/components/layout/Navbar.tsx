@@ -81,7 +81,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span className="font-semibold text-neutral-800 text-xs">
                 {currentMeta.title}
               </span>
-              <span className="font-mono text-[10px] text-neutral-400 bg-neutral-100 px-2 py-0.5 rounded border border-neutral-200">
+              <span className="font-mono text-[10px] text-neutral-500 bg-neutral-100 px-2 py-0.5 rounded border border-neutral-200">
                 {currentMeta.endpoint}
               </span>
             </div>
@@ -142,22 +142,22 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <span className="font-medium text-[11px] truncate max-w-[110px] sm:max-w-[140px]">
                   {currentUser.subject}
                 </span>
-                <span className="text-[10px] font-mono uppercase text-neutral-400 bg-neutral-100 px-1.5 py-0.2 rounded hidden sm:inline-block">
+                <span className="text-[10px] font-mono uppercase text-neutral-500 bg-neutral-100 px-1.5 py-0.2 rounded hidden sm:inline-block">
                   {currentUser.role.replace('_', ' ')}
                 </span>
-                <ChevronDown className="w-3 h-3 text-neutral-400" />
+                <ChevronDown className="w-3 h-3 text-neutral-500" />
               </button>
 
               {dropdownOpen && (
                 <div className="absolute right-0 mt-1.5 w-64 rounded-xl bg-white shadow-xl border border-neutral-200 py-1.5 z-50 text-xs animate-in fade-in zoom-in-95 duration-100">
                   <div className="px-3 py-1.5 border-b border-neutral-100">
-                    <div className="text-[10px] text-neutral-400 uppercase font-semibold">Active Session</div>
+                    <div className="text-[10px] text-neutral-500 uppercase font-semibold">Active Session</div>
                     <div className="font-medium text-neutral-900 truncate mt-0.5">{currentUser.subject}</div>
                     <div className="text-[11px] text-neutral-500 font-mono mt-0.5">Role: {currentUser.role}</div>
                   </div>
 
                   <div className="py-1">
-                    <div className="px-3 py-1 text-[10px] text-neutral-400 uppercase font-semibold">
+                    <div className="px-3 py-1 text-[10px] text-neutral-500 uppercase font-semibold">
                       Session
                     </div>
                     {devAuthEnabled && (
@@ -170,9 +170,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                       >
                         <div>
                           <div className="font-medium text-neutral-900">Demo citizen</div>
-                          <div className="text-[10px] text-neutral-400">citizen-kemi@example.org</div>
+                          <div className="text-[10px] text-neutral-500">citizen-kemi@example.org</div>
                         </div>
-                        <span className="text-[10px] text-neutral-400 font-mono">public_user</span>
+                        <span className="text-[10px] text-neutral-500 font-mono">public_user</span>
                       </button>
                     )}
                     <button
@@ -184,9 +184,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                     >
                       <div>
                         <div className="font-medium text-neutral-900">Reviewer or administrator</div>
-                        <div className="text-[10px] text-neutral-400">Sign in with an operator-issued token</div>
+                        <div className="text-[10px] text-neutral-500">Sign in with an operator-issued token</div>
                       </div>
-                      <span className="text-[10px] text-neutral-400 font-mono">token</span>
+                      <span className="text-[10px] text-neutral-500 font-mono">token</span>
                     </button>
                   </div>
 

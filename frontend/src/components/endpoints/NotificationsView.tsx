@@ -147,9 +147,9 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ onSelectRe
           </div>
 
           {loading ? (
-            <div className="py-8 text-center text-xs text-neutral-400">Loading alerts...</div>
+            <div className="py-8 text-center text-xs text-neutral-500">Loading alerts...</div>
           ) : notifications.length === 0 ? (
-            <div className="py-8 text-center text-xs text-neutral-400">No alerts delivered.</div>
+            <div className="py-8 text-center text-xs text-neutral-500">No alerts delivered.</div>
           ) : (
             <div className="space-y-2">
               {notifications.map(item => (
@@ -162,7 +162,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ onSelectRe
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
                       <span>Verified Report Published</span>
                     </div>
-                    <div className="text-[11px] font-mono text-neutral-400">
+                    <div className="text-[11px] font-mono text-neutral-500">
                       ID: {item.report_id}
                     </div>
                   </div>
@@ -223,7 +223,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ onSelectRe
                   <button
                     type="button"
                     onClick={() => handleRemovePreference(idx)}
-                    className="text-neutral-400 hover:text-red-600 p-1 cursor-pointer"
+                    className="text-neutral-500 hover:text-red-600 p-1 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

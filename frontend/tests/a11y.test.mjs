@@ -112,3 +112,27 @@ test('WCAG 2.2 1.3.1/2.4.1: portal exposes a main landmark and a bypass link', (
   assert.ok(/<main\s+id="main-content"/.test(portal), 'portal must contain a <main id="main-content"> landmark');
   assert.ok(/className="skip-to-content"/.test(portal), 'portal must keep a skip link');
 });
+
+test('muted metadata uses a WCAG AA contrast token (no text-neutral-400)', () => {
+  const walk = (dir) =>
+    fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) return walk(full);
+      return /\.(tsx|ts|css)$/.test(entry.name) ? [full] : [];
+    });
+  const offenders = walk(path.resolve('src')).filter((file) =>
+    fs.readFileSync(file, 'utf8').includes('text-neutral-400')
+  );
+  assert.deepStrictEqual(offenders, [], 'text-neutral-400 is below 4.5:1 on the light surfaces');
+});
+
+test('current navigation is exposed to assistive technology (aria-current)', () => {
+  const sidebar = fs.readFileSync(path.resolve('src/components/layout/Sidebar.tsx'), 'utf8');
+  assert.ok(/aria-current=\{isActive \? 'page' : undefined\}/.test(sidebar), 'active nav item needs aria-current="page"');
+});
+
+test('grounded answers and their errors are announced (WCAG 4.1.3)', () => {
+  const portal = fs.readFileSync(path.resolve('src/components/endpoints/PublicPortalView.tsx'), 'utf8');
+  assert.ok(/role="status" aria-live="polite"/.test(portal), 'QA answer/loading needs a polite live region');
+  assert.ok(/role="alert" aria-live="assertive"/.test(portal), 'QA failures need an alert region');
+});

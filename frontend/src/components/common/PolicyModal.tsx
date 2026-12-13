@@ -74,7 +74,7 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({
           <button
             onClick={onClose}
             aria-label="Close policy dialog"
-            className="p-2 text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200/60 rounded-xl transition-colors cursor-pointer"
+            className="p-2 text-neutral-500 hover:text-neutral-700 hover:bg-neutral-200/60 rounded-xl transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>

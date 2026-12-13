@@ -440,7 +440,7 @@ export const ApiExplorerView: React.FC = () => {
         <div className="md:col-span-4 bg-white rounded-2xl border border-neutral-200 shadow-xs p-3 space-y-3 max-h-[600px] overflow-y-auto">
           {groups.map(group => (
             <div key={group} className="space-y-1">
-              <div className="text-[10px] font-semibold text-neutral-400 uppercase px-2">{group}</div>
+              <div className="text-[10px] font-semibold text-neutral-500 uppercase px-2">{group}</div>
               {ALL_ENDPOINTS.filter(e => e.group === group).map(ep => {
                 const isSelected = selectedEndpoint.id === ep.id;
                 return (
@@ -482,7 +482,7 @@ export const ApiExplorerView: React.FC = () => {
 
           {selectedEndpoint.method !== 'GET' && (
             <div className="space-y-1">
-              <span className="text-[10px] font-semibold text-neutral-400 uppercase">Body (JSON)</span>
+              <span className="text-[10px] font-semibold text-neutral-500 uppercase">Body (JSON)</span>
               <textarea
                 rows={3}
                 value={requestBody}
@@ -500,7 +500,7 @@ export const ApiExplorerView: React.FC = () => {
                   <span className={responseStatus < 300 ? 'text-emerald-700' : 'text-red-700'}>
                     HTTP {responseStatus}
                   </span>
-                  <span className="text-neutral-400">{responseLatency}ms</span>
+                  <span className="text-neutral-500">{responseLatency}ms</span>
                 </div>
               )}
             </div>
@@ -512,7 +512,7 @@ export const ApiExplorerView: React.FC = () => {
             {responseBody ? (
               <CodeBlock code={responseBody} language="json" maxHeight="max-h-80" />
             ) : (
-              <div className="py-8 text-center text-xs text-neutral-400">
+              <div className="py-8 text-center text-xs text-neutral-500">
                 Execute request to inspect response payload.
               </div>
             )}

@@ -24,3 +24,7 @@ test('superseded and outdated evidence is visibly disclosed', () => {
   assert.ok(/src\.superseded/.test(portal), 'superseded citations must be disclosed');
   assert.ok(/stmt\.outdated/.test(portal), 'outdated statements must be disclosed');
 });
+
+test('grounded-answer state is exposed as a live status region', () => {
+  assert.ok(/role="status"/.test(portal), 'the answer block must be a status region');
+});

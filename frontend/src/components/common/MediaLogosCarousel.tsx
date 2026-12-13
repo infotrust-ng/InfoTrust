@@ -155,7 +155,7 @@ export const MediaLogosCarousel: React.FC<MediaLogosCarouselProps> = ({ onSelect
             Universal Ingestion & Verification Across All Media Channels
           </span>
         </div>
-        <span className="text-[10px] text-neutral-400 hidden sm:inline">
+        <span className="text-[10px] text-neutral-500 hidden sm:inline">
           Hover to pause & inspect
         </span>
       </div>
@@ -182,7 +182,7 @@ export const MediaLogosCarousel: React.FC<MediaLogosCarouselProps> = ({ onSelect
                 <span className="text-xs font-bold text-neutral-900 leading-tight">
                   {platform.name}
                 </span>
-                <span className="text-[10px] text-neutral-400 leading-tight hidden lg:inline">
+                <span className="text-[10px] text-neutral-500 leading-tight hidden lg:inline">
                   • {platform.category}
                 </span>
               </div>

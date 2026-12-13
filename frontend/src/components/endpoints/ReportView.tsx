@@ -144,7 +144,7 @@ export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
 
   if (loading) {
     return (
-      <div className="py-20 text-center text-xs text-neutral-400">
+      <div className="py-20 text-center text-xs text-neutral-500">
         <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-neutral-500" />
         Loading report...
       </div>
@@ -214,7 +214,7 @@ export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
                 onVerify={handleVerifyReport}
               />
             </div>
-            <span className="text-xs font-mono text-neutral-400">Version {report.version}.0</span>
+            <span className="text-xs font-mono text-neutral-500">Version {report.version}.0</span>
           </div>
 
           <h1 className="text-xl sm:text-2xl font-bold text-neutral-950 leading-snug">
@@ -223,7 +223,7 @@ export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
 
           <div className="bg-neutral-50 rounded-xl p-4 border border-neutral-100 space-y-2">
             <div className="flex items-center justify-between">
-              <div className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider">
+              <div className="text-[11px] font-semibold text-neutral-500 uppercase tracking-wider">
                 {plainLanguage ? 'Citizen Plain-Language Summary' : 'Evidentiary Summary'}
               </div>
               <div className="flex items-center gap-2">
@@ -265,13 +265,13 @@ export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
               {report.context && (
                 <div className="p-3 rounded-xl border border-neutral-100 bg-neutral-50/50 space-y-1">
-                  <span className="text-[10px] font-semibold text-neutral-400 uppercase">Context</span>
+                  <span className="text-[10px] font-semibold text-neutral-500 uppercase">Context</span>
                   <p className="text-neutral-700">{report.context}</p>
                 </div>
               )}
               {report.uncertainty && (
                 <div className="p-3 rounded-xl border border-neutral-100 bg-neutral-50/50 space-y-1">
-                  <span className="text-[10px] font-semibold text-neutral-400 uppercase">Notes</span>
+                  <span className="text-[10px] font-semibold text-neutral-500 uppercase">Notes</span>
                   <p className="text-neutral-700">{report.uncertainty}</p>
                 </div>
               )}
@@ -306,7 +306,7 @@ export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
           {activeTab === 'evidence' && (
             <div className="space-y-3">
               {report.evidence.length === 0 ? (
-                <div className="py-8 text-center text-xs text-neutral-400">No citations attached.</div>
+                <div className="py-8 text-center text-xs text-neutral-500">No citations attached.</div>
               ) : (
                 report.evidence.map((item, idx) => (
                   <div
@@ -354,7 +354,7 @@ export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
                       <span className="font-semibold text-neutral-900">Version {ver.version}</span>
                       <LabelBadge label={ver.label} size="sm" />
                     </div>
-                    <span className="text-[11px] text-neutral-400">
+                    <span className="text-[11px] text-neutral-500">
                       {new Date(ver.published_at).toLocaleDateString()}
                     </span>
                   </div>

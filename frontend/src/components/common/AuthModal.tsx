@@ -138,7 +138,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
       >
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 p-2 rounded-full text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition-colors cursor-pointer z-10"
+          className="absolute top-4 right-4 p-2 rounded-full text-neutral-500 hover:text-neutral-700 hover:bg-neutral-100 transition-colors cursor-pointer z-10"
           aria-label="Close dialog"
         >
           <X className="w-5 h-5" />
@@ -299,7 +299,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
           )}
 
           <form onSubmit={handleTokenSubmit} className="space-y-2 pt-3 border-t border-neutral-100">
-            <label htmlFor="reviewer-token" className="block text-[10px] uppercase font-bold text-neutral-400 tracking-wider">
+            <label htmlFor="reviewer-token" className="block text-[10px] uppercase font-bold text-neutral-500 tracking-wider">
               Reviewer or administrator token
             </label>
             <input
