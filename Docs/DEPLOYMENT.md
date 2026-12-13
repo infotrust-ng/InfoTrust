@@ -97,6 +97,47 @@ All three must return `200`. A 404 is handled honestly by the UI (it reports the
 voice service as not deployed and offers typed search), but voice only works once
 the API routes exist.
 
+### 2.2 Provider keys are necessary, but they are not enough
+
+A fresh deployment answers nothing until **all three** of these are true:
+
+1. **Grounded answering is configured** — `GET /api/v1/qa/status` returns
+   `available: true`. Set `GEMINI_API_KEY` (and the matching `GEMINI_MODEL`) on
+   the API service. Without it the endpoint correctly returns
+   `503 QA_NOT_CONFIGURED`; the UI now shows that message instead of pretending.
+2. **Voice is configured** — `GET /api/v1/voice/status` returns
+   `available: true`. Set `ELEVENLABS_API_KEY` (optionally `ELEVENLABS_VOICE_ID`,
+   `ELEVENLABS_TTS_MODEL`, `ELEVENLABS_STT_MODEL`). Without it the orb reports
+   “Voice is unavailable”.
+3. **The corpus is non-empty and approved** — a fresh database has no sources and
+   no published reports (`GET /api/v1/sources` → `[]`, `GET /api/v1/feed` → no
+   items). Seed, crawl and approve evidence before expecting answers:
+
+```bash
+TOKEN=<admin JWT>
+# 1. Seed the approved Nigerian electoral sources (admin)
+curl -s -X POST https://api.infotrust.ng/api/v1/admin/sources/seed \
+  -H "Authorization: Bearer $TOKEN"
+# 2. Trigger a crawl of the relevant source(s)
+curl -s -X POST https://api.infotrust.ng/api/v1/admin/sources/<source-id>/crawl \
+  -H "Authorization: Bearer $TOKEN"
+# 3. Review the fetched documents and approve the exact version you read
+curl -s https://api.infotrust.ng/api/v1/review/evidence -H "Authorization: Bearer $TOKEN"
+curl -s https://api.infotrust.ng/api/v1/review/documents/<document-id> -H "Authorization: Bearer $TOKEN"
+curl -s -X POST https://api.infotrust.ng/api/v1/review/documents/<document-id>/approve \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"expected_review_digest":"<digest from the detail response>"}'
+```
+
+Without approved evidence the platform must return `INSUFFICIENT_EVIDENCE` (or
+`REVIEW_REQUIRED`); it is not allowed to invent a verdict from world knowledge.
+
+**Wake phrase.** “Hey InfoTrust” is a spoken opener **inside** the voice
+interface, not an always-on wake word. Opening the orb (or pressing `V`) is what
+requests microphone permission; browsers do not allow a page to open the
+microphone silently on load. An always-on “Hey InfoTrust” listener would be a
+separate, opt-in feature (local wake-word model + explicit consent).
+
 ---
 
 ## 3. Step-by-Step Deployment on Render (Backend + Workers)
