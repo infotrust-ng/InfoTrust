@@ -59,6 +59,9 @@ Required for submission. Be candid: honest limits score better than hidden ones.
 
 ## 3. Privacy and data protection
 - **Personal data collected:** account subject identifier, submitted content (may contain personal data the user includes), timestamps. No profiling.
+  Where email sign-up is enabled, the email address and password are held by the identity provider (Supabase), not by
+  InfoTrust. Voice questions are sent as audio to the online speech provider (ElevenLabs, or Google Gemini) for
+  transcription, under that provider's own data terms.
 - **Lawful basis (NDPA 2023):** the user's request to verify content (consent at submission), minimised to what verification needs.
 - **Minimisation and access:** submissions and preliminary results are visible only to the uploader and authorised
   reviewers. Matching and published reports contain only reviewed, published claim text.
@@ -74,6 +77,8 @@ Required for submission. Be candid: honest limits score better than hidden ones.
 - Languages: English supported; Pidgin partial; Hausa, Yoruba and Igbo experimental. Matching for ha/yo/ig mostly
   needs translation: the offline glossary (not reviewed by native speakers) improves ranking of short questions only; held-out recall stays 0. Voice: English supported; Pidgin and Yoruba experimental; Hausa and Igbo unsupported.
 - The voice waveform is tested only in Chromium with synthetic audio, not with a physical microphone or in Safari/Firefox.
+- Live ElevenLabs voice and live Supabase sign-up/sign-in were not exercised (no provider key or project in the test
+  environment); both are covered by unit tests with mocked HTTP clients only.
 - Triage is rule-based: it misses unfamiliar phrasing, and its scores are a review order, not a probability.
 - Matching is lexical: it misses heavy shorthand and is fooled by predicate changes that keep the same words
   (blind v3: 5 of 77 hard negatives matched — partial overlap 2, antonym 1, speaker 1, modality 1 — unchanged by `match-v2`).

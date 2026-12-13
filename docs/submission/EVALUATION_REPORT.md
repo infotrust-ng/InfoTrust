@@ -227,12 +227,14 @@ The simulation in §4a counts items read. Reviewer agreement with human labels: 
 - **Low bandwidth:** PWA with a cached feed (frontend tests); not field-tested.
 
 ## 7. Usability and accessibility testing
-No user study with participants. Automated checks: 81 frontend unit tests, including voice-policy and accessibility helpers.
-Voice waveforms (floating voice assistant and the homepage claim-input microphone, which share one waveform
-component and the recording's own microphone stream): browser tests in Chromium only, using its fake capture device fed
-with synthetic speech-like audio (silence stays flat, quieter input gives lower bars, reduced motion shows static bars,
-microphone released on stop and close, one capture stream per recording, transcribing state, permission denial, the
-claim bar keeps its size on desktop and mobile; `e2e/voice-wave.spec.ts`, `e2e/hero-wave.spec.ts`). Not verified with a physical microphone, or in Safari or Firefox; in browsers that start
+No user study with participants. Automated checks: 105 frontend unit tests, including voice-policy, voice-session,
+sign-in and accessibility helpers.
+Voice (the voice-first orb and the homepage claim-input microphone, each driven by the recording's own microphone
+stream): browser tests in Chromium only, using its fake capture device fed with synthetic speech-like audio and mocked
+voice and QA services (silence is not sent to the RAG, quieter input moves less, reduced motion stops animation,
+microphone released on stop and close, one capture stream per recording, keyboard open/close, permission denial, the
+claim bar keeps its size on desktop and mobile; `e2e/voice-wave.spec.ts`, `e2e/hero-wave.spec.ts`). Live ElevenLabs
+calls were not exercised (no provider key); the transport is covered by unit tests with a mocked HTTP client. Not verified with a physical microphone, or in Safari or Firefox; in browsers that start
 audio suspended, the answer-audio waveform may stay flat while the answer still plays.
 WCAG audit: not performed for this submission (see `Docs/ACCESSIBILITY.md`).
 
