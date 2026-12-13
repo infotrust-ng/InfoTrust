@@ -40,7 +40,7 @@ typo.
 | “Talk” / “Voice” | Common words; a transcript containing them would be misread as a command. |
 | “Verify” | Ambiguous: the citizen may simply say “verify this claim…”. |
 | “Hey Info” | Common short form, but “info” appears in ordinary speech. |
-| **“Hey InfoTrust”** | Brand-specific (two words, four syllables), survives ASR, very low false-positive rate, and works in English/Pidgin/Yoruba. Used as a wake phrase, not an always-on listener. |
+| **“Hey InfoTrust”** | Brand-specific (two words, four syllables), survives ASR and has a very low false-positive rate. Used as a wake phrase, not an always-on listener. |
 
 The phrase is stripped **only when it leads** the transcript; “did InfoTrust say
 the date?” is left intact. A transcript that is *only* the phrase re-opens the
@@ -54,6 +54,9 @@ checking → idle → requesting → listening → thinking → speaking → lis
                      └─ mic denied ┴ no speech ┴ unavailable ┴ error (retry)
 ```
 
+The interface is branded **InfoTrust Voice** only: it shows no speech-provider
+name, and voice is **English only** with no language selector (other languages
+have not passed end-to-end voice testing; typed questions still accept all five).
 `VoiceMode.tsx` renders one orb plus the live transcript, the grounded answer and
 its publisher links. The normal text interface is replaced while the overlay is
 open; Escape, “End voice” or “Type instead” restore it. The orb's `data-phase`

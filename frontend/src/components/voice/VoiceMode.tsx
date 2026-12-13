@@ -7,7 +7,6 @@ import { createMicRecorder, playAudio } from '../../services/voiceRecorder';
 import { makeCuePlayer } from '../../services/voiceCue';
 import { VoiceSession, VoicePhase } from '../../services/voiceSession';
 import type { VoiceAnswer } from '../../services/voiceAssistant';
-import { VOICE_LANGUAGES, voiceLanguageLabel, type VoiceLanguage } from '../../services/voiceAssistant';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { VoiceOrb } from './VoiceOrb';
 
@@ -134,11 +133,6 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose }) => {
         <div className="flex items-center gap-2 text-sm font-bold tracking-tight text-emerald-100">
           <span className="inline-flex h-2 w-2 rounded-full bg-emerald-300" aria-hidden="true" />
           <span id="voice-mode-title">InfoTrust Voice</span>
-          {snap.provider && (
-            <span className="rounded-full border border-emerald-300/30 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-emerald-200">
-              {snap.provider}
-            </span>
-          )}
         </div>
         <button type="button" className="voice-control" onClick={onClose} aria-label="Close voice mode">
           <X className="h-4 w-4" aria-hidden="true" />
@@ -226,29 +220,15 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose }) => {
             <span>{busy ? 'Restart' : 'Try again'}</span>
           </button>
 
-          <label className="voice-control" aria-label="Answer language">
-            <span className="sr-only">Answer language</span>
-            <select
-              className="bg-transparent text-emerald-50 outline-none"
-              value={snap.language}
-              onChange={(event) => engine.setLanguage(event.target.value as VoiceLanguage)}
-            >
-              {VOICE_LANGUAGES.map((language) => (
-                <option key={language.code} value={language.code} className="text-neutral-900">
-                  {voiceLanguageLabel(language)}
-                </option>
-              ))}
-            </select>
-          </label>
-
           <button type="button" className="voice-control" data-variant="danger" onClick={onClose}>
             <span>Type instead</span>
           </button>
         </div>
 
         <p className="max-w-lg text-center text-[11px] leading-relaxed text-emerald-200/60">
-          Say “{snap.wakePhrase}” and your question, or just speak — the turn ends when you pause. Audio is
-          transcribed by ElevenLabs; InfoTrust keeps no recording.
+          Say “{snap.wakePhrase}” and your question in English, or just speak — the turn ends when you pause.
+          Your recording is sent to InfoTrust’s online speech service to be transcribed. InfoTrust does not store
+          it; the speech service may keep it under its own terms.
         </p>
 
         {micPermission === 'denied' && (

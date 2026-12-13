@@ -15,7 +15,7 @@ def test_live_ready_and_metrics():
         with TestClient(app) as client:
             live = client.get("/api/v1/health/live", headers={"X-Request-ID": "test-123"})
             assert live.status_code == 200
-            assert live.json() == {"data": {"status": "ok"}, "request_id": "test-123"}
+            assert live.json() == {"data": {"status": "ok", "commit": "unknown"}, "request_id": "test-123"}
             assert live.headers["X-Request-ID"] == "test-123"
             assert client.get("/api/v1/health/ready").json()["data"]["status"] == "ready"
             assert "api_requests_total" in client.get("/metrics").text
@@ -75,3 +75,19 @@ def test_database_url_normalizes_paas_schemes():
     )
     assert s1.database_url == "postgresql+psycopg://user:pass@host:5432/db"
     assert s2.database_url == "postgresql+psycopg://user:pass@host:5432/db"
+
+
+def test_live_reports_the_deployed_commit(monkeypatch):
+    for name in ("RENDER_GIT_COMMIT", "RAILWAY_GIT_COMMIT_SHA", "GIT_COMMIT"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("RENDER_GIT_COMMIT", "50D5586ABCDEF0123456789ABCDEF0123456789A")
+    with TestClient(app) as client:
+        assert client.get("/api/v1/health/live").json()["data"]["commit"] == "50d5586abcdef0123456789abcdef0123456789a"
+
+
+def test_live_never_echoes_a_malformed_commit_value(monkeypatch):
+    for name in ("RENDER_GIT_COMMIT", "RAILWAY_GIT_COMMIT_SHA", "GIT_COMMIT"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("GIT_COMMIT", "<script>secret-token</script>")
+    with TestClient(app) as client:
+        assert client.get("/api/v1/health/live").json()["data"]["commit"] == "unknown"

@@ -9,7 +9,10 @@
  *
  * Privacy and safety:
  * - the microphone is open only while the phase is `listening`;
- * - speech is transcribed server-side by ElevenLabs Scribe, never on-device;
+ * - speech is transcribed server-side by InfoTrust's online speech service,
+ *   never on-device;
+ * - voice is English only (VOICE_LANGUAGE): other languages have not passed
+ *   end-to-end voice testing, so the UI offers no language choice;
  * - the answer comes from the existing grounded QA pipeline, and only its
  *   validated `speech` text (bound by the backend's `speech_token`) is spoken;
  * - there is no browser speech recognition or synthesis fallback. If the
@@ -31,21 +34,19 @@ export interface VoiceSessionSnapshot {
   message: string | null;
   muted: boolean;
   wakePhrase: string;
-  provider: string | null;
-  language: VoiceLanguageCode;
   turns: number;
 }
 
-export type VoiceLanguageCode = 'en' | 'pcm' | 'ha' | 'yo' | 'ig';
+/** The only voice language offered; typed questions remain available in every language. */
+export const VOICE_LANGUAGE = 'en';
+export type VoiceLanguageCode = typeof VOICE_LANGUAGE;
 
 export interface VoiceSessionStatus {
   available: boolean;
   code?: string | null;
   message?: string | null;
-  provider?: string | null;
   wake_phrase?: string;
   agent?: { available: boolean } | null;
-  speech_languages?: VoiceLanguageCode[];
 }
 
 export interface VoiceSessionDeps {
@@ -200,8 +201,6 @@ export class VoiceSession {
       message: null,
       muted: false,
       wakePhrase: deps.wakePhrase || DEFAULT_WAKE,
-      provider: null,
-      language: 'en',
       turns: 0,
     };
   }
@@ -216,10 +215,6 @@ export class VoiceSession {
   private set(patch: Partial<VoiceSessionSnapshot>) {
     this.snap = { ...this.snap, ...patch };
     this.listeners.forEach((fn) => fn());
-  }
-
-  setLanguage(language: VoiceLanguageCode) {
-    this.set({ language });
   }
 
   toggleMute(): boolean {
@@ -245,7 +240,6 @@ export class VoiceSession {
       }
       this.set({
         phase: 'idle',
-        provider: status.provider ?? null,
         wakePhrase: status.wake_phrase || this.snap.wakePhrase,
         message: null,
       });
@@ -446,7 +440,7 @@ export class VoiceSession {
         this.fail(VOICE_UNAVAILABLE);
         return;
       }
-      transcript = (await this.deps.transcribe(recording, this.snap.language)).transcript.trim();
+      transcript = (await this.deps.transcribe(recording, VOICE_LANGUAGE)).transcript.trim();
     } catch (error) {
       if (seq !== this.seq) return;
       const code = (error as { code?: string } | null)?.code;
@@ -476,7 +470,7 @@ export class VoiceSession {
     this.set({ transcript: text, message: THINKING, phase: 'thinking' });
     let answer: VoiceAnswer;
     try {
-      answer = await this.deps.ask(text, this.snap.language);
+      answer = await this.deps.ask(text, VOICE_LANGUAGE);
     } catch (error) {
       if (seq !== this.seq) return;
       const code = (error as { code?: string } | null)?.code;

@@ -207,7 +207,10 @@ Run these checks after both Vercel and Render finish deploying:
 ```bash
 # 1. Process liveness
 curl -s https://api.infotrust.ng/api/v1/health/live
-# Expected: {"data":{"status":"ok"},"request_id":"..."}
+# Expected: {"data":{"status":"ok","commit":"<git sha>"},"request_id":"..."}
+# "commit" is the deployed git commit (RENDER_GIT_COMMIT / RAILWAY_GIT_COMMIT_SHA /
+# GIT_COMMIT). Compare it with `git rev-parse origin/main`; "unknown" means the
+# host did not provide one.
 
 # 2. PostgreSQL readiness
 curl -s https://api.infotrust.ng/api/v1/health/ready
