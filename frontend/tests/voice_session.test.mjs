@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { VoiceSession, readLevel, stripWakePhrase, VOICE_UNAVAILABLE, NO_SPEECH, voiceFailureMessage, voiceFailureIsRetryable } from '../src/services/voiceSession.ts';
+import { VoiceSession, readLevel, stripWakePhrase, VOICE_UNAVAILABLE, NO_SPEECH, voiceFailureMessage, voiceFailureIsRetryable, VOICE_LANGUAGE } from '../src/services/voiceSession.ts';
 import { defaultApiClient } from '../src/services/api.ts';
 
 const flush = async () => {
@@ -299,3 +299,28 @@ for (const [code, phase] of [['VOICE_FORBIDDEN', 'unavailable'], ['VOICE_RATE_LI
     session.dispose();
   });
 }
+
+test('turns are English and the session never exposes the speech provider', async () => {
+  // The status response still names the provider (an operator field); the
+  // citizen-facing session state must not carry it or any language choice.
+  const { session, clock, mic, calls } = harness();
+  await session.init();
+  const ready = session.getSnapshot();
+  assert.equal('provider' in ready, false);
+  assert.equal('language' in ready, false);
+  assert.equal(typeof session.setLanguage, 'undefined');
+
+  void session.start();
+  await flush();
+  mic.state.amplitude = 0.01;
+  await clock.advance(500);
+  mic.state.amplitude = 0.3;
+  await clock.advance(400);
+  mic.state.amplitude = 0;
+  await clock.advance(900);
+
+  assert.equal(VOICE_LANGUAGE, 'en');
+  assert.deepEqual(calls.transcribe.map((c) => c.language), ['en']);
+  assert.deepEqual(calls.ask.map((c) => c.language), ['en']);
+  session.dispose();
+});

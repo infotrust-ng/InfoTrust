@@ -1,3 +1,6 @@
+import os
+import re
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -8,10 +11,24 @@ from app.schemas.common import DataEnvelope
 
 router = APIRouter(prefix="/health", tags=["health"])
 
+# Hosts set these automatically (Render: RENDER_GIT_COMMIT, Railway:
+# RAILWAY_GIT_COMMIT_SHA); GIT_COMMIT covers a plain Docker build. Reporting the
+# deployed commit lets anyone confirm whether production runs the latest code.
+_COMMIT_ENV = ("RENDER_GIT_COMMIT", "RAILWAY_GIT_COMMIT_SHA", "GIT_COMMIT")
+_COMMIT = re.compile(r"[0-9a-f]{7,40}")
+
+
+def deployed_commit() -> str:
+    for name in _COMMIT_ENV:
+        value = os.environ.get(name, "").strip().lower()
+        if _COMMIT.fullmatch(value):
+            return value
+    return "unknown"
+
 
 @router.get("/live", response_model=DataEnvelope[dict[str, str]])
 def live(request: Request):
-    return {"data": {"status": "ok"}, "request_id": request.state.request_id}
+    return {"data": {"status": "ok", "commit": deployed_commit()}, "request_id": request.state.request_id}
 
 
 @router.get("/ready", response_model=DataEnvelope[dict[str, str]])

@@ -1632,7 +1632,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   Nationwide Reach
                 </h3>
                 <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed font-normal">
-                  English is fully supported. Nigerian Pidgin and Yorùbá voice are experimental; Hausa and Igbo voice are not yet supported. Text questions are accepted in all five languages.
+                  InfoTrust Voice answers in English. Text questions are accepted in English, Nigerian Pidgin, Hausa, Yorùbá and Igbo.
                 </p>
               </div>
               <div className="pt-6">
