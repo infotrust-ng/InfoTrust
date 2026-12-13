@@ -123,7 +123,9 @@ def build_session(database_url: str, corpus: dict[str, Any]):
             id=source_id, name=str(source.get("name") or key), base_url="https://example.invalid",
             publisher=str(source.get("name") or key), source_type="official",
             jurisdiction=None, allowed_domains=[], crawl_method="http", is_enabled=bool(source.get("approved")),
-            approved_at=datetime.now().astimezone() if source.get("approved") else None,
+            # Approval must predate the case as-of clock, otherwise the production
+            # retrieval filter (Source.approved_at <= known_at) hides the fixture.
+            approved_at=_ts("2020-01-01T00:00:00Z") if source.get("approved") else None,
         ))
         source_ids[key] = source_id
     session.flush()

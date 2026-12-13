@@ -88,7 +88,12 @@ jobs:
           assert report["metrics"]["cases"] == 2, report["metrics"]["cases"]
           assert "citation_correctness" in report["metrics"]["citations"]
           assert report["unverified"], "citation metrics must be explicitly unverified"
-          print("smoke metrics:", {k: report["metrics"]["retrieval"][k] for k in ("recall_at_k", "mrr")})
+          retrieval = report["metrics"]["retrieval"]
+          # The answerable fixture must actually be retrieved through the production path;
+          # otherwise the smoke test proves nothing about plumbing.
+          assert retrieval["recall_at_k"] == 1.0, retrieval
+          assert retrieval["mrr"] == 1.0, retrieval
+          print("smoke metrics:", {k: retrieval[k] for k in ("recall_at_k", "mrr", "precision_at_k")})
           PY
 
       - name: Empty/partial datasets cannot be scored
