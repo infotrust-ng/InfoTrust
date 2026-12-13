@@ -157,13 +157,31 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
 
           {externalAuthEnabled && (
             <>
-              <div role="tablist" className="grid grid-cols-2 p-1 bg-neutral-100 rounded-2xl text-xs font-semibold">
+              <div role="tablist" aria-label="Sign in or create an account"
+                   className="grid grid-cols-2 p-1 bg-neutral-100 rounded-2xl text-xs font-semibold"
+                   onKeyDown={(event) => {
+                     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+                     event.preventDefault();
+                     const values = ['signin', 'register'] as const;
+                     const index = values.indexOf(mode);
+                     const next = event.key === 'Home' ? 0
+                       : event.key === 'End' ? values.length - 1
+                       : event.key === 'ArrowRight' ? (index + 1) % values.length
+                       : (index - 1 + values.length) % values.length;
+                     setMode(values[next]);
+                     setError(null);
+                     setNotice(null);
+                     document.getElementById(`auth-tab-${values[next]}`)?.focus();
+                   }}>
                 {(['signin', 'register'] as const).map((value) => (
                   <button
                     key={value}
                     type="button"
+                    id={`auth-tab-${value}`}
                     role="tab"
                     aria-selected={mode === value}
+                    aria-controls={`auth-panel-${value}`}
+                    tabIndex={mode === value ? 0 : -1}
                     onClick={() => {
                       setMode(value);
                       setError(null);
@@ -188,7 +206,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
                 ))}
               </div>
 
-              <form onSubmit={handleAccountSubmit} className="space-y-3">
+              <form onSubmit={handleAccountSubmit} className="space-y-3"
+                    role="tabpanel" id={`auth-panel-${mode}`} aria-labelledby={`auth-tab-${mode}`}>
                 <div>
                   <label htmlFor="auth-email" className="block text-[11px] font-semibold text-neutral-700 mb-1">
                     Email address

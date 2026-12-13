@@ -433,7 +433,18 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         });
         setQaResponse(qa);
       } catch (err: any) {
-        setQaError(err.message || 'Grounded QA service is on standby on this node.');
+        // 429 is actionable: tell the citizen how long to wait instead of showing
+        // an opaque provider error. Other failures keep the honest service notice.
+        const retryAfter = Number.parseInt(String(err?.retryAfter ?? ''), 10);
+        if (err?.statusCode === 429) {
+          setQaError(
+            Number.isFinite(retryAfter) && retryAfter > 0
+              ? `Too many questions right now. Please try again in ${retryAfter} second${retryAfter === 1 ? '' : 's'}.`
+              : 'Too many questions right now. Please wait a moment and try again.'
+          );
+        } else {
+          setQaError(err.message || 'Grounded QA service is on standby on this node.');
+        }
         setQaResponse(null);
       } finally {
         setQaLoading(false);

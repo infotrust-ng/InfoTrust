@@ -136,3 +136,14 @@ test('grounded answers and their errors are announced (WCAG 4.1.3)', () => {
   assert.ok(/role="status" aria-live="polite"/.test(portal), 'QA answer/loading needs a polite live region');
   assert.ok(/role="alert" aria-live="assertive"/.test(portal), 'QA failures need an alert region');
 });
+
+test('report and sign-in mode switchers implement the tab pattern (WCAG 4.1.2)', () => {
+  const report = fs.readFileSync(path.resolve('src/components/endpoints/ReportView.tsx'), 'utf8');
+  assert.ok(/role="tablist"/.test(report), 'report tabs need role=tablist');
+  assert.ok(/role="tab"/.test(report) && /aria-selected=/.test(report), 'report tabs need role=tab + aria-selected');
+  assert.ok(/aria-controls=/.test(report) && /role="tabpanel"/.test(report), 'tabs need aria-controls + tabpanel');
+  assert.ok(/ArrowRight|ArrowLeft/.test(report), 'tablist needs arrow-key navigation');
+  const auth = fs.readFileSync(path.resolve('src/components/common/AuthModal.tsx'), 'utf8');
+  assert.ok(/role="tablist"/.test(auth) && /aria-controls=/.test(auth), 'auth tabs need the tab pattern');
+  assert.ok(/role="tabpanel"/.test(auth), 'auth form needs a tabpanel');
+});

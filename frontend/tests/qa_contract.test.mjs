@@ -28,3 +28,8 @@ test('superseded and outdated evidence is visibly disclosed', () => {
 test('grounded-answer state is exposed as a live status region', () => {
   assert.ok(/role="status"/.test(portal), 'the answer block must be a status region');
 });
+
+test('a 429 from /qa/ask is explained with a retry time', () => {
+  assert.ok(/statusCode === 429/.test(portal), 'portal must special-case 429');
+  assert.ok(/retryAfter/.test(portal), 'portal must use the Retry-After header');
+});
