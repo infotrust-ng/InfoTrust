@@ -264,10 +264,13 @@ PYTHONPATH=.:.. python tests/evals/factcheck/run.py --claims-mode verifier --pro
 PYTHONPATH=.:.. python tests/evals/factcheck/run.py --claims-mode verifier --provider label-oracle
 PYTHONPATH=.:.. python tests/evals/fact_grounding/run.py --output /tmp/fg.json   # 126/126
 PYTHONPATH=.:.. python tests/evals/temporal/run.py --output /tmp/t.json          # 162/162
-pytest            # backend: 2297 passed, 15 skipped, 1 xfailed with the private text; 2114 passed, 198 skipped, 1 xfailed without (Python 3.14, SQLite)
+pytest            # backend: 2161 passed, 201 skipped, 1 xfailed against live PostgreSQL/Redis/MinIO
+#                   (CI, 2026-12-13); 2164 passed / 198 skipped in the local embedded-service run.
+#                   The private-text run adds the fact-check benchmark cases
 cd ../blockchain && pytest tests   # 103 passed, 3 skipped
 cd ../frontend && npm ci && npm run build && npm test   # 104 passed, 0 failed (build first: bundle checks read dist/)
 cd ../frontend && npx playwright test --project=chromium  # 39 passed, 2 skipped (device-specific)
+# CI runs all three browser projects: 90 passed
 ```
 Deterministic: no seeds or provider calls. Stored outputs: `backend/tests/evals/track1/results_*.json`.
 
