@@ -83,6 +83,34 @@ The runner seeds **only** the genuine documents from the candidate pool into a d
 It **refuses to run** if any case is not `human_reviewed`, if the manifest count disagrees, or if organiser synthetic
 cases are mixed into the genuine dataset.
 
+## Safety: disposable database + smoke test
+
+Scoring drops and recreates the full schema, so the runner refuses to start unless **all** of these hold:
+`--confirm-disposable` is passed, `APP_ENV` is not production, the host is not a managed/production host
+(Supabase/Render/AWS), and the database name contains `eval`, `test`, `tmp`, `disposable`, `ci` or `smoke`.
+
+A plumbing-only smoke run is available without any human labels:
+
+```bash
+python tests/evals/retrieval_v2/run_eval.py   --dataset tests/evals/retrieval_v2/datasets/test_fixtures/smoke_cases.jsonl   --manifest tests/evals/retrieval_v2/datasets/test_fixtures/smoke_manifest.json   --corpus tests/evals/retrieval_v2/datasets/test_fixtures/smoke_corpus.json   --database-url "postgresql+psycopg://user:pass@localhost:5432/infotrust_eval"   --confirm-disposable --smoke-test --output /tmp/smoke.json
+```
+
+Smoke output always carries `"benchmark_valid": false`; its metrics are never model-quality claims. The
+`.github/workflows/eval-foundation.yml` job runs this on PostgreSQL 16 together with the unit tests, dataset validation,
+quality checker and negative refusal checks.
+
+## Review quality checks
+
+Before scoring, run `review_quality.py` with the candidate pool that includes text:
+
+```bash
+python tests/evals/retrieval_v2/review_quality.py   --dataset .../cases.jsonl --manifest .../manifest.json   --corpus /tmp/phase1-pool/candidate_pool.json --output /tmp/quality.json
+```
+
+It fails on non-human review records, synthetic contamination, quotes not found in evidence, offset mismatches, duplicate
+questions, insufficient double review and missing native-review notes. `status=ready` is required for a genuine dataset;
+an empty dataset reports `status=empty` (honest, no scoring).
+
 ## Current blocker (honest status)
 
 - No human reviewers were available in this execution environment.

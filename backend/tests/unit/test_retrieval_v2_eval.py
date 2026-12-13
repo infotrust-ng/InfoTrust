@@ -18,6 +18,7 @@ if str(EVAL_DIR) not in sys.path:
     sys.path.insert(0, str(EVAL_DIR))
 
 import metrics  # noqa: E402
+import review_quality  # noqa: E402
 import schema  # noqa: E402
 
 
@@ -238,3 +239,162 @@ def test_runner_refuses_manifest_count_mismatch(tmp_path):
     )
     assert result.returncode != 0
     assert "manifest" in (result.stdout + result.stderr).lower()
+
+
+# --- review quality checks ----------------------------------------------------
+
+
+def _quality_corpus(tmp_path, *, provenance="genuine_published_record", text="Polling units open at 8:00am for accreditation."):
+    corpus = {
+        "provenance": "genuine_public_evidence" if provenance == "genuine_published_record" else "test_fixture",
+        "genuine": [{
+            "document_key": "D_doc", "provenance": provenance, "source_key": "SRC",
+            "title": "Doc", "canonical_url": "https://example.invalid/doc",
+            "published_at": "2026-01-01T00:00:00Z", "retrieved_at": "2026-12-01T00:00:00Z",
+            "language": "en", "text": text,
+        }],
+    }
+    path = tmp_path / "corpus.json"
+    path.write_text(json.dumps(corpus), encoding="utf-8")
+    return path
+
+
+def _quality_dataset(tmp_path, cases, reviewed=2, agreement="2/2"):
+    path = tmp_path / "cases.jsonl"
+    path.write_text("\n".join(json.dumps(case) for case in cases) + "\n", encoding="utf-8")
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({
+        "dataset_id": "quality-test", "version": "0", "provenance": "genuine_public_evidence",
+        "cases_file": "cases.jsonl", "reviewed_cases": reviewed, "draft_cases": 0,
+    }), encoding="utf-8")
+    return path, manifest
+
+
+def _quality_case(case_id, question, *, abstain=False, annotators=("reviewer-a", "reviewer-b"), slice_name="answerable_official"):
+    span_text = "Polling units open at 8:00am"
+    return {
+        "case_id": case_id, "question": question, "language": "en", "as_of": "2026-12-13T00:00:00Z",
+        "slices": [slice_name], "expected_evidence": [] if abstain else ["D_doc"],
+        "expected_spans": [] if abstain else [{"document_id": "D_doc", "start": 0, "end": len(span_text), "quote": span_text}],
+        "expected_outcome": "insufficient_evidence" if abstain else "answered",
+        "expected_abstention": abstain, "citation_labels": [],
+        "review": {"status": "human_reviewed", "annotator_ids": list(annotators),
+                   "reviewed_at": "2026-12-14T10:00:00Z", "agreement": "2/2"},
+    }
+
+
+def test_quality_accepts_a_valid_fully_double_reviewed_dataset(tmp_path):
+    cases = [_quality_case("Q1", "When do polling units open?"),
+             _quality_case("Q2", "What is the result of the 2031 election?", abstain=True)]
+    dataset, manifest = _quality_dataset(tmp_path, cases)
+    corpus = _quality_corpus(tmp_path)
+    report = review_quality.run_checks(str(dataset), str(manifest), str(corpus))
+    assert report["status"] == "ready", report["failures"]
+    assert report["summary"]["reviewed"] == 2
+
+
+def test_quality_flags_quote_not_in_evidence(tmp_path):
+    cases = [_quality_case("Q1", "When do polling units open?"),
+             _quality_case("Q2", "What is the result of the 2031 election?", abstain=True)]
+    cases[0]["expected_spans"][0]["quote"] = "A fabricated sentence that is not in the document."
+    dataset, manifest = _quality_dataset(tmp_path, cases)
+    corpus = _quality_corpus(tmp_path)
+    report = review_quality.run_checks(str(dataset), str(manifest), str(corpus))
+    assert report["status"] == "blocked"
+    assert any("quote not found" in failure for failure in report["failures"])
+
+
+def test_quality_flags_synthetic_contamination(tmp_path):
+    cases = [_quality_case("Q1", "When do polling units open?"),
+             _quality_case("Q2", "What is the result of the 2031 election?", abstain=True)]
+    dataset, manifest = _quality_dataset(tmp_path, cases)
+    corpus = _quality_corpus(tmp_path, provenance="synthetic_fixture")
+    report = review_quality.run_checks(str(dataset), str(manifest), str(corpus))
+    assert report["status"] == "blocked"
+    assert any("synthetic" in failure for failure in report["failures"])
+
+
+def test_quality_flags_insufficient_double_review(tmp_path):
+    cases = [_quality_case(f"Q{i}", f"Unique question number {i} about polling units?",
+                           annotators=("reviewer-a",)) for i in range(10)]
+    dataset, manifest = _quality_dataset(tmp_path, cases, reviewed=10)
+    corpus = _quality_corpus(tmp_path)
+    report = review_quality.run_checks(str(dataset), str(manifest), str(corpus))
+    assert report["status"] == "blocked"
+    assert any("double review" in failure for failure in report["failures"])
+
+
+def test_quality_reports_empty_dataset_without_blocking():
+    report = review_quality.run_checks(
+        str(EVAL_DIR / "datasets/genuine_public/cases.jsonl"),
+        str(EVAL_DIR / "datasets/genuine_public/manifest.json"),
+    )
+    assert report["status"] == "empty"
+    assert report["summary"]["reviewed"] == 0
+    assert any("empty" in warning for warning in report["warnings"])
+
+
+# --- runner safety ------------------------------------------------------------
+
+
+def test_disposable_guard_requires_confirmation_and_disposable_name():
+    sys.path.insert(0, str(EVAL_DIR))
+    import run_eval
+
+    with pytest.raises(SystemExit):
+        run_eval.disposable_guard("postgresql+psycopg://u:p@localhost:5432/election_eval", False)
+    with pytest.raises(SystemExit):
+        run_eval.disposable_guard("postgresql+psycopg://u:p@localhost:5432/production", True)
+    with pytest.raises(SystemExit):
+        run_eval.disposable_guard("postgresql+psycopg://u:p@db.supabase.co:5432/eval", True)
+    run_eval.disposable_guard("postgresql+psycopg://u:p@localhost:5432/election_eval", True)
+
+
+def test_runner_refuses_scoring_an_empty_dataset(tmp_path):
+    cases = tmp_path / "cases.jsonl"
+    cases.write_text("", encoding="utf-8")
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({
+        "dataset_id": "empty", "version": "0", "provenance": "genuine_public_evidence",
+        "cases_file": "cases.jsonl", "reviewed_cases": 0, "draft_cases": 0,
+    }), encoding="utf-8")
+    result = subprocess.run(
+        [sys.executable, str(EVAL_DIR / "run_eval.py"), "--dataset", str(cases), "--manifest", str(manifest)],
+        capture_output=True, text=True, check=False,
+    )
+    assert result.returncode != 0
+    assert "no human-reviewed" in (result.stdout + result.stderr).lower()
+
+
+def test_smoke_fixtures_are_isolated_and_valid():
+    fixtures = EVAL_DIR / "datasets/test_fixtures"
+    cases = schema.load_cases(fixtures / "smoke_cases.jsonl")
+    assert cases and all(case.review and case.review.status == "synthetic_test_fixture" for case in cases)
+    corpus = json.loads((fixtures / "smoke_corpus.json").read_text())
+    assert corpus["provenance"] == "test_fixture"
+    assert all(doc["provenance"] == "test_fixture" for doc in corpus["documents"])
+    manifest = schema.load_manifest(fixtures / "smoke_manifest.json")
+    assert manifest.provenance == "test_fixture"
+    # Fixture quotes are mechanically valid against the fixture text.
+    text = corpus["documents"][0]["text"]
+    for case in cases:
+        for span in case.expected_spans:
+            assert text[span.start:span.end] == span.quote
+
+
+def test_runner_smoke_mode_rejects_genuine_manifest(tmp_path):
+    cases, manifest = _write_dataset(tmp_path, reviewed_case(), {
+        "dataset_id": "genuine", "version": "0.0.0", "provenance": "genuine_public_evidence",
+        "cases_file": "cases.jsonl", "reviewed_cases": 1, "draft_cases": 0,
+    })
+    corpus = tmp_path / "corpus.json"
+    corpus.write_text(json.dumps({"provenance": "genuine_public_evidence",
+                                  "documents": [{"document_key": "D", "text": "x"}]}), encoding="utf-8")
+    result = subprocess.run(
+        [sys.executable, str(EVAL_DIR / "run_eval.py"), "--dataset", str(cases), "--manifest", str(manifest),
+         "--corpus", str(corpus), "--database-url", "postgresql+psycopg://u:p@localhost:5432/election_eval",
+         "--confirm-disposable", "--smoke-test"],
+        capture_output=True, text=True, check=False,
+    )
+    assert result.returncode != 0
+    assert "test_fixture" in (result.stdout + result.stderr).lower()

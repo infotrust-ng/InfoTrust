@@ -30,12 +30,15 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
+import re
 import sys
 import time
 import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 HERE = Path(__file__).resolve().parent
 BACKEND = HERE.parents[2]
@@ -61,14 +64,33 @@ def _ts(value: str | None):
 
 def load_corpus(path: str | Path) -> dict[str, Any]:
     corpus = json.loads(Path(path).read_text(encoding="utf-8"))
-    if not corpus.get("genuine"):
+    documents = corpus.get("genuine") or corpus.get("documents")
+    if not documents:
         raise SystemExit("corpus export has no genuine documents; refusing to build an evaluation database")
-    if any(not record.get("text") for record in corpus["genuine"]):
+    if any(not record.get("text") for record in documents):
         raise SystemExit(
             "corpus export has no text. Re-run build_candidate_pool.py with --include-text against a disposable "
             "database; the runner must seed the real evidence text it evaluates."
         )
+    corpus["_documents"] = documents
     return corpus
+
+
+def disposable_guard(database_url: str, confirmed: bool) -> None:
+    """Refuse to drop/recreate tables unless the target is an explicit disposable database."""
+    if not confirmed:
+        raise SystemExit("refusing to drop/recreate tables without --confirm-disposable")
+    if os.environ.get("APP_ENV", "").strip().lower() in {"production", "prod"}:
+        raise SystemExit("refusing to run with APP_ENV=production")
+    parsed = urlparse(database_url)
+    host = (parsed.hostname or "").lower()
+    database = (parsed.path or "").strip("/").lower()
+    if any(token in host for token in ("supabase.co", "render.com", "infotrust.ng", "rds.amazonaws.com")):
+        raise SystemExit(f"refusing to run against a managed/production-looking host: {host}")
+    if not any(token in database for token in ("eval", "test", "tmp", "disposable", "ci", "smoke")):
+        raise SystemExit(
+            f"database name {database!r} does not look disposable; use a name containing eval/test/tmp/disposable/ci"
+        )
 
 
 def build_session(database_url: str, corpus: dict[str, Any]):
@@ -107,7 +129,7 @@ def build_session(database_url: str, corpus: dict[str, Any]):
     session.flush()
 
     doc_map: dict[uuid.UUID, str] = {}
-    for record in corpus["genuine"]:
+    for record in corpus["_documents"]:
         key = str(record["document_key"])
         document_id = _uid("document", key)
         text = str(record.get("text") or "")
@@ -200,6 +222,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", default=None)
     parser.add_argument("--k", type=int, default=8)
     parser.add_argument("--validate-only", action="store_true")
+    parser.add_argument("--confirm-disposable", action="store_true",
+                        help="required before dropping/recreating tables in the target database")
+    parser.add_argument("--smoke-test", action="store_true",
+                        help="run plumbing checks with test_fixture data; output is never a benchmark")
     args = parser.parse_args(argv)
 
     cases = schema.load_cases(args.dataset)
@@ -222,14 +248,31 @@ def main(argv: list[str] | None = None) -> int:
                           "notes": "validation only; no metrics produced"}, indent=2))
         return 0
 
-    schema.assert_human_reviewed(cases)
+    if args.smoke_test:
+        if manifest.provenance != "test_fixture":
+            raise SystemExit("--smoke-test requires a test_fixture manifest; genuine datasets must be human-reviewed")
+        if any(case.review is None or case.review.status != "synthetic_test_fixture" for case in cases):
+            raise SystemExit("--smoke-test requires every case to be review.status=synthetic_test_fixture")
+    else:
+        schema.assert_human_reviewed(cases)
     if not args.corpus or not args.database_url:
         raise SystemExit("scoring requires --corpus (candidate pool with text) and --database-url (disposable PostgreSQL)")
+    disposable_guard(args.database_url, args.confirm_disposable)
 
     corpus = load_corpus(args.corpus)
+    corpus_provenance = corpus.get("provenance")
+    if args.smoke_test:
+        if corpus_provenance != "test_fixture":
+            raise SystemExit("--smoke-test requires a test_fixture corpus; synthetic fixtures are not genuine evidence")
+    elif corpus_provenance == "test_fixture":
+        raise SystemExit("refusing to score a test_fixture corpus as genuine evidence")
     answers = json.loads(Path(args.answers).read_text(encoding="utf-8")) if args.answers else {}
     session, doc_map = build_session(args.database_url, corpus)
     try:
+        available = set(doc_map.values())
+        missing = {evidence for case in cases for evidence in case.expected_evidence} - available
+        if missing:
+            raise SystemExit(f"dataset references evidence not present in the corpus export: {sorted(missing)}")
         rows = [score_case(case, session, doc_map, args.k, answers) for case in cases]
     finally:
         session.close()
@@ -242,10 +285,12 @@ def main(argv: list[str] | None = None) -> int:
             "inter_annotator_agreement": manifest.inter_annotator_agreement,
             "limitations": list(manifest.limitations),
         },
+        "benchmark_valid": not args.smoke_test,
+        "smoke_test": bool(args.smoke_test),
         "method": {
             "retrieval": "app.services.qa_retrieval.retrieve_qa_evidence (PostgreSQL FTS path)",
             "gate": "app.services.evidence_gate.select_evidence (unchanged)",
-            "database": "disposable PostgreSQL",
+            "database": "disposable PostgreSQL (explicitly confirmed)",
             "live_provider_used": bool(args.answers),
             "k": args.k,
         },

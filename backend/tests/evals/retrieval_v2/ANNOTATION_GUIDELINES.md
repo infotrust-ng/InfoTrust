@@ -121,3 +121,68 @@ Manifest fields: `dataset_id`, `version`, `provenance` (`genuine_public_evidence
 - Do not lower existing CI thresholds.
 - Do not claim human review when an agent produced the labels.
 - Do not report metrics from a dataset where `review.status != human_reviewed`.
+
+
+## 9. Reviewer recruitment and qualifications
+
+Minimum qualifications per role:
+
+| Role | Requirements |
+|---|---|
+| Lead reviewer | Nigerian electoral-process knowledge (INEC procedures, election calendar, PVC/BVAS basics); fluent English; has read this document and completed a calibration set of 5 cases with the lead annotator; no conflict of interest with a political party/campaign. |
+| Reviewer | Same domain/English requirements; independent of the dataset author; can justify every label with a verbatim quote. |
+| Native-language reviewer (pcm/ha/yo/ig) | Native or professionally fluent speaker; translates/validates the question and the evidence quote; native-speaker sign-off is mandatory for any label in that language. A non-native reviewer may be a second reviewer but cannot be the only sign-off. |
+| Adjudicator | Lead reviewer or domain expert not involved in the disputed label; final decision recorded with reason. |
+| Technical reviewer | Reproduces the runner and quality checks; does not label cases. |
+
+Training: each reviewer completes a calibration set (≥5 cases covering answerable/unanswerable/temporal/citation) with
+agreement measured against the lead; below 80% agreement triggers a guideline clarification before production labelling.
+Reviewers must not see model output while authoring/labelling. Conflicts of interest are declared in writing.
+
+## 10. Double-review allocation
+
+- **Minimum:** ≥20% of all cases double-reviewed (two independent annotators).
+- **Mandatory 100% double review:** every case tagged `temporal_conflict`, `outdated_source`,
+  `contradictory_evidence`, `correction_history`, every low-resource-language case (`pcm`, `ha`, `yo`, `ig`), and every
+  case whose first review was marked ambiguous.
+- **Sampling of the remainder:** random stratified sample by slice/language, seed recorded; do not let reviewers choose
+  which cases get a second look.
+- **Citations:** ≥20% of citation-labelled claims double-labelled; 100% of claims labelled `supported=false` second-checked
+  for the reason/quote.
+- Allocation is tracked in the manifest (`inter_annotator_agreement`) and the quality checker fails a genuine dataset that
+  violates the minimum or leaves high-risk cases single-reviewed.
+
+## 11. Adjudication procedure
+
+1. Both annotators record independent labels before discussion; the worksheet keeps both IDs.
+2. Any disagreement on question, expected evidence, answerability, outcome or citation support goes to the adjudicator.
+3. The adjudicator re-reads the primary evidence (not the model output), prefers the label that a verbatim quote supports,
+   and records: disputed field, reviewer A label, reviewer B label, final label, reason.
+4. If the evidence is insufficient to resolve the disagreement, the case is **retired** (excluded from the dataset with a
+   reason) rather than assigned a forced label. Retirements are logged and reported.
+5. Unresolved disagreements are never resolved by majority vote of model outputs or by score optimisation.
+6. Final labels are committed with `agreement` set (e.g. `2/2`, `2/3 adjudicated`) and adjudication notes.
+
+## 12. Quality checks against fabricated, unsupported or ambiguous labels
+
+Run `python tests/evals/retrieval_v2/review_quality.py --dataset … --manifest … --corpus …` before scoring. It checks:
+
+- every case is `human_reviewed` with real annotator IDs and timestamps;
+- expected evidence exists in the supplied genuine corpus (synthetic/test contamination fails);
+- every span quote appears verbatim in its evidence and the offsets match;
+- citation sources are among expected evidence; unsupported labels carry a reason;
+- no duplicate/near-duplicate questions;
+- double-review minimum and high-risk allocation;
+- distribution warnings (all-supported labels, too few unanswerable cases, single-language coverage, low-resource cases
+  without a native-review note).
+
+Manual audit after the mechanical checks: the lead reviewer re-labels a random 10% blind subset; if agreement with the
+dataset is below 80%, the dataset is returned for revision. Reviewers must not use the system's own output as labels.
+Any label that cannot be tied to a public evidence quote is removed, not guessed. Ambiguity is recorded, not hidden.
+
+## 13. Dataset completion and owner approval
+
+The dataset is complete only when: ≥40 reviewed answer cases (target ≥200 retrieval cases); citation labels present;
+≥20% double review (plus all mandatory cases) with agreement recorded; quality checker `ready`; owner approval of the
+evidence licence and reviewer panel recorded in `OWNER_APPROVAL_CHECKLIST.md`. Until then no benchmark numbers may be
+cited.

@@ -1,0 +1,25 @@
+{
+  "provenance": "test_fixture",
+  "purpose": "Plumbing-only synthetic fixture; never genuine evidence.",
+  "documents": [
+    {
+      "document_key": "SMOKE_DOC_POLLING_HOURS",
+      "provenance": "test_fixture",
+      "source_key": "SMOKE_TEST_SOURCE",
+      "title": "Synthetic smoke fixture: polling hours",
+      "canonical_url": "https://example.invalid/smoke/polling-hours",
+      "published_at": "2026-01-01T00:00:00Z",
+      "retrieved_at": "2026-12-13T00:00:00Z",
+      "language": "en",
+      "text": "Synthetic test fixture. Polling units open for accreditation and voting at 8:00am and close at 2:00pm.",
+      "text_sha256": "dfd12e41e1e1597c41bdf45fad3c59845c58dbac6ce91105e3f6124f54da838e"
+    }
+  ],
+  "sources": [
+    {
+      "source_key": "SMOKE_TEST_SOURCE",
+      "name": "Synthetic smoke-test source",
+      "approved": true
+    }
+  ]
+}

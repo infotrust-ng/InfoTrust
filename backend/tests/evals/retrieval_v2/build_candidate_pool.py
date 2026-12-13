@@ -83,6 +83,7 @@ def main(argv: list[str] | None = None) -> int:
 
     pool = {
         "exported_at": exported_at,
+        "provenance": "genuine_public_evidence",
         "purpose": "Phase-1 candidate evidence pool. Metadata only unless --include-text was passed.",
         "provenance_policy": (
             "Genuine entries are public-record excerpts already committed in the repository evaluation corpus. "
@@ -125,16 +126,16 @@ def main(argv: list[str] | None = None) -> int:
             "document_key", "provenance", "source_key", "title", "canonical_url", "published_at",
             "retrieved_at", "language", "text_sha256",
             # Reviewer-authored fields (blank by design):
-            "question", "as_of", "slices", "expected_evidence_document_keys",
-            "expected_spans_start_end_quote", "expected_outcome", "citation_claim",
-            "citation_supported", "citation_source_document_key", "citation_quote",
-            "annotator_id", "reviewed_at", "notes",
+            "case_id", "question", "language", "as_of", "slices", "expected_evidence_document_keys",
+            "expected_spans_start_end_quote", "expected_outcome", "expected_conflict",
+            "citation_claim", "citation_supported", "citation_source_document_key", "citation_quote",
+            "citation_reason", "annotator_id", "reviewed_at", "review_notes",
         ])
         for record in [*pool["genuine"], *pool["synthetic"], *pool["noise"]]:
             writer.writerow([
                 record["document_key"], record["provenance"], record["source_key"], record["title"],
                 record["canonical_url"], record["published_at"], record["retrieved_at"],
-                record["language"], record["text_sha256"], "", "", "", "", "", "", "", "", "", "", "", "",
+                record["language"], record["text_sha256"], "", "", "", "", "", "", "", "", "", "", "", "", "", "", "",
             ])
 
     print(json.dumps({
