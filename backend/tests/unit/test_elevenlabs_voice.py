@@ -7,6 +7,7 @@ endpoints are exercised with the real FastAPI app and overridden settings.
 from __future__ import annotations
 
 import json
+import logging
 
 import httpx
 import pytest
@@ -16,6 +17,7 @@ from app.api.dependencies import get_db
 from app.api.v1 import qa as qa_api
 from app.api.v1 import voice as voice_api
 from app.core.config import Settings, get_settings
+from app.core.logging import JSONFormatter, ProviderSafeFormatter, provider_secrets
 from app.main import app
 from app.modules.ai.providers.elevenlabs_voice import ElevenLabsVoiceProvider
 from app.modules.ai.providers.voice import VoiceProviderError
@@ -55,7 +57,7 @@ def _provider(handler, **kwargs) -> tuple[ElevenLabsVoiceProvider, list[httpx.Re
 # --- transport ---------------------------------------------------------------
 
 
-def test_tts_requests_pcm_24k_and_privacy_off():
+def test_tts_requests_pcm_24k_by_default():
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, content=b"\x00\x00" * 1200)
 
@@ -69,7 +71,9 @@ def test_tts_requests_pcm_24k_and_privacy_off():
     assert request.method == "POST"
     assert request.url.path.endswith("/v1/text-to-speech/EXAVITQu4vr4xnSDxMaL")
     assert request.url.params["output_format"] == "pcm_24000"
-    assert request.url.params["enable_logging"] == "false"
+    # Zero Retention Mode is enterprise-only: an ordinary key must not be asked
+    # for it, or ElevenLabs rejects the call with 403.
+    assert "enable_logging" not in request.url.params
     assert request.headers["xi-api-key"] == "xi-test-key"
     body = json.loads(request.content)
     assert body == {"text": "Polls open at 8:30 am.", "model_id": "eleven_multilingual_v2"}
@@ -88,11 +92,25 @@ def test_stt_sends_multipart_and_maps_language_codes():
     request = seen[0]
     assert request.method == "POST"
     assert request.url.path.endswith("/v1/speech-to-text")
-    assert request.url.params["enable_logging"] == "false"
+    assert "enable_logging" not in request.url.params
     body = request.content
     assert b'name="model_id"' in body and b"scribe_v3" in body
     assert b'name="file"; filename="recording.webm"' in body
     assert b'name="tag_audio_events"' in body
+
+
+def test_zero_retention_is_opt_in_for_enterprise_keys():
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/speech-to-text"):
+            return httpx.Response(200, json={"text": "hello", "language_code": "en"})
+        return httpx.Response(200, content=b"\x00\x00" * 100)
+
+    provider, seen = _provider(handler, zero_retention=True)
+    provider.synthesize("hello", "en")
+    provider.transcribe(b"x" * 64, "audio/webm")
+
+    assert seen[0].url.params["enable_logging"] == "false"
+    assert seen[1].url.params["enable_logging"] == "false"
 
 
 def test_stt_forwards_explicit_language():
@@ -350,3 +368,104 @@ def test_auth_config_reports_when_supabase_accounts_are_ready():
         app.dependency_overrides.clear()
     assert data["jwks_configured"] is True
     assert data["external_auth_ready"] is True
+
+
+# --- provider rejection diagnostics (PR #52) ------------------------------------
+
+
+def _rejection_records(caplog, status_code: int, body: bytes, **kwargs):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(status_code, content=body)
+
+    provider, _ = _provider(handler, **kwargs)
+    with caplog.at_level(logging.WARNING, logger="app.modules.ai.providers.elevenlabs_voice"):
+        with pytest.raises(VoiceProviderError) as raised:
+            provider.transcribe(b"RIFF-secret-audio" * 8, "audio/wav")
+    records = [r for r in caplog.records if r.getMessage() == "voice.provider.rejected"]
+    assert len(records) == 1
+    return raised.value, records[0]
+
+
+def test_403_records_the_provider_code_without_text_audio_or_key(caplog):
+    body = json.dumps({"detail": {"status": "missing_permissions",
+                                  "message": "Transcript 'polls close at 6' denied for xi-test-key"}}).encode()
+    error, record = _rejection_records(caplog, 403, body)
+
+    assert error.code == "PROVIDER_VOICE_FORBIDDEN"
+    assert record.voice == {
+        "provider": "elevenlabs",
+        "purpose": "transcribe",
+        "http_status": 403,
+        "provider_status": "missing_permissions",
+        "zero_retention": False,
+    }
+    rendered = JSONFormatter().format(record)
+    assert json.loads(rendered)["voice"]["provider_status"] == "missing_permissions"
+    for leaked in ("polls close", "xi-test-key", "secret-audio", "denied"):
+        assert leaked not in rendered
+
+
+def test_free_text_status_is_never_logged(caplog):
+    body = json.dumps({"detail": {"status": "Please read: my vote went to X", "message": "x"}}).encode()
+    _, record = _rejection_records(caplog, 403, body)
+    assert record.voice["provider_status"] == "unrecognised"
+
+
+def test_non_json_or_oversized_error_bodies_are_unreadable(caplog):
+    _, record = _rejection_records(caplog, 500, b"<html>gateway</html>")
+    assert record.voice["provider_status"] == "unreadable"
+    caplog.clear()
+    _, record = _rejection_records(caplog, 403, b'{"detail":{"status":"x"},"pad":"' + b"a" * 5000 + b'"}')
+    assert record.voice["provider_status"] == "unreadable"
+
+
+def test_rejection_log_says_whether_zero_retention_was_requested(caplog):
+    body = json.dumps({"detail": {"status": "zero_retention_not_allowed"}}).encode()
+    _, record = _rejection_records(caplog, 403, body, zero_retention=True)
+    assert record.voice["zero_retention"] is True
+    assert record.voice["provider_status"] == "zero_retention_not_allowed"
+
+
+def test_success_logs_nothing(caplog):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"text": "hello", "language_code": "en"})
+
+    provider, _ = _provider(handler)
+    with caplog.at_level(logging.WARNING, logger="app.modules.ai.providers.elevenlabs_voice"):
+        provider.transcribe(b"x" * 64, "audio/webm")
+    assert not [r for r in caplog.records if r.getMessage() == "voice.provider.rejected"]
+
+
+def test_formatter_keeps_only_whitelisted_scalar_voice_fields():
+    record = logging.LogRecord("app.api.v1.voice", logging.WARNING, __file__, 1, "voice.unavailable", None, None)
+    record.voice = {"code": "VOICE_FORBIDDEN", "transcript": "my words", "audio": b"\x00", "purpose": ["x"]}
+    payload = json.loads(JSONFormatter().format(record))
+    assert payload["voice"] == {"code": "VOICE_FORBIDDEN"}
+
+    other = logging.LogRecord("app.elsewhere", logging.WARNING, __file__, 1, "x", None, None)
+    other.voice = {"code": "VOICE_FORBIDDEN"}
+    assert "voice" not in json.loads(JSONFormatter().format(other))
+
+
+def test_elevenlabs_and_voice_secrets_are_redacted_from_logs():
+    settings = _settings(voice_agent_tool_secret="agent-tool-secret-123456", voice_token_secret="speech-token-secret-1234")
+    formatter = ProviderSafeFormatter(JSONFormatter(), provider_secrets(settings))
+    record = logging.LogRecord(
+        "app.anything", logging.ERROR, __file__, 1,
+        "failed with xi-test-key agent-tool-secret-123456 speech-token-secret-1234", None, None,
+    )
+    rendered = formatter.format(record)
+    for secret in ("xi-test-key", "agent-tool-secret-123456", "speech-token-secret-1234"):
+        assert secret not in rendered
+    assert rendered.count("[REDACTED]") == 3
+
+
+def test_zero_retention_setting_is_read_from_the_environment(monkeypatch):
+    monkeypatch.setenv("ELEVENLABS_ZERO_RETENTION", "true")
+    assert _settings().elevenlabs_zero_retention is True
+    monkeypatch.setenv("ELEVENLABS_ZERO_RETENTION", "false")
+    assert _settings().elevenlabs_zero_retention is False
+    from app.services.voice import build_voice_provider
+
+    monkeypatch.setenv("ELEVENLABS_ZERO_RETENTION", "true")
+    assert build_voice_provider(_settings()).zero_retention is True

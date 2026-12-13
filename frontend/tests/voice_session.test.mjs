@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { VoiceSession, readLevel, stripWakePhrase, VOICE_UNAVAILABLE, NO_SPEECH } from '../src/services/voiceSession.ts';
+import { VoiceSession, readLevel, stripWakePhrase, VOICE_UNAVAILABLE, NO_SPEECH, voiceFailureMessage, voiceFailureIsRetryable } from '../src/services/voiceSession.ts';
 import { defaultApiClient } from '../src/services/api.ts';
 
 const flush = async () => {
@@ -257,3 +257,45 @@ test('a bare wake phrase re-opens listening without asking the RAG', async () =>
   assert.equal(session.getSnapshot().phase, 'listening');
   session.dispose();
 });
+
+test('provider failure codes become citizen-facing messages, not the generic fallback', () => {
+  assert.match(voiceFailureMessage('VOICE_FORBIDDEN'), /type your question/);
+  assert.match(voiceFailureMessage('VOICE_RATE_LIMITED'), /busy/);
+  assert.match(voiceFailureMessage('VOICE_PROVIDER_TIMEOUT'), /too long/);
+  assert.equal(voiceFailureMessage(undefined), VOICE_UNAVAILABLE);
+  // Citizens cannot change provider keys or plans: no vendor or account advice.
+  for (const code of ['VOICE_FORBIDDEN', 'VOICE_NOT_CONFIGURED', 'VOICE_RATE_LIMITED', 'VOICE_PROVIDER_TIMEOUT']) {
+    assert.doesNotMatch(voiceFailureMessage(code), /ElevenLabs|API key|\bkey\b|plan/i);
+  }
+});
+
+test('only transient provider failures are offered as retryable', () => {
+  assert.equal(voiceFailureIsRetryable('VOICE_RATE_LIMITED'), true);
+  assert.equal(voiceFailureIsRetryable('VOICE_PROVIDER_TIMEOUT'), true);
+  assert.equal(voiceFailureIsRetryable('VOICE_FORBIDDEN'), false);
+  assert.equal(voiceFailureIsRetryable('VOICE_NOT_CONFIGURED'), false);
+});
+
+for (const [code, phase] of [['VOICE_FORBIDDEN', 'unavailable'], ['VOICE_RATE_LIMITED', 'error']]) {
+  test(`a ${code} transcription failure ends the turn as ${phase}`, async () => {
+    const failing = async () => {
+      throw Object.assign(new Error('provider'), { code });
+    };
+    const { session, clock, mic, calls } = harness({ deps: { transcribe: failing } });
+    await session.init();
+    void session.start();
+    await flush();
+    mic.state.amplitude = 0.01;
+    await clock.advance(500);
+    mic.state.amplitude = 0.3;
+    await clock.advance(400);
+    mic.state.amplitude = 0;
+    await clock.advance(900);
+
+    const snap = session.getSnapshot();
+    assert.equal(snap.phase, phase);
+    assert.equal(snap.message, voiceFailureMessage(code));
+    assert.equal(calls.ask.length, 0);
+    session.dispose();
+  });
+}

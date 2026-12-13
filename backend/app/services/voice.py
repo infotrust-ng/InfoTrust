@@ -104,6 +104,7 @@ def build_voice_provider(settings: Settings) -> GeminiVoiceProvider | ElevenLabs
             tts_model=settings.elevenlabs_tts_model,
             stt_model=settings.elevenlabs_stt_model,
             timeout_seconds=settings.voice_timeout_seconds,
+            zero_retention=settings.elevenlabs_zero_retention,
         )
     return GeminiVoiceProvider(
         api_key=settings.gemini_api_key.strip(),

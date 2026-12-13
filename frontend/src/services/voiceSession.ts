@@ -40,6 +40,7 @@ export type VoiceLanguageCode = 'en' | 'pcm' | 'ha' | 'yo' | 'ig';
 
 export interface VoiceSessionStatus {
   available: boolean;
+  code?: string | null;
   message?: string | null;
   provider?: string | null;
   wake_phrase?: string;
@@ -86,6 +87,35 @@ export const TOO_SHORT = 'That was too short to check. Try a full question.';
 export const THINKING = 'Checking approved sources…';
 
 const DEFAULT_WAKE = 'hey infotrust';
+
+/**
+ * Turn a backend ``VOICE_*`` code into a message a citizen can act on.
+ *
+ * Citizens cannot fix provider keys or plans, so these messages say what
+ * happened and what to do now (wait, retry or type). Operators diagnose the
+ * cause from the API's ``voice.provider.rejected`` log event.
+ */
+export function voiceFailureMessage(code?: string | null): string {
+  switch (code) {
+    case 'VOICE_FORBIDDEN':
+      return 'The voice service refused this request, so voice is off for now. You can type your question instead.';
+    case 'VOICE_NOT_CONFIGURED':
+      return 'Voice is not set up on this site yet. You can type your question instead.';
+    case 'VOICE_RATE_LIMITED':
+      return 'The voice service is busy right now. Wait a moment and try again.';
+    case 'VOICE_PROVIDER_TIMEOUT':
+      return 'The voice service took too long to respond. Try again.';
+    case 'VOICE_AGENT_NOT_CONFIGURED':
+      return 'The real-time voice agent is not enabled on this site.';
+    default:
+      return VOICE_UNAVAILABLE;
+  }
+}
+
+/** Only transient provider failures keep the session open for a retry. */
+export function voiceFailureIsRetryable(code?: string | null): boolean {
+  return code === 'VOICE_RATE_LIMITED' || code === 'VOICE_PROVIDER_TIMEOUT' || code === 'VOICE_PROVIDER_ERROR';
+}
 
 /** Remove a leading wake phrase. Returns the remaining text and whether it was present. */
 export function stripWakePhrase(text: string, phrase: string = DEFAULT_WAKE): { text: string; present: boolean } {
@@ -210,7 +240,7 @@ export class VoiceSession {
     try {
       const status = await this.deps.checkStatus();
       if (!status.available) {
-        this.fail(status.message || VOICE_UNAVAILABLE);
+        this.fail(status.message || voiceFailureMessage(status.code) || VOICE_UNAVAILABLE);
         return;
       }
       this.set({
@@ -421,7 +451,7 @@ export class VoiceSession {
       if (seq !== this.seq) return;
       const code = (error as { code?: string } | null)?.code;
       if (typeof code === 'string' && code.startsWith('VOICE_')) {
-        this.fail(VOICE_UNAVAILABLE);
+        this.fail(voiceFailureMessage(code), voiceFailureIsRetryable(code));
         return;
       }
       this.fail("Sorry, that recording couldn't be used. Try again.", true);
@@ -484,9 +514,14 @@ export class VoiceSession {
         this.set({ level: readLevel(playback.level) });
       }, 90);
       await playback.done;
-    } catch {
+    } catch (error) {
       if (seq !== this.seq) return;
-      this.fail(VOICE_UNAVAILABLE);
+      const code = (error as { code?: string } | null)?.code;
+      const isVoiceCode = typeof code === 'string' && code.startsWith('VOICE_');
+      this.fail(
+        isVoiceCode ? voiceFailureMessage(code) : 'The answer could not be played. Try again.',
+        isVoiceCode ? voiceFailureIsRetryable(code) : true
+      );
       return;
     }
     if (seq !== this.seq) return;

@@ -56,6 +56,11 @@ class Settings(BaseSettings):
     elevenlabs_voice_id: str = Field(default="EXAVITQu4vr4xnSDxMaL", pattern=r"^[A-Za-z0-9_-]{1,64}$")
     elevenlabs_tts_model: str = Field(default="eleven_multilingual_v2", pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
     elevenlabs_stt_model: str = Field(default="scribe_v3", pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+    # enable_logging=false asks ElevenLabs for Zero Retention Mode, which its API
+    # reference says "may only be used by enterprise customers". Off by default:
+    # requests then use the account's default history retention. Turn it on only
+    # for an account that is entitled to it.
+    elevenlabs_zero_retention: bool = False
     # Optional ElevenLabs Conversational AI agent. When set, the browser can open a
     # short-lived signed WebSocket session; when empty, the server-orchestrated
     # STT -> RAG -> TTS pipeline is the voice agent.

@@ -61,7 +61,9 @@ Required for submission. Be candid: honest limits score better than hidden ones.
 - **Personal data collected:** account subject identifier, submitted content (may contain personal data the user includes), timestamps. No profiling.
   Where email sign-up is enabled, the email address and password are held by the identity provider (Supabase), not by
   InfoTrust. Voice questions are sent as audio to the online speech provider (ElevenLabs, or Google Gemini) for
-  transcription, under that provider's own data terms.
+  transcription, under that provider's own data terms. ElevenLabs keeps request history (audio, transcripts and the
+  spoken answer text) by default; its zero-retention mode is enterprise-only and is requested only when
+  `ELEVENLABS_ZERO_RETENTION=true`.
 - **Lawful basis (NDPA 2023):** the user's request to verify content (consent at submission), minimised to what verification needs.
 - **Minimisation and access:** submissions and preliminary results are visible only to the uploader and authorised
   reviewers. Matching and published reports contain only reviewed, published claim text.

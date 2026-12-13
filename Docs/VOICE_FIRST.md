@@ -100,8 +100,8 @@ Two modes, chosen from configuration and reported by `GET /voice/status`:
 
 | Call | Endpoint | Notes |
 |---|---|---|
-| Speech out | `POST /v1/text-to-speech/{voice_id}?output_format=pcm_24000` | Raw 16-bit LE PCM at 24 kHz; wrapped into WAV by the backend and bound to the answer's HMAC `speech_token`. `enable_logging=false`. |
-| Speech in | `POST /v1/speech-to-text` | Multipart, `model_id=scribe_v3`, `tag_audio_events=false`, `enable_logging=false`; the provider's language code is mapped to the app's codes. |
+| Speech out | `POST /v1/text-to-speech/{voice_id}?output_format=pcm_24000` | Raw 16-bit LE PCM at 24 kHz; wrapped into WAV by the backend and bound to the answer's HMAC `speech_token`. `enable_logging=false` is sent only when `ELEVENLABS_ZERO_RETENTION=true` (enterprise). |
+| Speech in | `POST /v1/speech-to-text` | Multipart, `model_id=scribe_v3`, `tag_audio_events=false`; `enable_logging=false` only with `ELEVENLABS_ZERO_RETENTION=true`. The provider's language code is mapped to the app's codes. |
 | Agent session | `GET /v1/convai/conversation/get-signed-url?agent_id=…` | Server-side key; the browser never sees it. Response is `wss://…`. |
 | Agent RAG tool | `POST /api/v1/voice/agent/rag` | Called by the ElevenLabs agent, authenticated with `X-InfoTrust-Agent-Secret`. |
 
@@ -142,9 +142,47 @@ Voice adds two constraints:
 | `ELEVENLABS_VOICE_ID` | Voice used for answers. Free-tier keys cannot use library voices. |
 | `ELEVENLABS_TTS_MODEL` | Default `eleven_multilingual_v2`. |
 | `ELEVENLABS_STT_MODEL` | Default `scribe_v3`. |
+| `ELEVENLABS_ZERO_RETENTION` | Enterprise-only Zero Retention Mode. Default `false`; see *Provider data retention* below. |
 | `ELEVENLABS_AGENT_ID` | Optional ConvAI agent; empty = pipeline mode. |
 | `VOICE_AGENT_TOOL_SECRET` | Required for the agent RAG tool; empty closes it. |
 | `VOICE_WAKE_PHRASE` | Default `hey infotrust`. |
+
+### Provider data retention
+
+By default ElevenLabs keeps request history for TTS and STT; its Zero Retention
+Mode docs say "Customers by default have history preservation enabled", and that
+generations deleted through the API may still leave data in "debugging and
+moderation logs", with database backups kept for up to 30 days. InfoTrust does
+not delete ElevenLabs history automatically.
+
+`enable_logging=false` (Zero Retention Mode) "may only be used by enterprise
+customers", so it is sent only when `ELEVENLABS_ZERO_RETENTION=true`. With the
+default `false`, voice audio, transcripts and spoken answer text are retained
+under the account's default ElevenLabs settings. Do not describe a deployment as
+zero-retention unless the account is entitled to it and the flag is on.
+
+### “Voice is unavailable — online service required”
+
+That text is the generic fallback, so check the capability endpoint first:
+
+```bash
+curl -s https://api.infotrust.ng/api/v1/voice/status
+```
+
+- `available:false` → the backend has no usable provider key; set
+  `ELEVENLABS_API_KEY` on the API service and redeploy.
+- `available:true` but a turn returns `VOICE_FORBIDDEN` → ElevenLabs refused the
+  request with 402/403. The API logs a `voice.provider.rejected` event with the
+  HTTP status, ElevenLabs' short `provider_status` code and whether zero
+  retention was requested (no audio, text or key). Use that code to tell a
+  restricted key (missing Text-to-Speech/Speech-to-Text scope), a voice the plan
+  may not use, and a zero-retention request on a non-enterprise account apart.
+  Citizens see a neutral message and are offered typing instead.
+- `VOICE_NOT_CONFIGURED` with `available:false` is not a microphone problem: no
+  audio is sent anywhere until a provider exists.
+
+A separate `QA_NOT_CONFIGURED` means voice can transcribe/speak but the grounded
+answer model is missing; see [DEPLOYMENT.md](DEPLOYMENT.md) §2.2.
 
 ## 6. Verification
 
