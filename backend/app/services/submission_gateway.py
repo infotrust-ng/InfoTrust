@@ -655,10 +655,13 @@ def get_submission_for_principal(
     submission = db.get(Submission, submission_id)
     if submission is None:
         raise SubmissionNotFound(str(submission_id))
+    user = db.scalar(select(User).where(User.external_subject == principal.subject))
+    # A disabled account must stop reading private material immediately, even
+    # while its JWT is still cryptographically valid (and for reviewers too).
+    ensure_active(user)
     if principal.role in {Role.REVIEWER, Role.ADMIN}:
         return submission
-    owner_id = db.scalar(select(User.id).where(User.external_subject == principal.subject))
-    if owner_id is None or owner_id != submission.user_id:
+    if user is None or user.id != submission.user_id:
         raise SubmissionNotFound(str(submission_id))
     return submission
 

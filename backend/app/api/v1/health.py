@@ -37,4 +37,11 @@ def ready(request: Request, db: Session = Depends(get_db)):
         db.execute(text("SELECT 1"))
     except Exception as exc:
         raise HTTPException(status_code=503, detail="Database unavailable") from exc
+    try:
+        db.execute(text("SELECT version_num FROM alembic_version"))
+    except Exception as exc:
+        # A reachable database with no (or behind) schema must not report ready:
+        # that is exactly the compose/Render failure mode where the API starts
+        # before migrations run.
+        raise HTTPException(status_code=503, detail="Database schema is not migrated") from exc
     return {"data": {"status": "ready"}, "request_id": request.state.request_id}

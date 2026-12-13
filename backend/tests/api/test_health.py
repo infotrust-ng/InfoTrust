@@ -6,7 +6,7 @@ from app.main import app
 
 class DB:
     def execute(self, statement):
-        assert str(statement) == "SELECT 1"
+        assert str(statement) in {"SELECT 1", "SELECT version_num FROM alembic_version"}
 
 
 def test_live_ready_and_metrics():
@@ -19,6 +19,22 @@ def test_live_ready_and_metrics():
             assert live.headers["X-Request-ID"] == "test-123"
             assert client.get("/api/v1/health/ready").json()["data"]["status"] == "ready"
             assert "api_requests_total" in client.get("/metrics").text
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_readiness_requires_migrated_schema():
+    class UnmigratedDB:
+        def execute(self, statement):
+            if "alembic_version" in str(statement):
+                raise RuntimeError("relation alembic_version does not exist")
+
+    app.dependency_overrides[get_db] = lambda: UnmigratedDB()
+    try:
+        with TestClient(app) as client:
+            response = client.get("/api/v1/health/ready")
+            assert response.status_code == 503
+            assert response.json()["error"]["message"] == "Database schema is not migrated"
     finally:
         app.dependency_overrides.clear()
 

@@ -25,6 +25,15 @@ celery_app.conf.update(
     result_serializer="json",
     accept_content=["json"],
     broker_connection_retry_on_startup=True,
+    # Bounded work: a stuck extraction/assessment must not pin a worker forever.
+    task_time_limit=900,
+    task_soft_time_limit=840,
+    # Acknowledge after execution so a worker crash re-delivers instead of losing
+    # the submission in "processing" forever. Tasks are idempotent by status
+    # transitions and idempotency keys; redelivery re-checks the current state.
+    task_acks_late=True,
+    task_reject_on_worker_lost=True,
+    worker_prefetch_multiplier=1,
 )
 celery_app.conf.imports = tuple(
     f"app.workers.{name}" for name in

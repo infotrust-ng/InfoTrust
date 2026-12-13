@@ -37,6 +37,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import hmac
+import ipaddress
 import logging
 import math
 import threading
@@ -62,6 +63,7 @@ LIMITS: dict[str, tuple[str, int]] = {
     "qa": ("rate_limit_qa_per_minute", 60),
     "voice": ("rate_limit_voice_per_minute", 60),
     "submissions": ("rate_limit_submissions_per_hour", 3600),
+    "verify": ("rate_limit_verify_per_minute", 60),
     "auth": ("rate_limit_auth_per_minute", 60),
 }
 
@@ -323,6 +325,55 @@ def reset_limiters() -> None:
 # --- identity & dependencies ---------------------------------------------------
 
 
+def _trusted_proxies(settings: Settings) -> list[ipaddress.IPv4Network | ipaddress.IPv6Network]:
+    """Parse ``TRUSTED_PROXY_IPS`` (comma-separated IPs/CIDRs) once per call.
+
+    Empty by default. Only when the direct peer is one of these proxies do we
+    believe ``X-Forwarded-For``; otherwise a client could mint a new bucket per
+    request by sending the header. Deployment docs configure this for the
+    platform proxy (Render/Railway) so per-citizen limits work.
+    """
+    networks: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
+    for raw in settings.trusted_proxy_ips.split(","):
+        value = raw.strip()
+        if not value:
+            continue
+        try:
+            networks.append(ipaddress.ip_network(value, strict=False))
+        except ValueError:
+            logger.warning("rate_limit.bad_trusted_proxy", extra={"rate_limit": {"value": value}})
+    return networks
+
+
+def _peer_ip(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+def _forwarded_client_ip(request: Request, settings: Settings) -> str:
+    peer = _peer_ip(request)
+    networks = _trusted_proxies(settings)
+    if not networks:
+        return peer
+    try:
+        peer_address = ipaddress.ip_address(peer)
+    except ValueError:
+        return peer
+    if not any(peer_address in network for network in networks):
+        return peer
+    forwarded = request.headers.get("x-forwarded-for", "")
+    hops = [hop.strip() for hop in forwarded.split(",") if hop.strip()]
+    # Walk from the right (the hop appended by our own proxy) and return the
+    # first address that is not itself a trusted proxy.
+    for hop in reversed(hops):
+        try:
+            address = ipaddress.ip_address(hop)
+        except ValueError:
+            continue
+        if not any(address in network for network in networks):
+            return str(address)
+    return peer
+
+
 def client_identity(request: Request, settings: Settings) -> str:
     authorization = request.headers.get("authorization", "")
     scheme, _, token = authorization.partition(" ")
@@ -333,8 +384,7 @@ def client_identity(request: Request, settings: Settings) -> str:
             return "sub:" + decode_access_token(token.strip(), settings).subject
         except Exception:  # noqa: BLE001 - invalid token on a public route: limit by IP
             pass
-    host = request.client.host if request.client else "unknown"
-    return "ip:" + host
+    return "ip:" + _forwarded_client_ip(request, settings)
 
 
 def rate_limit(name: str) -> Callable[..., None]:

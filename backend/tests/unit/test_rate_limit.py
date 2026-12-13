@@ -338,3 +338,39 @@ def test_route_class_renders_envelope_for_new_routers():
     assert client.post("/routed").status_code == 200
     routed_blocked = client.post("/routed")
     assert routed_blocked.status_code == 429 and _error(routed_blocked) == "RATE_LIMITED"
+
+
+def _request(peer: str, forwarded: str | None = None):
+    from starlette.requests import Request
+
+    headers = []
+    if forwarded is not None:
+        headers.append((b"x-forwarded-for", forwarded.encode("latin-1")))
+    return Request({"type": "http", "method": "GET", "path": "/", "headers": headers,
+                    "client": (peer, 12345), "server": ("testserver", 80), "scheme": "http"})
+
+
+def test_x_forwarded_for_is_ignored_when_no_proxy_is_trusted():
+    settings = _settings(trusted_proxy_ips="")
+    identity = rl.client_identity(_request("127.0.0.1", "203.0.113.9"), settings)
+    assert identity == "ip:127.0.0.1"
+
+
+def test_trusted_proxy_uses_first_untrusted_forwarded_hop():
+    settings = _settings(trusted_proxy_ips="127.0.0.1,10.0.0.0/8")
+    identity = rl.client_identity(
+        _request("127.0.0.1", "203.0.113.9, 10.1.2.3"), settings
+    )
+    assert identity == "ip:203.0.113.9"
+
+
+def test_untrusted_peer_cannot_spoof_forwarded_for():
+    settings = _settings(trusted_proxy_ips="10.0.0.0/8")
+    identity = rl.client_identity(_request("198.51.100.7", "203.0.113.9"), settings)
+    assert identity == "ip:198.51.100.7"
+
+
+def test_trusted_proxy_ignores_malformed_hops():
+    settings = _settings(trusted_proxy_ips="127.0.0.1")
+    identity = rl.client_identity(_request("127.0.0.1", "not-an-ip, 203.0.113.9"), settings)
+    assert identity == "ip:203.0.113.9"

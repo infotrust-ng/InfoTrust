@@ -123,6 +123,9 @@ def notification_history(
     user = _user(db, principal, create=False)
     if user is None:
         return []
+    from app.services.accounts import ensure_active
+
+    ensure_active(user)
     rows = db.scalars(
         select(NotificationDelivery)
         .where(NotificationDelivery.user_id == user.id)

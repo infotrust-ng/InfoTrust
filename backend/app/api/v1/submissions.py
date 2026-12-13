@@ -158,6 +158,8 @@ def get_submission(
         submission = get_submission_for_principal(db, submission_id, principal)
     except SubmissionNotFound as exc:
         raise _not_found() from exc
+    except AccountInactive as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     return {"data": _detail(submission, storage), "request_id": request.state.request_id}
 
 
@@ -173,6 +175,8 @@ def get_submission_result(
         submission = get_submission_for_principal(db, submission_id, principal)
     except SubmissionNotFound as exc:
         raise _not_found() from exc
+    except AccountInactive as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
 
     # Candidate claims associated with this submission directly or via its Document.
     claims = submission_claims(db, submission)
