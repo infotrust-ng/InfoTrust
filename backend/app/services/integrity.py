@@ -11,25 +11,20 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import hashlib
 import json
-from pathlib import Path
-import sys
 from typing import Any
 
-# Ensure blockchain package is resolvable across different runtime contexts
+# Prefer the repository-vendored package (trusted, versioned with the app); fall
+# back to the installed `integrity` distribution for deployments that install
+# blockchain/ separately. No sys.path mutation: an unpredictable import is a
+# dependency-confusion risk and makes failures hard to diagnose.
 try:
-    from integrity import ManifestError, canonicalise, report_hash
-except ImportError:
-    try:
-        from blockchain.integrity import ManifestError, canonicalise, report_hash
-    except ImportError:
-        repo_root = Path(__file__).resolve().parents[3]
-        for p in (repo_root, repo_root / "blockchain"):
-            if str(p) not in sys.path and p.exists():
-                sys.path.insert(0, str(p))
-        try:
-            from integrity import ManifestError, canonicalise, report_hash
-        except ImportError:
-            from blockchain.integrity import ManifestError, canonicalise, report_hash
+    from blockchain.integrity import (
+        ManifestError, canonicalise, report_hash, verify_proof_package,
+    )
+except ImportError:  # pragma: no cover - exercised only without the vendored tree
+    from integrity import (  # type: ignore[no-redef]
+        ManifestError, canonicalise, report_hash, verify_proof_package,
+    )
 
 MANIFEST_SCHEMA_VERSION = "1.0"
 

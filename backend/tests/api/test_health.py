@@ -65,15 +65,23 @@ def test_dev_auth_only_issues_public_user_token():
         assert privileged.status_code == 403
 
 
-def test_cors_allows_custom_domain_and_vercel_previews():
+def test_cors_allows_custom_domain_and_project_vercel_previews():
     with TestClient(app) as client:
-        for origin in ("https://infotrust.ng", "https://www.infotrust.ng", "https://infotrust-preview.vercel.app"):
+        for origin in ("https://infotrust.ng", "https://www.infotrust.ng",
+                       "https://infotrust-preview.vercel.app",
+                       "https://infotrust-git-feat-voice.vercel.app"):
             res = client.options(
                 "/api/v1/health/live",
                 headers={"Origin": origin, "Access-Control-Request-Method": "GET"},
             )
             assert res.status_code == 200
             assert res.headers.get("access-control-allow-origin") == origin
+        # Another project's preview must not receive an allow-origin header.
+        foreign = client.options(
+            "/api/v1/health/live",
+            headers={"Origin": "https://evil-project.vercel.app", "Access-Control-Request-Method": "GET"},
+        )
+        assert foreign.headers.get("access-control-allow-origin") is None
 
 
 def test_database_url_normalizes_paas_schemes():

@@ -13,7 +13,9 @@ from app.core.security import Principal, Role
 from app.db.models import Report, ReportVersion, User
 from app.services.accounts import AccountInactive, ensure_active
 from app.schemas.reports import PublishInput, VerifyReportInput
-from app.services.integrity import ManifestError, build_manifest, canonical_hash, canonical_json_bytes
+from app.services.integrity import (
+    ManifestError, build_manifest, canonical_hash, canonical_json_bytes, verify_proof_package,
+)
 from app.services.report_publication import (
     PublicationError, get_public_report, get_public_versions, publish,
 )
@@ -88,10 +90,6 @@ def verify_report(report_id: uuid.UUID, body: VerifyReportInput, request: Reques
     package = integrity.get("proof_package")
     outcome = "HASH_MISMATCH" if not matches else "ANCHOR_PENDING"
     if matches and package is not None:
-        try:
-            from integrity import verify_proof_package
-        except ImportError:
-            from blockchain.integrity import verify_proof_package
         # Offline verification never trusts package-supplied chain metadata, so
         # verify the hash/Merkle proof on a metadata-free copy. On-chain evidence
         # is checked separately when a verifier is available.

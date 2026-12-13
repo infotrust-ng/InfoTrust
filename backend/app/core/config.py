@@ -128,7 +128,7 @@ class Settings(BaseSettings):
     blockchain_contract_address: str = "0xfa0adCE32c62862027E6eac315C49fB46e7E2899"
     batch_confirmations_required: int = Field(default=12, gt=0)
     cors_origins: str = "https://infotrust.ng,https://www.infotrust.ng,http://localhost:5173"
-    cors_origin_regex: str | None = r"^https://([a-zA-Z0-9-]+\.)?vercel\.app$"
+    cors_origin_regex: str | None = r"^https://infotrust[a-z0-9-]*\.vercel\.app$"
 
     @field_validator("database_url", mode="before")
     @classmethod

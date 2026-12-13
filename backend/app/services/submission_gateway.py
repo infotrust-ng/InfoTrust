@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import ipaddress
 import mimetypes
 import os
@@ -18,6 +19,8 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import PurePath
 from typing import TYPE_CHECKING
+
+logger = logging.getLogger(__name__)
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -550,6 +553,16 @@ def _same_request(
     )
 
 
+def _discard_orphan_object(storage: ObjectStorage, object_key: str | None) -> None:
+    """Best-effort cleanup when a private object was written but its row was not."""
+    if not object_key:
+        return
+    try:
+        storage.delete_object(object_key)
+    except Exception:  # noqa: BLE001 - cleanup must never mask the original failure
+        logger.warning("submission.orphan_object_cleanup_failed", extra={"object_key": object_key})
+
+
 def create_submission(
     db: Session,
     principal: Principal,
@@ -587,8 +600,10 @@ def create_submission(
                 raise QueueUnavailable("submission queue is unavailable") from exc
         return CreateOutcome(existing, replayed=True)
 
+    object_stored = False
     if media is not None and object_key is not None:
         storage.put_object(object_key, media.data, media.media_type)
+        object_stored = True
 
     submission = Submission(
         id=uuid.uuid4(),
@@ -633,8 +648,15 @@ def create_submission(
             select(Submission).where(Submission.user_id == user.id, Submission.idempotency_key == key)
         )
         if winner is None or not _same_request(winner, payload, original_url, text_input, object_key):
+            _discard_orphan_object(storage, object_key)
             raise IdempotencyConflict("Idempotency-Key was concurrently used for different content")
+        # Same request: the winning row references the same deterministic key.
         return CreateOutcome(winner, replayed=True)
+    except Exception:
+        db.rollback()
+        if object_stored:
+            _discard_orphan_object(storage, object_key)
+        raise
 
     try:
         enqueue(str(submission.id))
