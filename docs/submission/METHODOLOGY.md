@@ -101,8 +101,11 @@ flowchart LR
     XMP, ffprobe container tags and PDF info; detects AI-generator software tags and C2PA manifest presence (signatures
     **not** verified: no SDK installed). It adds fixed investigation steps per media type. It produces no fake/real score
     and uses no detector.
-12. **Voice (online only).** Microphone capture → Gemini transcription → transcript confirmation → grounded QA answer →
-    Gemini TTS playback. There is no offline speech pack or browser speech synthesis.
+12. **Voice (online only).** A voice-first orb (button or `V`): microphone capture, started only by a click → online
+    transcription (ElevenLabs Scribe when its key is set, otherwise Gemini) → the same grounded QA path as typed questions
+    → online speech of the exact validated answer text, bound to an HMAC speech token (ElevenLabs, otherwise Gemini TTS).
+    The optional ElevenLabs Conversational AI mode may only answer through a secret-protected tool that calls the same
+    QA path. There is no offline speech pack, local speech model or browser speech synthesis.
 
 ## 3. Data used
 Organiser starter data (`misinformation_claims_synthetic.jsonl`) and the organisers' multilingual voter FAQ

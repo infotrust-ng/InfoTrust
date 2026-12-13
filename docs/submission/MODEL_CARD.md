@@ -6,6 +6,9 @@ submissions, ranks them for human review, matches them to earlier published fact
 produces evidence-grounded **preliminary** assessments, and publishes only human-approved reports with verifiable
 integrity hashes.
 - **Components:** Google Gemini `gemini-3.5-flash-lite` (pinned; extraction, transcription, grounded judging, TTS).
+  Voice speech-to-text and text-to-speech: ElevenLabs (`scribe_v3`, `eleven_multilingual_v2`) when
+  `ELEVENLABS_API_KEY` is set, otherwise Gemini; the voice provider never writes the answer, it only transcribes and reads
+  the validated QA answer.
   TypeSafe JEV `jev-1.14.0` (optional advisory probability, off by default). Deterministic rules: triage `triage-v1`,
   matching `match-v2` (lexical, with an offline Hausa/Yoruba/Igbo/Pidgin election glossary), evidence gate, temporal eligibility, fact grounding, citation validation. Media metadata inspection.
   RFC 8785 / SHA-256 / Merkle integrity, with an Arbitrum One anchor contract.
