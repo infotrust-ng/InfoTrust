@@ -1,0 +1,17 @@
+{
+  "dataset_id": "infotrust-genuine-public-retrieval",
+  "version": "0.0.0",
+  "provenance": "genuine_public_evidence",
+  "description": "Human-reviewed retrieval and citation cases over genuine public electoral evidence. EMPTY: awaiting human review (see ANNOTATION_GUIDELINES.md).",
+  "annotation_guidelines": "backend/tests/evals/retrieval_v2/ANNOTATION_GUIDELINES.md",
+  "cases_file": "cases.jsonl",
+  "reviewed_cases": 0,
+  "draft_cases": 0,
+  "inter_annotator_agreement": null,
+  "status": "awaiting_human_review",
+  "limitations": [
+    "No human-reviewed cases yet; benchmark metrics are intentionally unavailable.",
+    "The private INEC text snapshot is not available in this environment; only public excerpts in the evaluation corpus can be used until the owner confirms licences.",
+    "Multilingual slices require native-speaker reviewers and are not yet authored."
+  ]
+}
