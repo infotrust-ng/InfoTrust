@@ -77,7 +77,7 @@ Required for submission. Be candid: honest limits score better than hidden ones.
 - Verifies only against **approved** documents; currently **no genuine document is approved**, so live verdicts on real
   elections are not yet possible. Synthetic evidence is blocked from supporting verdicts by design.
 - Languages: English supported; Pidgin partial; Hausa, Yoruba and Igbo experimental. Matching for ha/yo/ig mostly
-  needs translation: the offline glossary (not reviewed by native speakers) improves ranking of short questions only; held-out recall stays 0. Voice: English supported; Pidgin and Yoruba experimental; Hausa and Igbo unsupported.
+  needs translation: the offline glossary (not reviewed by native speakers) improves ranking of short questions only; held-out recall stays 0. Voice: English only (the voice interface offers no other language; none passed end-to-end voice testing).
 - The voice waveform is tested only in Chromium with synthetic audio, not with a physical microphone or in Safari/Firefox.
 - Live ElevenLabs voice and live Supabase sign-up/sign-in were not exercised (no provider key or project in the test
   environment); both are covered by unit tests with mocked HTTP clients only.

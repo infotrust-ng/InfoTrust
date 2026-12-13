@@ -227,8 +227,8 @@ The simulation in §4a counts items read. Reviewer agreement with human labels: 
 - **Low bandwidth:** PWA with a cached feed (frontend tests); not field-tested.
 
 ## 7. Usability and accessibility testing
-No user study with participants. Automated checks: 109 frontend unit tests, including voice-policy, voice-session,
-sign-in and accessibility helpers.
+No user study with participants. Automated checks: 95 frontend unit tests, including voice-session, sign-in and
+accessibility helpers, and source guards (no browser speech, no provider branding or language choice in voice).
 Voice (the voice-first orb and the homepage claim-input microphone, each driven by the recording's own microphone
 stream): browser tests in Chromium only, using its fake capture device fed with synthetic speech-like audio and mocked
 voice and QA services (silence is not sent to the RAG, quieter input moves less, reduced motion stops animation,
