@@ -116,7 +116,7 @@ been performed for this submission.
 | **1.3.1 Info & Relationships** | A | Semantic HTML & landmarks | `<main id="main-content">`, banner and contentinfo landmarks, labelled search field. Some nested/complex panels still use divs. | Partial |
 | **1.3.5 Identify Input Purpose** | AA | Input autocomplete | `autoComplete` present on sign-in/registration fields. | Partial |
 | **1.4.1 Use of Color** | A | Not relying on color alone | Status badges combine colour + icon + text. | Pass (self-assessed) |
-| **1.4.3 Contrast (Minimum)** | AA | 4.5:1 text contrast | Primary text passes; some muted metadata uses `text-neutral-400` (≈2.6:1) and still needs correction. | Partial |
+| **1.4.3 Contrast (Minimum)** | AA | 4.5:1 text contrast | **Improved 2026-12-13:** the muted metadata token was darkened (`--text-muted`) and all `text-neutral-400` usages were replaced with `text-neutral-500` (≈4.6:1 on the light surfaces); a source-level regression test fails if the low-contrast token returns. A full visual contrast sweep of every custom colour is still outstanding. | Partial |
 | **1.4.4 Resize Text** | AA | 200% text scaling | **Fixed 2026-12-13:** the viewport no longer disables zoom (`user-scalable=no`/`maximum-scale=1` removed). Browser test asserts it. | Pass (automated) |
 | **1.4.10 Reflow** | AA | Responsive single-column reflow | Mobile breakpoints and 320 px smoke checks pass; no full reflow audit at 400% zoom. | Partial |
 | **2.1.1 Keyboard** | A | All functionality operable via keyboard | Core flows are keyboard-reachable; complex canvas/waveform interactions need a manual pass. | Partial |
@@ -128,12 +128,12 @@ been performed for this submission.
 | **2.5.8 Target Size (Minimum)** | AA | ≥24×24 px target size | Primary controls are ≥44 px on touch; dense icon buttons need measurement. | Partial |
 | **3.1.5 Reading Level** | AAA | Plain language explanations | Plain-language toggle exists; no readability measurement. | Partial |
 | **3.3.8 Accessible Authentication** | AA | No cognitive function tests | Email/OAuth sign-in and operator tokens; no CAPTCHA. | Pass (self-assessed) |
-| **4.1.2 Name, Role, Value** | A | Standard component attributes | **Improved 2026-12-13:** the primary search field now has an accessible name. Some tablists still lack `aria-controls`/`tabpanel`; nav lacks `aria-current`. | Partial |
-| **4.1.3 Status Messages** | AA | Dynamic content announced | Search counts and voice state use `aria-live`; grounded-answer and validation messages are not yet all in live regions. | Partial |
+| **4.1.2 Name, Role, Value** | A | Standard component attributes | **Improved 2026-12-13:** the primary search field has an accessible name and active navigation now exposes `aria-current="page"`. Some tablists still lack `aria-controls`/`tabpanel`. | Partial |
+| **4.1.3 Status Messages** | AA | Dynamic content announced | Search counts and voice state use `aria-live`; **2026-12-13:** grounded answers/loading are now `role="status" aria-live="polite"` and QA failures `role="alert" aria-live="assertive"`, covered by regression tests. Validation announcements elsewhere still need review. | Partial |
 
 ### Verification evidence (2026-12-13)
-- `cd frontend && npm test` — 104 unit/bundle tests pass (includes new zoom, focus-indicator, accessible-name,
-  main-landmark and provider-branding guards).
+- `cd frontend && npm test` — unit/bundle tests pass (includes zoom, focus-indicator, accessible-name,
+  main-landmark, contrast-token, `aria-current`, live-region and provider-branding guards).
 - `cd frontend && npx playwright test --project=chromium` — 39 pass, 2 skipped (device-specific), including the new
   `e2e/a11y.spec.ts` (zoom meta, visible focus ring, accessible name, main landmark, security headers).
 - **Not performed:** independent WCAG 2.2 AA audit, NVDA/TalkBack screen-reader walkthrough, 400% zoom visual review,
