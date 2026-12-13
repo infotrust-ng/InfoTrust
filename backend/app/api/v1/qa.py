@@ -6,9 +6,10 @@ import logging
 import uuid
 from time import perf_counter
 from datetime import datetime, timezone
+from types import SimpleNamespace
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Request, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -50,6 +51,10 @@ class AskQuestionInput(BaseModel):
     transcript_confirmed: bool | None = True
 
 
+class QAProviderNotConfigured(Exception):
+    """No grounded-answering provider is configured for this deployment."""
+
+
 def get_qa_pipeline(settings: Settings) -> QuestionAnsweringPipeline:
     api_key = settings.gemini_api_key.strip()
     if api_key:
@@ -78,10 +83,40 @@ def get_qa_pipeline(settings: Settings) -> QuestionAnsweringPipeline:
         provider = MockQAProvider()
         return QuestionAnsweringPipeline(provider, allow_mock=True)
 
-    raise HTTPException(
-        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        detail="Grounded question answering provider is not configured",
+    raise QAProviderNotConfigured("Grounded question answering provider is not configured")
+
+
+def qa_available(settings: Settings) -> bool:
+    return bool(settings.gemini_api_key.strip()) or (
+        settings.app_env != "production" and settings.ai_mock_mode
     )
+
+
+@router.get("/status")
+def qa_status(request: Request, settings: AppConfig):
+    """Public capability check: can this deployment answer grounded questions?
+
+    The UI asks once on load so a missing provider is an explained state rather
+    than a failed request after the citizen has already typed a question.
+    """
+    data: dict = {
+        "available": qa_available(settings),
+        "provider": (
+            "gemini" if settings.gemini_api_key.strip()
+            else ("mock" if settings.app_env != "production" and settings.ai_mock_mode else None)
+        ),
+        "model": settings.gemini_model if settings.gemini_api_key.strip() else None,
+        "code": None,
+        "message": None,
+        "retrieval": {"available": True, "approved_sources_only": True},
+    }
+    if not data["available"]:
+        data["code"] = "QA_NOT_CONFIGURED"
+        data["message"] = (
+            "Grounded question answering is not configured on this deployment. "
+            "Approved-source search and published reports still work."
+        )
+    return {"data": data, "request_id": getattr(request.state, "request_id", None) or str(uuid.uuid4())}
 
 
 @router.post("/ask", response_model=DataEnvelope[dict], dependencies=[Depends(rate_limit("qa"))])
@@ -92,10 +127,48 @@ def ask_question(
     settings: AppConfig,
 ):
     """Answer citizen election queries strictly grounded in approved official sources and published reports."""
-    # Per-client limit runs first (dependency); then a bounded, process-wide
-    # provider slot covers the Gemini-backed understanding/answer path.
-    with provider_slot(settings):
-        return _answer_question(body, request, db, settings)
+    try:
+        # Per-client limit runs first (dependency); then a bounded, process-wide
+        # provider slot covers the Gemini-backed understanding/answer path.
+        with provider_slot(settings):
+            return _answer_question(body, request, db, settings)
+    except QAProviderNotConfigured:
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={
+                "error": {
+                    "code": "QA_NOT_CONFIGURED",
+                    "message": "Grounded question answering provider is not configured",
+                    "details": None,
+                },
+                "request_id": getattr(request.state, "request_id", None) or str(uuid.uuid4()),
+            },
+        )
+
+
+def answer_for_voice(
+    db: Session,
+    settings: Settings,
+    text: str,
+    *,
+    language: Literal["en", "pcm", "ha", "yo", "ig"] | None = None,
+    correlation_id: str | None = None,
+):
+    """Run one confirmed spoken question through the same grounded pipeline.
+
+    Used by the ElevenLabs agent's server-side RAG tool so a voice turn and a
+    typed turn share retrieval, the evidence gate, policy routing and citations.
+    """
+    body = AskQuestionInput(
+        text=text[:1000],
+        selected_language=language,
+        entered_by="voice",
+        transcript_confirmed=True,
+    )
+    request = SimpleNamespace(
+        state=SimpleNamespace(request_id=correlation_id or str(uuid.uuid4()))
+    )
+    return _answer_question(body, request, db, settings)
 
 
 def _answer_question(

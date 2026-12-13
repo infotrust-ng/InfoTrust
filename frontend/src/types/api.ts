@@ -522,6 +522,42 @@ export interface VoiceStatus {
   speech_languages: QALanguage[];
   max_upload_bytes: number;
   max_duration_ms: number;
+  /** Voice-first additions; absent on older deployments (the UI treats them as unavailable). */
+  provider?: 'elevenlabs' | 'gemini' | null;
+  wake_phrase?: string;
+  agent?: {
+    available: boolean;
+    id: string | null;
+    wake_phrase: string;
+    session_endpoint: string | null;
+  };
+  tts?: { available: boolean; provider: string | null; model: string | null };
+  stt?: { available: boolean; provider: string | null; model: string | null };
+}
+
+export interface VoiceAgentSession {
+  signed_url: string;
+  agent_id: string;
+  provider: 'elevenlabs';
+  wake_phrase: string;
+  speech_languages: QALanguage[];
+  experimental_languages: QALanguage[];
+}
+
+export interface QaStatus {
+  available: boolean;
+  provider: 'gemini' | 'mock' | null;
+  model: string | null;
+  code: string | null;
+  message: string | null;
+  retrieval: { available: boolean; approved_sources_only: boolean };
+}
+
+export interface AuthConfig {
+  dev_auth_enabled: boolean;
+  reviewer_token_required: boolean;
+  jwks_configured: boolean;
+  message: string | null;
 }
 
 export interface VoiceTranscription {

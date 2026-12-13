@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 // Node 22.18+ runs this TypeScript file directly (type stripping).
 import {
   MIC_BLOCKED_MESSAGE,
@@ -344,7 +345,7 @@ function files(dir) {
 
 test('no browser speech synthesis/recognition or offline speech packs in src/ or public/', () => {
   const banned = /speechSynthesis|SpeechSynthesisUtterance|SpeechRecognition|webkitSpeechRecognition|processLocally|speech ?pack|installLanguagePack|vosk|whisper|sherpa|piper|wake ?word/i;
-  const root = new URL('..', import.meta.url).pathname;
+  const root = fileURLToPath(new URL('..', import.meta.url));
   const offenders = [...files(join(root, 'src')), ...files(join(root, 'public'))]
     .filter((f) => /\.(tsx?|jsx?|mjs|json|html)$/.test(f))
     .filter((f) => banned.test(readFileSync(f, 'utf8')));

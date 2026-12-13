@@ -845,7 +845,7 @@ export const SubmissionTracker: React.FC<{ submissionId: string; mediaKind: Subm
 /* ------------------------------------------------------------------------- */
 
 export const SubmissionsView: React.FC = () => {
-  const { createSubmissionAction, fetchSubmission, currentUser, switchPersona } = useApi();
+  const { createSubmissionAction, fetchSubmission, currentUser, switchPersona, devAuthEnabled } = useApi();
 
   const [subType, setSubType] = useState<SubmissionType>('text');
   const [textInput, setTextInput] = useState('');
@@ -910,13 +910,19 @@ export const SubmissionsView: React.FC = () => {
       {currentUser.subject === 'anonymous' ? (
         <div className="bg-neutral-100 border border-neutral-200 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-neutral-700">
           <span>Submissions require a citizen session to track progress and enforce upload rate limits.</span>
-          <button
-            type="button"
-            onClick={() => switchPersona('public_user')}
-            className="px-3 py-1 bg-neutral-900 text-white font-medium rounded-lg hover:bg-neutral-800 transition-colors cursor-pointer self-start sm:self-auto"
-          >
-            Activate Citizen Session
-          </button>
+          {devAuthEnabled ? (
+            <button
+              type="button"
+              onClick={() => switchPersona('public_user')}
+              className="px-3 py-1 bg-neutral-900 text-white font-medium rounded-lg hover:bg-neutral-800 transition-colors cursor-pointer self-start sm:self-auto"
+            >
+              Activate Citizen Session
+            </button>
+          ) : (
+            <span className="font-medium">
+              Sign in from the account menu. Demo sessions are disabled on this deployment.
+            </span>
+          )}
         </div>
       ) : (
         <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 flex items-center justify-between text-xs text-emerald-900">

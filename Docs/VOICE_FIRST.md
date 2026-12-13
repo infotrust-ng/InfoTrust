@@ -1,0 +1,161 @@
+# Voice-first interface with ElevenLabs
+
+Status: implemented; verified with automated tests and a local production build.
+Live ElevenLabs calls were **not** exercised in this environment (no provider key),
+so the transport is covered by `httpx.MockTransport` and the UI by unit tests.
+
+This document records what was broken in production on 2026-12-13, why, and the
+design that replaced push-to-talk with a voice-first orb.
+
+## 1. The production console errors, and their real causes
+
+The report came from the live site (`infotrust.ng` / `api.infotrust.ng`). The
+deployed JavaScript bundle was downloaded and compared with a local build: it
+contained the same `/voice/status`, `/auth/me`, `/qa/ask` and `/submissions`
+calls as `main`. The deployed API's `/openapi.json` was then inspected: **it had
+no `/api/v1/voice/*` routes at all**. That is deployment skew, not a frontend
+typo.
+
+| Console error | Root cause (evidence) | Fix |
+|---|---|---|
+| `GET /api/v1/voice/status 404` | The frontend was deployed ahead of the API; the live OpenAPI schema lists no voice routes, while the bundle calls `/voice/status`. | `loadVoiceStatus()` treats 404/405 as "voice service not deployed", not as a crash, and says so in the orb. Deploy the backend before the frontend (see `Docs/DEPLOYMENT.md`). |
+| `AudioContext was not allowed to start` | Three call sites created a **new** `AudioContext` after an `await`: after the microphone permission prompt, after a multi-second RAG request, and in the cue tones. Browser user activation had expired. | One shared context, created and resumed on the first pointer/key/touch event (`services/audioContext.ts`). Recording meters, answer playback and cue tones all reuse it. |
+| `POST /api/v1/auth/dev-token 404` | Correct backend behaviour in production (`ENABLE_DEV_AUTH=false` → 404), but the UI offered demo personas and fell back to a JWT signed **in the browser** with a public dev secret. | `GET /api/v1/auth/config` tells the UI whether demo auth exists; the local-JWT fallback was removed; demo buttons are hidden/disabled when it is off. |
+| `GET /api/v1/auth/me 401` (repeated) | The browser-minted token was rejected, then an optimistic "citizen" identity was shown anyway, so every reload retried it. | Demo sign-in now requires a server-issued token and a verified `/auth/me`; a rejected token is never kept. |
+| `POST /api/v1/qa/ask 503` | No grounded-answering provider is configured in production (the release notes say no provider credential). The endpoint fails honestly, but only after the citizen has asked. | New `GET /api/v1/qa/status`; the UI explains the state up front and the voice orb refuses to start a turn that cannot be answered. The 503 body now carries `QA_NOT_CONFIGURED`. |
+| `POST /api/v1/submissions 401` | `ClaimSubmissionModal` silently called `switchPersona('public_user')` for anonymous users; that produced an invalid token and then a submission with no valid session. | The silent switch is gone; anonymous users are told to sign in, and demo switching is only offered when the backend supports it. |
+
+## 2. The interface
+
+### Entry points
+
+- **“Talk to InfoTrust”** orb button (bottom-right, every view).
+- Keyboard **`V`** (ignored while typing in an input, textarea or select).
+- The **wake phrase** below, spoken as the first words of a turn.
+
+### Choosing the trigger phrase
+
+| Candidate | Why not / why |
+|---|---|
+| “Talk” / “Voice” | Common words; a transcript containing them would be misread as a command. |
+| “Verify” | Ambiguous: the citizen may simply say “verify this claim…”. |
+| “Hey Info” | Common short form, but “info” appears in ordinary speech. |
+| **“Hey InfoTrust”** | Brand-specific (two words, four syllables), survives ASR, very low false-positive rate, and works in English/Pidgin/Yoruba. Used as a wake phrase, not an always-on listener. |
+
+The phrase is stripped **only when it leads** the transcript; “did InfoTrust say
+the date?” is left intact. A transcript that is *only* the phrase re-opens the
+microphone instead of asking the RAG.
+
+### States
+
+```
+checking → idle → requesting → listening → thinking → speaking → listening …
+                     │             │           │           │
+                     └─ mic denied ┴ no speech ┴ unavailable ┴ error (retry)
+```
+
+`VoiceMode.tsx` renders one orb plus the live transcript, the grounded answer and
+its publisher links. The normal text interface is replaced while the overlay is
+open; Escape, “End voice” or “Type instead” restore it. The orb's `data-phase`
+is the controller state and `--voice-level` is the live RMS, so animation is
+driven by actual voice, never a decorative loop. `prefers-reduced-motion` stops
+all orb animation and keeps the state legible through text and colour.
+
+Accessibility: the orb is a real `<button>` with a state-bearing `aria-label`,
+the caption and answer are `aria-live="polite"`, focus is trapped in the dialog,
+and cues are short non-speech tones for blind users. A **“Send now”** button ends
+the turn manually for anyone who prefers push-to-talk (and for browsers where the
+voice-activity detector is slow to adapt); it is the same transcribe → RAG → speak
+path.
+
+## 3. ElevenLabs integration
+
+Two modes, chosen from configuration and reported by `GET /voice/status`:
+
+1. **Pipeline (default, needs only `ELEVENLABS_API_KEY`)** — the browser records
+   one turn, Scribe transcribes it, InfoTrust's existing grounded QA answers, and
+   the validated answer is synthesised and played. The server orchestrates the
+   conversation; there is no dashboard setup and no model knowledge in the voice.
+2. **Conversational AI agent (optional, `ELEVENLABS_AGENT_ID`)** — the browser
+   gets a short-lived signed WebSocket URL from `POST /voice/agent-session` and
+   the ElevenLabs agent handles turn-taking. The agent must call the webhook tool
+   described below for every factual answer.
+
+| Call | Endpoint | Notes |
+|---|---|---|
+| Speech out | `POST /v1/text-to-speech/{voice_id}?output_format=pcm_24000` | Raw 16-bit LE PCM at 24 kHz; wrapped into WAV by the backend and bound to the answer's HMAC `speech_token`. `enable_logging=false`. |
+| Speech in | `POST /v1/speech-to-text` | Multipart, `model_id=scribe_v3`, `tag_audio_events=false`, `enable_logging=false`; the provider's language code is mapped to the app's codes. |
+| Agent session | `GET /v1/convai/conversation/get-signed-url?agent_id=…` | Server-side key; the browser never sees it. Response is `wss://…`. |
+| Agent RAG tool | `POST /api/v1/voice/agent/rag` | Called by the ElevenLabs agent, authenticated with `X-InfoTrust-Agent-Secret`. |
+
+### Agent setup (ElevenLabs dashboard)
+
+1. Create an agent whose system prompt says: *answer only from the
+   `lookup_answer` tool; never invent electoral facts; never declare results;
+   read the returned `answer` verbatim and do not read URLs aloud.*
+2. Add a **webhook tool** named `lookup_answer`:
+   - URL `https://api.infotrust.ng/api/v1/voice/agent/rag`
+   - method `POST`, content type `application/json`
+   - header `X-InfoTrust-Agent-Secret: <VOICE_AGENT_TOOL_SECRET>`
+   - body schema `{ "query": {"type":"string","description":"the citizen's question"} }`
+   - response filter allowing `answer`, `outcome`, `sources[].publisher`, `sources[].url`.
+3. Set `ELEVENLABS_AGENT_ID` and `VOICE_AGENT_TOOL_SECRET` in the Render
+   environment and redeploy the API.
+
+The tool closes with `403 VOICE_AGENT_TOOL_CLOSED` when no secret is configured,
+so the deployment can never become an unauthenticated model proxy.
+
+## 4. Grounded RAG contract
+
+Both modes call the same code path as typed questions
+(`app.api.v1.qa.answer_for_voice` → `_answer_question`): approved evidence only,
+temporal/jurisdiction gates, policy routing to `REVIEW_REQUIRED`, citations.
+Voice adds two constraints:
+
+- only `speech.text` — the exact validated answer text — is synthesised, and
+  `/voice/speak` refuses text whose HMAC token does not match;
+- the answer is never generated by ElevenLabs, and the agent tool returns only
+  the backend's answer plus publisher/URL citations.
+
+## 5. Configuration
+
+| Variable | Purpose |
+|---|---|
+| `ELEVENLABS_API_KEY` | Enables voice. Empty = the orb reports unavailable. |
+| `ELEVENLABS_VOICE_ID` | Voice used for answers. Free-tier keys cannot use library voices. |
+| `ELEVENLABS_TTS_MODEL` | Default `eleven_multilingual_v2`. |
+| `ELEVENLABS_STT_MODEL` | Default `scribe_v3`. |
+| `ELEVENLABS_AGENT_ID` | Optional ConvAI agent; empty = pipeline mode. |
+| `VOICE_AGENT_TOOL_SECRET` | Required for the agent RAG tool; empty closes it. |
+| `VOICE_WAKE_PHRASE` | Default `hey infotrust`. |
+
+## 6. Verification
+
+```bash
+# Backend (from backend/)
+pytest tests/unit/test_elevenlabs_voice.py tests/unit/test_voice_online.py \
+       tests/api/test_qa_api.py tests/api/test_qa_language_translation.py -q
+
+# Frontend (from frontend/)
+npm run build && npm run lint && node --test tests/voice_session.test.mjs
+```
+
+Results on 2026-12-13: 62 backend tests passed (voice, ElevenLabs transport,
+QA capability/auth config); 8 new voice-session tests passed; the full frontend
+production build and lint pass (0 errors). The complete backend and frontend
+suites were also run and are reported in the pull request.
+
+## 7. Known limitations
+
+- **No always-on wake-word listener.** Continuous room listening would require an
+  open microphone (privacy) and a paid always-on STT stream (cost). The phrase is
+  honoured at the start of a turn; the orb/`V` opens the turn.
+- **No automatic barge-in yet.** Speaking over the answer does not stop it; use
+  “Microphone off”, “End voice” or Escape. The controller exposes a single
+  `stop()` path so barge-in can be added without changing the UI contract.
+- **Live ElevenLabs behaviour is unverified here** (no key/budget): model names,
+  voice permission and latency must be checked on the deployment that holds the
+  credential. 402/403 are classified as `VOICE_FORBIDDEN` rather than a generic
+  failure.
+- **Agent mode is untested against a real agent**; pipeline mode is the supported
+  default.

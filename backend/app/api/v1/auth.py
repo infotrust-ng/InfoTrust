@@ -14,6 +14,29 @@ class DevTokenRequest(BaseModel):
     role: Role = Role.PUBLIC_USER
 
 
+@router.get("/config")
+def auth_config(request: Request, settings: Settings = Depends(get_settings)):
+    """Public auth capabilities so the UI never offers a sign-in that cannot work.
+
+    Development personas (Citizen / Reviewer / Admin demo buttons) are only real
+    when the backend has dev auth enabled; in production the browser must not
+    mint tokens at all.
+    """
+    dev_auth_enabled = bool(settings.enable_dev_auth and settings.app_env != "production")
+    return {
+        "data": {
+            "dev_auth_enabled": dev_auth_enabled,
+            "reviewer_token_required": True,
+            "jwks_configured": bool(settings.jwt_jwks_url),
+            "message": None if dev_auth_enabled else (
+                "Demo sign-in is disabled on this deployment. Use a reviewer or administrator "
+                "token issued by the InfoTrust operator."
+            ),
+        },
+        "request_id": request.state.request_id,
+    }
+
+
 @router.post("/dev-token")
 def dev_token(body: DevTokenRequest, request: Request, settings: Settings = Depends(get_settings)):
     if not settings.enable_dev_auth or settings.app_env == "production":

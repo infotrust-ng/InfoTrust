@@ -4,6 +4,7 @@
  * device. Browser-only (not loaded by Node tests).
  */
 import type { LevelSource, Playback, RecorderLike, Recording } from './voiceAssistant';
+import { primeAudioContext, runningAudioContext } from './audioContext';
 
 /**
  * Waveform metering only: an AnalyserNode reads amplitude so the visualizer
@@ -18,8 +19,12 @@ function makeAnalyser(context: AudioContext): AnalyserNode {
   return analyser;
 }
 
-function closeContext(context: AudioContext | null) {
-  if (context && context.state !== 'closed') void context.close().catch(() => {});
+function disconnect(node: AudioNode | null) {
+  try {
+    node?.disconnect();
+  } catch {
+    /* already disconnected */
+  }
 }
 
 const PREFERRED_TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/ogg', 'audio/mp4'];
@@ -38,7 +43,7 @@ export function createMicRecorder(): RecorderLike | null {
   let recorder: MediaRecorder | null = null;
   let chunks: Blob[] = [];
   let startedAt = 0;
-  let meter: AudioContext | null = null;
+  let meterSource: AudioNode | null = null;
   let level: LevelSource | null = null;
   let cancelled = false;
 
@@ -46,8 +51,9 @@ export function createMicRecorder(): RecorderLike | null {
     stream?.getTracks().forEach((t) => t.stop());
     stream = null;
     level = null;
-    closeContext(meter);
-    meter = null;
+    disconnect(meterSource);
+    meterSource = null;
+    // The shared AudioContext stays open for the next turn; only this graph is torn down.
   };
 
   return {
@@ -79,14 +85,24 @@ export function createMicRecorder(): RecorderLike | null {
       startedAt = performance.now();
       try {
         // Same stream as the recording: no second permission prompt, released with it.
-        meter = new AudioContext();
-        const analyser = makeAnalyser(meter);
-        meter.createMediaStreamSource(stream).connect(analyser);
-        if (meter.state === 'suspended') void meter.resume().catch(() => {});
-        level = analyser;
+        // The shared context was unlocked by the gesture that started recording, so
+        // creating the meter here does not trip the browser autoplay policy.
+        const context = primeAudioContext();
+        if (context) {
+          // A context created on pointerdown may still be resuming when the
+          // microphone stream arrives. Wait for it, otherwise the analyser
+          // reports zeros for the first part of the recording.
+          if (context.state === 'suspended') {
+            await context.resume().catch(() => {});
+          }
+          const analyser = makeAnalyser(context);
+          meterSource = context.createMediaStreamSource(stream);
+          meterSource.connect(analyser);
+          level = analyser;
+        }
       } catch {
-        closeContext(meter);
-        meter = null; // Recording still works; the waveform stays flat.
+        meterSource = null;
+        level = null; // Recording still works; the waveform stays flat.
       }
     },
     stop(): Promise<Recording> {
@@ -130,23 +146,24 @@ export function createMicRecorder(): RecorderLike | null {
 export function playAudio(audio: Blob): Playback {
   const url = URL.createObjectURL(audio);
   const el = new Audio(url);
-  // Route the answer through an analyser only when the context is already running:
-  // a suspended context would silence the element, so then we play it without metering.
-  let meter: AudioContext | null = null;
+  // Route the answer through the already-running shared context for the orb. If the
+  // context is not running (e.g. autoplay still locked), play without metering rather
+  // than creating a suspended context that would silence the element.
   let level: LevelSource | null = null;
-  let context: AudioContext | null = null;
+  let source: AudioNode | null = null;
+  let analyserNode: AnalyserNode | null = null;
   try {
-    context = new AudioContext();
-    if (context.state === 'running') {
-      const analyser = makeAnalyser(context);
-      context.createMediaElementSource(el).connect(analyser);
-      analyser.connect(context.destination);
-      meter = context;
-      level = analyser;
-    } else closeContext(context);
+    const context = runningAudioContext();
+    if (context) {
+      analyserNode = makeAnalyser(context);
+      source = context.createMediaElementSource(el);
+      source.connect(analyserNode);
+      analyserNode.connect(context.destination);
+      level = analyserNode;
+    }
   } catch {
-    closeContext(context);
-    meter = null;
+    source = null;
+    analyserNode = null;
     level = null;
   }
   let finish: () => void = () => {};
@@ -158,8 +175,10 @@ export function playAudio(audio: Blob): Playback {
   const cleanup = () => {
     URL.revokeObjectURL(url);
     level = null;
-    closeContext(meter);
-    meter = null;
+    disconnect(source);
+    disconnect(analyserNode);
+    source = null;
+    analyserNode = null;
   };
   el.onended = () => {
     cleanup();

@@ -33,7 +33,10 @@ function micStartMessage(error: unknown): string {
 export interface LevelSource {
   readonly frequencyBinCount: number;
   readonly context?: { readonly sampleRate: number };
+  /** Present on a real AnalyserNode; used for voice-activity detection. */
+  readonly fftSize?: number;
   getByteFrequencyData(array: Uint8Array<ArrayBuffer>): void;
+  getFloatTimeDomainData?(array: Float32Array<ArrayBuffer>): void;
 }
 
 export type VoiceLanguage = 'en' | 'pcm' | 'ha' | 'yo' | 'ig';
@@ -66,6 +69,8 @@ export interface VoiceAnswer {
   outcome: string;
   display?: Array<{ role: string; text: string | { text: string } }>;
   speech?: SpeechBinding | null;
+  /** Publisher/URL citations from the grounded QA response, shown (not read) in voice mode. */
+  sources?: Array<{ publisher?: string; url?: string }>;
 }
 
 export interface Recording {

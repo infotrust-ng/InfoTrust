@@ -1,5 +1,6 @@
-import {
+import type {
   AskQaInput,
+  AuthConfig,
   AuthMe,
   ClaimDetailResponse,
   DocumentApprovalRequest,
@@ -12,6 +13,8 @@ import {
   QAResponse,
   QALanguage,
   QASpeechBinding,
+  QaStatus,
+  VoiceAgentSession,
   VoiceStatus,
   VoiceTranscription,
   ReportPayload,
@@ -204,6 +207,13 @@ export class ApiClient {
   }
 
   // --- Auth Endpoints ---
+  async getAuthConfig(options?: RequestOptions) {
+    return this.request<AuthConfig>('/api/v1/auth/config', {
+      method: 'GET',
+      ...options,
+    });
+  }
+
   async getDevToken(subject: string, role: UserRole = 'public_user', options?: RequestOptions) {
     return this.request<{ access_token: string; token_type: string }>('/api/v1/auth/dev-token', {
       method: 'POST',
@@ -477,6 +487,10 @@ export class ApiClient {
   }
 
   // --- Grounded Question Answering Endpoints ---
+  async getQaStatus(options?: RequestOptions) {
+    return this.request<QaStatus>('/api/v1/qa/status', { method: 'GET', ...options });
+  }
+
   async askQa(body: AskQaInput, options?: RequestOptions) {
     return this.request<QAResponse>('/api/v1/qa/ask', {
       method: 'POST',
@@ -487,7 +501,36 @@ export class ApiClient {
 
   // --- Online voice (no offline or browser speech fallback) ---
   async getVoiceStatus(options?: RequestOptions) {
-    return this.request<VoiceStatus>('/api/v1/voice/status', { method: 'GET', ...options });
+    try {
+      return await this.request<VoiceStatus>('/api/v1/voice/status', { method: 'GET', ...options });
+    } catch (error) {
+      // A frontend can be deployed ahead of the API. A missing route is not a
+      // network failure: report the deployment state so the UI can say so.
+      if (error instanceof ApiError && (error.statusCode === 404 || error.statusCode === 405)) {
+        const status: VoiceStatus = {
+          available: false,
+          mode: 'online_only',
+          code: 'VOICE_NOT_DEPLOYED',
+          message:
+            'This deployment does not include the voice service yet. You can still type your question or search approved sources.',
+          speech_languages: [],
+          max_upload_bytes: 0,
+          max_duration_ms: 0,
+          provider: null,
+          agent: { available: false, id: null, wake_phrase: '', session_endpoint: null },
+        };
+        return { data: status, requestId: error.requestId || '', latencyMs: 0, status: error.statusCode };
+      }
+      throw error;
+    }
+  }
+
+  /** A short-lived ElevenLabs Conversational AI session for this browser tab. */
+  async getVoiceAgentSession(options?: RequestOptions) {
+    return this.request<VoiceAgentSession>('/api/v1/voice/agent-session', {
+      method: 'POST',
+      ...options,
+    });
   }
 
   /** Sends recorded audio for transcription. Returns the transcript only, never an answer. */

@@ -1,0 +1,334 @@
+"""ElevenLabs transport and voice-first endpoint contracts.
+
+The provider is exercised with httpx.MockTransport: no network and no key. The
+endpoints are exercised with the real FastAPI app and overridden settings.
+"""
+
+from __future__ import annotations
+
+import json
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app.api.dependencies import get_db
+from app.api.v1 import qa as qa_api
+from app.api.v1 import voice as voice_api
+from app.core.config import Settings, get_settings
+from app.main import app
+from app.modules.ai.providers.elevenlabs_voice import ElevenLabsVoiceProvider
+from app.modules.ai.providers.voice import VoiceProviderError
+from app.services import voice as voice_service
+
+
+def _settings(**overrides) -> Settings:
+    base = dict(
+        app_env="test",
+        enable_dev_auth=True,
+        jwt_dev_secret="test-secret",
+        elevenlabs_api_key="xi-test-key",
+        elevenlabs_agent_id="",
+        elevenlabs_voice_id="EXAVITQu4vr4xnSDxMaL",
+        # The tool endpoint checks grounded-answer availability before answering.
+        gemini_api_key="gemini-test-key",
+    )
+    base.update(overrides)
+    return Settings(**base)
+
+
+def _provider(handler, **kwargs) -> tuple[ElevenLabsVoiceProvider, list[httpx.Request]]:
+    seen: list[httpx.Request] = []
+
+    def record(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return handler(request)
+
+    provider = ElevenLabsVoiceProvider(
+        api_key="xi-test-key",
+        **kwargs,
+        transport=httpx.MockTransport(record),
+    )
+    return provider, seen
+
+
+# --- transport ---------------------------------------------------------------
+
+
+def test_tts_requests_pcm_24k_and_privacy_off():
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=b"\x00\x00" * 1200)
+
+    provider, seen = _provider(handler)
+    audio = provider.synthesize("Polls open at 8:30 am.", "en")
+
+    assert audio.sample_rate_hz == 24000
+    assert audio.model == "eleven_multilingual_v2"
+    assert len(audio.pcm) == 2400
+    request = seen[0]
+    assert request.method == "POST"
+    assert request.url.path.endswith("/v1/text-to-speech/EXAVITQu4vr4xnSDxMaL")
+    assert request.url.params["output_format"] == "pcm_24000"
+    assert request.url.params["enable_logging"] == "false"
+    assert request.headers["xi-api-key"] == "xi-test-key"
+    body = json.loads(request.content)
+    assert body == {"text": "Polls open at 8:30 am.", "model_id": "eleven_multilingual_v2"}
+
+
+def test_stt_sends_multipart_and_maps_language_codes():
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"text": "  When do polls open?  ", "language_code": "eng"})
+
+    provider, seen = _provider(handler)
+    transcript = provider.transcribe(b"\x1aE\xdf\xa3webm", "audio/webm")
+
+    assert transcript.text == "When do polls open?"
+    assert transcript.language == "en"
+    assert transcript.model == "scribe_v3"
+    request = seen[0]
+    assert request.method == "POST"
+    assert request.url.path.endswith("/v1/speech-to-text")
+    assert request.url.params["enable_logging"] == "false"
+    body = request.content
+    assert b'name="model_id"' in body and b"scribe_v3" in body
+    assert b'name="file"; filename="recording.webm"' in body
+    assert b'name="tag_audio_events"' in body
+
+
+def test_stt_forwards_explicit_language():
+    seen_language = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = request.content
+        seen_language["has"] = b'name="language_code"' in body and b"\r\n\r\nen\r\n" in body
+        return httpx.Response(200, json={"text": "hello", "language_code": "en"})
+
+    provider, _ = _provider(handler)
+    assert provider.transcribe(b"x" * 64, "audio/ogg", "en").text == "hello"
+    assert seen_language["has"] is True
+
+
+@pytest.mark.parametrize(
+    "status,code",
+    [
+        (401, "CONFIGURATION_ERROR"),
+        (402, "PROVIDER_VOICE_FORBIDDEN"),
+        (403, "PROVIDER_VOICE_FORBIDDEN"),
+        (429, "RATE_LIMIT"),
+        (500, "PROVIDER_UNAVAILABLE"),
+        (422, "PROVIDER_REJECTED"),
+    ],
+)
+def test_error_statuses_map_to_fixed_codes(status, code):
+    provider, _ = _provider(lambda _r: httpx.Response(status, json={"detail": {"code": "x"}}))
+    with pytest.raises(VoiceProviderError) as raised:
+        provider.synthesize("hello", "en")
+    assert raised.value.code == code
+
+
+def test_odd_length_pcm_is_rejected():
+    provider, _ = _provider(lambda _r: httpx.Response(200, content=b"\x00\x00\x01"))
+    with pytest.raises(VoiceProviderError) as raised:
+        provider.synthesize("hello", "en")
+    assert raised.value.code == "MALFORMED_RESPONSE"
+
+
+def test_agent_signed_url_requires_wss():
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"signed_url": "https://api.elevenlabs.io/not-a-socket"})
+
+    provider, seen = _provider(handler)
+    with pytest.raises(VoiceProviderError):
+        provider.agent_signed_url("agent_123")
+
+
+def test_agent_signed_url_returns_the_session():
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={"signed_url": "wss://api.elevenlabs.io/v1/convai/conversation?agent_id=agent_123&token=t"},
+        )
+
+    provider, seen = _provider(handler)
+    session = provider.agent_signed_url("agent_123")
+    assert session["agent_id"] == "agent_123"
+    assert session["signed_url"].startswith("wss://")
+    request = seen[0]
+    assert request.url.path.endswith("/v1/convai/conversation/get-signed-url")
+    assert request.url.params["agent_id"] == "agent_123"
+    assert request.headers["xi-api-key"] == "xi-test-key"
+
+
+# --- service -----------------------------------------------------------------
+
+
+def test_wake_phrase_is_stripped_only_at_the_start():
+    settings = _settings()
+    assert voice_service.strip_wake_phrase("Hey InfoTrust, when do polls open?", settings) == (
+        "when do polls open?",
+        True,
+    )
+    assert voice_service.strip_wake_phrase("when do polls open?", settings) == (
+        "when do polls open?",
+        False,
+    )
+    assert voice_service.strip_wake_phrase("Hey InfoTrust", settings) == ("", True)
+
+
+def test_status_reports_elevenlabs_and_the_agent_contract():
+    status = voice_service.voice_status(_settings(elevenlabs_agent_id="agent_123"))
+    assert status["available"] is True
+    assert status["provider"] == "elevenlabs"
+    assert status["agent"]["available"] is True
+    assert status["agent"]["id"] == "agent_123"
+    assert status["agent"]["session_endpoint"] == "/api/v1/voice/agent-session"
+    assert status["wake_phrase"] == "hey infotrust"
+    assert status["tts"]["model"] == "eleven_multilingual_v2"
+    assert status["stt"]["model"] == "scribe_v3"
+    # Existing fields stay for older clients.
+    assert status["mode"] == "online_only"
+    assert status["code"] is None
+
+
+def test_status_without_agent_still_enables_the_voice_pipeline():
+    status = voice_service.voice_status(_settings())
+    assert status["available"] is True
+    assert status["agent"]["available"] is False
+    assert status["agent"]["session_endpoint"] is None
+
+
+# --- HTTP endpoints ----------------------------------------------------------
+
+
+@pytest.fixture
+def client():
+    settings = _settings(elevenlabs_agent_id="agent_123", voice_agent_tool_secret="tool-secret")
+    app.dependency_overrides[get_settings] = lambda: settings
+    app.dependency_overrides[get_db] = lambda: None
+    yield TestClient(app), settings
+    app.dependency_overrides.clear()
+
+
+def test_agent_session_endpoint_returns_a_signed_url(client, monkeypatch):
+    http, _settings_ = client
+
+    class _Provider:
+        def agent_signed_url(self, agent_id):
+            return {"signed_url": "wss://api.elevenlabs.io/v1/convai/conversation?token=t", "agent_id": agent_id}
+
+    monkeypatch.setattr(voice_service, "build_voice_provider", lambda _settings: _Provider())
+    response = http.post("/api/v1/voice/agent-session")
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["agent_id"] == "agent_123"
+    assert data["signed_url"].startswith("wss://")
+    assert data["wake_phrase"] == "hey infotrust"
+
+
+def test_agent_session_is_refused_when_no_agent_is_configured():
+    settings = _settings()
+    app.dependency_overrides[get_settings] = lambda: settings
+    try:
+        response = TestClient(app).post("/api/v1/voice/agent-session")
+    finally:
+        app.dependency_overrides.clear()
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "VOICE_AGENT_NOT_CONFIGURED"
+
+
+def test_agent_tool_is_closed_without_a_secret():
+    settings = _settings(voice_agent_tool_secret="")
+    app.dependency_overrides[get_settings] = lambda: settings
+    app.dependency_overrides[get_db] = lambda: None
+    try:
+        response = TestClient(app).post("/api/v1/voice/agent/rag", json={"query": "polls open?"})
+    finally:
+        app.dependency_overrides.clear()
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "VOICE_AGENT_TOOL_CLOSED"
+
+
+def test_agent_tool_requires_the_shared_secret(client):
+    http, _ = client
+    response = http.post("/api/v1/voice/agent/rag", json={"query": "polls open?"})
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "VOICE_AGENT_UNAUTHORIZED"
+
+
+def test_agent_tool_returns_the_grounded_answer(client, monkeypatch):
+    http, _ = client
+
+    def fake_answer_for_voice(db, settings, text, *, language=None, correlation_id=None):
+        assert text == "when do polls open?"
+        return {
+            "data": {
+                "outcome": "answered",
+                "display": [{"role": "statement", "text": {"lang": "en", "text": "Polls open at 8:30 am."}}],
+                "speech": {"text": "Polls open at 8:30 am.", "language": "en"},
+                "sources": [{"publisher": "INEC", "url": "https://inec.gov.ng/faq"}],
+            }
+        }
+
+    monkeypatch.setattr(qa_api, "answer_for_voice", fake_answer_for_voice)
+    response = http.post(
+        "/api/v1/voice/agent/rag",
+        json={"query": "Hey InfoTrust, when do polls open?"},
+        headers={"x-infotrust-agent-secret": "tool-secret"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["answer"] == "Polls open at 8:30 am."
+    assert body["outcome"] == "answered"
+    assert body["sources"] == [{"publisher": "INEC", "url": "https://inec.gov.ng/faq"}]
+
+
+def test_agent_tool_accepts_question_alias(client, monkeypatch):
+    http, _ = client
+    monkeypatch.setattr(
+        qa_api,
+        "answer_for_voice",
+        lambda *a, **k: {"data": {"outcome": "insufficient_evidence", "display": [], "speech": None}},
+    )
+    response = http.post(
+        "/api/v1/voice/agent/rag",
+        json={"question": "polls open?"},
+        headers={"x-infotrust-agent-secret": "tool-secret"},
+    )
+    assert response.status_code == 200
+    assert response.json()["answer"] == "I don't have an answer to that yet."
+
+
+def test_qa_status_explains_an_unconfigured_deployment():
+    settings = Settings(
+        app_env="production",
+        enable_dev_auth=False,
+        jwt_jwks_url="https://auth.example.com/.well-known/jwks.json",
+        jwt_issuer="https://auth.example.com",
+        gemini_api_key="",
+        ai_mock_mode=False,
+    )
+    app.dependency_overrides[get_settings] = lambda: settings
+    try:
+        data = TestClient(app).get("/api/v1/qa/status").json()["data"]
+    finally:
+        app.dependency_overrides.clear()
+    assert data["available"] is False
+    assert data["code"] == "QA_NOT_CONFIGURED"
+    assert "not configured" in data["message"]
+
+
+def test_auth_config_hides_demo_personas_in_production():
+    settings = Settings(
+        app_env="production",
+        enable_dev_auth=False,
+        jwt_jwks_url="https://auth.example.com/.well-known/jwks.json",
+        jwt_issuer="https://auth.example.com",
+    )
+    app.dependency_overrides[get_settings] = lambda: settings
+    try:
+        data = TestClient(app).get("/api/v1/auth/config").json()["data"]
+    finally:
+        app.dependency_overrides.clear()
+    assert data["dev_auth_enabled"] is False
+    assert data["reviewer_token_required"] is True
+    assert "disabled" in data["message"]

@@ -17,7 +17,7 @@ export const ClaimSubmissionModal: React.FC<ClaimSubmissionModalProps> = ({
   onClose,
   initialQuery = '',
 }) => {
-  const { createSubmissionAction, currentUser, switchPersona } = useApi();
+  const { createSubmissionAction, currentUser, switchPersona, devAuthEnabled } = useApi();
   const modalRef = useRef<HTMLDivElement>(null);
 
   const [subType, setSubType] = useState<SubmissionType>('text');
@@ -48,6 +48,11 @@ export const ClaimSubmissionModal: React.FC<ClaimSubmissionModalProps> = ({
       const payload = await buildSubmissionPayload({ type: subType, text: textInput, url: urlInput, language, media });
 
       if (currentUser.subject === 'anonymous') {
+        // No silent persona switch: in production there is no demo identity to
+        // switch to, and a submission without a confirmed session is a 401.
+        if (!devAuthEnabled) {
+          throw new Error('Sign in first to submit a claim. Use the Sign In button and a reviewer token if you are a reviewer.');
+        }
         await switchPersona('public_user');
       }
 
