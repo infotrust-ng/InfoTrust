@@ -230,6 +230,15 @@ export class VoiceSession {
     void this.listen();
   }
 
+  /**
+   * End the current listening turn now instead of waiting for the silence
+   * threshold. The manual control in the orb uses this; it is also the
+   * push-to-talk fallback for anyone who prefers an explicit end.
+   */
+  finish(): void {
+    if (this.snap.phase === 'listening') void this.finishTurn(this.heardSpeech);
+  }
+
   async retry(): Promise<void> {
     this.seq += 1;
     this.teardown();
@@ -295,7 +304,14 @@ export class VoiceSession {
         this.vadTimer = this.deps.setTimer(tick, this.deps.vadIntervalMs);
         return;
       }
-      const threshold = Math.max(this.ambient * 2.2, this.deps.minRms);
+      // Ambient is measured from whatever is already playing when the turn opens,
+      // which may be the speaker's first word. Cap its influence so a loud first
+      // word cannot raise the threshold above the voice itself, while a noisy room
+      // still raises it a little.
+      const threshold = Math.max(
+        this.deps.minRms,
+        Math.min(this.ambient * 1.5, this.deps.minRms * 4)
+      );
       if (level > threshold) {
         this.above += 1;
         this.heardSpeech = true;

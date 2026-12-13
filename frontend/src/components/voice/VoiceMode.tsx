@@ -179,6 +179,11 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose }) => {
         </div>
 
         <div className="flex flex-wrap items-center justify-center gap-2">
+          {listening && (
+            <button type="button" className="voice-control" onClick={() => engine.finish()}>
+              <span>Send now</span>
+            </button>
+          )}
           <button
             type="button"
             className="voice-control"

@@ -63,7 +63,10 @@ all orb animation and keeps the state legible through text and colour.
 
 Accessibility: the orb is a real `<button>` with a state-bearing `aria-label`,
 the caption and answer are `aria-live="polite"`, focus is trapped in the dialog,
-and cues are short non-speech tones for blind users.
+and cues are short non-speech tones for blind users. A **“Send now”** button ends
+the turn manually for anyone who prefers push-to-talk (and for browsers where the
+voice-activity detector is slow to adapt); it is the same transcribe → RAG → speak
+path.
 
 ## 3. ElevenLabs integration
 

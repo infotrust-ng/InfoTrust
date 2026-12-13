@@ -38,6 +38,8 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({ phase, level, onClick, disab
         className="voice-orb"
         data-phase={phase}
         data-size={size}
+        data-testid="voice-orb"
+        data-level={clamped.toFixed(3)}
         style={levelStyle}
         aria-label={ORB_LABEL[phase]}
         aria-pressed={phase === 'listening' || phase === 'speaking'}
