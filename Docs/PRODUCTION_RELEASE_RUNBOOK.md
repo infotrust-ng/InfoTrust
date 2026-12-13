@@ -6,6 +6,8 @@ Status: **prepared, not executed.** Every step that touches production requires 
 
 - The release commit has passed CI on its pull request. Merging to `main` deploys automatically (Railway backend, Vercel frontend), so **pause automatic deploys first** (section 6) and merge only when the steps below are complete.
 - A named operator owns the window, and a second person reviews each production command before it runs.
+- Run the read-only preflight first (`backend/scripts/production_preflight.py --expected-commit <sha>`); any `FAIL`
+  (stale API, readiness, dev-auth, CORS, zoom-locked shell) is a stop signal.
 - Gemini/JEV credentials in the production environment are confirmed current, and any exposed key is revoked.
 
 ## 1. Establish the actual production schema state (read-only)
