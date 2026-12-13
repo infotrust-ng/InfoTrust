@@ -1,4 +1,4 @@
-# Voice-first interface with ElevenLabs
+# Voice-first interface: InfoTrust Voice
 
 Status: implemented; verified with automated tests and a local production build.
 Live ElevenLabs calls were **not** exercised in this environment (no provider key),
@@ -90,16 +90,16 @@ path.
 
 ## 3. ElevenLabs integration
 
-Two modes, chosen from configuration and reported by `GET /voice/status`:
+One mode is shipped in the browser today; a second exists only as a backend endpoint:
 
-1. **Pipeline (default, needs only `ELEVENLABS_API_KEY`)** — the browser records
-   one turn, Scribe transcribes it, InfoTrust's existing grounded QA answers, and
-   the validated answer is synthesised and played. The server orchestrates the
-   conversation; there is no dashboard setup and no model knowledge in the voice.
-2. **Conversational AI agent (optional, `ELEVENLABS_AGENT_ID`)** — the browser
-   gets a short-lived signed WebSocket URL from `POST /voice/agent-session` and
-   the ElevenLabs agent handles turn-taking. The agent must call the webhook tool
-   described below for every factual answer.
+1. **Pipeline (default and the mode the browser uses; needs only `ELEVENLABS_API_KEY`)** — the browser records
+   one turn, the speech provider transcribes it, InfoTrust's existing grounded QA answers, and the validated answer is
+   synthesised and played. The server orchestrates the conversation; there is no dashboard setup and no model knowledge
+   in the voice.
+2. **Conversational AI agent (backend only; `ELEVENLABS_AGENT_ID`)** — `POST /voice/agent-session` can mint a short-lived
+   signed WebSocket URL and the agent can call the RAG tool below. **The shipped browser orb does not open this session**
+   (`getVoiceAgentSession` has no caller), so this mode is not exercised end-to-end and must not be described as a
+   working frontend feature. It is documented here for an operator who chooses to build that client.
 
 | Call | Endpoint | Notes |
 |---|---|---|

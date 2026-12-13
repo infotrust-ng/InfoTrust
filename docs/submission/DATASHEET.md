@@ -28,7 +28,11 @@ synthetic construction; *template* = organiser labels from generator templates. 
 2. **Composition:** 20 questions (`faq_id, topic, en, pcm_draft, ha, yo, ig, answer_en`), 8 topics. All
    five language columns filled; `answer_en` is empty in every row, so no answer ground truth exists. Fictional; no
    personal data.
-3. **Collection process:** organisers' generator, with ha/yo/ig added later upstream; copied unmodified from `47ea94a`.
+3. **Collection process:** organisers' starter pack at `47ea94a`. Note a discrepancy in the organisers' own pack: their
+   generator writes blank ha/yo/ig plus a `translation_status` column and a placeholder `answer_en`, while the committed
+   CSV has ha/yo/ig filled and `answer_en` empty. InfoTrust copied the committed file byte-identically; the provenance of
+   the ha/yo/ig translations is not stated by the organisers, so they are treated as unverified (no native-speaker
+   sign-off).
 4. **Preprocessing:** none. Split by question: development FAQ-001..010 (used to build the matching glossary), held-out
    FAQ-011..020 (scored once after the rules were frozen).
 5. **Uses:** offline matching evaluation only. **Must not** be shown to users as official voter guidance.
@@ -57,8 +61,11 @@ Organiser track mapping as recorded in `tests/evals/official/datasets.py`: `resu
 2, 4), `anomaly_labels_HELD_OUT.csv` (900; the Track 2 answer key), `polling_units_synthetic.csv` (900; Tracks 2, 3, 5),
 `logistics_deliveries_synthetic.csv` (300; Tracks 2, 5), `accessibility_barriers_survey_synthetic.csv` (500; Tracks 3,
 4), `incident_reports_synthetic.csv` (400; Tracks 4, 5; one fixed sentence per category, no claim content) and
-`DATA_DICTIONARY.md`. They are outside InfoTrust's scope, verified by checksum in the evaluation inventory, not copied
-into this repository and never displayed. Synthetic election results must never be presented as official results.
+`DATA_DICTIONARY.md`. They are outside InfoTrust's scope, verified by checksum in the evaluation inventory, and never
+displayed. They are **not** in the product source tree; the public submission fork, being a fork of the organisers'
+template, intentionally still contains the organisers' full starter pack (attributed CC BY 4.0 to Rise Networks). The
+application never reads them (enforced by `test_application_code_never_reads_the_organiser_data`). Synthetic election
+results must never be presented as official results.
 
 ## Datasheet: Track 1 held-out v1 and v2 (`backend/tests/evals/track1/heldout/`, `heldout_v2/`)
 1. **Motivation:** independent acceptance data for triage (1A) and claim matching (1B). Each set was written by a separate

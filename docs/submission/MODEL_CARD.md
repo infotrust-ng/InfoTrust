@@ -5,10 +5,11 @@ InfoTrust is an electoral claim-verification **system**, not a single model. It 
 submissions, ranks them for human review, matches them to earlier published fact-checks, retrieves approved evidence,
 produces evidence-grounded **preliminary** assessments, and publishes only human-approved reports with verifiable
 integrity hashes.
-- **Components:** Google Gemini `gemini-3.5-flash-lite` (pinned; extraction, transcription, grounded judging, TTS).
-  Voice speech-to-text and text-to-speech: ElevenLabs (`scribe_v3`, `eleven_multilingual_v2`) when
-  `ELEVENLABS_API_KEY` is set, otherwise Gemini; the voice provider never writes the answer, it only transcribes and reads
-  the validated QA answer.
+- **Components:** Google Gemini `gemini-3.5-flash-lite` (pinned; multimodal claim extraction and grounded judging),
+  `gemini-3.5-transcribe` (speech-to-text) and `gemini-3.8-flash-tts` (text-to-speech) when the Gemini voice path is used.
+  Online voice speech-to-text and text-to-speech: ElevenLabs (`scribe_v3`, `eleven_multilingual_v2`) when
+  `ELEVENLABS_API_KEY` is set; the speech provider never writes the answer, it only transcribes and reads the validated
+  QA answer. (Provider names are disclosed here for responsible-AI transparency; the UI itself is branded InfoTrust Voice.)
   TypeSafe JEV `jev-1.14.0` (optional advisory probability, off by default). Deterministic rules: triage `triage-v1`,
   matching `match-v2` (lexical, with an offline Hausa/Yoruba/Igbo/Pidgin election glossary), evidence gate, temporal eligibility, fact grounding, citation validation. Media metadata inspection.
   RFC 8785 / SHA-256 / Merkle integrity, with an Arbitrum One anchor contract.
@@ -33,8 +34,11 @@ on held-out v1 (after its first run). The matching glossary was built from gener
 development rows 001–010. Evaluation data (see `DATASHEET.md`): organiser synthetic starter claims (300,
 en/pcm-labelled, CC BY 4.0); the organisers' multilingual voter FAQ (20 questions in en, pcm, ha, yo, ig; CC BY 4.0);
 blind held-out v3 (160 matching pairs); blind held-out v1 (120 + 80) and v2 (150 + 100) in en, pcm, ha, yo, ig and mixed, all
-synthetic and agent-labelled; project fact-check benchmark (110 claims, 72 questions). **Synthetic share of evaluation
-data: 100%.** Evidence fixtures are synthetic. 17 real public INEC pages are staged privately and none is approved.
+synthetic and agent-labelled; project fact-check benchmark (110 claims, 72 questions) whose **evidence** is a private,
+hash-checked snapshot of 17 real public INEC web pages (only a metadata manifest is redistributed; no full text is in this
+repository). **Synthetic share of labelled evaluation data: 100%** — every label is organiser-supplied or agent-written,
+not human-verified. The real INEC pages are evidence documents, not labels, and none has been approved for citation in the
+live application.
 Known gaps: no human-verified labels, little native-speaker validation for ha/yo/ig, and no real WhatsApp corpora (by
 design: personal data).
 

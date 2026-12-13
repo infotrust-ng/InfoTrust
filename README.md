@@ -27,7 +27,7 @@ Does:
 - Gives media a **separate** provenance report: metadata and C2PA manifest detection, plus investigation steps such as
   reverse image search. It never issues a fake/real verdict (1D).
 - Offers a **voice-first interface**: open the orb (button or `V`), speak, and it stops when you pause, checks approved
-  evidence, and speaks only the validated answer with ElevenLabs speech. Wake phrase: “Hey InfoTrust”. The text UI is
+  evidence, and speaks only the validated answer through the online speech provider. Wake phrase: “Hey InfoTrust”. The text UI is
   replaced by the orb while a session is open. Voice is optional and every flow still works by typing:
   [`Docs/VOICE_FIRST.md`](Docs/VOICE_FIRST.md).
 - Publishes only after an authorised reviewer approves. Every published version is hashed (SHA-256 over RFC 8785
@@ -106,7 +106,7 @@ Track 1 evaluation: `cd backend && python tests/evals/track1/run_track1_eval.py 
 | JEV (advisory) | `JEV_ENABLED`, `JEV_ENDPOINT`, `JEV_API_KEY`/`TYPESAFE_API_KEY`, `JEV_MODEL`, `JEV_VERSION` |
 | Retrieval | `RETRIEVAL_TIMEOUT_MS`, `RETRIEVAL_MAX_ATTEMPTS`, `RETRIEVAL_CANDIDATE_LIMIT` |
 | Blockchain | `BLOCKCHAIN_RPC_URL`, `BLOCKCHAIN_CHAIN_ID` (42161), `BLOCKCHAIN_CONTRACT_ADDRESS`, `BLOCKCHAIN_PRIVATE_KEY`, `BATCH_*` |
-| Voice (online only) | `VOICE_ENABLED`, `GEMINI_TRANSCRIBE_MODEL`, `GEMINI_TTS_MODEL`, `GEMINI_TTS_VOICE`, `VOICE_TOKEN_SECRET`, `VOICE_MAX_*` |
+| Voice (online only) | `VOICE_ENABLED`, `GEMINI_TRANSCRIBE_MODEL`, `GEMINI_TTS_MODEL`, `GEMINI_TTS_VOICE`, `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_TTS_MODEL`, `ELEVENLABS_STT_MODEL`, `ELEVENLABS_AGENT_ID`, `VOICE_AGENT_TOOL_SECRET`, `VOICE_TOKEN_SECRET`, `VOICE_MAX_*` |
 
 Production refuses `AI_MOCK_MODE=true` and development auth. Deployment is described in `Docs/DEPLOYMENT.md` and
 `Docs/PRODUCTION_RELEASE_RUNBOOK.md`. Running a deployment is a separate, owner-authorised step.
@@ -131,10 +131,12 @@ anchor. See [`docs/submission/METHODOLOGY.md`](docs/submission/METHODOLOGY.md) a
 ## Results
 See [`docs/submission/EVALUATION_REPORT.md`](docs/submission/EVALUATION_REPORT.md) for test sets, sample sizes,
 confidence intervals and failure cases. Small, synthetic and agent-labelled sets: **no claim of production accuracy**.
-The organisers' official synthetic datasets are evaluated offline with
-`python backend/tests/evals/official/run_official_eval.py` (checksums verified, no network, no provider calls, no
-database); results are in `backend/tests/evals/official/results_*.md`. That data is fictional: it is never loaded into
-the evidence corpus or shown in the application as real election information.
+The organisers' official synthetic starter data is evaluated offline with
+`python backend/tests/evals/official/run_official_eval.py` (checksums pinned, network blocked, zero provider calls, a
+throwaway in-memory SQLite database only). It evaluates the two files InfoTrust uses — the 300 claims and the 20
+multilingual FAQ rows — and inventories the other seven files by checksum; add `--data-dir <organiser repo>/data/synthetic`
+to verify all nine. Results are in `backend/tests/evals/official/results_*.md`. That data is fictional: it is never
+loaded into the evidence corpus or shown in the application as real election information.
 
 ### Known failure cases (details in the evaluation report, §8)
 - Claim matching misses most paraphrases and abbreviations (blind v3, 160 pairs: precision 0.77, recall 0.20; earlier v2 run 0.70 / 0.29)
@@ -155,7 +157,8 @@ preliminary results are visible only to the uploader and reviewers.
 ## Accessibility and languages
 English is the supported language. Nigerian Pidgin is partially supported. Hausa, Yoruba and Igbo are experimental:
 claims are kept in their original language, and verification needs live translation. Online voice: English is supported,
-Pidgin and Yoruba are experimental, and Hausa and Igbo are unsupported. Accessibility notes: `Docs/ACCESSIBILITY.md`.
+Pidgin and Yoruba are experimental, and Hausa and Igbo are unsupported. Typed questions accept the five language codes;
+the voice UI is English-only with no language selector. Accessibility notes: `Docs/ACCESSIBILITY.md`.
 
 ## Team and contributions
 Team NKWERA. Members and roles are credited in the demo (`docs/submission/DEMO_VIDEO_SCRIPT.md`, 02:25–02:45); see also
