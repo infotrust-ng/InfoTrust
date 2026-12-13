@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     enable_dev_auth: bool = False
     max_upload_bytes: int = Field(default=20 * 1024 * 1024, gt=0)
     private_upload_retention_days: int = Field(default=30, gt=0)
+    # A submission stuck in queued/processing for longer than this is requeued by
+    # the maintenance worker (worker crash, lost broker message, forced restart).
+    stuck_submission_minutes: int = Field(default=30, ge=5, le=1440)
     retrieval_timeout_ms: int = Field(default=5000, ge=100, le=120000)
     retrieval_max_attempts: int = Field(default=2, ge=1, le=3)
     retrieval_candidate_limit: int = Field(default=24, ge=8, le=100)

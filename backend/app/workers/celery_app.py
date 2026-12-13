@@ -46,4 +46,6 @@ celery_app.conf.beat_schedule = {
     # Enforces PRIVATE_UPLOAD_RETENTION_DAYS: deletes private media objects and
     # redacts submission text/URLs and private derived documents after the TTL.
     "purge-private-uploads": {"task": "maintenance.private_retention", "schedule": 6 * 60 * 60.0},
+    # Recovers submissions whose worker died mid-extraction (stuck queued/processing).
+    "requeue-stuck-submissions": {"task": "maintenance.requeue_stuck", "schedule": 10 * 60.0},
 }

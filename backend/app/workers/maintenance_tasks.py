@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from typing import Callable
 
 from sqlalchemy import or_, select
 
 from app.core.config import get_settings
-from app.db.models import Document, Submission
+from app.db.models import AuditEvent, Document, Submission
 from app.db.session import SessionLocal
 from app.services.storage import ObjectNotFound, ObjectStorage, build_storage_from_settings
 from app.workers.celery_app import celery_app
@@ -86,3 +87,71 @@ def purge_private_uploads() -> dict[str, int]:
         close = getattr(storage, "close", None)
         if close is not None:
             close()
+
+
+# --- stuck submission recovery -------------------------------------------------
+
+
+STUCK_STATUSES = ("queued", "processing")
+
+
+def requeue_stuck_submissions(
+    db,
+    cutoff: datetime,
+    enqueue: Callable[[str], object],
+    *,
+    limit: int = 100,
+) -> dict[str, int]:
+    """Requeue submissions whose worker died before finishing.
+
+    The normal state machine does not allow ``processing -> queued``; this is a
+    deliberate recovery action, audited as ``submission.requeued_stalled``. Tasks
+    are idempotent at the state-transition level, so a duplicate delivery is safe.
+    """
+    rows = db.scalars(
+        select(Submission)
+        .where(Submission.status.in_(STUCK_STATUSES), Submission.updated_at < cutoff)
+        .order_by(Submission.updated_at, Submission.id)
+        .limit(limit)
+        .with_for_update(skip_locked=True)
+    ).all()
+    requeued = 0
+    for submission in rows:
+        previous = submission.status
+        submission.status = "queued"
+        db.add(AuditEvent(
+            actor_type="system",
+            event_type="submission.requeued_stalled",
+            entity_type="submission",
+            entity_id=submission.id,
+            correlation_id=str(submission.id),
+            event_payload_json={"previous_status": previous, "cutoff": cutoff.isoformat()},
+        ))
+        requeued += 1
+    db.commit()
+    # Enqueue only after the commit: a broker failure must not leave a row marked
+    # queued without a message (the next sweep retries it).
+    enqueued = 0
+    for submission in rows:
+        try:
+            enqueue(str(submission.id))
+            enqueued += 1
+        except Exception:
+            continue
+    return {"requeued": requeued, "enqueued": enqueued}
+
+
+@celery_app.task(
+    name="maintenance.requeue_stuck",
+    autoretry_for=(Exception,),
+    retry_backoff=True,
+    retry_jitter=True,
+    retry_kwargs={"max_retries": 3},
+)
+def requeue_stuck() -> dict[str, int]:
+    from app.workers.extraction_tasks import extract_submission
+
+    settings = get_settings()
+    cutoff = datetime.now(timezone.utc) - timedelta(minutes=settings.stuck_submission_minutes)
+    with SessionLocal() as db:
+        return requeue_stuck_submissions(db, cutoff, extract_submission.delay)
