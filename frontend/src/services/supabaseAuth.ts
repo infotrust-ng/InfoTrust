@@ -43,7 +43,10 @@ export class ExternalAuthError extends Error {
 
 interface Env {
   VITE_SUPABASE_URL?: string;
+  /** Publishable key (sb_publishable_…) or a legacy anon key. */
   VITE_SUPABASE_ANON_KEY?: string;
+  /** Preferred name for new projects; used before VITE_SUPABASE_ANON_KEY. */
+  VITE_SUPABASE_PUBLISHABLE_KEY?: string;
 }
 
 function env(): Env {
@@ -72,7 +75,11 @@ export function supabaseConfig(): SupabaseConfig | null {
   if (testConfig !== undefined) return testConfig;
   const values = env();
   const url = (values.VITE_SUPABASE_URL || '').trim().replace(/\/+$/, '');
-  const anonKey = (values.VITE_SUPABASE_ANON_KEY || '').trim();
+  const anonKey = (
+    values.VITE_SUPABASE_PUBLISHABLE_KEY ||
+    values.VITE_SUPABASE_ANON_KEY ||
+    ''
+  ).trim();
   if (!url || !anonKey) return null;
   if (!/^https:\/\/[^\s]+$/i.test(url)) return null;
   return { url, anonKey };
@@ -135,7 +142,10 @@ async function request<T extends Record<string, unknown>>(
       method: 'POST',
       headers: {
         apikey: config.anonKey,
-        Authorization: `Bearer ${accessToken || config.anonKey}`,
+        // GoTrue's signup/token endpoints authenticate the *project* with the
+        // apikey header. Only send a bearer token when there is a real access
+        // token; a publishable key is not a JWT and must not be sent as one.
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(body),

@@ -62,7 +62,7 @@ test('sign-in posts to Supabase and returns the session', async () => {
         assert.equal(url, 'https://project.supabase.co/auth/v1/token?grant_type=password');
         assert.equal(init.method, 'POST');
         assert.equal(init.headers.apikey, 'anon-key');
-        assert.equal(init.headers.Authorization, 'Bearer anon-key');
+        assert.equal(init.headers.Authorization, undefined);
         assert.deepEqual(JSON.parse(init.body), {
           email: 'citizen@example.org',
           password: 'secret123',

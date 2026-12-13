@@ -69,11 +69,18 @@ verification does not fetch the keys on every request.
 ```
 VITE_API_URL=https://api.infotrust.ng
 VITE_SUPABASE_URL=https://<project-ref>.supabase.co
-VITE_SUPABASE_ANON_KEY=<public anon key>
+VITE_SUPABASE_ANON_KEY=<publishable key sb_publishable_… or legacy anon key>
 ```
 
-The anon key is public by design; it is not a service-role key. Never put the
-Supabase **service-role** key in the frontend.
+Where to get the two values: Supabase Dashboard → your project → **Connect**
+(or **Settings → API Keys**) → copy the **Project URL** and the **publishable
+key**. Projects created before the new key system can still use the legacy
+`anon` key from the same page. `VITE_SUPABASE_PUBLISHABLE_KEY` is accepted as an
+alias and takes precedence. The `apikey` header carries this value; no secret or
+service-role key is used anywhere in this project.
+
+The publishable key is public by design; it is not a service-role key. Never put
+the Supabase **secret/service-role** key in the frontend.
 
 ### Reviewer/admin roles from Supabase
 
