@@ -8,16 +8,36 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_db, require_roles
+from app.core.rate_limit import RateLimitedRoute, rate_limit
 from app.core.security import Principal, Role
-from app.db.models import Report, ReportVersion
+from app.db.models import Report, ReportVersion, User
+from app.services.accounts import AccountInactive, ensure_active
 from app.schemas.reports import PublishInput, VerifyReportInput
-from app.services.integrity import ManifestError, build_manifest, canonical_hash, canonical_json_bytes
+from app.services.integrity import (
+    ManifestError, build_manifest, canonical_hash, canonical_json_bytes, verify_proof_package,
+)
 from app.services.report_publication import (
     PublicationError, get_public_report, get_public_versions, publish,
 )
 
-router = APIRouter(prefix="/reports", tags=["reports"])
+router = APIRouter(prefix="/reports", tags=["reports"], route_class=RateLimitedRoute)
 Database = Annotated[Session, Depends(get_db)]
+
+
+def active_reviewer(
+    principal: Annotated[Principal, Depends(require_roles(Role.REVIEWER, Role.ADMIN))],
+    db: Database,
+) -> Principal:
+    """Reviewer/admin whose local account is still active (403 when disabled)."""
+    user = db.scalar(select(User).where(User.external_subject == principal.subject))
+    try:
+        ensure_active(user)
+    except AccountInactive as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    return principal
+
+
+ActiveReviewer = Annotated[Principal, Depends(active_reviewer)]
 
 # Chain/transaction metadata cannot be validated offline; the verifier checks it
 # only against trusted on-chain evidence, never the package itself.
@@ -55,7 +75,7 @@ def manifest(report_id: uuid.UUID, db: Database, version: Annotated[int | None, 
                     media_type="application/json; charset=utf-8")
 
 
-@router.post("/{report_id}/verify")
+@router.post("/{report_id}/verify", dependencies=[Depends(rate_limit("verify"))])
 def verify_report(report_id: uuid.UUID, body: VerifyReportInput, request: Request, db: Database):
     record = _public_version(db, report_id, body.version)
     try:
@@ -70,10 +90,6 @@ def verify_report(report_id: uuid.UUID, body: VerifyReportInput, request: Reques
     package = integrity.get("proof_package")
     outcome = "HASH_MISMATCH" if not matches else "ANCHOR_PENDING"
     if matches and package is not None:
-        try:
-            from integrity import verify_proof_package
-        except ImportError:
-            from blockchain.integrity import verify_proof_package
         # Offline verification never trusts package-supplied chain metadata, so
         # verify the hash/Merkle proof on a metadata-free copy. On-chain evidence
         # is checked separately when a verifier is available.
@@ -109,7 +125,7 @@ def versions(report_id: uuid.UUID, request: Request, db: Database):
 
 @router.post("/{report_id}/publish")
 def publish_report(report_id: uuid.UUID, body: PublishInput, request: Request,
-                   principal: Annotated[Principal, Depends(require_roles(Role.REVIEWER, Role.ADMIN))],
+                   principal: ActiveReviewer,
                    db: Database):
     try:
         result = publish(db, report_id, principal, request.state.request_id, body.change_reason)

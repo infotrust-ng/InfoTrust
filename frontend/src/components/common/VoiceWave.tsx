@@ -2,7 +2,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import type { LevelSource } from '../../services/voiceAssistant';
 
 /**
- * Live voice waveform, written for InfoTrust in the style of the ElevenLabs UI
+ * Live voice waveform for InfoTrust Voice.
  * live waveform (no dependency on it).
  *
  * Bars are mirrored around the vertical centre line and grow symmetrically

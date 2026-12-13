@@ -14,7 +14,7 @@ interface Props {
 
 type Message = { type: 'success' | 'error'; text: string };
 
-const labelClass = 'block text-[10px] font-semibold text-neutral-400 uppercase mb-1';
+const labelClass = 'block text-[10px] font-semibold text-neutral-500 uppercase mb-1';
 const inputClass =
   'w-full text-xs p-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900';
 
@@ -187,7 +187,7 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
 
   if (!isAuthorized) {
     return (
-      <div className="py-12 text-center text-xs text-neutral-400 bg-white rounded-2xl border border-neutral-200">
+      <div className="py-12 text-center text-xs text-neutral-500 bg-white rounded-2xl border border-neutral-200">
         Reviewer access is required to review evidence documents.
       </div>
     );
@@ -227,9 +227,9 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
           </h2>
 
           {loadingList ? (
-            <div className="py-8 text-center text-xs text-neutral-400">Loading documents...</div>
+            <div className="py-8 text-center text-xs text-neutral-500">Loading documents...</div>
           ) : pendingIds.length === 0 ? (
-            <div className="py-8 text-center text-xs text-neutral-400">No documents awaiting review.</div>
+            <div className="py-8 text-center text-xs text-neutral-500">No documents awaiting review.</div>
           ) : (
             <ul className="space-y-2 max-h-[500px] overflow-y-auto">
               {pendingIds.map(id => {
@@ -253,7 +253,7 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
                       <div className="text-[11px] text-neutral-500 truncate font-mono">
                         {s?.canonical_url || 'URL unavailable'}
                       </div>
-                      <div className="text-[10px] text-neutral-400 font-mono">
+                      <div className="text-[10px] text-neutral-500 font-mono">
                         {s ? `${s.series_key ?? 'no series'} · v${s.version_number ?? '?'}` : 'Details unavailable'}
                       </div>
                     </button>
@@ -267,13 +267,13 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
         {/* Right: detail and approval */}
         <div className="md:col-span-7 space-y-4">
           {loadingDetail && !detail ? (
-            <div className="py-12 text-center text-xs text-neutral-400 bg-white rounded-2xl border border-neutral-200">
+            <div className="py-12 text-center text-xs text-neutral-500 bg-white rounded-2xl border border-neutral-200">
               Loading document...
             </div>
           ) : detail && rep ? (
             <div className="bg-white rounded-2xl border border-neutral-200 shadow-xs p-5 space-y-4" aria-busy={loadingDetail}>
               <div className="space-y-1 border-b border-neutral-100 pb-3">
-                <div className="text-[10px] font-semibold text-neutral-400 uppercase">Document</div>
+                <div className="text-[10px] font-semibold text-neutral-500 uppercase">Document</div>
                 <h3 className="text-sm sm:text-base font-semibold text-neutral-950 flex items-center gap-1.5">
                   <FileText className="w-4 h-4 text-neutral-500 flex-shrink-0" aria-hidden="true" />
                   <span>{rep.title || 'Untitled document'}</span>
@@ -291,7 +291,7 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
                     <span className="sr-only">(opens original source in a new tab)</span>
                   </a>
                 ) : (
-                  <div className="text-[11px] text-neutral-400">No source URL recorded.</div>
+                  <div className="text-[11px] text-neutral-500">No source URL recorded.</div>
                 )}
               </div>
 
@@ -320,7 +320,7 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
 
               {detail.series_versions.length > 0 && (
                 <div className="space-y-1.5">
-                  <div className="text-[10px] font-semibold text-neutral-400 uppercase">
+                  <div className="text-[10px] font-semibold text-neutral-500 uppercase">
                     Versions in this series ({detail.series_versions.length})
                   </div>
                   <ul className="space-y-1 text-[11px] font-mono">
@@ -346,7 +346,7 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
               )}
 
               <div className="space-y-1.5">
-                <div id="evidence-text-label" className="text-[10px] font-semibold text-neutral-400 uppercase">
+                <div id="evidence-text-label" className="text-[10px] font-semibold text-neutral-500 uppercase">
                   Extracted text
                 </div>
                 <div
@@ -485,7 +485,7 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
               )}
             </div>
           ) : (
-            <div className="py-12 text-center text-xs text-neutral-400 bg-white rounded-2xl border border-neutral-200">
+            <div className="py-12 text-center text-xs text-neutral-500 bg-white rounded-2xl border border-neutral-200">
               Select a document to inspect.
             </div>
           )}

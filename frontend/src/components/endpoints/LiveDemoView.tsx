@@ -111,7 +111,7 @@ export const LiveDemoView: React.FC = () => {
                   ? 'bg-neutral-900 text-white font-semibold'
                   : isPassed
                   ? 'bg-white text-neutral-900 font-medium'
-                  : 'text-neutral-500 hover:text-neutral-800'
+                  : 'text-neutral-600 hover:text-neutral-900'
               }`}
             >
               <div className="text-[10px] opacity-70">Step {num}</div>
@@ -125,7 +125,7 @@ export const LiveDemoView: React.FC = () => {
       <div className="bg-white rounded-2xl border border-neutral-200 shadow-xs p-5 space-y-4 text-xs">
         {currentStep === 1 && (
           <div className="space-y-3">
-            <span className="text-[10px] font-semibold text-neutral-400 uppercase">Input Received</span>
+            <span className="text-[10px] font-semibold text-neutral-500 uppercase">Input Received</span>
             <div className="p-4 bg-neutral-50 rounded-xl border border-neutral-200 text-neutral-900 italic font-medium leading-relaxed">
               "{demoSubmission.text}"
             </div>
@@ -134,7 +134,7 @@ export const LiveDemoView: React.FC = () => {
 
         {currentStep === 2 && (
           <div className="space-y-3">
-            <span className="text-[10px] font-semibold text-neutral-400 uppercase">Extracted Claim</span>
+            <span className="text-[10px] font-semibold text-neutral-500 uppercase">Extracted Claim</span>
             <div className="p-4 bg-neutral-50 rounded-xl border border-neutral-200 space-y-1">
               <div className="font-semibold text-neutral-900 text-sm">"{demoExtraction.claim_text}"</div>
               <div className="text-[11px] text-neutral-500 font-mono">Normalized: {demoExtraction.normalized}</div>
@@ -144,7 +144,7 @@ export const LiveDemoView: React.FC = () => {
 
         {currentStep === 3 && (
           <div className="space-y-3">
-            <span className="text-[10px] font-semibold text-neutral-400 uppercase">Retrieved Evidence</span>
+            <span className="text-[10px] font-semibold text-neutral-500 uppercase">Retrieved Evidence</span>
             <div className="space-y-2">
               {demoEvidence.map((e, idx) => (
                 <div key={idx} className="p-3 bg-neutral-50 rounded-xl border border-neutral-200 space-y-1">
@@ -163,10 +163,10 @@ export const LiveDemoView: React.FC = () => {
 
         {currentStep === 4 && (
           <div className="space-y-3">
-            <span className="text-[10px] font-semibold text-neutral-400 uppercase">Model & Governance Policy</span>
+            <span className="text-[10px] font-semibold text-neutral-500 uppercase">Model & Governance Policy</span>
             <div className="p-4 bg-neutral-50 rounded-xl border border-neutral-200 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-neutral-900">Gemini & JEV Output:</span>
+                <span className="font-semibold text-neutral-900">Evidence-grounded assessment:</span>
                 <LabelBadge label="CONTRADICTED" size="sm" />
               </div>
               <p className="text-neutral-600">
@@ -178,7 +178,7 @@ export const LiveDemoView: React.FC = () => {
 
         {currentStep === 5 && (
           <div className="space-y-3">
-            <span className="text-[10px] font-semibold text-neutral-400 uppercase">Reviewer Audit</span>
+            <span className="text-[10px] font-semibold text-neutral-500 uppercase">Reviewer Audit</span>
             <div className="p-4 bg-neutral-900 text-white rounded-xl space-y-1.5">
               <div className="font-semibold text-emerald-400">Decision: Approved</div>
               <p className="text-neutral-300">
@@ -190,7 +190,7 @@ export const LiveDemoView: React.FC = () => {
 
         {currentStep === 6 && (
           <div className="space-y-3">
-            <span className="text-[10px] font-semibold text-neutral-400 uppercase">Published Report</span>
+            <span className="text-[10px] font-semibold text-neutral-500 uppercase">Published Report</span>
             <div className="p-4 bg-neutral-50 rounded-xl border border-neutral-200 space-y-2">
               <LabelBadge label={demoReport.label} size="md" />
               <p className="font-semibold text-neutral-900 text-sm">"{demoReport.summary}"</p>
@@ -242,11 +242,11 @@ export const LiveDemoView: React.FC = () => {
 
             <div className="grid grid-cols-2 gap-2 font-mono text-[11px]">
               <div className="p-2.5 bg-neutral-100 rounded-lg">
-                <div className="text-[10px] text-neutral-400 uppercase">Anchored:</div>
+                <div className="text-[10px] text-neutral-500 uppercase">Anchored:</div>
                 <div className="truncate text-neutral-800">{demoReport.canonical_hash}</div>
               </div>
               <div className={`p-2.5 rounded-lg ${!isTamperingActive ? 'bg-neutral-100' : 'bg-red-50 text-red-900'}`}>
-                <div className="text-[10px] text-neutral-400 uppercase">Recalculated:</div>
+                <div className="text-[10px] text-neutral-500 uppercase">Recalculated:</div>
                 <div className="truncate font-semibold">{!isTamperingActive ? demoReport.canonical_hash : tamperedHash}</div>
               </div>
             </div>
@@ -262,7 +262,7 @@ export const LiveDemoView: React.FC = () => {
           >
             Back
           </button>
-          <span className="text-neutral-400 text-[11px]">
+          <span className="text-neutral-500 text-[11px]">
             {currentStep} / {steps.length}
           </span>
           <button

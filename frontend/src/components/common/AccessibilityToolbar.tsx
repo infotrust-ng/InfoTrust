@@ -127,7 +127,7 @@ export const AccessibilityToolbar: React.FC<AccessibilityToolbarProps> = ({ isOp
                   Enlarge UI typography across all screens without horizontal scroll clipping.
                 </span>
               </div>
-              <Type className="w-4 h-4 text-neutral-400" />
+              <Type className="w-4 h-4 text-neutral-500" />
             </div>
 
             <div className="grid grid-cols-3 gap-2 pt-1">
@@ -143,7 +143,7 @@ export const AccessibilityToolbar: React.FC<AccessibilityToolbarProps> = ({ isOp
                   }`}
                 >
                   <span>{opt.label}</span>
-                  <span className="text-[10px] text-neutral-400 font-normal">{opt.desc}</span>
+                  <span className="text-[10px] text-neutral-500 font-normal">{opt.desc}</span>
                 </button>
               ))}
             </div>
@@ -263,7 +263,7 @@ export const AccessibilityToolbar: React.FC<AccessibilityToolbarProps> = ({ isOp
           <button
             type="button"
             onClick={resetAccessibility}
-            className="text-neutral-500 hover:text-neutral-800 flex items-center gap-1.5 font-medium cursor-pointer"
+            className="text-neutral-600 hover:text-neutral-900 flex items-center gap-1.5 font-medium cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Reset to Defaults</span>

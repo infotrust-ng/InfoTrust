@@ -107,7 +107,12 @@ def _safe_http_url(url: str | None, default_path: str) -> str:
         parts = urlsplit(url)
         if parts.scheme in ("http", "https") and parts.netloc:
             return url
-    return f"https://election-platform.ng{default_path}"
+    # Cite our own public API, not an unrelated domain. The report route returns
+    # the published, hash-verifiable version so a reader can inspect the source.
+    from app.core.config import get_settings
+
+    base = get_settings().public_api_base_url.rstrip("/")
+    return f"{base}/api/v1{default_path}"
 
 
 def _excerpt(text: str | None, terms: list[str], max_chars: int = 1600,

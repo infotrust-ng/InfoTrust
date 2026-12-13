@@ -424,12 +424,27 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       try {
         const qa = await askQaAction({
           text: query,
+          // The portal UI is English-only; the API accepts pcm/ha/yo/ig when a
+          // reviewed language selector is introduced. Sending the field keeps the
+          // browser contract aligned with the backend contract.
+          selected_language: 'en',
           entered_by: isListening ? 'voice' : 'keyboard',
           transcript_confirmed: isListening ? true : undefined,
         });
         setQaResponse(qa);
       } catch (err: any) {
-        setQaError(err.message || 'Grounded QA service is on standby on this node.');
+        // 429 is actionable: tell the citizen how long to wait instead of showing
+        // an opaque provider error. Other failures keep the honest service notice.
+        const retryAfter = Number.parseInt(String(err?.retryAfter ?? ''), 10);
+        if (err?.statusCode === 429) {
+          setQaError(
+            Number.isFinite(retryAfter) && retryAfter > 0
+              ? `Too many questions right now. Please try again in ${retryAfter} second${retryAfter === 1 ? '' : 's'}.`
+              : 'Too many questions right now. Please wait a moment and try again.'
+          );
+        } else {
+          setQaError(err.message || 'Grounded QA service is on standby on this node.');
+        }
         setQaResponse(null);
       } finally {
         setQaLoading(false);
@@ -751,7 +766,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                             }}
                             className="w-full text-left px-4 py-2 hover:bg-neutral-50 font-medium text-neutral-800 flex items-center gap-2 cursor-pointer"
                           >
-                            <LayoutGrid className="w-4 h-4 text-neutral-400" />
+                            <LayoutGrid className="w-4 h-4 text-neutral-500" />
                             <span>Workspace Desk</span>
                           </button>
                         </div>
@@ -789,6 +804,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       {/* =========================================================================
           HERO & MEDIA CAROUSEL WRAPPER: Both fit inside the same initial 100vh fold
           ========================================================================= */}
+      <main id="main-content">
       <div className="relative w-full min-h-screen lg:h-screen lg:max-h-screen flex flex-col justify-between text-white overflow-hidden shadow-md">
         {/* Realistic Background Image (owner-confirmed redistribution rights, 2026-12-12) */}
         <div className="absolute inset-0 z-0">
@@ -935,7 +951,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                             }}
                             className="w-full text-left px-4 py-2 hover:bg-neutral-50 font-medium text-neutral-800 flex items-center gap-2 cursor-pointer"
                           >
-                            <LayoutGrid className="w-4 h-4 text-neutral-400" />
+                            <LayoutGrid className="w-4 h-4 text-neutral-500" />
                             <span>Workspace Desk</span>
                           </button>
                         </div>
@@ -1176,6 +1192,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 <input
                   id="search-input"
                   type="text"
+                  aria-label="Ask a question about Nigerian elections or paste a claim to check"
                   value={searchQuery}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -1214,7 +1231,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       setSearchQuery('');
                       setHasSearched(false);
                     }}
-                    className="p-1 rounded-full text-neutral-400 hover:text-neutral-700 transition-colors cursor-pointer flex-shrink-0"
+                    className="p-1 rounded-full text-neutral-500 hover:text-neutral-700 transition-colors cursor-pointer flex-shrink-0"
                     aria-label="Clear query"
                   >
                     <X className="w-4 h-4" />
@@ -1230,7 +1247,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   className={`p-1.5 sm:p-2 rounded-full cursor-pointer transition-colors flex-shrink-0 aria-disabled:cursor-wait aria-disabled:opacity-60 ${
                     isListening
                       ? 'bg-emerald-100 text-emerald-800'
-                      : 'hover:bg-neutral-100 text-neutral-400 hover:text-neutral-700'
+                      : 'hover:bg-neutral-100 text-neutral-500 hover:text-neutral-700'
                   }`}
                   title="Voice input (online transcription)"
                   aria-label={
@@ -1314,7 +1331,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
           {/* Grounded Electoral Intelligence (POST /api/v1/qa/ask) */}
           {qaLoading && (
-            <div className="bg-emerald-50/80 border border-emerald-200/90 rounded-2xl p-4 text-emerald-950 flex items-center gap-3 animate-pulse shadow-xs">
+            <div role="status" aria-live="polite" className="bg-emerald-50/80 border border-emerald-200/90 rounded-2xl p-4 text-emerald-950 flex items-center gap-3 animate-pulse shadow-xs">
               <Cpu className="w-5 h-5 text-emerald-700 animate-spin" />
               <div className="text-xs">
                 <div className="font-bold text-emerald-900">Querying Grounded Electoral Intelligence (POST /api/v1/qa/ask)...</div>
@@ -1326,7 +1343,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           )}
 
           {qaResponse && (qaResponse.outcome === 'answered' || qaResponse.outcome === 'partially_answered') && (
-            <div className="bg-white border-2 border-emerald-600/30 rounded-2xl p-5 sm:p-6 shadow-sm space-y-3.5 animate-in fade-in duration-200">
+            <div role="status" aria-live="polite" className="bg-white border-2 border-emerald-600/30 rounded-2xl p-5 sm:p-6 shadow-sm space-y-3.5 animate-in fade-in duration-200">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-neutral-100">
                 <div className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
@@ -1350,19 +1367,36 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
               {/* Statements */}
               <div className="space-y-2">
-                {qaResponse.statements.map((stmt, idx) => (
-                  <div key={idx} className="text-xs sm:text-sm text-neutral-800 leading-relaxed bg-neutral-50 p-3 rounded-xl border border-neutral-200/80 flex items-start gap-2">
-                    <span className="text-emerald-700 font-bold font-mono text-xs mt-0.5">[{idx + 1}]</span>
-                    <div>
-                      <span>{extractPlainText(stmt.text)}</span>
-                      {stmt.translation && (
-                        <p className="text-xs text-neutral-500 mt-1 italic">
-                          Translation: {extractPlainText(stmt.translation)}
-                        </p>
-                      )}
+                {qaResponse.statements.map((stmt, idx) => {
+                  // Map each statement's evidence ids to the numbered citation list so a
+                  // reader can trace a sentence to the exact source it quotes.
+                  const refs = stmt.source_ids
+                    .map((id) => qaResponse.sources.findIndex((src) => src.evidence_id === id))
+                    .filter((sourceIndex) => sourceIndex >= 0);
+                  return (
+                    <div key={idx} className="text-xs sm:text-sm text-neutral-800 leading-relaxed bg-neutral-50 p-3 rounded-xl border border-neutral-200/80 flex items-start gap-2">
+                      <span className="text-emerald-700 font-bold font-mono text-xs mt-0.5">[{idx + 1}]</span>
+                      <div>
+                        <span>{extractPlainText(stmt.text)}</span>
+                        {stmt.outdated && (
+                          <span className="ml-2 inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-800">
+                            Outdated
+                          </span>
+                        )}
+                        {refs.length > 0 && (
+                          <span className="ml-1.5 font-mono text-[10px] text-emerald-700">
+                            {refs.map((sourceIndex) => `[${sourceIndex + 1}]`).join(' ')}
+                          </span>
+                        )}
+                        {stmt.translation && (
+                          <p className="text-xs text-neutral-500 mt-1 italic">
+                            Translation: {extractPlainText(stmt.translation)}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               {/* Cited Sources */}
@@ -1382,14 +1416,21 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         className="p-2.5 bg-neutral-50 hover:bg-emerald-50/50 border border-neutral-200 rounded-xl flex items-center justify-between text-xs transition-colors group"
                       >
                         <div className="min-w-0 pr-2">
+                          <div className="font-mono text-[10px] text-emerald-700 font-bold">[{idx + 1}]</div>
                           <div className="font-bold text-neutral-900 group-hover:text-emerald-800 truncate">
                             {src.publisher || 'Official Electoral Registry'}
                           </div>
                           <div className="text-[10px] text-neutral-500 font-mono truncate">
                             {src.kind === 'official_source' ? 'Official Source' : 'Published Reviewed Report'}
+                            {src.published_at ? ` · ${src.published_at}` : ''}
                           </div>
+                          {src.superseded && (
+                            <div className="mt-1 inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-800">
+                              Superseded — shown for history only
+                            </div>
+                          )}
                         </div>
-                        <ExternalLink className="w-3.5 h-3.5 text-neutral-400 group-hover:text-emerald-700 flex-shrink-0" />
+                        <ExternalLink className="w-3.5 h-3.5 text-neutral-500 group-hover:text-emerald-700 flex-shrink-0" />
                       </a>
                     ))}
                   </div>
@@ -1452,7 +1493,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           )}
 
           {qaError && (
-            <div className="p-3 bg-neutral-100 border border-neutral-200 rounded-xl text-neutral-600 text-xs flex items-center justify-between">
+            <div role="alert" aria-live="assertive" className="p-3 bg-neutral-100 border border-neutral-200 rounded-xl text-neutral-600 text-xs flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-amber-500" />
                 <span>
@@ -1463,12 +1504,12 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           )}
 
           {loading ? (
-            <div className="text-center py-12 text-xs text-neutral-400">
+            <div className="text-center py-12 text-xs text-neutral-500">
               Searching published reports...
             </div>
           ) : filteredReports.length === 0 ? (
             <div className="text-center py-12 bg-white rounded-2xl border border-neutral-200 p-8 space-y-3">
-              <FileCheck2 className="w-8 h-8 text-neutral-400 mx-auto" />
+              <FileCheck2 className="w-8 h-8 text-neutral-500 mx-auto" />
               <div className="text-sm font-bold text-neutral-900">
                 {qaError ? 'No published report matches this claim' : 'No verified reports matching query'}
               </div>
@@ -1497,7 +1538,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       <div className="flex items-center justify-between gap-2">
                         <LabelBadge label={report.label} size="sm" />
                         <div className="flex items-center gap-1.5">
-                          <span className="text-[10px] font-mono text-neutral-400">
+                          <span className="text-[10px] font-mono text-neutral-500">
                             v{report.version}
                           </span>
                         </div>
@@ -1529,7 +1570,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="pt-3 border-t border-neutral-100 flex items-center justify-between text-[11px] text-neutral-400">
+                    <div className="pt-3 border-t border-neutral-100 flex items-center justify-between text-[11px] text-neutral-500">
                       <button
                         type="button"
                         onClick={() => onSelectReport(report.report_id)}
@@ -1571,7 +1612,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             {/* Column 01: TAMPER-PROOF ANCHORING */}
             <div className="p-7 sm:p-9 flex flex-col justify-between group hover:bg-emerald-50/50 transition-all duration-300">
               <div className="space-y-4">
-                <div className="text-4xl sm:text-5xl font-extrabold text-emerald-700/25 tracking-tight font-mono group-hover:text-emerald-700/50 transition-colors select-none">
+                <div aria-hidden="true" className="text-4xl sm:text-5xl font-extrabold text-emerald-600 tracking-tight font-mono group-hover:text-emerald-700 transition-colors select-none">
                   01
                 </div>
                 <h3 className="text-sm sm:text-base font-extrabold text-neutral-950 tracking-wider uppercase leading-snug group-hover:text-emerald-900 transition-colors">
@@ -1589,7 +1630,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             {/* Column 02: MULTIMODAL FORENSICS */}
             <div className="p-7 sm:p-9 flex flex-col justify-between group hover:bg-emerald-50/50 transition-all duration-300">
               <div className="space-y-4">
-                <div className="text-4xl sm:text-5xl font-extrabold text-emerald-700/25 tracking-tight font-mono group-hover:text-emerald-700/50 transition-colors select-none">
+                <div aria-hidden="true" className="text-4xl sm:text-5xl font-extrabold text-emerald-600 tracking-tight font-mono group-hover:text-emerald-700 transition-colors select-none">
                   02
                 </div>
                 <h3 className="text-sm sm:text-base font-extrabold text-neutral-950 tracking-wider uppercase leading-snug group-hover:text-emerald-900 transition-colors">
@@ -1607,7 +1648,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             {/* Column 03: HUMAN EDITORIAL RIGOR */}
             <div className="p-7 sm:p-9 flex flex-col justify-between group hover:bg-emerald-50/50 transition-all duration-300">
               <div className="space-y-4">
-                <div className="text-4xl sm:text-5xl font-extrabold text-emerald-700/25 tracking-tight font-mono group-hover:text-emerald-700/50 transition-colors select-none">
+                <div aria-hidden="true" className="text-4xl sm:text-5xl font-extrabold text-emerald-600 tracking-tight font-mono group-hover:text-emerald-700 transition-colors select-none">
                   03
                 </div>
                 <h3 className="text-sm sm:text-base font-extrabold text-neutral-950 tracking-wider uppercase leading-snug group-hover:text-emerald-900 transition-colors">
@@ -1625,7 +1666,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             {/* Column 04: NATIONWIDE REACH */}
             <div className="p-7 sm:p-9 flex flex-col justify-between group hover:bg-emerald-50/50 transition-all duration-300">
               <div className="space-y-4">
-                <div className="text-4xl sm:text-5xl font-extrabold text-emerald-700/25 tracking-tight font-mono group-hover:text-emerald-700/50 transition-colors select-none">
+                <div aria-hidden="true" className="text-4xl sm:text-5xl font-extrabold text-emerald-600 tracking-tight font-mono group-hover:text-emerald-700 transition-colors select-none">
                   04
                 </div>
                 <h3 className="text-sm sm:text-base font-extrabold text-neutral-950 tracking-wider uppercase leading-snug group-hover:text-emerald-900 transition-colors">
@@ -1677,14 +1718,6 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     ? 'lg:flex-[2.2] xl:flex-[2.3] lg:h-[460px] min-h-[460px] -translate-y-2 z-20 shadow-[0_25px_60px_-15px_rgba(6,78,59,0.35)]'
                     : 'lg:flex-1 lg:h-[350px] min-h-[350px] translate-y-0 z-10 shadow-xs hover:shadow-xl'
                 }`}
-                role="button"
-                tabIndex={0}
-                aria-label={`Activate ${svc.title}`}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    setActiveServiceIdx(idx);
-                  }
-                }}
               >
                 {/* Layer 1: Inactive White Background with Subtle Border (Fades smoothly out on active) */}
                 <div
@@ -1709,6 +1742,14 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
                 {/* Card Content (Always mounted, smoothly transitions colors, typography, and controls) */}
                 <div className="relative z-10 flex-1 flex flex-col justify-between p-6 sm:p-7">
+                  {/* Keyboard path for selecting a card without nesting controls. */}
+                  <button
+                    type="button"
+                    onClick={() => setActiveServiceIdx(idx)}
+                    className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-30 focus:rounded focus:bg-white focus:px-2 focus:py-1 focus:text-xs focus:font-semibold focus:text-emerald-900"
+                  >
+                    Show details for {svc.title}
+                  </button>
                   {/* Top Row: Circular Icon Badge & Step / Tag */}
                   <div>
                     <div className="flex items-center justify-between gap-3">
@@ -1729,7 +1770,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         </div>
                         <span
                           className={`text-xs font-mono font-bold tracking-wider transition-colors duration-500 ${
-                            isActive ? 'text-emerald-300' : 'text-neutral-400 group-hover:text-emerald-700'
+                            isActive ? 'text-emerald-300' : 'text-neutral-500 group-hover:text-emerald-700'
                           }`}
                         >
                           {svc.num} {isActive ? '/ SELECTED' : ''}
@@ -1826,7 +1867,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                           : 'opacity-0 -translate-y-2 pointer-events-none absolute inset-x-0 bottom-0'
                       }`}
                     >
-                      <span className="font-mono text-neutral-400 text-[11px] font-semibold">
+                      <span className="font-mono text-neutral-500 text-[11px] font-semibold">
                         {svc.stat}
                       </span>
                       <span className="font-bold text-emerald-700 flex items-center gap-1 group-hover:translate-x-1.5 transition-transform duration-300">
@@ -1971,7 +2012,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                           ? 'border-emerald-500 text-emerald-800 ring-4 ring-emerald-400/20 shadow-md scale-105'
                           : isPassed
                           ? 'border-neutral-300 text-neutral-700 bg-neutral-50'
-                          : 'border-neutral-200 text-neutral-400 bg-white hover:border-emerald-300 hover:text-emerald-700'
+                          : 'border-neutral-200 text-neutral-500 bg-white hover:border-emerald-300 hover:text-emerald-700'
                       }`}
                     >
                       <IconComp className="w-4 h-4" />
@@ -2082,14 +2123,14 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
                               {/* Incoming Statement Payload */}
                               <div className="p-2.5 bg-white rounded-xl border border-neutral-200 text-xs text-neutral-800 font-medium leading-relaxed">
-                                <span className="text-neutral-400 block text-[9.5px] font-mono mb-0.5">SAMPLE SUBMISSION:</span>
+                                <span className="text-neutral-500 block text-[9.5px] font-mono mb-0.5">SAMPLE SUBMISSION:</span>
                                 &ldquo;INEC says the 2027 presidential election will hold on [sample date]. Honestly, nobody will even turn up.&rdquo;
                                 
                                 {/* Audio Attachment Pill */}
                                 <div className="mt-2 flex items-center gap-2 px-2.5 py-1 rounded-lg bg-neutral-100/80 border border-neutral-200/80 text-[10.5px] font-mono text-neutral-700">
                                   <Mic className="w-3 h-3 text-emerald-700" />
                                   <span className="font-semibold">sample_voice_note.ogg</span>
-                                  <span className="text-neutral-400">· sample</span>
+                                  <span className="text-neutral-500">· sample</span>
                                   <span className="text-emerald-700 font-bold ml-auto tracking-tighter">▂▃▅▇▅▃▂</span>
                                 </div>
                               </div>
@@ -2148,7 +2189,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                                       <span className="px-1.5 py-0.2 rounded bg-neutral-100 text-neutral-600 font-mono font-bold text-[9px] uppercase">
                                         Not Fact-Checkable
                                       </span>
-                                      <span className="text-[9.5px] font-mono text-neutral-400">Prediction / opinion</span>
+                                      <span className="text-[9.5px] font-mono text-neutral-500">Prediction / opinion</span>
                                     </div>
                                     <p className="text-neutral-500 line-through text-[11.5px]">
                                       &ldquo;Honestly, nobody will even turn up.&rdquo;
@@ -2173,7 +2214,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                             <div className="rounded-2xl bg-neutral-50/90 border border-neutral-200/80 p-3.5 space-y-2.5 font-sans">
                               {/* Search Query Bar */}
                               <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white border border-neutral-200 text-xs">
-                                <Search className="w-3 h-3 text-neutral-400 flex-shrink-0" />
+                                <Search className="w-3 h-3 text-neutral-500 flex-shrink-0" />
                                 <span className="font-mono text-neutral-700 truncate text-[11px]">
                                   Query: &ldquo;INEC timetable 2027 presidential election date&rdquo;
                                 </span>
@@ -2323,7 +2364,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         </div>
 
                         {/* Card Footer */}
-                        <div className="mt-4 pt-3 border-t border-neutral-100 flex items-center justify-between text-xs font-mono text-neutral-400 relative z-10">
+                        <div className="mt-4 pt-3 border-t border-neutral-100 flex items-center justify-between text-xs font-mono text-neutral-500 relative z-10">
                           <span>STAGE {idx + 1} OF 5</span>
                           {isCurrent ? (
                             <span className="text-emerald-700 font-bold flex items-center gap-1.5">
@@ -2331,7 +2372,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                               Active Step Demo
                             </span>
                           ) : (
-                            <span className="text-neutral-400 group-hover:text-emerald-700 transition-colors flex items-center gap-1">
+                            <span className="text-neutral-500 group-hover:text-emerald-700 transition-colors flex items-center gap-1">
                               <span>Inspect Step</span>
                               <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                             </span>
@@ -2385,7 +2426,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         ? 'border-emerald-500 text-emerald-800 ring-2 ring-emerald-400/30 scale-105'
                         : isPassed
                         ? 'border-neutral-300 text-neutral-700 bg-neutral-50'
-                        : 'border-neutral-200 text-neutral-400 bg-white'
+                        : 'border-neutral-200 text-neutral-500 bg-white'
                     }`}
                   >
                     <IconComp className="w-4 h-4" />
@@ -2465,7 +2506,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
             <span>Illustrative example — not a real verification result</span>
           </div>
-          <div className="font-mono text-neutral-400 hidden sm:block">
+          <div className="font-mono text-neutral-500 hidden sm:block">
             ACTIVE STAGE: {activePipelineStep + 1} / 5
           </div>
         </div>
@@ -2493,7 +2534,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       className={`flex-1 py-1.5 px-2 rounded-lg font-mono text-[10.5px] font-bold transition-all cursor-pointer ${
                         auditMode === 'architecture'
                           ? 'bg-white text-emerald-950 shadow-xs'
-                          : 'text-neutral-500 hover:text-neutral-800'
+                          : 'text-neutral-600 hover:text-neutral-900'
                       }`}
                     >
                       Architecture Model
@@ -2504,7 +2545,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       className={`flex-1 py-1.5 px-2 rounded-lg font-mono text-[10.5px] font-bold transition-all cursor-pointer ${
                         auditMode === 'live'
                           ? 'bg-white text-emerald-950 shadow-xs'
-                          : 'text-neutral-500 hover:text-neutral-800'
+                          : 'text-neutral-600 hover:text-neutral-900'
                       }`}
                     >
                       Live Reports Feed ({reports.length})
@@ -2607,7 +2648,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
                         {/* Level 2: Primary Ground-Truth Evidence Leaves */}
                         <div className="w-full">
-                          <div className="text-[8.5px] font-mono font-bold text-neutral-400 uppercase tracking-wider mb-1 text-center">
+                          <div className="text-[8.5px] font-mono font-bold text-neutral-500 uppercase tracking-wider mb-1 text-center">
                             Report Leaves (diagram, not live data)
                           </div>
                           <div className="grid grid-cols-4 gap-1.5 w-full">
@@ -2640,8 +2681,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
                         {/* Terminal Proof Code */}
                         <div className="w-full bg-neutral-950 text-emerald-400 p-2.5 rounded-xl font-mono text-[9px] border border-neutral-800 space-y-1">
-                          <div className="flex items-center justify-between text-neutral-400 border-b border-neutral-800/80 pb-1">
-                            <span className="text-[8.5px] uppercase tracking-wider text-neutral-400">Report Hash Rule</span>
+                          <div className="flex items-center justify-between text-neutral-300 border-b border-neutral-800/80 pb-1">
+                            <span className="text-[8.5px] uppercase tracking-wider text-neutral-300">Report Hash Rule</span>
                             <span className="text-emerald-400 font-bold flex items-center gap-1 text-[8.5px]">
                               <CheckCircle2 className="w-2.5 h-2.5" /> Recomputable offline
                             </span>
@@ -2717,7 +2758,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                               </div>
 
                               <div className="p-3 bg-neutral-950 text-emerald-400 rounded-2xl font-mono text-[9px] border border-neutral-800 space-y-1">
-                                <div className="text-neutral-400 uppercase text-[8px] font-bold">Canonical RFC 8785 Hash:</div>
+                                <div className="text-neutral-500 uppercase text-[8px] font-bold">Canonical RFC 8785 Hash:</div>
                                 <div className="text-[9.5px] break-all select-all text-neutral-200">
                                   {latest.integrity?.hash || '0x' + latest.report_id.replace(/-/g, '')}
                                 </div>
@@ -2851,23 +2892,23 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       ? 'bg-emerald-50/80 border border-emerald-300/80 shadow-xl shadow-emerald-950/10 -translate-y-1'
                       : 'hover:bg-emerald-50/30 border border-transparent hover:border-emerald-200/50'
                   }`}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`Activate ${item.title}`}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      setActivePrincipleIdx(idx);
-                    }
-                  }}
                 >
+                  <button
+                    type="button"
+                    onClick={() => setActivePrincipleIdx(idx)}
+                    className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-30 focus:rounded focus:bg-white focus:px-2 focus:py-1 focus:text-xs focus:font-semibold focus:text-emerald-900"
+                  >
+                    Show principle: {item.title}
+                  </button>
                   <div className="space-y-4">
                     {/* Top Row: Large Monospace Step Number & Tag Pill */}
                     <div className="flex items-center justify-between">
                       <div
+                        aria-hidden="true"
                         className={`text-4xl sm:text-5xl font-extrabold tracking-tight font-mono select-none transition-colors ${
                           isActive
-                            ? 'text-emerald-700/60'
-                            : 'text-emerald-700/25 group-hover:text-emerald-700/50'
+                            ? 'text-emerald-700'
+                            : 'text-emerald-600 group-hover:text-emerald-700'
                         }`}
                       >
                         {item.num}
@@ -2876,7 +2917,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         className={`text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded-full transition-colors ${
                           isActive
                             ? 'bg-white text-emerald-900 border border-emerald-200/80 shadow-xs'
-                            : 'bg-neutral-100/80 text-neutral-500 border border-neutral-200/60'
+                            : 'bg-neutral-100/80 text-neutral-600 border border-neutral-200/60'
                         }`}
                       >
                         {item.tag}
@@ -2898,7 +2939,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         className={`text-xs font-semibold mt-1 transition-colors ${
                           isActive
                             ? 'text-emerald-700'
-                            : 'text-neutral-400 group-hover:text-emerald-600'
+                            : 'text-neutral-500 group-hover:text-emerald-600'
                         }`}
                       >
                         {item.subtitle}
@@ -2922,7 +2963,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     />
                     <span
                       className={`text-[11px] font-mono font-semibold flex items-center gap-1.5 transition-colors ${
-                        isActive ? 'text-emerald-800' : 'text-neutral-400 group-hover:text-neutral-700'
+                        isActive ? 'text-emerald-800' : 'text-neutral-500 group-hover:text-neutral-700'
                       }`}
                     >
                       <IconComponent className="w-3.5 h-3.5" />
@@ -2939,6 +2980,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       {/* =========================================================================
           SECTION 6: FULLWIDTH LIGHT GREEN CTA & TRANSFORMED FOOTER (Breno Waves)
           ========================================================================= */}
+      </main>
+
       <section className="w-full bg-gradient-to-b from-emerald-300 via-emerald-200 to-emerald-300 pt-16 sm:pt-24 lg:pt-28 pb-0 relative overflow-hidden">
         {/* Subtle luminous background ambient glow */}
         <div
@@ -3151,7 +3194,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         value={newsletterEmail}
                         onChange={(e) => setNewsletterEmail(e.target.value)}
                         placeholder="Enter your email"
-                        className="w-full bg-transparent px-3 py-1.5 text-xs text-neutral-900 placeholder:text-neutral-400 focus:outline-none"
+                        className="w-full bg-transparent px-3 py-1.5 text-xs text-neutral-900 placeholder:text-neutral-500 focus:outline-none"
                       />
                       <button
                         type="submit"

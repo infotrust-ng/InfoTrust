@@ -6,6 +6,8 @@ Status: **prepared, not executed.** Every step that touches production requires 
 
 - The release commit has passed CI on its pull request. Merging to `main` deploys automatically (Railway backend, Vercel frontend), so **pause automatic deploys first** (section 6) and merge only when the steps below are complete.
 - A named operator owns the window, and a second person reviews each production command before it runs.
+- Run the read-only preflight first (`backend/scripts/production_preflight.py --expected-commit <sha>`); any `FAIL`
+  (stale API, readiness, dev-auth, CORS, zoom-locked shell) is a stop signal.
 - Gemini/JEV credentials in the production environment are confirmed current, and any exposed key is revoked.
 
 ## 1. Establish the actual production schema state (read-only)
@@ -79,7 +81,8 @@ Schema and data integrity checks on the rehearsal database:
 Application compatibility on the rehearsal database:
 
 - Start the release image against the rehearsal database with production-equivalent settings (`APP_ENV=production`, real JWKS issuer, `AI_MOCK_MODE=false`).
-- `/api/v1/health/live` and `/api/v1/health/ready` return 200.
+- `/api/v1/health/live` returns 200 and reports the deployed commit; `/api/v1/health/ready` returns 200 only when the
+  database is reachable **and** `alembic_version` exists (an unmigrated schema now returns 503).
 - The reviewer queue, published report read, submission result and public feed endpoints respond correctly. Unauthenticated reviewer actions return 401.
 - The backend test suite's PostgreSQL acceptance tests pass against an equivalent disposable database.
 

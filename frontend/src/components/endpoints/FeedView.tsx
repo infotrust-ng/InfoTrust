@@ -96,7 +96,7 @@ export const FeedView: React.FC<FeedViewProps> = ({ onSelectReport }) => {
       <div className="bg-white p-3.5 rounded-xl border border-neutral-200 shadow-xs space-y-2.5">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-2.5" />
+            <Search className="w-3.5 h-3.5 text-neutral-500 absolute left-3 top-2.5" />
             <input
               type="text"
               placeholder="Search reports..."
@@ -155,7 +155,7 @@ export const FeedView: React.FC<FeedViewProps> = ({ onSelectReport }) => {
 
       {/* Feed List */}
       {loading ? (
-        <div className="text-center py-12 text-xs text-neutral-400">
+        <div className="text-center py-12 text-xs text-neutral-500">
           <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-neutral-500" />
           Loading reports...
         </div>
@@ -164,7 +164,7 @@ export const FeedView: React.FC<FeedViewProps> = ({ onSelectReport }) => {
           {error}
         </div>
       ) : displayedReports.length === 0 ? (
-        <div className="text-center py-12 bg-white rounded-xl border border-neutral-200 text-xs text-neutral-400">
+        <div className="text-center py-12 bg-white rounded-xl border border-neutral-200 text-xs text-neutral-500">
           No reports match your filters.
         </div>
       ) : (
@@ -178,7 +178,7 @@ export const FeedView: React.FC<FeedViewProps> = ({ onSelectReport }) => {
                 <div className="space-y-1.5 flex-1">
                   <div className="flex items-center gap-2">
                     <LabelBadge label={report.label} size="sm" />
-                    <span className="text-[11px] font-mono text-neutral-400">
+                    <span className="text-[11px] font-mono text-neutral-500">
                       v{report.version}
                     </span>
                   </div>
@@ -202,7 +202,7 @@ export const FeedView: React.FC<FeedViewProps> = ({ onSelectReport }) => {
 
               {report.evidence && report.evidence.length > 0 && (
                 <div className="space-y-1.5 pt-1">
-                  <div className="text-[10px] font-semibold text-neutral-400 uppercase tracking-wider">
+                  <div className="text-[10px] font-semibold text-neutral-500 uppercase tracking-wider">
                     Evidence ({report.evidence.length})
                   </div>
                   <div className="space-y-1">
@@ -219,7 +219,7 @@ export const FeedView: React.FC<FeedViewProps> = ({ onSelectReport }) => {
                           href={item.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-neutral-400 hover:text-neutral-900 ml-2"
+                          className="text-neutral-500 hover:text-neutral-900 ml-2"
                         >
                           <ExternalLink className="w-3 h-3" />
                         </a>
@@ -229,10 +229,10 @@ export const FeedView: React.FC<FeedViewProps> = ({ onSelectReport }) => {
                 </div>
               )}
 
-              <div className="flex items-center justify-between text-[11px] text-neutral-400 pt-2 border-t border-neutral-100">
+              <div className="flex items-center justify-between text-[11px] text-neutral-500 pt-2 border-t border-neutral-100">
                 <span>{new Date(report.published_at).toLocaleDateString()}</span>
                 {report.integrity?.hash && (
-                  <span className="font-mono text-[10px] text-neutral-400">
+                  <span className="font-mono text-[10px] text-neutral-500">
                     SHA-256: {report.integrity.hash.slice(0, 16)}...
                   </span>
                 )}

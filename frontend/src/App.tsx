@@ -22,13 +22,25 @@ import { OfflineNotice } from './components/common/OfflineNotice';
 import { VoiceMode } from './components/voice/VoiceMode';
 import { X, ArrowLeft } from 'lucide-react';
 
+const REPORT_PATH = /^\/reports\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\/?$/;
+
+/** Parse the small set of shareable paths this SPA supports. */
+function parseRoute(pathname: string): { mode: 'portal' | 'report'; reportId: string | null } {
+  const match = REPORT_PATH.exec(pathname);
+  if (match) return { mode: 'report', reportId: match[1] };
+  return { mode: 'portal', reportId: null };
+}
+
 const AppContent: React.FC = () => {
   const { currentUser } = useApi();
-  const [viewMode, setViewMode] = useState<'portal' | 'submissions' | 'report' | 'expert'>('portal');
+  const initialRoute = typeof window === 'undefined'
+    ? { mode: 'portal' as const, reportId: null }
+    : parseRoute(window.location.pathname);
+  const [viewMode, setViewMode] = useState<'portal' | 'submissions' | 'report' | 'expert'>(initialRoute.mode);
   const [authIntent, setAuthIntent] = useState<'submit' | 'general'>('general');
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [pendingActionAfterAuth, setPendingActionAfterAuth] = useState<(() => void) | null>(null);
-  const [publicReportId, setPublicReportId] = useState<string | null>(null);
+  const [publicReportId, setPublicReportId] = useState<string | null>(initialRoute.reportId);
   const [activeTab, setActiveTab] = useState<NavTab>('feed');
   const [selectedReportId, setSelectedReportId] = useState<string>(
     'a0000001-0000-0000-0000-000000000001'
@@ -54,6 +66,44 @@ const AppContent: React.FC = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, [voiceOpen]);
 
+  /** Keep the URL shareable for the public report view (deep links, Back/Forward). */
+  const showReport = (reportId: string) => {
+    setPublicReportId(reportId);
+    setViewMode('report');
+    if (typeof window !== 'undefined') {
+      const target = `/reports/${reportId}`;
+      if (window.location.pathname !== target) window.history.pushState({ reportId }, '', target);
+    }
+  };
+
+  const showPortal = () => {
+    setPublicReportId(null);
+    setViewMode('portal');
+    if (typeof window !== 'undefined' && window.location.pathname !== '/') {
+      window.history.pushState({}, '', '/');
+    }
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    // Normalise unsupported deep links (the host rewrites everything to index.html).
+    if (window.location.pathname !== '/' && parseRoute(window.location.pathname).mode === 'portal') {
+      window.history.replaceState({}, '', '/');
+    }
+    const onPopState = () => {
+      const route = parseRoute(window.location.pathname);
+      if (route.mode === 'report' && route.reportId) {
+        setPublicReportId(route.reportId);
+        setViewMode('report');
+      } else {
+        setPublicReportId(null);
+        setViewMode('portal');
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
   const handleAuthSuccess = () => {
     setAuthModalOpen(false);
     if (authIntent === 'submit') {
@@ -66,8 +116,7 @@ const AppContent: React.FC = () => {
 
   const handleSelectReport = (reportId: string) => {
     if (viewMode === 'portal' || viewMode === 'report') {
-      setPublicReportId(reportId);
-      setViewMode('report');
+      showReport(reportId);
     } else {
       setSelectedReportId(reportId);
       setActiveTab('report');
@@ -78,8 +127,7 @@ const AppContent: React.FC = () => {
     setMobileMenuOpen(false);
 
     if (tab === 'portal') {
-      setViewMode('portal');
-      setPublicReportId(null);
+      showPortal();
       return;
     }
 
@@ -145,7 +193,6 @@ const AppContent: React.FC = () => {
           type="button"
           className="voice-launcher"
           onClick={() => setVoiceOpen(true)}
-          aria-label="Talk to InfoTrust — open the voice interface"
           title="Talk to InfoTrust (V)"
         >
           <span className="voice-launcher__dot" aria-hidden="true" />
@@ -183,7 +230,7 @@ const AppContent: React.FC = () => {
         <div className="max-w-4xl mx-auto px-4 sm:px-6 w-full flex-1 pt-6 pb-12 space-y-4">
           <div className="flex items-center justify-between bg-white/95 backdrop-blur-md border border-neutral-200/80 rounded-2xl p-4 sm:px-6 shadow-xs">
             <button
-              onClick={() => setViewMode('portal')}
+              onClick={showPortal}
               className="flex items-center gap-2 text-xs font-semibold text-neutral-700 hover:text-neutral-950 px-3 py-1.5 rounded-lg hover:bg-neutral-100 transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
@@ -203,10 +250,7 @@ const AppContent: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full flex-1 pt-6 pb-12 space-y-4">
           <div className="flex items-center justify-between bg-white/95 backdrop-blur-md border border-neutral-200/80 rounded-2xl p-4 sm:px-6 shadow-xs">
             <button
-              onClick={() => {
-                setPublicReportId(null);
-                setViewMode('portal');
-              }}
+              onClick={showPortal}
               className="flex items-center gap-2 text-xs font-semibold text-neutral-700 hover:text-neutral-950 px-3 py-1.5 rounded-lg hover:bg-neutral-100 transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
@@ -219,10 +263,7 @@ const AppContent: React.FC = () => {
           </div>
           <ReportView
             reportId={publicReportId || selectedReportId}
-            onBack={() => {
-              setPublicReportId(null);
-              setViewMode('portal');
-            }}
+            onBack={showPortal}
           />
           <Footer />
         </div>
@@ -236,10 +277,7 @@ const AppContent: React.FC = () => {
             activeTab={activeTab}
             mobileMenuOpen={mobileMenuOpen}
             onToggleMobileMenu={() => setMobileMenuOpen(!mobileMenuOpen)}
-            onSwitchToPublic={() => {
-              setViewMode('portal');
-              setPublicReportId(null);
-            }}
+            onSwitchToPublic={showPortal}
             onOpenA11y={() => setA11yOpen(true)}
             onOpenAuth={() => {
               setAuthIntent('general');

@@ -75,7 +75,7 @@ flowchart TD
 ### C. Multimodal Speech & Low-Literacy Inclusion
 
 1. **Spoken answers (online only)**:
-   * The voice assistant (floating microphone, `Alt+V`) and the **`Listen`** button on a grounded QA answer play InfoTrust's online speech of the *validated* answer text, generated server-side by Gemini TTS. The backend only speaks text bound to a QA answer by its `speech_token`. There is no browser `speechSynthesis` and no offline voice; when the online service is unavailable the UI says "Voice is unavailable — online service required." Report pages rely on the user's own screen reader.
+   * The voice assistant (floating orb, keyboard `V`) and the **`Listen`** button on a grounded QA answer play InfoTrust's online speech of the *validated* answer text, generated server-side by the configured online speech provider. The backend only speaks text bound to a QA answer by its `speech_token`. There is no browser `speechSynthesis` and no offline voice; when the online service is unavailable the UI says "Voice is unavailable — online service required." Report pages rely on the user's own screen reader.
 2. **Voice Search (online transcription)**:
    * The microphone on the public search bar records audio and sends it to the backend for online transcription (Gemini). Only the transcript comes back; the user reviews it before searching. No browser speech recognition is used.
 3. **Plain-Language Summary Toggle ("Explain Simply") (WCAG 3.1.5 - Level AAA)**:
@@ -91,7 +91,7 @@ flowchart TD
 1. **Semantic HTML5 Landmarks**:
    * `<header role="banner">`: Application navigation and branding.
    * `<main id="main-content" role="main">`: Core search and report viewing canvas.
-   * `<form role="search">`: Search input with hidden `<label htmlFor="...">`.
+   * `<form role="search">`: Search input with an explicit `aria-label` (the input previously relied on a placeholder only).
    * `<nav aria-label="...">`: Verification action chips and language selectors.
    * `<footer role="contentinfo">`: Network and legal metadata.
 2. **Dynamic Live Announcements (`aria-live="polite"`)**:
@@ -100,34 +100,53 @@ flowchart TD
      * Voice recognition begins and concludes.
      * Verification reports are published or filtered.
 3. **Tab & Panel Semantics**:
-   * Mode switchers in `AuthPageView` and `ReportView` use strict W3C tab patterns (`role="tablist"`, `role="tab"`, `aria-selected`, `aria-controls`, `role="tabpanel"`).
+   * Mode switchers use `role="tablist"`/`role="tab"`, but not every switcher implements the full tab pattern (`aria-controls`/`role="tabpanel"` are missing in places). This remains a known gap, tracked in the matrix below.
 
 ---
 
 ## 3. WCAG 2.2 Conformance Matrix
 
-| WCAG 2.2 Criterion | Level | Description | ElectoralVerify Implementation | Status |
-| :--- | :---: | :--- | :--- | :---: |
-| **1.1.1 Non-text Content** | A | Alternative text for images/icons | All decorative icons marked `aria-hidden="true"`; functional icons have `aria-label` or visible text. | **Conformant** |
-| **1.3.1 Info & Relationships** | A | Semantic HTML & landmarks | Explicit `<header>`, `<main>`, `<search>`, `<nav>`, `<label>`, and ARIA roles. | **Conformant** |
-| **1.3.5 Identify Input Purpose** | AA | Input autocomplete | `autoComplete="name"`, `autoComplete="email"` added to registration forms. | **Conformant** |
-| **1.4.1 Use of Color** | A | Not relying on color alone | Triple-channel status badges: Color + Unique Icon + Text label. | **Conformant** |
-| **1.4.3 Contrast (Minimum)** | AA | 4.5:1 text contrast | Default palette exceeds 4.5:1; high-contrast mode exceeds 7:1. | **Conformant** |
-| **1.4.4 Resize Text** | AA | 200% text scaling | Dynamic 115% / 130% toolbar scaling; native browser zoom up to 400% without horizontal scroll. | **Conformant** |
-| **1.4.10 Reflow** | AA | Responsive single-column reflow | Responsive mobile breakpoints prevent two-dimensional scrolling. | **Conformant** |
-| **2.1.1 Keyboard** | A | All functionality operable via keyboard | 100% of links, buttons, drawers, and search triggers are keyboard reachable. | **Conformant** |
-| **2.1.2 No Keyboard Trap** | A | No keyboard traps | Modal dialogs handle Escape key; focus returns to opener. | **Conformant** |
-| **2.2.2 Pause, Stop, Hide** | A | Pause moving/rotating content | Rotating gradient border and pulses pause on `prefers-reduced-motion` or toggle. | **Conformant** |
-| **2.4.1 Bypass Blocks** | A | Skip-to-content mechanism | Top-level `.skip-to-content` anchor jumps straight to main search. | **Conformant** |
-| **2.4.7 Focus Visible** | AA | Keyboard focus is visible | Visible 2.5px emerald focus rings with 2px offset. | **Conformant** |
-| **2.4.11 Focus Appearance** | AA | High contrast focus perimeter | Contrast ratio of focus indicators exceeds 3:1 against background. | **Conformant** |
-| **2.5.8 Target Size (Minimum)** | AA | $\ge 24 \times 24$ px target size | Action chips and buttons satisfy minimum size criteria ($\ge 44 \times 44$ px on touch). | **Conformant** |
-| **3.1.5 Reading Level** | AAA | Plain language explanations | Plain-language toggle provides 2-sentence simplified summaries. | **Conformant** |
-| **3.3.8 Accessible Authentication**| AA | No cognitive function tests | Persona switching, passwordless tokens, zero cognitive CAPTCHAs. | **Conformant** |
-| **4.1.2 Name, Role, Value** | A | Standard component attributes | Complete ARIA labeling for tabs, switches, dialogs, and status badges. | **Conformant** |
-| **4.1.3 Status Messages** | AA | Dynamic content announced | `aria-live="polite"` regions announce search counts and status changes. | **Conformant** |
+**This is a self-assessment, not a conformance claim.** It records what was verified automatically, what was fixed on
+2026-12-13, and what still needs an independent manual audit with assistive technology. No third-party WCAG audit has
+been performed for this submission.
 
----
+| WCAG 2.2 Criterion | Level | Description | Implementation status (2026-12-13) | Status |
+| :--- | :---: | :--- | :--- | :---: |
+| **1.1.1 Non-text Content** | A | Alternative text for images/icons | Decorative icons `aria-hidden`; functional icons have labels; hero image described. Not exhaustively audited. | Partial |
+| **1.3.1 Info & Relationships** | A | Semantic HTML & landmarks | `<main id="main-content">`, banner and contentinfo landmarks, labelled search field. Some nested/complex panels still use divs. | Partial |
+| **1.3.5 Identify Input Purpose** | AA | Input autocomplete | `autoComplete` present on sign-in/registration fields. | Partial |
+| **1.4.1 Use of Color** | A | Not relying on color alone | Status badges combine colour + icon + text. | Pass (self-assessed) |
+| **1.4.3 Contrast (Minimum)** | AA | 4.5:1 text contrast | **Improved 2026-12-13:** the muted metadata token was darkened (`--text-muted`) and all `text-neutral-400` usages were replaced with `text-neutral-500` (≈4.6:1 on the light surfaces); a source-level regression test fails if the low-contrast token returns. A full visual contrast sweep of every custom colour is still outstanding. | Partial |
+| **1.4.4 Resize Text** | AA | 200% text scaling | **Fixed 2026-12-13:** the viewport no longer disables zoom (`user-scalable=no`/`maximum-scale=1` removed). Browser test asserts it. | Pass (automated) |
+| **1.4.10 Reflow** | AA | Responsive single-column reflow | Mobile breakpoints and 320 px smoke checks pass; no full reflow audit at 400% zoom. | Partial |
+| **2.1.1 Keyboard** | A | All functionality operable via keyboard | Core flows are keyboard-reachable; complex canvas/waveform interactions need a manual pass. | Partial |
+| **2.1.2 No Keyboard Trap** | A | No keyboard traps | **Fixed 2026-12-13:** the focus trap no longer re-runs on unrelated re-renders (it previously stole focus and reset body scroll). Escape exits modals. | Partial |
+| **2.2.2 Pause, Stop, Hide** | A | Pause moving/rotating content | Motion respects `prefers-reduced-motion`; manual review of all animations outstanding. | Partial |
+| **2.4.1 Bypass Blocks** | A | Skip-to-content mechanism | Skip link plus a real `<main id="main-content">` landmark (browser test). | Pass (automated) |
+| **2.4.7 Focus Visible** | AA | Keyboard focus is visible | **Fixed 2026-12-13:** form controls no longer have `outline: none !important`; they show the same 2.5 px emerald ring as links/buttons. Browser test tab-focuses the search field and asserts a visible outline. | Pass (automated) |
+| **2.4.11 Focus Appearance** | AA | High contrast focus perimeter | Focus ring contrast exceeds 3:1 for the documented token; not measured on every component. | Partial |
+| **2.5.8 Target Size (Minimum)** | AA | ≥24×24 px target size | Primary controls are ≥44 px on touch; dense icon buttons need measurement. | Partial |
+| **3.1.5 Reading Level** | AAA | Plain language explanations | Plain-language toggle exists; no readability measurement. | Partial |
+| **3.3.8 Accessible Authentication** | AA | No cognitive function tests | Email/OAuth sign-in and operator tokens; no CAPTCHA. | Pass (self-assessed) |
+| **4.1.2 Name, Role, Value** | A | Standard component attributes | **Improved 2026-12-13:** the primary search field has an accessible name, active navigation exposes `aria-current="page"`, and the report/sign-in mode switchers now implement the WAI-ARIA tab pattern (`tablist`/`tab`/`tabpanel`, `aria-selected`, `aria-controls`, arrow keys). A screen-reader pass is still required. | Partial |
+| **4.1.3 Status Messages** | AA | Dynamic content announced | Search counts and voice state use `aria-live`; **2026-12-13:** grounded answers/loading are now `role="status" aria-live="polite"` and QA failures `role="alert" aria-live="assertive"`, covered by regression tests. Validation announcements elsewhere still need review. | Partial |
+
+### Verification evidence (2026-12-13)
+- `cd frontend && npm test` — unit/bundle tests pass (includes zoom, focus-indicator, accessible-name,
+  main-landmark, contrast-token, `aria-current`, live-region and provider-branding guards).
+- `cd frontend && npx playwright test --project=chromium` — portal/voice/PWA suites pass; `e2e/a11y.spec.ts`
+  (zoom, focus ring, accessible name, main landmark, security headers) and `e2e/routing.spec.ts` (shared report link,
+  Back to portal, unknown-path normalisation) pass.
+- **Automated axe-core scan** (new 2026-12-13): `e2e/axe.spec.ts` runs axe-core (WCAG 2.0/2.1/2.2 A+AA tags) on the
+  public portal, the sign-in dialog and the report deep-link view and **fails the suite on any critical or serious
+  violation**. Current result: **0 critical / 0 serious** on all three; full results are attached as JSON on failure.
+  Fixes driven by the scan: decorative low-alpha step numerals given a solid AA-contrast token, service/principles cards no
+  longer nest interactive controls or expose mismatched names (a keyboard "Show details" control replaces the duplicate
+  card role), the voice launcher no longer overrides its visible name, and small badges/segmented tabs moved off
+  below-4.5:1 colour pairs.
+- **Still required:** independent WCAG 2.2 AA audit, NVDA/TalkBack screen-reader walkthrough, 400% zoom visual review,
+  usability testing with disabled participants. axe-core covers only part of WCAG; automated results are not a
+  conformance statement.
 
 ## 4. Alignment with INEC PWD Framework & Nigerian Civic Groups
 
@@ -136,11 +155,11 @@ To ensure maximum real-world efficacy during Nigerian elections, the platform ha
 1. **Voters with Albinism & Low Vision**:
    * Complies with the **Albino Foundation (TAF Africa)** guidelines by mitigating screen glare and supporting instant high-contrast inversion for photophobia relief.
 2. **Voters with Visual Impairments (Braille & Non-Braille literate)**:
-   * Because fewer than 15% of visually impaired citizens read Braille fluently, the built-in **multilingual audio narration (TTS)** ensures that any voter can listen to verified verdicts in their local language.
+   * The built-in online speech reads validated answers aloud in **English only**; multilingual typed interaction is supported, but multilingual voice has not been validated and is not advertised.
 3. **Hearing Impaired & Deaf Voters**:
    * Aligns with **EC30PWD graphical voter guidelines** by ensuring all audio evidence has synchronized text transcripts and visual verification badges.
 4. **Usability Testing Partner Protocol**:
-   * Usability evaluations are structured in collaboration with the **Joint National Association of Persons with Disabilities (JONAPWD)** and the **Nigeria National Association of the Deaf (NNAD)**.
+   * A usability study with organisations such as JONAPWD/NNAD is planned but has **not** been conducted; no partnership is claimed.
 
 ---
 
@@ -152,7 +171,7 @@ To ensure maximum real-world efficacy during Nigerian elections, the platform ha
 * `frontend/src/components/common/StatusBadge.tsx`: Color-independent pipeline status badges with explicit icons.
 * `frontend/src/components/endpoints/PublicPortalView.tsx`: Skip-to-content link, accessible search input with hidden label, online voice search mic, ARIA live regions, online Listen button for grounded QA answers, and plain-language summary rendering.
 * `frontend/src/components/endpoints/ReportView.tsx`: Plain-language summary toggle (browser read-aloud removed; voice is online-only).
-* `frontend/src/components/endpoints/AuthPageView.tsx`: Accessible tablist semantics, proper autocomplete attributes on observer fields.
+* `frontend/src/components/auth/AuthModal.tsx`: Sign-in dialog semantics (an incomplete tab pattern remains; see the matrix).
 * `frontend/src/components/layout/Navbar.tsx`: Integrated accessibility toolbar launcher.
 * `frontend/src/App.tsx`: App-wide integration of `AccessibilityProvider` and `AccessibilityToolbar`.
 * `frontend/src/index.css`: `@media (prefers-reduced-motion: reduce)`, `.theme-high-contrast`, `.font-scale-lg`, `.font-scale-xl`, `.font-dyslexic`, `.skip-to-content`, and `:focus-visible` styling rules.

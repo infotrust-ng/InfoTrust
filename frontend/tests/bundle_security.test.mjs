@@ -51,3 +51,33 @@ test('Production bundle index.html has correct title and meta attributes', (t) =
   assert.ok(content.includes('infoTrust'), 'HTML must feature the official infoTrust brand name');
   assert.ok(!content.includes('veriFy'), 'HTML must not contain legacy veriFy branding');
 });
+
+test('Production bundle uses InfoTrust Voice branding only (no speech-provider names)', (t) => {
+  const distDir = path.resolve('dist/assets');
+  if (!fs.existsSync(distDir)) {
+    t.skip('dist/ not built: run `npm run build` before `npm test` to check the bundle');
+    return;
+  }
+  const jsFiles = fs.readdirSync(distDir).filter((f) => f.endsWith('.js'));
+  assert.ok(jsFiles.length > 0);
+  for (const file of jsFiles) {
+    const content = fs.readFileSync(path.join(distDir, file), 'utf8');
+    for (const provider of ['elevenlabs', 'gemini']) {
+      assert.ok(
+        !content.toLowerCase().includes(provider),
+        `User-facing bundle ${file} must not contain provider branding "${provider}"`
+      );
+    }
+  }
+});
+
+test('Production bundle does not ship a zoom-disabling viewport', (t) => {
+  const htmlPath = path.resolve('dist/index.html');
+  if (!fs.existsSync(htmlPath)) {
+    t.skip('dist/ not built: run `npm run build` before `npm test` to check the bundle');
+    return;
+  }
+  const content = fs.readFileSync(htmlPath, 'utf8');
+  assert.ok(!/user-scalable\s*=\s*no/i.test(content), 'built page must allow zoom');
+  assert.ok(!/maximum-scale\s*=\s*1(\.0)?["',\s]/i.test(content), 'built page must not cap maximum-scale');
+});

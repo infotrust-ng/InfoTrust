@@ -7,7 +7,7 @@
     --border-subtle: #e5e5e5;
     --text-primary: #111111;
     --text-secondary: #666666;
-    --text-muted: #8e8e93;
+    --text-muted: #6b6b70; /* WCAG 1.4.3: >= 5.4:1 on #fafafa */
   }
 
   body {
@@ -51,22 +51,16 @@ button:focus-visible,
   border-radius: 4px;
 }
 
-/* Forms Focus Mode: Remove inner green border/outline completely */
-input,
-select,
-textarea {
-  outline: none !important;
-}
-
-input:focus,
+/* WCAG 2.2 2.4.7 / 2.4.11: form controls MUST show a visible focus indicator.
+   Earlier versions removed the outline on inputs entirely, which failed AA for
+   every keyboard user of the search, sign-in and claim forms. The visible ring
+   below is the same emerald token used by links and buttons. */
 input:focus-visible,
-select:focus,
 select:focus-visible,
-textarea:focus,
 textarea:focus-visible {
-  outline: none !important;
-  outline-offset: 0 !important;
-  box-shadow: none !important;
+  outline: 2.5px solid #047857 !important;
+  outline-offset: 2px !important;
+  border-radius: 4px;
 }
 
 /* Skip-to-content Link for Keyboard and Screen Reader Users */

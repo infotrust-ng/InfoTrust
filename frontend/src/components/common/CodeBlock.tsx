@@ -24,13 +24,13 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
 
   return (
     <div className="rounded-xl overflow-hidden border border-neutral-200 bg-neutral-950 text-neutral-200 font-mono text-[11px]">
-      <div className="flex items-center justify-between px-3 py-1.5 bg-neutral-900 border-b border-neutral-800 text-neutral-400">
-        <span className="text-[10px] font-medium tracking-wider uppercase text-neutral-400">
+      <div className="flex items-center justify-between px-3 py-1.5 bg-neutral-900 border-b border-neutral-800 text-neutral-500">
+        <span className="text-[10px] font-medium tracking-wider uppercase text-neutral-500">
           {title || language}
         </span>
         <button
           onClick={handleCopy}
-          className="flex items-center gap-1 text-[10px] text-neutral-400 hover:text-white transition-colors cursor-pointer"
+          className="flex items-center gap-1 text-[10px] text-neutral-500 hover:text-white transition-colors cursor-pointer"
         >
           {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
           <span>{copied ? 'Copied' : 'Copy'}</span>

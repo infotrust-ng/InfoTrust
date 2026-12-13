@@ -1,7 +1,9 @@
 # Problem Statement — InfoTrust
 
 **Brief:** AI4Elections Track 1 — *AI and Trustworthy Electoral Information*
-(`docs/01_technical_briefs/track1_information_integrity.md`). InfoTrust addresses the example problem statements
+(`docs/01_technical_briefs/track1_information_integrity.md` in the public submission fork; upstream:
+<https://github.com/Rise-Networks-AI-Labs/-AI4Elections-Hackathon/blob/main/docs/01_technical_briefs/track1_information_integrity.md>).
+InfoTrust addresses the example problem statements
 **1A claim triage**, **1B claim matching**, **1C provenance** and **1D synthetic-media screening assistant**, built around
 evidence-grounded claim verification with human review.
 

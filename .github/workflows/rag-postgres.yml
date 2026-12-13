@@ -1,0 +1,84 @@
+name: RAG retrieval on PostgreSQL
+
+# Measures the retrieval path the application actually runs in production
+# (PostgreSQL full-text search), not the SQLite fallback. The database is
+# disposable: the fixture tables are dropped and recreated on every run.
+on: [pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  rag:
+    name: Retrieval evaluation (PostgreSQL FTS)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: election_test
+          POSTGRES_USER: election
+          POSTGRES_PASSWORD: election_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U election -d election_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://election:election_test_password@localhost:5432/election_test
+      ENABLE_DEV_AUTH: "true"
+      JWT_DEV_SECRET: "rag-ci-only-secret-0123456789abcdef"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install backend and shared integrity package
+        run: |
+          pip install -e ./blockchain
+          pip install -e "./backend[dev]"
+      - name: Run RAG evaluation on PostgreSQL (dev and held-out)
+        working-directory: backend
+        run: |
+          python tests/evals/rag/run_eval.py --split dev --database-url "$DATABASE_URL" --output ../rag-dev-postgres.json
+          python tests/evals/rag/run_eval.py --split heldout --database-url "$DATABASE_URL" --output ../rag-heldout-postgres.json
+      - name: Summarise retrieval metrics
+        run: |
+          python - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json
+          for split in ("dev", "heldout"):
+              data = json.load(open(f"rag-{split}-postgres.json"))
+              for condition in ("clean", "noisy"):
+                  overall = data["conditions"][condition]["overall"]
+                  print(f"### {split} / {condition}")
+                  print(f"- cases: {overall['cases']} (answerable {overall['answerable']}, unanswerable {overall['unanswerable']})")
+                  print(f"- recall@8: {overall['recall_at_k']:.4f}  precision@8: {overall['precision_at_k']:.4f}  MRR: {overall['mrr']:.4f}")
+                  print(f"- answerable hit rate: {overall['answerable_hit_rate']}  unanswerable abstention: {overall['unanswerable_abstention_rate']}")
+                  print()
+
+          # Regression gate: the production retrieval path must not silently fall back
+          # to the SQLite behaviour or lose ranking quality. Deterministic fixtures, so
+          # these thresholds are stable; keep a margin below the measured baseline.
+          floors = {"dev": 0.90, "heldout": 0.80}
+          failures = []
+          for split, floor in floors.items():
+              clean = json.load(open(f"rag-{split}-postgres.json"))["conditions"]["clean"]["overall"]
+              noisy = json.load(open(f"rag-{split}-postgres.json"))["conditions"]["noisy"]["overall"]
+              for condition, overall in (("clean", clean), ("noisy", noisy)):
+                  if overall["recall_at_k"] < floor:
+                      failures.append(f"{split}/{condition} recall@8 {overall['recall_at_k']:.4f} < {floor}")
+                  if overall["answerable_hit_rate"] is not None and overall["answerable_hit_rate"] < floor:
+                      failures.append(f"{split}/{condition} answerable hit rate {overall['answerable_hit_rate']:.4f} < {floor}")
+          if failures:
+              print("::error::Retrieval regression: " + "; ".join(failures))
+              raise SystemExit(1)
+          print("Retrieval gate passed: PostgreSQL recall@8 and answerable hit rate are above the configured floors.")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rag-postgres-results
+          path: |
+            rag-dev-postgres.json
+            rag-heldout-postgres.json
+          if-no-files-found: error

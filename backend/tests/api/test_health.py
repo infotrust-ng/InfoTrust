@@ -6,7 +6,7 @@ from app.main import app
 
 class DB:
     def execute(self, statement):
-        assert str(statement) == "SELECT 1"
+        assert str(statement) in {"SELECT 1", "SELECT version_num FROM alembic_version"}
 
 
 def test_live_ready_and_metrics():
@@ -19,6 +19,22 @@ def test_live_ready_and_metrics():
             assert live.headers["X-Request-ID"] == "test-123"
             assert client.get("/api/v1/health/ready").json()["data"]["status"] == "ready"
             assert "api_requests_total" in client.get("/metrics").text
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_readiness_requires_migrated_schema():
+    class UnmigratedDB:
+        def execute(self, statement):
+            if "alembic_version" in str(statement):
+                raise RuntimeError("relation alembic_version does not exist")
+
+    app.dependency_overrides[get_db] = lambda: UnmigratedDB()
+    try:
+        with TestClient(app) as client:
+            response = client.get("/api/v1/health/ready")
+            assert response.status_code == 503
+            assert response.json()["error"]["message"] == "Database schema is not migrated"
     finally:
         app.dependency_overrides.clear()
 
@@ -49,15 +65,23 @@ def test_dev_auth_only_issues_public_user_token():
         assert privileged.status_code == 403
 
 
-def test_cors_allows_custom_domain_and_vercel_previews():
+def test_cors_allows_custom_domain_and_project_vercel_previews():
     with TestClient(app) as client:
-        for origin in ("https://infotrust.ng", "https://www.infotrust.ng", "https://infotrust-preview.vercel.app"):
+        for origin in ("https://infotrust.ng", "https://www.infotrust.ng",
+                       "https://infotrust-preview.vercel.app",
+                       "https://infotrust-git-feat-voice.vercel.app"):
             res = client.options(
                 "/api/v1/health/live",
                 headers={"Origin": origin, "Access-Control-Request-Method": "GET"},
             )
             assert res.status_code == 200
             assert res.headers.get("access-control-allow-origin") == origin
+        # Another project's preview must not receive an allow-origin header.
+        foreign = client.options(
+            "/api/v1/health/live",
+            headers={"Origin": "https://evil-project.vercel.app", "Access-Control-Request-Method": "GET"},
+        )
+        assert foreign.headers.get("access-control-allow-origin") is None
 
 
 def test_database_url_normalizes_paas_schemes():
@@ -91,3 +115,43 @@ def test_live_never_echoes_a_malformed_commit_value(monkeypatch):
     monkeypatch.setenv("GIT_COMMIT", "<script>secret-token</script>")
     with TestClient(app) as client:
         assert client.get("/api/v1/health/live").json()["data"]["commit"] == "unknown"
+
+
+def _production_settings(**overrides):
+    from app.core.config import Settings
+
+    values = dict(
+        app_env="production",
+        expose_ops=False,
+        enable_dev_auth=False,
+        jwt_jwks_url="https://idp.example/.well-known/jwks.json",
+        jwt_issuer="https://idp.example",
+        jwt_audience="election-api",
+    )
+    values.update(overrides)
+    return Settings(**values)
+
+
+def test_ops_endpoints_can_be_disabled(monkeypatch):
+    import app.main as main_module
+    from app.main import create_app
+
+    monkeypatch.setattr(main_module, "get_settings", lambda: _production_settings())
+    with TestClient(create_app()) as client:
+        assert client.get("/metrics").status_code == 404
+        assert client.get("/docs").status_code == 404
+        assert client.get("/openapi.json").status_code == 404
+        assert client.get("/api/v1/health/live").status_code == 200
+
+
+def test_ops_endpoints_available_in_development(monkeypatch):
+    import app.main as main_module
+    from app.core.config import Settings
+    from app.main import create_app
+
+    settings = Settings(app_env="development", expose_ops=True, enable_dev_auth=True,
+                        jwt_dev_secret="x" * 32)
+    monkeypatch.setattr(main_module, "get_settings", lambda: settings)
+    with TestClient(create_app()) as client:
+        assert client.get("/metrics").status_code == 200
+        assert client.get("/docs").status_code == 200

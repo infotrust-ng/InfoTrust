@@ -25,6 +25,15 @@ celery_app.conf.update(
     result_serializer="json",
     accept_content=["json"],
     broker_connection_retry_on_startup=True,
+    # Bounded work: a stuck extraction/assessment must not pin a worker forever.
+    task_time_limit=900,
+    task_soft_time_limit=840,
+    # Acknowledge after execution so a worker crash re-delivers instead of losing
+    # the submission in "processing" forever. Tasks are idempotent by status
+    # transitions and idempotency keys; redelivery re-checks the current state.
+    task_acks_late=True,
+    task_reject_on_worker_lost=True,
+    worker_prefetch_multiplier=1,
 )
 celery_app.conf.imports = tuple(
     f"app.workers.{name}" for name in
@@ -37,4 +46,6 @@ celery_app.conf.beat_schedule = {
     # Enforces PRIVATE_UPLOAD_RETENTION_DAYS: deletes private media objects and
     # redacts submission text/URLs and private derived documents after the TTL.
     "purge-private-uploads": {"task": "maintenance.private_retention", "schedule": 6 * 60 * 60.0},
+    # Recovers submissions whose worker died mid-extraction (stuck queued/processing).
+    "requeue-stuck-submissions": {"task": "maintenance.requeue_stuck", "schedule": 10 * 60.0},
 }

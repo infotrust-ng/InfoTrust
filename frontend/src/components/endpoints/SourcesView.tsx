@@ -207,7 +207,7 @@ export const SourcesView: React.FC = () => {
 
       {/* Grid */}
       {loading ? (
-        <div className="py-8 text-center text-xs text-neutral-400">Loading sources...</div>
+        <div className="py-8 text-center text-xs text-neutral-500">Loading sources...</div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {sources.map(s => (
@@ -216,7 +216,7 @@ export const SourcesView: React.FC = () => {
               className="bg-white rounded-xl border border-neutral-200 p-4 space-y-2.5 text-xs shadow-xs"
             >
               <div className="flex items-center justify-between">
-                <span className="text-[10px] uppercase font-semibold text-neutral-400">
+                <span className="text-[10px] uppercase font-semibold text-neutral-500">
                   {s.source_type}
                 </span>
                 <span className="flex items-center gap-1.5 text-[11px] font-medium text-neutral-600">

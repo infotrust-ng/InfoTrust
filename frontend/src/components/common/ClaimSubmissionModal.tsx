@@ -98,7 +98,7 @@ export const ClaimSubmissionModal: React.FC<ClaimSubmissionModalProps> = ({
           <button
             onClick={onClose}
             aria-label="Close submission dialog"
-            className="p-2 text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200/60 rounded-xl transition-colors cursor-pointer"
+            className="p-2 text-neutral-500 hover:text-neutral-700 hover:bg-neutral-200/60 rounded-xl transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>

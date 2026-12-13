@@ -8,6 +8,24 @@
 
 ---
 
+## Pre-deployment preflight (read-only)
+
+Before and after an authorised deployment, run the read-only preflight. It performs GET/OPTIONS probes only (no
+authentication, writes, deploys or configuration changes) and exits non-zero on a stale API, disabled readiness,
+dev-auth exposure, CORS failure or a zoom-locked frontend:
+
+```bash
+python backend/scripts/production_preflight.py \
+  --api-base https://api.infotrust.ng \
+  --web-base https://infotrust.ng \
+  --origin https://infotrust.ng \
+  --expected-commit "$(git rev-parse origin/main)" \
+  --json-out /tmp/infotrust-preflight.json
+```
+
+Warnings are expected while grounded QA has no provider credential and while `/metrics` remains public; they do not
+block the exit code. Treat any `FAIL` as a stop signal for the release window.
+
 ## 1. Architecture Overview
 
 ```text

@@ -124,7 +124,7 @@ export const BlockchainIntegrityBadge: React.FC<BlockchainIntegrityBadgeProps> =
                   ['Contract address', anchor.contractAddress ?? undefined],
                 ].map(([label, value]) => (
                   <div key={label} className="rounded-xl border border-neutral-200 bg-neutral-50 p-3">
-                    <div className="text-[10px] font-semibold uppercase tracking-wide text-neutral-400">{label}</div>
+                    <div className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500">{label}</div>
                     <div className="mt-1 break-all font-mono text-[11px] text-neutral-800" title={value}>{compact(value)}</div>
                   </div>
                 ))}

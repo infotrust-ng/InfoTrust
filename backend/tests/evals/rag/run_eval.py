@@ -67,17 +67,41 @@ REPORT_BY_KEY = {r["key"]: r for r in corpus.REPORTS}
 UNREVIEWED_BY_KEY = {u["key"]: u for u in corpus.UNREVIEWED_CLAIMS}
 
 
-def build_session(doc_keys, include_reports=True) -> Session:
-    engine = create_engine(
-        "sqlite+pysqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-    Base.metadata.create_all(engine, tables=[
-        Source.__table__, Document.__table__, DocumentSupersession.__table__,
-        Claim.__table__, Assessment.__table__, Report.__table__,
-        ReportVersion.__table__, User.__table__,
-    ])
+EVIDENCE_TABLES = [
+    Source.__table__, Document.__table__, DocumentSupersession.__table__,
+    Claim.__table__, Assessment.__table__, Report.__table__,
+    ReportVersion.__table__, User.__table__,
+]
+
+
+def build_session(doc_keys, include_reports=True, database_url: str | None = None,
+                  reset_database: bool = False) -> Session:
+    """Build an isolated fixture database.
+
+    Default is in-memory SQLite (fast, dependency-free). Passing a PostgreSQL URL
+    (with ``--reset-database``) runs the **production retrieval path** (PostgreSQL
+    full-text search) against a disposable database — the only way to measure the
+    query the app actually executes in production.
+    """
+    if database_url:
+        url = database_url
+        if url.startswith("postgresql://"):
+            url = "postgresql+psycopg://" + url[len("postgresql://"):]
+        elif url.startswith("postgres://"):
+            url = "postgresql+psycopg://" + url[len("postgres://"):]
+        engine = create_engine(url)
+        # PostgreSQL enforces the foreign keys (Document->submissions, Claim->documents,
+        # ...), so a subset cannot be created out of context. The database passed here
+        # is disposable by contract; recreate the full fixture schema.
+        Base.metadata.drop_all(engine)
+        Base.metadata.create_all(engine)
+    else:
+        engine = create_engine(
+            "sqlite+pysqlite:///:memory:",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
+        Base.metadata.create_all(engine, tables=EVIDENCE_TABLES)
     db = sessionmaker(bind=engine, expire_on_commit=False)()
     source_ids = {}
     for source in corpus.SOURCES:
@@ -343,11 +367,12 @@ def by_bucket(rows, key):
     return {name: aggregate(bucket) for name, bucket in sorted(buckets.items())}
 
 
-def run_condition(cases, maps, include_noise):
+def run_condition(cases, maps, include_noise, database_url=None):
     doc_keys = [doc["key"] for doc in corpus.DOCUMENTS]
     if include_noise:
         doc_keys += [doc["key"] for doc in corpus.NOISE_DOCUMENTS]
-    db = build_session(doc_keys, include_reports=True)
+    db = build_session(doc_keys, include_reports=True, database_url=database_url,
+                       reset_database=bool(database_url))
     rows = []
     try:
         for case in cases:
@@ -377,6 +402,11 @@ def main():
     parser = argparse.ArgumentParser(description="Run InfoTrust RAG evaluation")
     parser.add_argument("--split", choices=["dev", "heldout", "all"], default="dev")
     parser.add_argument("--output", default=None)
+    parser.add_argument(
+        "--database-url", default=None,
+        help="Disposable PostgreSQL URL; runs the production FTS retrieval path. "
+             "The database's evidence tables are dropped and recreated.",
+    )
     args = parser.parse_args()
 
     if args.split == "dev":
@@ -391,7 +421,7 @@ def main():
         "meta": {
             "split": args.split,
             "generated_at": datetime.now(timezone.utc).isoformat(),
-            "database": "SQLite in-memory",
+            "database": "PostgreSQL (production FTS path)" if args.database_url else "SQLite in-memory",
             "live_provider": "not configured",
             "k": K,
             "as_of": AS_OF.isoformat(),
@@ -407,15 +437,16 @@ def main():
             "noise_documents": len(corpus.NOISE_DOCUMENTS),
         },
         "conditions": {
-            "clean": run_condition(cases, maps, include_noise=False),
-            "noisy": run_condition(cases, maps, include_noise=True),
+            "clean": run_condition(cases, maps, include_noise=False, database_url=args.database_url),
+            "noisy": run_condition(cases, maps, include_noise=True, database_url=args.database_url),
         },
         "unverified": [
             "live Gemini answer correctness",
             "semantic citation support",
             "end-to-end latency",
-            "PostgreSQL FTS execution (SQLite fallback executed)",
-        ],
+        ] + ([] if args.database_url else [
+            "PostgreSQL FTS execution (SQLite fallback executed; pass --database-url)",
+        ]),
     }
     output = Path(args.output) if args.output else HERE / f"results-{args.split}.json"
     output.write_text(json.dumps(result, indent=2, default=str))

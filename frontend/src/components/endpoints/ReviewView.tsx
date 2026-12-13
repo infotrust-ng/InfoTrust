@@ -310,9 +310,9 @@ export const ReviewView: React.FC = () => {
             </div>
 
             {loadingQueue ? (
-              <div className="py-8 text-center text-xs text-neutral-400">Loading claims...</div>
+              <div className="py-8 text-center text-xs text-neutral-500">Loading claims...</div>
             ) : queue.length === 0 ? (
-              <div className="py-8 text-center text-xs text-neutral-400">Claims queue is empty.</div>
+              <div className="py-8 text-center text-xs text-neutral-500">Claims queue is empty.</div>
             ) : (
               <div className="space-y-2 max-h-[500px] overflow-y-auto">
                 {queue.map(item => {
@@ -329,7 +329,7 @@ export const ReviewView: React.FC = () => {
                     >
                       <div className="flex items-center justify-between">
                         <LabelBadge label={item.label} size="sm" />
-                        <span className="text-[10px] text-neutral-400 font-mono">
+                        <span className="text-[10px] text-neutral-500 font-mono">
                           {new Date(item.created_at).toLocaleTimeString()}
                         </span>
                       </div>
@@ -355,7 +355,7 @@ export const ReviewView: React.FC = () => {
             {selectedQueueItem && claimDetail ? (
               <div className="bg-white rounded-2xl border border-neutral-200 shadow-xs p-5 space-y-4">
                 <div className="space-y-1 border-b border-neutral-100 pb-3">
-                  <div className="text-[10px] font-semibold text-neutral-400 uppercase">Statement</div>
+                  <div className="text-[10px] font-semibold text-neutral-500 uppercase">Statement</div>
                   <h2 className="text-sm sm:text-base font-semibold text-neutral-950">
                     "{claimDetail.claim}"
                   </h2>
@@ -390,11 +390,11 @@ export const ReviewView: React.FC = () => {
 
                 {/* Evidence List */}
                 <div className="space-y-2">
-                  <div className="text-[10px] font-semibold text-neutral-400 uppercase">
+                  <div className="text-[10px] font-semibold text-neutral-500 uppercase">
                     Retrieved Evidence ({claimDetail.evidence.length})
                   </div>
                   {claimDetail.evidence.length === 0 ? (
-                    <div className="p-3 bg-neutral-50 rounded-xl text-neutral-400 text-xs text-center">
+                    <div className="p-3 bg-neutral-50 rounded-xl text-neutral-500 text-xs text-center">
                       No external evidence attached yet.
                     </div>
                   ) : (
@@ -403,7 +403,7 @@ export const ReviewView: React.FC = () => {
                         <div key={ev.id} className="p-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-xs space-y-1">
                           <div className="flex items-center justify-between">
                             <span className="font-semibold text-neutral-800">{ev.publisher}</span>
-                            <span className="text-[10px] font-mono text-neutral-400 uppercase">{ev.direction}</span>
+                            <span className="text-[10px] font-mono text-neutral-500 uppercase">{ev.direction}</span>
                           </div>
                           <p className="text-neutral-600 italic">"{ev.excerpt}"</p>
                           <a
@@ -425,7 +425,7 @@ export const ReviewView: React.FC = () => {
                 <div className="p-4 bg-neutral-950 rounded-xl text-white space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold">Reviewer Decision</span>
-                    <span className="text-[10px] font-mono text-neutral-400 uppercase">
+                    <span className="text-[10px] font-mono text-neutral-500 uppercase">
                       Current: {selectedQueueItem.label}
                     </span>
                   </div>
@@ -517,7 +517,7 @@ export const ReviewView: React.FC = () => {
                 )}
               </div>
             ) : (
-              <div className="py-12 text-center text-xs text-neutral-400 bg-white rounded-2xl border border-neutral-200">
+              <div className="py-12 text-center text-xs text-neutral-500 bg-white rounded-2xl border border-neutral-200">
                 Select an item to inspect.
               </div>
             )}
@@ -533,9 +533,9 @@ export const ReviewView: React.FC = () => {
             </div>
 
             {loadingQueue ? (
-              <div className="py-8 text-center text-xs text-neutral-400">Loading unextracted submissions...</div>
+              <div className="py-8 text-center text-xs text-neutral-500">Loading unextracted submissions...</div>
             ) : unextractedQueue.length === 0 ? (
-              <div className="py-8 text-center text-xs text-neutral-400">
+              <div className="py-8 text-center text-xs text-neutral-500">
                 No unextracted submissions found. All items processed safely.
               </div>
             ) : (
@@ -588,7 +588,7 @@ export const ReviewView: React.FC = () => {
               <div className="bg-white rounded-2xl border border-neutral-200 shadow-xs p-5 space-y-4">
                 <div className="border-b border-neutral-100 pb-3 flex items-center justify-between">
                   <div>
-                    <span className="text-[10px] font-semibold text-neutral-400 uppercase">Submission ID</span>
+                    <span className="text-[10px] font-semibold text-neutral-500 uppercase">Submission ID</span>
                     <div className="text-xs font-mono text-neutral-800 font-semibold">
                       {selectedUnextracted.submission_id}
                     </div>
@@ -600,7 +600,7 @@ export const ReviewView: React.FC = () => {
 
                 {/* Raw statement or URL */}
                 <div className="space-y-1.5">
-                  <div className="text-[10px] font-semibold text-neutral-400 uppercase">Raw Input Text</div>
+                  <div className="text-[10px] font-semibold text-neutral-500 uppercase">Raw Input Text</div>
                   <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs sm:text-sm text-neutral-900 leading-relaxed font-sans whitespace-pre-wrap">
                     {selectedUnextracted.text || selectedUnextracted.url || 'No text provided'}
                   </div>
@@ -609,7 +609,7 @@ export const ReviewView: React.FC = () => {
                 {/* Language & Metadata */}
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-100 space-y-1">
-                    <span className="text-[10px] uppercase font-semibold text-neutral-400">Language Detected</span>
+                    <span className="text-[10px] uppercase font-semibold text-neutral-500">Language Detected</span>
                     <div className="font-semibold text-neutral-800 flex items-center gap-1.5">
                       <Globe className="w-3.5 h-3.5 text-blue-600" />
                       <span>{selectedUnextracted.language || 'English (default)'}</span>
@@ -617,9 +617,9 @@ export const ReviewView: React.FC = () => {
                   </div>
 
                   <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-100 space-y-1">
-                    <span className="text-[10px] uppercase font-semibold text-neutral-400">Timestamp</span>
+                    <span className="text-[10px] uppercase font-semibold text-neutral-500">Timestamp</span>
                     <div className="font-mono text-neutral-700 text-[11px] flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-neutral-400" />
+                      <Clock className="w-3.5 h-3.5 text-neutral-500" />
                       <span>
                         {selectedUnextracted.updated_at
                           ? new Date(selectedUnextracted.updated_at).toLocaleString()
@@ -645,7 +645,7 @@ export const ReviewView: React.FC = () => {
                 </div>
               </div>
             ) : (
-              <div className="py-12 text-center text-xs text-neutral-400 bg-white rounded-2xl border border-neutral-200">
+              <div className="py-12 text-center text-xs text-neutral-500 bg-white rounded-2xl border border-neutral-200">
                 Select an unextracted submission to review raw content.
               </div>
             )}

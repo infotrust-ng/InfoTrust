@@ -139,7 +139,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab }) => {
         <div className="relative z-10 bg-white rounded-[15px] p-2.5 space-y-4">
           {groups.map(groupName => (
             <div key={groupName} className="space-y-0.5">
-              <div className="px-2.5 mb-1 text-[10px] font-semibold uppercase tracking-wider text-neutral-400">
+              <div className="px-2.5 mb-1 text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
                 {groupName}
               </div>
               {navItems
@@ -151,6 +151,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab }) => {
                     <button
                       key={item.id}
                       onClick={() => onSelectTab(item.id)}
+                      aria-current={isActive ? 'page' : undefined}
                       className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center justify-between cursor-pointer ${
                         isActive
                           ? 'bg-neutral-900 text-white font-semibold shadow-xs'
@@ -158,7 +159,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab }) => {
                       }`}
                     >
                       <div className="flex items-center gap-2 truncate">
-                        <Icon className={`w-3.5 h-3.5 flex-shrink-0 ${isActive ? 'text-white' : 'text-neutral-400'}`} />
+                        <Icon className={`w-3.5 h-3.5 flex-shrink-0 ${isActive ? 'text-white' : 'text-neutral-500'}`} />
                         <span className="truncate">{item.label}</span>
                       </div>
                       {item.badge && (
@@ -172,7 +173,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab }) => {
         </div>
       </div>
 
-      <div className="px-3 py-1 text-[11px] text-neutral-400 flex items-center justify-between">
+      <div className="px-3 py-1 text-[11px] text-neutral-500 flex items-center justify-between">
         <span>Nigeria 2026</span>
         <span className="font-mono text-[10px]">v1.0.0</span>
       </div>

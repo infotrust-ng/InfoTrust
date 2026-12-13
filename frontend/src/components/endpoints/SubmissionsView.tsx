@@ -285,7 +285,7 @@ export const MediaFilePicker: React.FC<{
           aria-invalid={!!error}
           className="sr-only"
         />
-        <Upload className="w-4 h-4 mx-auto text-neutral-400" aria-hidden="true" />
+        <Upload className="w-4 h-4 mx-auto text-neutral-500" aria-hidden="true" />
         <span className="block text-xs font-semibold text-neutral-800 mt-1">
           {value && !value.recorded ? value.name : `Choose ${KIND_HINT[kind].toLowerCase()}`}
         </span>
@@ -441,7 +441,7 @@ const ClaimCard: React.FC<{ claim: AnalysedClaim; index: number }> = ({ claim, i
 
       {claim.original_quote && (
         <blockquote className="flex items-start gap-1.5 text-neutral-700 italic border-l-2 border-neutral-300 pl-2">
-          <Quote className="w-3 h-3 flex-shrink-0 mt-0.5 text-neutral-400" aria-hidden="true" />
+          <Quote className="w-3 h-3 flex-shrink-0 mt-0.5 text-neutral-500" aria-hidden="true" />
           <span>
             <span className="sr-only">Original quote: </span>“{claim.original_quote}”
           </span>
@@ -733,7 +733,7 @@ export const SubmissionTracker: React.FC<{ submissionId: string; mediaKind: Subm
               : 'bg-neutral-200';
           return (
             <li key={step.id} aria-current={isCurrent ? 'step' : undefined} className="flex items-center justify-between">
-              <span className={isCurrent ? 'font-semibold text-neutral-950' : isPast ? 'text-neutral-600' : 'text-neutral-400'}>
+              <span className={isCurrent ? 'font-semibold text-neutral-950' : isPast ? 'text-neutral-600' : 'text-neutral-500'}>
                 {label}
                 {isPast && <span className="sr-only"> (done)</span>}
                 {isCurrent && <span className="sr-only"> (current)</span>}
@@ -1058,7 +1058,7 @@ export const SubmissionsView: React.FC = () => {
               )}
             </>
           ) : (
-            <div className="py-8 text-center text-xs text-neutral-400">
+            <div className="py-8 text-center text-xs text-neutral-500">
               Submit an item to view pipeline state progression.
             </div>
           )}

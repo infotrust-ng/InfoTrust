@@ -208,6 +208,23 @@ is used), and writes `results_<tag>.json` and `.md` (`baseline` = release `a4d1c
   (Tracks 2–5; see `DATASHEET.md`). Synthetic results are never displayed as election results. The FAQ is a Track 3
   file in the organisers' mapping; it is used here only as parallel text for matching.
 
+### 4g-2. Retrieval on the production PostgreSQL path (2026-12-13)
+The deterministic RAG harness originally ran only on in-memory SQLite, where retrieval falls back to `ILIKE`; those
+numbers must not be read as production retrieval. On 2026-12-13 the harness gained a disposable-PostgreSQL mode and a
+CI job (`.github/workflows/rag-postgres.yml`) that exercises the same `to_tsvector`/`ts_rank_cd` path the API uses.
+
+| Split / condition | Cases | Recall@8 | Precision@8 | MRR | Answerable hit rate |
+|---|---|---|---|---|---|
+| dev / clean | 36 (34 answerable) | **0.9485** | 0.2537 | **0.8245** | **1.00** |
+| dev / noisy | 36 (34) | 0.9485 | 0.2537 | 0.8245 | 1.00 |
+| held-out / clean | 14 (9) | **0.8519** | 0.1250 | **0.8056** | **0.89** |
+| held-out / noisy | 14 (9) | 0.8519 | 0.1250 | 0.8056 | 0.89 |
+
+Retrieval-only abstention on the unanswerable cases was 0/2 (dev) and 0/5 (held-out): retrieval returns candidates, and
+abstention is decided later by the deterministic evidence gate. Precision@8 is low by construction (K = 8 over a small
+fixture corpus; a perfect ranking scores ≈1/relevant-count). These are fixture-corpus retrieval metrics, not live answer
+correctness. Answer generation, citation support and latency remain unverified without a live provider.
+
 ## 5. Human-in-the-loop impact
 No consenting reviewers were available, so **no human time study was done** and no time-saving percentage is claimed.
 The simulation in §4a counts items read. Reviewer agreement with human labels: not measured (labels are agent-written).
@@ -227,7 +244,7 @@ The simulation in §4a counts items read. Reviewer agreement with human labels: 
 - **Low bandwidth:** PWA with a cached feed (frontend tests); not field-tested.
 
 ## 7. Usability and accessibility testing
-No user study with participants. Automated checks: 95 frontend unit tests, including voice-session, sign-in and
+No user study with participants. Automated checks: 110 frontend unit/bundle tests, including voice-session, sign-in and
 accessibility helpers, and source guards (no browser speech, no provider branding or language choice in voice).
 Voice (the voice-first orb and the homepage claim-input microphone, each driven by the recording's own microphone
 stream): browser tests in Chromium only, using its fake capture device fed with synthetic speech-like audio and mocked
@@ -236,7 +253,11 @@ microphone released on stop and close, one capture stream per recording, keyboar
 claim bar keeps its size on desktop and mobile; `e2e/voice-wave.spec.ts`, `e2e/hero-wave.spec.ts`). Live ElevenLabs
 calls were not exercised (no provider key); the transport is covered by unit tests with a mocked HTTP client. Not verified with a physical microphone, or in Safari or Firefox; in browsers that start
 audio suspended, the answer-audio waveform may stay flat while the answer still plays.
-WCAG audit: not performed for this submission (see `Docs/ACCESSIBILITY.md`).
+WCAG audit: the 2026-12-13 review fixed two shipped AA blockers (zoom lock, removed form focus rings), added
+keyboard/routing/live-region checks and an **axe-core scan** (`e2e/axe.spec.ts`, WCAG 2.0/2.1/2.2 A+AA tags) over the
+portal, sign-in dialog and report view — currently **0 critical / 0 serious** violations. An independent WCAG 2.2 AA
+audit, screen-reader walkthrough and usability test with disabled participants have **not** been performed
+(see `Docs/ACCESSIBILITY.md`).
 
 ## 8. Failure cases
 1. Matching misses predicate changes (paid / refused, disqualified / cleared). Mitigation: reviewer-only, must-confirm.
@@ -262,9 +283,13 @@ PYTHONPATH=.:.. python tests/evals/factcheck/run.py --claims-mode verifier --pro
 PYTHONPATH=.:.. python tests/evals/factcheck/run.py --claims-mode verifier --provider label-oracle
 PYTHONPATH=.:.. python tests/evals/fact_grounding/run.py --output /tmp/fg.json   # 126/126
 PYTHONPATH=.:.. python tests/evals/temporal/run.py --output /tmp/t.json          # 162/162
-pytest            # backend: 2297 passed, 15 skipped, 1 xfailed with the private text; 2114 passed, 198 skipped, 1 xfailed without (Python 3.14, SQLite)
+pytest            # backend: 2161 passed, 201 skipped, 1 xfailed against live PostgreSQL/Redis/MinIO
+#                   (CI, 2026-12-13); 2164 passed / 198 skipped in the local embedded-service run.
+#                   The private-text run adds the fact-check benchmark cases
 cd ../blockchain && pytest tests   # 103 passed, 3 skipped
-cd ../frontend && npm ci && npm run build && npm test   # 81 passed (build first: bundle checks read dist/)
+cd ../frontend && npm ci && npm run build && npm test   # 104 passed, 0 failed (build first: bundle checks read dist/)
+cd ../frontend && npx playwright test --project=chromium  # 39 passed, 2 skipped (device-specific)
+# CI runs all three browser projects: 90 passed
 ```
 Deterministic: no seeds or provider calls. Stored outputs: `backend/tests/evals/track1/results_*.json`.
 

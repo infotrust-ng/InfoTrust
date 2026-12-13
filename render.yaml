@@ -49,6 +49,17 @@ services:
         sync: false
       - key: ENABLE_DEV_AUTH
         value: "false"
+      # Comma-separated proxy IPs/CIDRs. Set this to the platform proxy's private
+      # range so per-citizen rate limits use X-Forwarded-For instead of one shared
+      # bucket. Empty (default) trusts no proxy.
+      - key: TRUSTED_PROXY_IPS
+        sync: false
+      # Base URL for clickable citations to published reports.
+      - key: PUBLIC_API_BASE_URL
+        value: https://api.infotrust.ng
+      # Hide /metrics, /docs and /openapi.json on the public deployment.
+      - key: EXPOSE_OPS
+        value: "false"
       - key: JWT_AUDIENCE
         value: election-api
         # Supabase deployments: change this to "authenticated" so Supabase access

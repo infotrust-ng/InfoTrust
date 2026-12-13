@@ -24,6 +24,7 @@ build/
 
 # Node / Frontend
 node_modules/
+.npm-cache/
 .next/
 out/
 

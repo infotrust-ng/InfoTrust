@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     app_env: str = "development"
+    # Production demos can hide /metrics, /docs and /openapi.json. Default keeps the
+    # developer experience; the Render blueprint sets EXPOSE_OPS=false.
+    expose_ops: bool = True
     database_url: str = "postgresql+psycopg://election:election@localhost:5432/election"
     redis_url: str = "redis://localhost:6379/0"
     s3_endpoint_url: str = "http://localhost:9000"
@@ -24,6 +27,9 @@ class Settings(BaseSettings):
     enable_dev_auth: bool = False
     max_upload_bytes: int = Field(default=20 * 1024 * 1024, gt=0)
     private_upload_retention_days: int = Field(default=30, gt=0)
+    # A submission stuck in queued/processing for longer than this is requeued by
+    # the maintenance worker (worker crash, lost broker message, forced restart).
+    stuck_submission_minutes: int = Field(default=30, ge=5, le=1440)
     retrieval_timeout_ms: int = Field(default=5000, ge=100, le=120000)
     retrieval_max_attempts: int = Field(default=2, ge=1, le=3)
     retrieval_candidate_limit: int = Field(default=24, ge=8, le=100)
@@ -102,18 +108,27 @@ class Settings(BaseSettings):
     rate_limit_qa_per_minute: int = Field(default=20, ge=1, le=10_000)
     rate_limit_voice_per_minute: int = Field(default=10, ge=1, le=10_000)
     rate_limit_submissions_per_hour: int = Field(default=20, ge=1, le=10_000)
+    # Public report-integrity verification is cheap but unauthenticated; bound it
+    # so canonicalising attacker-supplied manifests cannot be used to burn CPU.
+    rate_limit_verify_per_minute: int = Field(default=60, ge=1, le=10_000)
     # Authentication endpoints are cheap but unauthenticated; bound token checks
     # and development token minting per client so they cannot be used as a free
     # amplification surface (each /auth/me triggers a JWKS lookup at most once
     # per cache lifespan, but failed tokens still cost a verification attempt).
     rate_limit_auth_per_minute: int = Field(default=30, ge=1, le=10_000)
     rate_limit_provider_concurrency: int = Field(default=4, ge=1, le=256)
+    # Comma-separated IPs/CIDRs of the deployment's reverse proxy. When the direct
+    # peer is a trusted proxy, the first untrusted X-Forwarded-For hop becomes the
+    # per-citizen rate-limit identity. Empty means "trust no proxy" (safe default).
+    trusted_proxy_ips: str = ""
+    # Public base URL used to build clickable citations for published reports.
+    public_api_base_url: str = Field(default="https://api.infotrust.ng", pattern=r"^https://[A-Za-z0-9.-]+$")
     blockchain_rpc_url: str = "https://arb1.arbitrum.io/rpc"
     blockchain_chain_id: int = 42161
     blockchain_contract_address: str = "0xfa0adCE32c62862027E6eac315C49fB46e7E2899"
     batch_confirmations_required: int = Field(default=12, gt=0)
     cors_origins: str = "https://infotrust.ng,https://www.infotrust.ng,http://localhost:5173"
-    cors_origin_regex: str | None = r"^https://([a-zA-Z0-9-]+\.)?vercel\.app$"
+    cors_origin_regex: str | None = r"^https://infotrust[a-z0-9-]*\.vercel\.app$"
 
     @field_validator("database_url", mode="before")
     @classmethod

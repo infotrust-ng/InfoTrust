@@ -12,6 +12,12 @@ export function useFocusTrap(
   onClose?: () => void
 ) {
   const previousActiveElement = useRef<HTMLElement | null>(null);
+  // Parents frequently pass inline callbacks (and the auth provider re-renders
+  // every 30s for health polling). Keeping the callback in a ref means the effect
+  // only runs when the dialog actually opens/closes, so focus is not stolen and
+  // body scroll is not reset while a modal is open (WCAG 2.4.3 / 2.1.2).
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -43,9 +49,9 @@ export function useFocusTrap(
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && onClose) {
+      if (e.key === 'Escape' && onCloseRef.current) {
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -85,5 +91,5 @@ export function useFocusTrap(
         previousActiveElement.current.focus();
       }
     };
-  }, [isOpen, onClose, containerRef]);
+  }, [isOpen, containerRef]);
 }
