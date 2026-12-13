@@ -22,6 +22,8 @@ async function openVoice(page: Page) {
   await page.goto('/')
   await page.getByRole('button', { name: /Talk to InfoTrust/ }).click()
   await expect(dialog(page)).toBeVisible()
+  // The mic is acquired by an explicit gesture, never automatically on open.
+  await page.getByRole('button', { name: 'Start listening' }).click()
   await expect(orb(page)).toHaveAttribute('data-phase', 'listening', { timeout: 15_000 })
 }
 
@@ -172,6 +174,37 @@ test('Stop listening releases the mic and Start listening asks again', () => wit
   await page.getByRole('button', { name: 'Close voice mode' }).click()
 }))
 
+test('Start listening is enabled and asks for the mic when grounded answers are offline', () => withMic(FILES.silence, {}, async (page, context) => {
+  await stubVoiceApi(context, { qaAvailable: false })
+  await instrument(page)
+  await page.goto('/')
+  await page.getByRole('button', { name: /Talk to InfoTrust/ }).click()
+  const start = page.getByRole('button', { name: 'Start listening' })
+  await expect(start).toBeEnabled()
+  await start.click()
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__gumCalls))
+    .toBeGreaterThan(0)
+  await expect(orb(page)).toHaveAttribute('data-phase', 'listening', { timeout: 15_000 })
+  await page.getByRole('button', { name: 'Close voice mode' }).click()
+}))
+
+test('Start listening still asks the browser for the mic when voice is not configured', () => withMic(FILES.silence, {}, async (page, context) => {
+  await stubVoiceApi(context, { voiceAvailable: false, qaAvailable: false })
+  await instrument(page)
+  await page.goto('/')
+  await page.getByRole('button', { name: /Talk to InfoTrust/ }).click()
+  await page.getByRole('button', { name: 'Start listening' }).click()
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__gumCalls))
+    .toBeGreaterThan(0)
+  await expect(orb(page)).toHaveAttribute('data-phase', 'unavailable', { timeout: 15_000 })
+  await expect(page.getByText('Voice is unavailable', { exact: false })).toBeVisible()
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__tracks.every((t: MediaStreamTrack) => t.readyState === 'ended')))
+    .toBe(true)
+}))
+
 test('permission denied: the orb explains the block and never opens the microphone', () => withMic(FILES.silence, { grant: false }, async (page, context) => {
   const errors = watchConsole(page)
   await stubVoiceApi(context)
@@ -180,7 +213,8 @@ test('permission denied: the orb explains the block and never opens the micropho
   })
   await page.goto('/')
   await page.getByRole('button', { name: /Talk to InfoTrust/ }).click()
-  await expect(page.getByText('Microphone access is blocked', { exact: false })).toBeVisible({ timeout: 15_000 })
+  await page.getByRole('button', { name: 'Start listening' }).click()
+  await expect(page.getByText('Microphone access is blocked').first()).toBeVisible({ timeout: 15_000 })
   await expect(orb(page)).toHaveAttribute('data-phase', 'error')
   expect(errors).toEqual([])
 }))

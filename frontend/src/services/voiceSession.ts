@@ -143,6 +143,8 @@ export class VoiceSession {
   private heardSpeech = false;
   private lastSpeechAt = 0;
   private startedAt = 0;
+  /** True once checkStatus() confirmed the voice service is usable. */
+  private statusChecked = false;
 
   constructor(deps: VoiceSessionDeps) {
     this.deps = {
@@ -199,6 +201,7 @@ export class VoiceSession {
 
   /** Check the service and leave the session ready (idle) when voice is configured. */
   async init(): Promise<void> {
+    this.statusChecked = false;
     this.set({ phase: 'checking', message: null, level: 0 });
     if (!this.deps.isOnline() || !this.deps.createRecorder()) {
       this.fail(VOICE_UNAVAILABLE);
@@ -216,21 +219,66 @@ export class VoiceSession {
         wakePhrase: status.wake_phrase || this.snap.wakePhrase,
         message: null,
       });
+      this.statusChecked = true;
     } catch {
       this.fail(VOICE_UNAVAILABLE);
     }
   }
 
-  /** Enter the hands-free loop. */
+  /**
+   * Start an explicit listening turn.
+   *
+   * The microphone is acquired **before** any network await. Browsers (Safari in
+   * particular) only allow `getUserMedia` while the click's transient activation
+   * is alive; awaiting `/voice/status` first consumed it, so the permission
+   * prompt never appeared. The capability check now happens after the stream
+   * exists; if voice is not configured the stream is released immediately.
+   */
   async start(): Promise<void> {
     // A stale "microphone off" flag from an earlier session must never prevent
     // an explicit start: the button that set it is gone.
     if (this.snap.muted) this.set({ muted: false });
-    if (this.snap.phase === 'unavailable' || this.snap.phase === 'checking') {
+    if (this.snap.phase === 'listening' || this.snap.phase === 'requesting') return;
+    if (this.snap.phase === 'thinking' || this.snap.phase === 'speaking') return;
+    this.stopPlayback();
+    const seq = ++this.seq;
+    const recorder = this.deps.createRecorder();
+    if (!recorder) {
+      this.fail(VOICE_UNAVAILABLE);
+      return;
+    }
+    this.set({ phase: 'requesting', message: null, level: 0 });
+    try {
+      await recorder.start();
+    } catch (error) {
+      recorder.cancel();
+      if (seq !== this.seq) return;
+      this.fail(micMessage(error), true);
+      return;
+    }
+    if (seq !== this.seq) {
+      recorder.cancel();
+      return;
+    }
+    this.recorder = recorder;
+    // Only now check the voice service. This is the first await after the
+    // microphone request, so the browser still sees the click gesture.
+    // `init()` may mark the session unavailable; its teardown releases the
+    // stream we just acquired.
+    if (!this.statusChecked) {
       await this.init();
     }
-    if (this.snap.phase === 'unavailable' || this.snap.muted) return;
-    void this.listen();
+    if (seq !== this.seq) {
+      recorder.cancel();
+      this.recorder = null;
+      return;
+    }
+    if (this.snap.phase === 'unavailable') {
+      recorder.cancel();
+      this.recorder = null;
+      return;
+    }
+    this.beginListening();
   }
 
   /**
@@ -245,8 +293,8 @@ export class VoiceSession {
   async retry(): Promise<void> {
     this.seq += 1;
     this.teardown();
-    await this.init();
-    if (this.snap.phase === 'idle') void this.listen();
+    // start() acquires the mic before checking status, preserving the gesture.
+    await this.start();
   }
 
   /** One listening turn: record until silence, then transcribe/answer/speak. */
@@ -273,6 +321,13 @@ export class VoiceSession {
       return;
     }
     this.recorder = recorder;
+    this.beginListening();
+  }
+
+  /** Common tail for an already-acquired recorder: cue, calibrate, listen. */
+  private beginListening(): void {
+    const recorder = this.recorder;
+    if (!recorder) return;
     this.deps.cue?.('listen');
     this.ambient = 0;
     this.ambientFrames = 0;

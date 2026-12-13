@@ -111,7 +111,14 @@ export const ANSWER = {
   speech: { text: 'Polls open at 8:30 am.', language: 'en', speech_token: 'v1.9999999999.sig' },
 }
 
-export async function stubVoiceApi(context: BrowserContext) {
+export interface StubVoiceOptions {
+  voiceAvailable?: boolean
+  qaAvailable?: boolean
+}
+
+export async function stubVoiceApi(context: BrowserContext, options: StubVoiceOptions = {}) {
+  const voiceAvailable = options.voiceAvailable ?? true
+  const qaAvailable = options.qaAvailable ?? true
   const calls: string[] = []
   await context.route(/\/api\/v1\//, async (route) => {
     const url = new URL(route.request().url())
@@ -123,10 +130,13 @@ export async function stubVoiceApi(context: BrowserContext) {
     // Capability probes added with the voice-first interface. The stub must answer
     // them like the real API, or the browser logs a 404 that the console guard flags.
     if (p.endsWith('/auth/config')) return route.fulfill({ json: { data: { dev_auth_enabled: true, reviewer_token_required: true, jwks_configured: false, message: null } } })
-    if (p.endsWith('/qa/status')) return route.fulfill({ json: { data: { available: true, provider: 'mock', model: null, code: null, message: null, retrieval: { available: true, approved_sources_only: true } } } })
-    if (p.endsWith('/voice/status')) return route.fulfill({ json: { data: { available: true, mode: 'online_only', provider: 'elevenlabs', code: null, message: null, speech_languages: ['en'], max_upload_bytes: 5_000_000, wake_phrase: 'hey infotrust', agent: { available: false, id: null, wake_phrase: 'hey infotrust', session_endpoint: null } } } })
+    if (p.endsWith('/qa/status')) return route.fulfill({ json: { data: { available: qaAvailable, provider: qaAvailable ? 'mock' : null, model: null, code: qaAvailable ? null : 'QA_NOT_CONFIGURED', message: qaAvailable ? null : 'Grounded question answering is not configured on this deployment.', retrieval: { available: true, approved_sources_only: true } } } })
+    if (p.endsWith('/voice/status')) return route.fulfill({ json: { data: { available: voiceAvailable, mode: 'online_only', provider: voiceAvailable ? 'elevenlabs' : null, code: voiceAvailable ? null : 'VOICE_NOT_CONFIGURED', message: voiceAvailable ? null : 'Voice is unavailable — online service required.', speech_languages: voiceAvailable ? ['en'] : [], max_upload_bytes: 5_000_000, wake_phrase: 'hey infotrust', agent: { available: false, id: null, wake_phrase: 'hey infotrust', session_endpoint: null } } } })
     if (p.endsWith('/voice/transcribe')) return route.fulfill({ json: { data: { transcript: 'When do polls open?', language: 'en', clarification_reasons: [], requires_confirmation: true, model: 'stub' } } })
-    if (p.endsWith('/qa/ask')) return route.fulfill({ json: { data: ANSWER } })
+    if (p.endsWith('/qa/ask')) {
+      if (!qaAvailable) return route.fulfill({ status: 503, json: { error: { code: 'QA_NOT_CONFIGURED', message: 'Grounded question answering provider is not configured', details: null } } })
+      return route.fulfill({ json: { data: ANSWER } })
+    }
     if (p.endsWith('/voice/speak')) return route.fulfill({ status: 200, contentType: 'audio/wav', body: fs.readFileSync(FILES.answer) })
     return route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND', message: 'not found' } } })
   })
@@ -136,11 +146,13 @@ export async function stubVoiceApi(context: BrowserContext) {
 /** Records every microphone track and every metering AudioContext so cleanup can be checked. */
 export async function instrument(page: Page) {
   await page.addInitScript(() => {
-    const w = window as unknown as { __tracks: MediaStreamTrack[]; __meters: AudioContext[] }
+    const w = window as unknown as { __tracks: MediaStreamTrack[]; __meters: AudioContext[]; __gumCalls: number }
     w.__tracks = []
     w.__meters = []
+    w.__gumCalls = 0
     const gum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
     navigator.mediaDevices.getUserMedia = async (c) => {
+      w.__gumCalls += 1
       const s = await gum(c)
       w.__tracks.push(...s.getTracks())
       return s
