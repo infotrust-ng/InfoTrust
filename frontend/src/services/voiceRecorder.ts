@@ -89,6 +89,12 @@ export function createMicRecorder(): RecorderLike | null {
         // creating the meter here does not trip the browser autoplay policy.
         const context = primeAudioContext();
         if (context) {
+          // A context created on pointerdown may still be resuming when the
+          // microphone stream arrives. Wait for it, otherwise the analyser
+          // reports zeros for the first part of the recording.
+          if (context.state === 'suspended') {
+            await context.resume().catch(() => {});
+          }
           const analyser = makeAnalyser(context);
           meterSource = context.createMediaStreamSource(stream);
           meterSource.connect(analyser);
