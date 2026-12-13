@@ -32,6 +32,7 @@ import { ApiClient, ApiError, ReportManifest, ReportVerificationResult } from '.
 import { safeStorage } from '../lib/safeStorage';
 import { isTokenExpired } from '../services/jwt';
 import {
+  consumeSessionFromUrl,
   externalAuthConfigured,
   refreshExternalSession,
   signInWithPassword as signInExternal,
@@ -65,6 +66,9 @@ interface ApiContextType {
   signInWithPassword: (email: string, password: string) => Promise<AuthMe>;
   /** Real account creation; returns needsConfirmation when Supabase emails a link. */
   registerWithPassword: (email: string, password: string) => Promise<{ needsConfirmation: boolean }>;
+  /** Message from a Supabase email-confirmation redirect, if any. */
+  authNotice: string | null;
+  dismissAuthNotice: () => void;
   checkHealth: () => Promise<void>;
   loginDev: (subject: string, role: UserRole) => Promise<void>;
   setCustomToken: (token: string) => Promise<AuthMe>;
@@ -151,6 +155,7 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [usingCachedData, setUsingCachedData] = useState<boolean>(false);
   const [authConfig, setAuthConfig] = useState<AuthConfig | null>(null);
   const [qaStatus, setQaStatus] = useState<QaStatus | null>(null);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
 
   const apiClient = new ApiClient();
 
@@ -200,11 +205,48 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     email: string,
     password: string
   ): Promise<{ needsConfirmation: boolean }> => {
-    const outcome = await signUpExternal(email, password);
+    // Send the confirmation link back to this deployment, not to the project's
+    // default Site URL (a fresh Supabase project defaults to localhost, which a
+    // phone cannot open).
+    const redirectTo = typeof window !== 'undefined' ? window.location.origin : undefined;
+    const outcome = await signUpExternal(email, password, redirectTo);
     if (!outcome.session) return { needsConfirmation: outcome.needsConfirmation };
     await applyExternalSession(outcome.session);
     return { needsConfirmation: false };
   };
+
+  const dismissAuthNotice = () => setAuthNotice(null);
+
+  // Supabase confirmation/magic/recovery links return here with the session in
+  // the URL hash. Consume it once, then strip the hash so tokens are not left in
+  // the address bar or browser history.
+  useEffect(() => {
+    const result = consumeSessionFromUrl(window.location.href);
+    if (!result.session && !result.error) return;
+    const cleanHash = () => {
+      try {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      } catch {
+        /* history unavailable; the hash is still cleared on next navigation */
+      }
+    };
+    if (!result.session) {
+      setAuthNotice(result.error || 'That sign-in link could not be used.');
+      cleanHash();
+      return;
+    }
+    void (async () => {
+      try {
+        await applyExternalSession(result.session!);
+      } catch {
+        setAuthNotice('Your email was confirmed, but signing you in failed. Please sign in.');
+      } finally {
+        cleanHash();
+      }
+    })();
+    // Runs once per page load; the URL is the input and is cleared immediately.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const refreshExternalIfPossible = async (): Promise<boolean> => {
     if (!refreshToken) return false;
@@ -670,6 +712,8 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         externalAuthEnabled,
         signInWithPassword,
         registerWithPassword,
+        authNotice,
+        dismissAuthNotice,
         checkHealth,
         loginDev,
         setCustomToken,

@@ -32,6 +32,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
     setCustomToken,
     signInWithPassword,
     registerWithPassword,
+    authNotice,
+    dismissAuthNotice,
   } = useApi();
 
   const [mode, setMode] = useState<'signin' | 'register'>('signin');
@@ -52,6 +54,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
     setLoading(true);
     setError(null);
     setNotice(null);
+    dismissAuthNotice();
     try {
       await action();
     } catch (err) {
@@ -275,6 +278,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
               This build has account sign-in configured, but the API does not enable it
               (JWT audience/JWKS). Use an operator-issued token below, or ask the operator to
               finish the Supabase configuration in <code>Docs/AUTH.md</code>.
+            </div>
+          )}
+
+          {authNotice && (
+            <div className="p-3 rounded-xl bg-sky-50 border border-sky-200 text-sky-800 text-xs font-medium" role="status">
+              {authNotice}
             </div>
           )}
 

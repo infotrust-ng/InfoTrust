@@ -63,6 +63,10 @@ Before deploying to production, ensure the following checks pass:
      `JWT_JWKS_URL`/`JWT_ISSUER` at the Supabase project, then set
      `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` on Vercel. See
      [AUTH.md](AUTH.md). Without those, only operator-issued reviewer tokens work.
+   - **Auth email:** set the Supabase Site URL to `https://infotrust.ng`, allow the
+     production/preview/localhost redirect URLs, and configure custom SMTP so
+     confirmation mail comes from InfoTrust rather than Supabase. See
+     [EMAIL.md](EMAIL.md).
    - `GEMINI_API_KEY` **must** be set when `AI_TEXT_TRIAGE_ENABLED=true`.
 4. **Blockchain Relayer Gas**:
    - The relayer wallet corresponding to `BLOCKCHAIN_PRIVATE_KEY` holds `ANCHOR_ROLE` on `0xfa0adCE32c62862027E6eac315C49fB46e7E2899` (Arbitrum One, chain `42161`) and is funded with Arbitrum One ETH. Set a low-balance alert for a 20–50 batch runway.
