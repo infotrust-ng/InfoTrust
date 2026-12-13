@@ -173,8 +173,17 @@ async function request<T extends Record<string, unknown>>(
 }
 
 /** Register an email/password account. May require email confirmation. */
-export async function signUpWithPassword(email: string, password: string): Promise<SignUpOutcome> {
-  const body = await request<Record<string, unknown>>('/auth/v1/signup', { email, password });
+export async function signUpWithPassword(
+  email: string,
+  password: string,
+  /** Where Supabase should send the confirmation link after sign-up. */
+  redirectTo?: string
+): Promise<SignUpOutcome> {
+  const query = redirectTo ? `?redirect_to=${encodeURIComponent(redirectTo)}` : '';
+  const body = await request<Record<string, unknown>>(`/auth/v1/signup${query}`, {
+    email,
+    password,
+  });
   const session = sessionFrom(body);
   return { session, needsConfirmation: session === null };
 }
@@ -216,4 +225,43 @@ export async function signOutExternal(accessToken: string): Promise<void> {
   } catch {
     // A failed remote logout must never keep the local session alive.
   }
+}
+
+export interface UrlSessionResult {
+  session: ExternalSession | null;
+  /** Supabase error text from the redirect, when the link was invalid/expired. */
+  error: string | null;
+}
+
+/**
+ * Read a Supabase implicit-flow redirect: confirmation, magic link or recovery
+ * links arrive as `#access_token=…&refresh_token=…&type=…`. The caller should
+ * apply the session and then remove the hash so tokens are not left in the URL
+ * (and therefore in history or a shared screenshot).
+ */
+export function consumeSessionFromUrl(href: string): UrlSessionResult {
+  let parsed: URL;
+  try {
+    parsed = new URL(href);
+  } catch {
+    return { session: null, error: null };
+  }
+  const raw = parsed.hash.startsWith('#') ? parsed.hash.slice(1) : '';
+  if (!raw) return { session: null, error: null };
+  const params = new URLSearchParams(raw);
+  const error = params.get('error_description') || params.get('error');
+  if (error) return { session: null, error };
+  const access = params.get('access_token');
+  if (!access) return { session: null, error: null };
+  const expires = Number(params.get('expires_in'));
+  return {
+    session: {
+      access_token: access,
+      refresh_token: params.get('refresh_token'),
+      expires_in: Number.isFinite(expires) && expires > 0 ? expires : null,
+      user_id: null,
+      email: null,
+    },
+    error: null,
+  };
 }

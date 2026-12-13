@@ -82,6 +82,11 @@ service-role key is used anywhere in this project.
 The publishable key is public by design; it is not a service-role key. Never put
 the Supabase **secret/service-role** key in the frontend.
 
+Confirmation emails are sent by Supabase. Point the project's **Site URL** at
+production, allow the deployed origins as redirect URLs, and configure custom SMTP
+for an InfoTrust sender: see [EMAIL.md](EMAIL.md). Sign-up now passes
+`redirect_to=<current origin>`, and the app consumes the returned session hash.
+
 ### Reviewer/admin roles from Supabase
 
 Supabase access tokens carry `role: "authenticated"`, which maps to

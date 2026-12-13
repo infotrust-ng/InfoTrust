@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import {
   __setSupabaseConfigForTests,
+  consumeSessionFromUrl,
   ExternalAuthError,
   refreshExternalSession,
   signInWithPassword,
@@ -190,6 +191,42 @@ test('remote logout never throws', async () => {
   } finally {
     __setSupabaseConfigForTests(undefined);
   }
+});
+
+test('sign-up sends the confirmation redirect back to this origin', async () => {
+  __setSupabaseConfigForTests(CONFIG);
+  try {
+    await withFetch(
+      () => json({ user: { id: 'u' }, session: null }),
+      async (calls) => {
+        await signUpWithPassword('new@example.org', 'secret123', 'https://infotrust.ng');
+        const url = new URL(calls[0].url);
+        assert.equal(url.pathname, '/auth/v1/signup');
+        assert.equal(url.searchParams.get('redirect_to'), 'https://infotrust.ng');
+      }
+    );
+  } finally {
+    __setSupabaseConfigForTests(undefined);
+  }
+});
+
+test('confirmation redirect tokens become a session, and their hash can be cleared', () => {
+  const ok = consumeSessionFromUrl(
+    'https://infotrust.ng/#access_token=access&refresh_token=refresh&expires_in=3600&type=signup'
+  );
+  assert.equal(ok.error, null);
+  assert.equal(ok.session?.access_token, 'access');
+  assert.equal(ok.session?.refresh_token, 'refresh');
+  assert.equal(ok.session?.expires_in, 3600);
+
+  const expired = consumeSessionFromUrl(
+    'https://infotrust.ng/#error=access_denied&error_description=Email+link+is+invalid+or+has+expired'
+  );
+  assert.equal(expired.session, null);
+  assert.match(expired.error, /invalid or has expired/);
+
+  assert.equal(consumeSessionFromUrl('https://infotrust.ng/').session, null);
+  assert.equal(consumeSessionFromUrl('not a url').session, null);
 });
 
 test('when unconfigured, every operation fails closed', async () => {
