@@ -8,6 +8,11 @@ from datetime import datetime, timezone
 request_id_context: ContextVar[str | None] = ContextVar("request_id", default=None)
 
 
+# Voice diagnostics: fixed codes and statuses only, never audio, text or keys.
+_VOICE_LOGGERS = frozenset({"app.api.v1.voice", "app.modules.ai.providers.elevenlabs_voice"})
+_VOICE_FIELDS = ("code", "provider", "purpose", "http_status", "provider_status", "zero_retention")
+
+
 class JSONFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         payload = {
@@ -23,6 +28,14 @@ class JSONFormatter(logging.Formatter):
                        "temporal_interpretation", "superseded_exclusions", "conflict", "reasons",
                        "knowledge_cutoff_applied", "applicability_required", "requirements_satisfied", "category")
             payload["qa"] = {key: measurements[key] for key in allowed if key in measurements}
+        if record.name in _VOICE_LOGGERS:
+            voice = getattr(record, "voice", None)
+            if isinstance(voice, dict):
+                payload["voice"] = {
+                    key: voice[key]
+                    for key in _VOICE_FIELDS
+                    if key in voice and isinstance(voice[key], (str, int, bool)) and len(str(voice[key])) <= 64
+                }
         if record.exc_info:
             payload["exception"] = self.formatException(record.exc_info)
         return json.dumps(payload, ensure_ascii=False)
@@ -44,6 +57,17 @@ class ProviderSafeFormatter(logging.Formatter):
         for secret in self.secrets:
             rendered = rendered.replace(secret, "[REDACTED]")
         return _PROVIDER_QUERY_KEY.sub(r"\1[REDACTED]", rendered)
+
+
+def provider_secrets(settings) -> tuple[str, ...]:
+    """Every configured provider credential that log output must never contain."""
+    return (
+        settings.gemini_api_key,
+        settings.jev_api_key,
+        settings.elevenlabs_api_key,
+        settings.voice_agent_tool_secret,
+        settings.voice_token_secret,
+    )
 
 
 def protect_provider_logs(logger: logging.Logger, secrets: tuple[str, ...]) -> None:
@@ -70,7 +94,7 @@ def configure_logging() -> None:
     from app.core.config import get_settings
 
     settings = get_settings()
-    secrets = (settings.gemini_api_key, settings.jev_api_key)
+    secrets = provider_secrets(settings)
     for logger in (root, logging.getLogger("uvicorn"), logging.getLogger("uvicorn.error"),
                    logging.getLogger("uvicorn.access")):
         protect_provider_logs(logger, secrets)

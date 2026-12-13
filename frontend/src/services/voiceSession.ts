@@ -89,28 +89,32 @@ export const THINKING = 'Checking approved sources…';
 const DEFAULT_WAKE = 'hey infotrust';
 
 /**
- * Turn a backend ``VOICE_*`` code into an actionable message.
+ * Turn a backend ``VOICE_*`` code into a message a citizen can act on.
  *
- * The API intentionally keeps provider responses free of account details, so
- * without this mapping every provider failure collapsed into “online service
- * required” — which hid the real cause (for example a key without Speech-to-Text
- * permission, or a voice the plan may not use).
+ * Citizens cannot fix provider keys or plans, so these messages say what
+ * happened and what to do now (wait, retry or type). Operators diagnose the
+ * cause from the API's ``voice.provider.rejected`` log event.
  */
 export function voiceFailureMessage(code?: string | null): string {
   switch (code) {
     case 'VOICE_FORBIDDEN':
-      return 'The voice provider rejected this account or voice for its plan. Use an ElevenLabs key with Speech-to-Text access, and a voice your plan allows.';
+      return 'The voice service refused this request, so voice is off for now. You can type your question instead.';
     case 'VOICE_NOT_CONFIGURED':
-      return 'Voice is not configured on this deployment (missing provider key).';
+      return 'Voice is not set up on this site yet. You can type your question instead.';
     case 'VOICE_RATE_LIMITED':
-      return 'The voice service is rate-limited right now. Wait a moment and try again.';
+      return 'The voice service is busy right now. Wait a moment and try again.';
     case 'VOICE_PROVIDER_TIMEOUT':
       return 'The voice service took too long to respond. Try again.';
     case 'VOICE_AGENT_NOT_CONFIGURED':
-      return 'The real-time voice agent is not enabled on this deployment.';
+      return 'The real-time voice agent is not enabled on this site.';
     default:
       return VOICE_UNAVAILABLE;
   }
+}
+
+/** Only transient provider failures keep the session open for a retry. */
+export function voiceFailureIsRetryable(code?: string | null): boolean {
+  return code === 'VOICE_RATE_LIMITED' || code === 'VOICE_PROVIDER_TIMEOUT' || code === 'VOICE_PROVIDER_ERROR';
 }
 
 /** Remove a leading wake phrase. Returns the remaining text and whether it was present. */
@@ -447,7 +451,7 @@ export class VoiceSession {
       if (seq !== this.seq) return;
       const code = (error as { code?: string } | null)?.code;
       if (typeof code === 'string' && code.startsWith('VOICE_')) {
-        this.fail(voiceFailureMessage(code), true);
+        this.fail(voiceFailureMessage(code), voiceFailureIsRetryable(code));
         return;
       }
       this.fail("Sorry, that recording couldn't be used. Try again.", true);
@@ -513,11 +517,10 @@ export class VoiceSession {
     } catch (error) {
       if (seq !== this.seq) return;
       const code = (error as { code?: string } | null)?.code;
+      const isVoiceCode = typeof code === 'string' && code.startsWith('VOICE_');
       this.fail(
-        typeof code === 'string' && code.startsWith('VOICE_')
-          ? voiceFailureMessage(code)
-          : 'The answer could not be played. Try again.',
-        true
+        isVoiceCode ? voiceFailureMessage(code) : 'The answer could not be played. Try again.',
+        isVoiceCode ? voiceFailureIsRetryable(code) : true
       );
       return;
     }

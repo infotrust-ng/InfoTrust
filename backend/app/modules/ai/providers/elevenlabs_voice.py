@@ -22,6 +22,8 @@ Audio contract:
 from __future__ import annotations
 
 import json
+import logging
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -53,6 +55,12 @@ _MIME_EXTENSIONS = {
 PCM_SAMPLE_RATE_HZ = 24000
 DEFAULT_TTS_OUTPUT_FORMAT = "pcm_24000"
 CallObserver = Callable[[str, str, int | str], None]
+
+logger = logging.getLogger(__name__)
+# ElevenLabs error bodies carry a short machine code in ``detail.status``. Only
+# a value of this shape is logged; free text (which could echo input) never is.
+_PROVIDER_STATUS = re.compile(r"[a-z0-9_]{1,64}")
+_ERROR_BODY_LIMIT = 4096
 
 
 class ElevenLabsVoiceProvider:
@@ -136,10 +144,11 @@ class ElevenLabsVoiceProvider:
         return SynthesizedAudio(pcm=audio, sample_rate_hz=PCM_SAMPLE_RATE_HZ, model=self.tts_model)
 
     def _privacy_params(self) -> dict[str, str]:
-        """``enable_logging=false`` is Zero Retention Mode, an enterprise feature.
+        """``enable_logging=false`` requests Zero Retention Mode (enterprise only).
 
-        Sending it with an ordinary key makes ElevenLabs reject the request with
-        403, which surfaced as a misleading "voice unavailable" error.
+        Without it ElevenLabs applies the account's default history retention.
+        It is sent only when the deployment opts in, because an ordinary account
+        is not entitled to it.
         """
         return {"enable_logging": "false"} if self.zero_retention else {}
 
@@ -161,6 +170,26 @@ class ElevenLabsVoiceProvider:
         return {"signed_url": signed_url, "agent_id": agent_id}
 
     # --- transport ------------------------------------------------------
+
+    def _log_rejection(self, purpose: str, response: httpx.Response) -> None:
+        """Record why the provider refused, without content or credentials.
+
+        Logged: purpose, HTTP status, ElevenLabs' ``detail.status`` code and
+        whether zero retention was requested. Never the response text, the
+        request (audio, text, transcript) or the key.
+        """
+        logger.warning(
+            "voice.provider.rejected",
+            extra={
+                "voice": {
+                    "provider": self.provider,
+                    "purpose": purpose,
+                    "http_status": response.status_code,
+                    "provider_status": _provider_status(response),
+                    "zero_retention": self.zero_retention,
+                }
+            },
+        )
 
     def _request_json(
         self,
@@ -236,6 +265,8 @@ class ElevenLabsVoiceProvider:
                 response = client.send(request, stream=True)
                 try:
                     status = response.status_code
+                    if not 200 <= response.status_code < 300:
+                        self._log_rejection(purpose, response)
                     if response.status_code == 401:
                         raise VoiceProviderError("CONFIGURATION_ERROR")
                     if response.status_code in (402, 403):
@@ -273,3 +304,21 @@ class ElevenLabsVoiceProvider:
         if not payload:
             raise VoiceProviderError("EMPTY_RESPONSE")
         return bytes(payload)
+
+
+def _provider_status(response: httpx.Response) -> str:
+    """ElevenLabs' short error code from a non-2xx body, or a fixed placeholder."""
+    raw = bytearray()
+    try:
+        for chunk in response.iter_bytes():
+            raw.extend(chunk)
+            if len(raw) > _ERROR_BODY_LIMIT:
+                return "unreadable"
+        body = json.loads(bytes(raw))
+    except (httpx.HTTPError, ValueError):
+        return "unreadable"
+    detail = body.get("detail") if isinstance(body, dict) else None
+    status = detail.get("status") if isinstance(detail, dict) else None
+    if isinstance(status, str) and _PROVIDER_STATUS.fullmatch(status):
+        return status
+    return "unrecognised"

@@ -4,7 +4,7 @@ from importlib.util import find_spec
 from kombu import Queue
 
 from app.core.config import get_settings
-from app.core.logging import protect_provider_logs, quiet_http_client_loggers
+from app.core.logging import protect_provider_logs, provider_secrets, quiet_http_client_loggers
 
 quiet_http_client_loggers()
 
@@ -13,7 +13,7 @@ settings = get_settings()
 @after_setup_logger.connect
 @after_setup_task_logger.connect
 def _protect_worker_logs(logger, **kwargs):
-    protect_provider_logs(logger, (settings.gemini_api_key, settings.jev_api_key))
+    protect_provider_logs(logger, provider_secrets(settings))
 
 
 celery_app = Celery("election", broker=settings.redis_url, backend=settings.redis_url)
