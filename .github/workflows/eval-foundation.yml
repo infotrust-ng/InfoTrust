@@ -65,10 +65,11 @@ jobs:
 
       - name: Quality-check the empty genuine dataset (must not block, must not score)
         working-directory: backend
-        run: python tests/evals/retrieval_v2/review_quality.py \
-          --dataset tests/evals/retrieval_v2/datasets/genuine_public/cases.jsonl \
-          --manifest tests/evals/retrieval_v2/datasets/genuine_public/manifest.json \
-          --corpus /tmp/phase1-pool/candidate_pool.json --output /tmp/quality.json
+        run: |
+          python tests/evals/retrieval_v2/review_quality.py \
+            --dataset tests/evals/retrieval_v2/datasets/genuine_public/cases.jsonl \
+            --manifest tests/evals/retrieval_v2/datasets/genuine_public/manifest.json \
+            --corpus /tmp/phase1-pool/candidate_pool.json --output /tmp/quality.json
 
       - name: Smoke-test the PostgreSQL runner on isolated fixtures
         working-directory: backend

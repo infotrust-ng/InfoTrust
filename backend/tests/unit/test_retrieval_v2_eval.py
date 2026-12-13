@@ -338,8 +338,12 @@ def test_quality_reports_empty_dataset_without_blocking():
 
 
 def test_disposable_guard_requires_confirmation_and_disposable_name():
-    sys.path.insert(0, str(EVAL_DIR))
-    import run_eval
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("retrieval_v2_run_eval", EVAL_DIR / "run_eval.py")
+    assert spec and spec.loader
+    run_eval = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(run_eval)
 
     with pytest.raises(SystemExit):
         run_eval.disposable_guard("postgresql+psycopg://u:p@localhost:5432/election_eval", False)
