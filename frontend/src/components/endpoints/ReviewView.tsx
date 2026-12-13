@@ -28,8 +28,6 @@ import {
 export const ReviewView: React.FC = () => {
   const {
     currentUser,
-    switchPersona,
-    devAuthEnabled,
     fetchReviewQueue,
     fetchUnextractedQueue,
     fetchClaimDetail,
@@ -226,22 +224,9 @@ export const ReviewView: React.FC = () => {
       </div>
 
       {!isAuthorized && (
-        <div className="p-3 rounded-xl bg-neutral-100 border border-neutral-200 flex items-center justify-between text-xs text-neutral-800">
-          <span>
-            Signed in as <strong>{currentUser.role}</strong>. Reviewer access required.
-          </span>
-          <button
-            onClick={() => switchPersona('reviewer')}
-            disabled={!devAuthEnabled}
-            title={
-              devAuthEnabled
-                ? undefined
-                : 'Demo personas are disabled on this deployment. Sign in with a reviewer token instead.'
-            }
-            className="px-2.5 py-1 bg-neutral-900 text-white rounded-lg text-xs font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            {devAuthEnabled ? 'Switch to Reviewer' : 'Reviewer token required'}
-          </button>
+        <div className="p-3 rounded-xl bg-neutral-100 border border-neutral-200 text-xs text-neutral-800">
+          Signed in as <strong>{currentUser.role}</strong>. Reviewer access requires a token issued by the InfoTrust
+          operator: open the account menu and choose <strong>Reviewer or administrator</strong>.
         </div>
       )}
 

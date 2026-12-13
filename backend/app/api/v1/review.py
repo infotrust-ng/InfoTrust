@@ -12,7 +12,8 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import get_db, require_roles
 from app.core.security import Principal, Role
 from app.schemas.reports import CorrectionInput, DecisionInput
-from app.db.models import AuditEvent, Document, DocumentSupersession
+from app.db.models import AuditEvent, Document, DocumentSupersession, User
+from app.services.accounts import AccountInactive, ensure_active
 from app.services.document_lifecycle import (
     ReviewedScope,
     approve_document,
@@ -30,8 +31,27 @@ from app.services.report_publication import (
 )
 
 router = APIRouter(prefix="/review", tags=["review"])
-Reviewer = Annotated[Principal, Depends(require_roles(Role.REVIEWER, Role.ADMIN))]
 Database = Annotated[Session, Depends(get_db)]
+
+
+def active_reviewer(
+    principal: Annotated[Principal, Depends(require_roles(Role.REVIEWER, Role.ADMIN))],
+    db: Database,
+) -> Principal:
+    """A reviewer/admin whose local account has not been disabled.
+
+    Reads and decisions both pass through this dependency, so disabling an
+    account stops it immediately rather than when its token happens to expire.
+    """
+    user = db.scalar(select(User).where(User.external_subject == principal.subject))
+    try:
+        ensure_active(user)
+    except AccountInactive as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    return principal
+
+
+Reviewer = Annotated[Principal, Depends(active_reviewer)]
 
 
 @router.get("/queue")

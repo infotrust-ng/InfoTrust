@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.security import Principal
 from app.db.models import AuditEvent, Document, Source, SourceFetch, User
 from app.schemas.sources import SourceCreate, SourcePatch
+from app.services.accounts import ensure_active
 from app.services.claim_pipeline import ingest_document
 from app.services.fetcher import USER_AGENT, FetchError, FetchResult, canonicalize_url, fetch_url
 
@@ -111,6 +112,8 @@ def _actor(db: Session, principal: Principal) -> User:
         user = User(external_subject=principal.subject, role=principal.role.value, status="active")
         db.add(user)
         db.flush()
+    else:
+        ensure_active(user)
     return user
 
 

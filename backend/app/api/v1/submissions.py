@@ -29,6 +29,7 @@ from app.schemas.submissions import (
 from app.services.claim_verification import VERIFICATION_EVENT, load_structure
 from app.services.storage import ObjectStorage, StorageError, build_storage_from_settings
 from app.services.temporal_eligibility import current_document
+from app.services.accounts import AccountInactive
 from app.services.submission_gateway import (
     IdempotencyConflict,
     MediaLimits,
@@ -125,6 +126,8 @@ def submit(
         raise HTTPException(status_code=415, detail=str(exc)) from exc
     except SubmissionValidationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except AccountInactive as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except IdempotencyConflict as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except QueueUnavailable as exc:

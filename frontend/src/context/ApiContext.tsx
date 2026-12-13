@@ -30,6 +30,14 @@ import {
 } from '../types/api';
 import { ApiClient, ApiError, ReportManifest, ReportVerificationResult } from '../services/api';
 import { safeStorage } from '../lib/safeStorage';
+import { isTokenExpired } from '../services/jwt';
+import {
+  externalAuthConfigured,
+  refreshExternalSession,
+  signInWithPassword as signInExternal,
+  signOutExternal,
+  signUpWithPassword as signUpExternal,
+} from '../services/supabaseAuth';
 import { feedKey, isUnreachable, offlineCache } from '../services/offlineCache';
 
 interface ApiContextType {
@@ -51,6 +59,12 @@ interface ApiContextType {
   /** Grounded answering capability; null until checked (404 on old APIs → true). */
   qaAvailable: boolean | null;
   qaMessage: string | null;
+  /** True when this build has a Supabase project AND the API verifies its JWTs. */
+  externalAuthEnabled: boolean;
+  /** Real account sign-in (Supabase email/password). */
+  signInWithPassword: (email: string, password: string) => Promise<AuthMe>;
+  /** Real account creation; returns needsConfirmation when Supabase emails a link. */
+  registerWithPassword: (email: string, password: string) => Promise<{ needsConfirmation: boolean }>;
   checkHealth: () => Promise<void>;
   loginDev: (subject: string, role: UserRole) => Promise<void>;
   setCustomToken: (token: string) => Promise<AuthMe>;
@@ -120,6 +134,9 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [token, setToken] = useState<string | null>(() => {
     return safeStorage.get('election_auth_token') || null;
   });
+  const [refreshToken, setRefreshToken] = useState<string | null>(() => {
+    return safeStorage.get('election_refresh_token') || null;
+  });
 
   const [currentUser, setCurrentUser] = useState<AuthMe>(() => {
     return safeStorage.getJson('election_current_user', isAuthMe) ?? { subject: 'anonymous', role: 'public_user' };
@@ -141,6 +158,63 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const devAuthEnabled = authConfig?.dev_auth_enabled === true;
   const qaAvailable = qaStatus?.available ?? null;
   const qaMessage = qaStatus?.message ?? null;
+  // Real account auth needs both halves: a Supabase project in this build and a
+  // backend that verifies Supabase JWTs (authConfig.external_auth_ready). Until
+  // the capability response arrives the build configuration decides.
+  const externalAuthEnabled =
+    externalAuthConfigured() && (authConfig === null || authConfig.external_auth_ready === true);
+
+  const clearSession = () => {
+    setToken(null);
+    setRefreshToken(null);
+    safeStorage.remove('election_auth_token');
+    safeStorage.remove('election_refresh_token');
+    const anon: AuthMe = { subject: 'anonymous', role: 'public_user' };
+    setCurrentUser(anon);
+    safeStorage.set('election_current_user', JSON.stringify(anon));
+  };
+
+  // Store an external (Supabase) session only after the backend confirms it.
+  const applyExternalSession = async (session: {
+    access_token: string;
+    refresh_token: string | null;
+  }): Promise<AuthMe> => {
+    const me = (await apiClient.getMe({ token: session.access_token })).data;
+    setToken(session.access_token);
+    safeStorage.set('election_auth_token', session.access_token);
+    if (session.refresh_token) {
+      setRefreshToken(session.refresh_token);
+      safeStorage.set('election_refresh_token', session.refresh_token);
+    }
+    setCurrentUser(me);
+    safeStorage.set('election_current_user', JSON.stringify(me));
+    return me;
+  };
+
+  const signInWithPassword = async (email: string, password: string): Promise<AuthMe> => {
+    const session = await signInExternal(email, password);
+    return applyExternalSession(session);
+  };
+
+  const registerWithPassword = async (
+    email: string,
+    password: string
+  ): Promise<{ needsConfirmation: boolean }> => {
+    const outcome = await signUpExternal(email, password);
+    if (!outcome.session) return { needsConfirmation: outcome.needsConfirmation };
+    await applyExternalSession(outcome.session);
+    return { needsConfirmation: false };
+  };
+
+  const refreshExternalIfPossible = async (): Promise<boolean> => {
+    if (!refreshToken) return false;
+    try {
+      await applyExternalSession(await refreshExternalSession(refreshToken));
+      return true;
+    } catch {
+      return false;
+    }
+  };
 
   // Monitor network connectivity
   useEffect(() => {
@@ -225,7 +299,8 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, []);
 
-  // Validate session on token change or startup
+  // Validate session on token change or startup. A 401 from an expired Supabase
+  // access token is refreshed once before the session is discarded.
   const refreshUserIdentity = async (activeToken: string | null) => {
     if (!activeToken) {
       setCurrentUser({ subject: 'anonymous', role: 'public_user' });
@@ -237,6 +312,9 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setCurrentUser(meRes.data);
       safeStorage.set('election_current_user', JSON.stringify(meRes.data));
     } catch (err) {
+      if (err instanceof ApiError && err.statusCode === 401 && refreshToken) {
+        if (await refreshExternalIfPossible()) return;
+      }
       // Never keep a cached identity the backend did not confirm: an unverified
       // "reviewer" would show review screens whose API calls all fail.
       const anon: AuthMe = { subject: 'anonymous', role: 'public_user' };
@@ -244,16 +322,40 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       safeStorage.remove('election_current_user');
       if (err instanceof ApiError && (err.statusCode === 401 || err.statusCode === 403)) {
         setToken(null);
+        setRefreshToken(null);
         safeStorage.remove('election_auth_token');
+        safeStorage.remove('election_refresh_token');
       }
     }
   };
 
   useEffect(() => {
-    if (token) {
-      refreshUserIdentity(token);
+    if (!token) return;
+    if (isTokenExpired(token, 5)) {
+      if (!refreshToken) {
+        clearSession();
+        return;
+      }
+      void (async () => {
+        if (!(await refreshExternalIfPossible())) clearSession();
+      })();
+      return;
     }
-  }, [token]);
+    void refreshUserIdentity(token);
+  }, [token, refreshToken]);
+
+  // Refresh shortly before expiry so an active reviewer is not interrupted
+  // mid-review; a failed refresh ends the session honestly.
+  useEffect(() => {
+    if (!token || !refreshToken) return;
+    const timer = window.setInterval(() => {
+      if (!isTokenExpired(token, 90)) return;
+      void (async () => {
+        if (!(await refreshExternalIfPossible())) clearSession();
+      })();
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, [token, refreshToken]);
 
   const loginDev = async (subject: string, role: UserRole) => {
     if (!devAuthEnabled) {
@@ -290,6 +392,9 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     setToken(accessToken);
     safeStorage.set('election_auth_token', accessToken);
+    // A demo session has no external refresh token; never mix it with one.
+    setRefreshToken(null);
+    safeStorage.remove('election_refresh_token');
     setCurrentUser(me);
     safeStorage.set('election_current_user', JSON.stringify(me));
   };
@@ -310,17 +415,17 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     setToken(trimmed);
     safeStorage.set('election_auth_token', trimmed);
+    // An operator-issued token is not refreshable here.
+    setRefreshToken(null);
+    safeStorage.remove('election_refresh_token');
     setCurrentUser(me);
     safeStorage.set('election_current_user', JSON.stringify(me));
     return me;
   };
 
   const logout = () => {
-    setToken(null);
-    safeStorage.remove('election_auth_token');
-    const anon: AuthMe = { subject: 'anonymous', role: 'public_user' };
-    setCurrentUser(anon);
-    safeStorage.set('election_current_user', JSON.stringify(anon));
+    if (token) void signOutExternal(token);
+    clearSession();
   };
 
   const switchPersona = async (role: UserRole) => {
@@ -562,6 +667,9 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         devAuthEnabled,
         qaAvailable,
         qaMessage,
+        externalAuthEnabled,
+        signInWithPassword,
+        registerWithPassword,
         checkHealth,
         loginDev,
         setCustomToken,

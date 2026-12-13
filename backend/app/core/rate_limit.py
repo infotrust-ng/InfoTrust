@@ -62,6 +62,7 @@ LIMITS: dict[str, tuple[str, int]] = {
     "qa": ("rate_limit_qa_per_minute", 60),
     "voice": ("rate_limit_voice_per_minute", 60),
     "submissions": ("rate_limit_submissions_per_hour", 3600),
+    "auth": ("rate_limit_auth_per_minute", 60),
 }
 
 KEY_PREFIX = "infotrust:rl"

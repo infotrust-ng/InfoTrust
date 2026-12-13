@@ -59,6 +59,10 @@ Before deploying to production, ensure the following checks pass:
    - `ENABLE_DEV_AUTH` **must** be `false`.
    - `AI_MOCK_MODE` **must** be `false`.
    - `JWT_JWKS_URL` and `JWT_ISSUER` **must** be configured for real authentication.
+   - For real browser accounts, set `JWT_AUDIENCE=authenticated` and point
+     `JWT_JWKS_URL`/`JWT_ISSUER` at the Supabase project, then set
+     `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` on Vercel. See
+     [AUTH.md](AUTH.md). Without those, only operator-issued reviewer tokens work.
    - `GEMINI_API_KEY` **must** be set when `AI_TEXT_TRIAGE_ENABLED=true`.
 4. **Blockchain Relayer Gas**:
    - The relayer wallet corresponding to `BLOCKCHAIN_PRIVATE_KEY` holds `ANCHOR_ROLE` on `0xfa0adCE32c62862027E6eac315C49fB46e7E2899` (Arbitrum One, chain `42161`) and is funded with Arbitrum One ETH. Set a low-balance alert for a 20–50 batch runway.
@@ -140,6 +144,7 @@ If creating services individually in Render:
    - **CNAME Record**: `www` → `cname.vercel-dns.com`
 3. In Vercel Project Settings → **Environment Variables**, add:
    - `VITE_API_URL` = `https://api.infotrust.ng` *(or `https://election-api.onrender.com` if not using a custom API subdomain yet)*
+   - `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` when using real accounts (public anon key only — never the service-role key)
 4. Redeploy the Vercel project so the Vite build embeds `VITE_API_URL`.
 
 ### 4.2 Backend API (`api.infotrust.ng` on Render)

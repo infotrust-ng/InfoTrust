@@ -557,6 +557,8 @@ export interface AuthConfig {
   dev_auth_enabled: boolean;
   reviewer_token_required: boolean;
   jwks_configured: boolean;
+  /** True when the API verifies Supabase-style JWTs (audience "authenticated"). */
+  external_auth_ready?: boolean;
   message: string | null;
 }
 
