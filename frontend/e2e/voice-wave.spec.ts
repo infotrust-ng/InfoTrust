@@ -1,4 +1,4 @@
-﻿import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import fs from 'node:fs'
 import path from 'node:path'
 import { setHost } from './support/helpers'
@@ -155,6 +155,20 @@ test('mobile layout stays intact', () => withMic(FILES.quiet, {}, async (page, c
   expect(box.x + box.width).toBeLessThanOrEqual(375)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
   await page.screenshot({ path: test.info().outputPath('mobile.png') })
+  await page.getByRole('button', { name: 'Close voice mode' }).click()
+}))
+
+test('Stop listening releases the mic and Start listening asks again', () => withMic(FILES.silence, {}, async (page, context) => {
+  await stubVoiceApi(context)
+  await instrument(page)
+  await openVoice(page)
+  await page.getByRole('button', { name: 'Stop listening' }).click()
+  await expect(orb(page)).not.toHaveAttribute('data-phase', 'listening')
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__tracks.every((t: MediaStreamTrack) => t.readyState === 'ended')))
+    .toBe(true)
+  await page.getByRole('button', { name: 'Start listening' }).click()
+  await expect(orb(page)).toHaveAttribute('data-phase', 'listening', { timeout: 15_000 })
   await page.getByRole('button', { name: 'Close voice mode' }).click()
 }))
 

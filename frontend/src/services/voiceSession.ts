@@ -223,6 +223,9 @@ export class VoiceSession {
 
   /** Enter the hands-free loop. */
   async start(): Promise<void> {
+    // A stale "microphone off" flag from an earlier session must never prevent
+    // an explicit start: the button that set it is gone.
+    if (this.snap.muted) this.set({ muted: false });
     if (this.snap.phase === 'unavailable' || this.snap.phase === 'checking') {
       await this.init();
     }

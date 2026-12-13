@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { Mic, MicOff, RotateCcw, X } from 'lucide-react';
+import { Mic, RotateCcw, X } from 'lucide-react';
 import { useApi } from '../../context/ApiContext';
 import { defaultApiClient } from '../../services/api';
 import { loadVoiceStatus } from '../../services/voiceStatus';
@@ -137,11 +137,10 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose }) => {
           level={snap.level}
           onClick={() => {
             if (blocked) return;
-            if (snap.phase === 'error') void engine.retry();
-            else if (snap.phase === 'idle') void engine.start();
-            else if (listening) engine.stop();
+            if (snap.phase === 'listening' || snap.phase === 'requesting') engine.stop();
+            else if (snap.phase === 'thinking' || snap.phase === 'speaking') return;
+            else void engine.start();
           }}
-          disabled={blocked || unavailable}
         />
 
         <p className="voice-caption" aria-live="polite">
@@ -187,12 +186,26 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose }) => {
           <button
             type="button"
             className="voice-control"
-            onClick={() => engine.toggleMute()}
-            aria-pressed={snap.muted}
+            onClick={() => {
+              if (snap.phase === 'listening' || snap.phase === 'requesting') engine.stop();
+              else void engine.start();
+            }}
+            disabled={blocked}
           >
-            {snap.muted ? <MicOff className="h-4 w-4" aria-hidden="true" /> : <Mic className="h-4 w-4" aria-hidden="true" />}
-            <span>{snap.muted ? 'Microphone off' : 'Microphone on'}</span>
+            <Mic className="h-4 w-4" aria-hidden="true" />
+            <span>
+              {snap.phase === 'listening' || snap.phase === 'requesting'
+                ? 'Stop listening'
+                : 'Start listening'}
+            </span>
           </button>
+
+          {(blocked || unavailable) && (
+            <button type="button" className="voice-control" onClick={() => window.location.reload()}>
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              <span>Reload page</span>
+            </button>
+          )}
 
           <button type="button" className="voice-control" onClick={() => void engine.retry()}>
             <RotateCcw className="h-4 w-4" aria-hidden="true" />

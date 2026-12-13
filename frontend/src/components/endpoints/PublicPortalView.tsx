@@ -1454,8 +1454,10 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           {qaError && (
             <div className="p-3 bg-neutral-100 border border-neutral-200 rounded-xl text-neutral-600 text-xs flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-neutral-400" />
-                <span>Grounded AI QA provider is in standby on this node. Displaying verified published reports from live database.</span>
+                <span className="w-2 h-2 rounded-full bg-amber-500" />
+                <span>
+                  {qaError} Published-report search still works; a claim can be submitted for human review.
+                </span>
               </div>
             </div>
           )}
@@ -1467,9 +1469,13 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           ) : filteredReports.length === 0 ? (
             <div className="text-center py-12 bg-white rounded-2xl border border-neutral-200 p-8 space-y-3">
               <FileCheck2 className="w-8 h-8 text-neutral-400 mx-auto" />
-              <div className="text-sm font-bold text-neutral-900">No verified reports matching query</div>
+              <div className="text-sm font-bold text-neutral-900">
+                {qaError ? 'No published report matches this claim' : 'No verified reports matching query'}
+              </div>
               <p className="text-xs text-neutral-500 max-w-sm mx-auto">
-                This claim has not yet been processed. Submit it to our multi-agent pipeline for immediate analysis.
+                {qaError
+                  ? 'AI answering is offline on this deployment, so this claim cannot be assessed automatically yet. You can still submit it for human review.'
+                  : 'This claim has not yet been processed. Submit it to our multi-agent pipeline for immediate analysis.'}
               </p>
               <button
                 onClick={handleActionSubmit}
