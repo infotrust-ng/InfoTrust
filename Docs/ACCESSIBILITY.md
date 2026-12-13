@@ -12,7 +12,7 @@ In Nigeria:
 * The **Discrimination Against Persons with Disabilities (Prohibition) Act 2018** (Section 21) mandates that all public-facing communication and information platforms must be fully accessible to persons with disabilities.
 * The **Independent National Electoral Commission (INEC) Framework on Access and Participation of Persons with Disabilities** mandates priority access, alternative formats, and compatibility with assistive tools (such as Braille guides, EC30PWD graphical instruction posters, and magnifying devices).
 
-To ensure that no voter is disenfranchised by digital barriers, **ElectoralVerify** has integrated a complete accessibility architecture directly into its frontend and verification workflows.
+To ensure that no voter is disenfranchised by digital barriers, **InfoTrust** has integrated a complete accessibility architecture directly into its frontend and verification workflows.
 
 ---
 
@@ -20,7 +20,7 @@ To ensure that no voter is disenfranchised by digital barriers, **ElectoralVerif
 
 ```mermaid
 flowchart TD
-    subgraph A11yEngine["ElectoralVerify Accessibility Engine"]
+    subgraph A11yEngine["InfoTrust Accessibility Engine"]
         A["AccessibilityProvider & Toolbar\n(Global State + LocalStorage)"]
         A --> B["Visual & Contrast Controller"]
         A --> C["Motion & Vestibular Safeguards"]
