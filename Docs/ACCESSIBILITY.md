@@ -128,14 +128,15 @@ been performed for this submission.
 | **2.5.8 Target Size (Minimum)** | AA | ≥24×24 px target size | Primary controls are ≥44 px on touch; dense icon buttons need measurement. | Partial |
 | **3.1.5 Reading Level** | AAA | Plain language explanations | Plain-language toggle exists; no readability measurement. | Partial |
 | **3.3.8 Accessible Authentication** | AA | No cognitive function tests | Email/OAuth sign-in and operator tokens; no CAPTCHA. | Pass (self-assessed) |
-| **4.1.2 Name, Role, Value** | A | Standard component attributes | **Improved 2026-12-13:** the primary search field has an accessible name and active navigation now exposes `aria-current="page"`. Some tablists still lack `aria-controls`/`tabpanel`. | Partial |
+| **4.1.2 Name, Role, Value** | A | Standard component attributes | **Improved 2026-12-13:** the primary search field has an accessible name, active navigation exposes `aria-current="page"`, and the report/sign-in mode switchers now implement the WAI-ARIA tab pattern (`tablist`/`tab`/`tabpanel`, `aria-selected`, `aria-controls`, arrow keys). A screen-reader pass is still required. | Partial |
 | **4.1.3 Status Messages** | AA | Dynamic content announced | Search counts and voice state use `aria-live`; **2026-12-13:** grounded answers/loading are now `role="status" aria-live="polite"` and QA failures `role="alert" aria-live="assertive"`, covered by regression tests. Validation announcements elsewhere still need review. | Partial |
 
 ### Verification evidence (2026-12-13)
 - `cd frontend && npm test` — unit/bundle tests pass (includes zoom, focus-indicator, accessible-name,
   main-landmark, contrast-token, `aria-current`, live-region and provider-branding guards).
-- `cd frontend && npx playwright test --project=chromium` — 39 pass, 2 skipped (device-specific), including the new
-  `e2e/a11y.spec.ts` (zoom meta, visible focus ring, accessible name, main landmark, security headers).
+- `cd frontend && npx playwright test --project=chromium` — portal/voice/PWA suites pass; `e2e/a11y.spec.ts`
+  (zoom, focus ring, accessible name, main landmark, security headers) and `e2e/routing.spec.ts` (shared report link,
+  Back to portal, unknown-path normalisation) pass.
 - **Not performed:** independent WCAG 2.2 AA audit, NVDA/TalkBack screen-reader walkthrough, 400% zoom visual review,
   usability testing with disabled participants. These are required before any conformance statement.
 

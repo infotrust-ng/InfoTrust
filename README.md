@@ -26,6 +26,8 @@ Does:
   with exact quotations. When the evidence is missing or unclear it abstains.
 - Gives media a **separate** provenance report: metadata and C2PA manifest detection, plus investigation steps such as
   reverse image search. It never issues a fake/real verdict (1D).
+- Report views are **shareable deep links** (`/reports/<id>`) with working Back/Forward navigation; unsupported paths
+  normalise to the portal home.
 - Offers a **voice-first interface**: open the orb (button or `V`), speak, and it stops when you pause, checks approved
   evidence, and speaks only the validated answer through the online speech provider. Wake phrase: “Hey InfoTrust”. The text UI is
   replaced by the orb while a session is open. Voice is optional and every flow still works by typing:
