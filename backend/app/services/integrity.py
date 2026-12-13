@@ -21,10 +21,18 @@ try:
     from blockchain.integrity import (
         ManifestError, canonicalise, report_hash, verify_proof_package,
     )
-except ImportError:  # pragma: no cover - exercised only without the vendored tree
-    from integrity import (  # type: ignore[no-redef]
-        ManifestError, canonicalise, report_hash, verify_proof_package,
-    )
+except ImportError as vendored_error:  # pragma: no cover - depends on layout
+    try:
+        from integrity import (  # type: ignore[no-redef]
+            ManifestError, canonicalise, report_hash, verify_proof_package,
+        )
+    except ImportError as installed_error:
+        raise ImportError(
+            "The integrity package is unavailable. Install it with "
+            "`pip install -e ./blockchain` (or run from the repository root) so "
+            "report hashing and anchor verification can work."
+        ) from installed_error
+    del vendored_error
 
 MANIFEST_SCHEMA_VERSION = "1.0"
 
