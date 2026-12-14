@@ -1,0 +1,24 @@
+{
+  "_template": "Copy one object per JSONL line. Do not commit this file as a case. Replace every placeholder and set review.status only after human review.",
+  "case_id": "RET-0001",
+  "question": "PLACEHOLDER: a natural-language question about Nigerian electoral information",
+  "language": "en",
+  "as_of": "2026-12-13T00:00:00Z",
+  "slices": ["answerable_official"],
+  "expected_evidence": ["<document_key_from_candidate_pool>"],
+  "expected_spans": [
+    {"document_id": "<document_key_from_candidate_pool>", "start": 0, "end": 0, "quote": "PLACEHOLDER: verbatim supporting span"}
+  ],
+  "expected_outcome": "answered",
+  "expected_abstention": false,
+  "expected_conflict": false,
+  "citation_labels": [],
+  "review": {
+    "status": "agent_draft",
+    "annotator_ids": [],
+    "reviewed_at": "",
+    "agreement": null,
+    "notes": "Template only. Human reviewers must set status=human_reviewed with real annotator ids and dates."
+  },
+  "notes": "Replace placeholders. See ANNOTATION_GUIDELINES.md."
+}

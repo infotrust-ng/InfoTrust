@@ -1,0 +1,15 @@
+{
+  "dataset_id": "infotrust-organiser-synthetic",
+  "version": "0.0.0",
+  "provenance": "organiser_synthetic",
+  "description": "Separate category for organisers' fictional synthetic data. Never merged into genuine evidence and never scored as real-world accuracy.",
+  "annotation_guidelines": "backend/tests/evals/retrieval_v2/ANNOTATION_GUIDELINES.md",
+  "cases_file": "cases.jsonl",
+  "reviewed_cases": 0,
+  "draft_cases": 0,
+  "inter_annotator_agreement": null,
+  "status": "see_existing_official_eval",
+  "limitations": [
+    "The existing offline organiser-data evaluation remains in tests/evals/official/; this directory is reserved so synthetic data can never be mixed with genuine cases."
+  ]
+}

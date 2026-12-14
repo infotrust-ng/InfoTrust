@@ -1,0 +1,14 @@
+{
+  "dataset_id": "infotrust-smoke-test-fixtures",
+  "version": "0.0.0",
+  "provenance": "test_fixture",
+  "description": "Synthetic plumbing fixtures for the evaluation runner. Never used for benchmark claims.",
+  "annotation_guidelines": "backend/tests/evals/retrieval_v2/ANNOTATION_GUIDELINES.md",
+  "cases_file": "smoke_cases.jsonl",
+  "reviewed_cases": 0,
+  "draft_cases": 0,
+  "inter_annotator_agreement": null,
+  "limitations": [
+    "Synthetic fixture; metrics are plumbing checks only and must never be reported as model quality."
+  ]
+}

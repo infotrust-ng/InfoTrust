@@ -70,3 +70,6 @@ uploads/
 !backend/tests/evals/track1/heldout/*.jsonl
 !backend/tests/evals/track1/heldout_v2/*.jsonl
 !backend/tests/evals/track1/heldout_v3/*.jsonl
+
+# Phase-1 evaluation datasets are reviewed data, not generated artifacts.
+!backend/tests/evals/retrieval_v2/datasets/**/*.jsonl

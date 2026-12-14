@@ -1,0 +1,138 @@
+name: Evaluation foundation (Phase 1)
+
+on:
+  pull_request:
+    paths:
+      - "backend/tests/evals/retrieval_v2/**"
+      - "backend/tests/unit/test_retrieval_v2_eval.py"
+      - ".github/workflows/eval-foundation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  evaluation-foundation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: election_eval
+          POSTGRES_USER: election
+          POSTGRES_PASSWORD: evaluation_only_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U election -d election_eval"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      ENABLE_DEV_AUTH: "true"
+      JWT_DEV_SECRET: "evaluation-ci-only"
+      APP_ENV: "development"
+      DATABASE_URL: postgresql+psycopg://election:evaluation_only_password@localhost:5432/election_eval
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install backend (test dependencies only)
+        run: |
+          pip install -e ./blockchain
+          pip install -e "./backend[dev]"
+
+      - name: Unit tests — schema, metrics, quality checks, runner safety
+        working-directory: backend
+        run: pytest -q tests/unit/test_retrieval_v2_eval.py
+
+      - name: Validate committed datasets (empty by design)
+        working-directory: backend
+        run: |
+          python tests/evals/retrieval_v2/run_eval.py \
+            --dataset tests/evals/retrieval_v2/datasets/genuine_public/cases.jsonl \
+            --manifest tests/evals/retrieval_v2/datasets/genuine_public/manifest.json --validate-only
+          python tests/evals/retrieval_v2/run_eval.py \
+            --dataset tests/evals/retrieval_v2/datasets/organiser_synthetic/cases.jsonl \
+            --manifest tests/evals/retrieval_v2/datasets/organiser_synthetic/manifest.json --validate-only
+          python tests/evals/retrieval_v2/run_eval.py \
+            --dataset tests/evals/retrieval_v2/datasets/test_fixtures/smoke_cases.jsonl \
+            --manifest tests/evals/retrieval_v2/datasets/test_fixtures/smoke_manifest.json --validate-only
+
+      - name: Build candidate pool (metadata + committed public excerpts)
+        working-directory: backend
+        run: python tests/evals/retrieval_v2/build_candidate_pool.py --output-dir /tmp/phase1-pool --include-text
+
+      - name: Quality-check the empty genuine dataset (must not block, must not score)
+        working-directory: backend
+        run: |
+          python tests/evals/retrieval_v2/review_quality.py \
+            --dataset tests/evals/retrieval_v2/datasets/genuine_public/cases.jsonl \
+            --manifest tests/evals/retrieval_v2/datasets/genuine_public/manifest.json \
+            --corpus /tmp/phase1-pool/candidate_pool.json --output /tmp/quality.json
+
+      - name: Smoke-test the PostgreSQL runner on isolated fixtures
+        working-directory: backend
+        run: |
+          python tests/evals/retrieval_v2/run_eval.py \
+            --dataset tests/evals/retrieval_v2/datasets/test_fixtures/smoke_cases.jsonl \
+            --manifest tests/evals/retrieval_v2/datasets/test_fixtures/smoke_manifest.json \
+            --corpus tests/evals/retrieval_v2/datasets/test_fixtures/smoke_corpus.json \
+            --database-url "$DATABASE_URL" --confirm-disposable --smoke-test \
+            --output /tmp/smoke.json
+          python - <<'PY'
+          import json
+          report = json.load(open("/tmp/smoke.json"))
+          assert report["benchmark_valid"] is False, "smoke test must never be a benchmark"
+          assert report["smoke_test"] is True
+          assert report["metrics"]["cases"] == 2, report["metrics"]["cases"]
+          assert "citation_correctness" in report["metrics"]["citations"]
+          assert report["unverified"], "citation metrics must be explicitly unverified"
+          retrieval = report["metrics"]["retrieval"]
+          # The answerable fixture must actually be retrieved through the production path;
+          # otherwise the smoke test proves nothing about plumbing.
+          assert retrieval["recall_at_k"] == 1.0, retrieval
+          assert retrieval["mrr"] == 1.0, retrieval
+          print("smoke metrics:", {k: retrieval[k] for k in ("recall_at_k", "mrr", "precision_at_k")})
+          PY
+
+      - name: Empty/partial datasets cannot be scored
+        working-directory: backend
+        run: |
+          set +e
+          python tests/evals/retrieval_v2/run_eval.py \
+            --dataset tests/evals/retrieval_v2/datasets/genuine_public/cases.jsonl \
+            --manifest tests/evals/retrieval_v2/datasets/genuine_public/manifest.json \
+            --corpus /tmp/phase1-pool/candidate_pool.json \
+            --database-url "$DATABASE_URL" --confirm-disposable > /tmp/empty.out 2>&1
+          rc=$?
+          set -e
+          if [ "$rc" -eq 0 ]; then echo "ERROR: empty dataset was scored"; cat /tmp/empty.out; exit 1; fi
+          if ! grep -qi "human-reviewed" /tmp/empty.out; then echo "unexpected failure:"; cat /tmp/empty.out; exit 1; fi
+          echo "empty dataset correctly refused (rc=$rc)"
+
+      - name: Genuine data cannot be smuggled in as smoke fixture
+        working-directory: backend
+        run: |
+          set +e
+          python tests/evals/retrieval_v2/run_eval.py \
+            --dataset tests/evals/retrieval_v2/datasets/test_fixtures/smoke_cases.jsonl \
+            --manifest tests/evals/retrieval_v2/datasets/test_fixtures/smoke_manifest.json \
+            --corpus /tmp/phase1-pool/candidate_pool.json \
+            --database-url "$DATABASE_URL" --confirm-disposable --smoke-test > /tmp/smoke2.out 2>&1
+          rc=$?
+          set -e
+          if [ "$rc" -eq 0 ]; then echo "ERROR: genuine corpus accepted as test_fixture"; cat /tmp/smoke2.out; exit 1; fi
+          if ! grep -qi "test_fixture" /tmp/smoke2.out; then echo "unexpected failure:"; cat /tmp/smoke2.out; exit 1; fi
+          echo "mismatched corpus correctly refused (rc=$rc)"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase1-evaluation-evidence
+          path: |
+            /tmp/smoke.json
+            /tmp/quality.json
+            /tmp/empty.out
+            /tmp/smoke2.out
+          if-no-files-found: warn
