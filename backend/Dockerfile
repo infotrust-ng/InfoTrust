@@ -16,6 +16,8 @@ COPY backend/app ./app
 COPY backend/crawler ./crawler
 COPY backend/alembic.ini ./
 COPY backend/migrations ./migrations
+# Read-only diagnostics (no secrets, no writes): scripts/qa_retrieval_diagnose.py
+COPY backend/scripts ./scripts
 RUN pip install --no-cache-dir .
 
 EXPOSE 8000
