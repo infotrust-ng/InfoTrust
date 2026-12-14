@@ -788,6 +788,34 @@ def _is_timeout(error: BaseException) -> bool:
     return "timeout" in message or "canceling statement" in message
 
 
+def _sqlstate(error: BaseException) -> str | None:
+    original = getattr(error, "orig", None)
+    return getattr(original, "sqlstate", None) or getattr(original, "pgcode", None)
+
+
+def _begin_retrieval(db: Session, timeout_ms: int) -> None:
+    """Prepare a PostgreSQL retrieval transaction without assuming pooler support.
+
+    Managed PostgreSQL poolers (Supabase/Supavisor transaction mode) may reject
+    session-level isolation changes. Retrieval is read-only, so falling back to
+    the connection's default isolation is safe and better than failing every
+    question; the statement timeout still bounds the query.
+    """
+    if db.get_bind().dialect.name != "postgresql":
+        return
+    if not db.in_transaction():
+        try:
+            db.connection(execution_options={"isolation_level": "REPEATABLE READ"})
+        except SQLAlchemyError as error:
+            _safe_rollback(db)
+            logger.warning(
+                "qa.retrieval.isolation_fallback",
+                extra={"retrieval": {"sqlstate": _sqlstate(error),
+                                     "error_type": type(error).__name__}},
+            )
+    _set_statement_timeout(db, timeout_ms)
+
+
 def retrieve_qa_evidence_resilient(
     db: Session,
     request: RetrievalRequest,
@@ -805,9 +833,7 @@ def retrieve_qa_evidence_resilient(
     attempts = max(1, min(max_attempts, 3))
     for attempt in range(1, attempts + 1):
         try:
-            if db.get_bind().dialect.name == "postgresql" and not db.in_transaction():
-                db.connection(execution_options={"isolation_level": "REPEATABLE READ"})
-            _set_statement_timeout(db, timeout_ms)
+            _begin_retrieval(db, timeout_ms)
             return retrieve_qa_evidence(
                 db, request, candidate_limit=candidate_limit, analysis=analysis,
             )
@@ -824,6 +850,7 @@ def retrieve_qa_evidence_resilient(
                     extra={"retrieval": {
                         "attempt": attempt,
                         "error_type": type(error).__name__,
+                        "sqlstate": _sqlstate(error),
                     }},
                 )
                 raise RetrievalUnavailable("evidence retrieval unavailable") from error
@@ -832,6 +859,7 @@ def retrieve_qa_evidence_resilient(
                 extra={"retrieval": {
                     "attempt": attempt,
                     "error_type": type(error).__name__,
+                    "sqlstate": _sqlstate(error),
                 }},
             )
             time.sleep(0.05 * attempt)

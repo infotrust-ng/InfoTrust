@@ -1,12 +1,18 @@
+from types import SimpleNamespace
+
 from fastapi.testclient import TestClient
 
 from app.api.dependencies import get_db
+from app.api.v1.health import expected_schema_head
 from app.main import app
 
 
 class DB:
     def execute(self, statement):
         assert str(statement) in {"SELECT 1", "SELECT version_num FROM alembic_version"}
+        if "alembic_version" in str(statement):
+            return SimpleNamespace(fetchone=lambda: (expected_schema_head() or "0003_temporal_evidence",))
+        return None
 
 
 def test_live_ready_and_metrics():
@@ -155,3 +161,25 @@ def test_ops_endpoints_available_in_development(monkeypatch):
     with TestClient(create_app()) as client:
         assert client.get("/metrics").status_code == 200
         assert client.get("/docs").status_code == 200
+
+
+def test_readiness_rejects_schema_behind_head():
+    class BehindDB:
+        def execute(self, statement):
+            if "alembic_version" in str(statement):
+                return SimpleNamespace(fetchone=lambda: ("0001_initial",))
+            return None
+
+    app.dependency_overrides[get_db] = lambda: BehindDB()
+    try:
+        with TestClient(app) as client:
+            response = client.get("/api/v1/health/ready")
+            assert response.status_code == 503
+            message = response.json()["error"]["message"]
+            assert "behind" in message.lower() and "alembic upgrade head" in message
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_expected_schema_head_is_the_latest_migration():
+    assert expected_schema_head() == "0003_temporal_evidence"

@@ -15,9 +15,12 @@ import app.services.qa_retrieval as retrieval_module
 from app.db.base import Base
 from app.db.models import Assessment, Claim, Document, DocumentSupersession, Report, ReportVersion, Source, User
 from app.modules.ai.qa_schemas import RetrievalQuery, RetrievalRequest
+from types import SimpleNamespace
+
 from app.services.qa_retrieval import (
     RetrievalTimeout,
     RetrievalUnavailable,
+    _begin_retrieval,
     retrieve_qa_evidence,
     retrieve_qa_evidence_resilient,
 )
@@ -326,3 +329,39 @@ def test_duplicate_documents_are_deduplicated_by_content_hash():
     ids = {item.evidence_id for item in items}
     assert len([value for value in (first.id, second.id) if value in ids]) == 1
     db.close()
+
+
+def test_pooler_rejecting_isolation_falls_back_instead_of_failing():
+    """Supabase/Supavisor transaction mode may reject session isolation changes.
+
+    Retrieval is read-only: falling back to the pooler's default isolation must
+    not fail the request; the per-transaction statement timeout still applies.
+    """
+    class Bind:
+        dialect = SimpleNamespace(name="postgresql")
+
+    class PoolerSession:
+        def __init__(self):
+            self.rolled_back = False
+            self.statements = []
+
+        def get_bind(self):
+            return Bind()
+
+        def in_transaction(self):
+            return False
+
+        def connection(self, **kwargs):
+            raise OperationalError("SET SESSION CHARACTERISTICS", {}, Exception("pooler rejected SET"))
+
+        def rollback(self):
+            self.rolled_back = True
+
+        def execute(self, statement, params=None):
+            self.statements.append(str(statement))
+            return None
+
+    db = PoolerSession()
+    _begin_retrieval(db, 5000)
+    assert db.rolled_back is True
+    assert any("set_config" in statement for statement in db.statements)

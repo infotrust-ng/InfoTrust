@@ -1,6 +1,9 @@
 import os
 import re
+from pathlib import Path
 
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -26,6 +29,20 @@ def deployed_commit() -> str:
     return "unknown"
 
 
+def expected_schema_head() -> str | None:
+    """Head revision from the migration scripts shipped with this image.
+
+    Returns None when the scripts are unavailable (for example a minimal test
+    environment); readiness then keeps the legacy "alembic_version exists" check.
+    """
+    try:
+        config = Config(str(Path(__file__).resolve().parents[3] / "alembic.ini"))
+        config.set_main_option("script_location", str(Path(__file__).resolve().parents[3] / "migrations"))
+        return ScriptDirectory.from_config(config).get_current_head()
+    except Exception:  # noqa: BLE001 - never break readiness on a missing script dir
+        return None
+
+
 @router.get("/live", response_model=DataEnvelope[dict[str, str]])
 def live(request: Request):
     return {"data": {"status": "ok", "commit": deployed_commit()}, "request_id": request.state.request_id}
@@ -38,10 +55,21 @@ def ready(request: Request, db: Session = Depends(get_db)):
     except Exception as exc:
         raise HTTPException(status_code=503, detail="Database unavailable") from exc
     try:
-        db.execute(text("SELECT version_num FROM alembic_version"))
+        row = db.execute(text("SELECT version_num FROM alembic_version")).fetchone()
     except Exception as exc:
         # A reachable database with no (or behind) schema must not report ready:
         # that is exactly the compose/Render failure mode where the API starts
         # before migrations run.
         raise HTTPException(status_code=503, detail="Database schema is not migrated") from exc
+    current = str(row[0]) if row is not None and row[0] is not None else None
+    head = expected_schema_head()
+    if current is None:
+        raise HTTPException(status_code=503, detail="Database schema is not migrated")
+    if head is not None and current != head:
+        # Being behind head silently breaks queries that depend on newer columns
+        # (for example grounded retrieval after 0003); readiness must say so.
+        raise HTTPException(
+            status_code=503,
+            detail=f"Database schema is behind: revision {current}, expected {head}. Run alembic upgrade head.",
+        )
     return {"data": {"status": "ready"}, "request_id": request.state.request_id}
