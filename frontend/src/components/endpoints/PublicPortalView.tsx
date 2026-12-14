@@ -180,6 +180,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   const [reports, setReports] = useState<ReportPayload[]>([]);
   const [loading, setLoading] = useState(false);
   const [feedError, setFeedError] = useState(false);
+  const [feedNoticeDismissed, setFeedNoticeDismissed] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
@@ -388,6 +389,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       const res = await fetchFeed();
       setReports(res.items);
       setFeedError(false);
+      setFeedNoticeDismissed(false);
     } catch {
       // fetchFeed already falls back to cached data when it can, so reaching this
       // point means no trustworthy feed is available: say so instead of showing an
@@ -607,20 +609,6 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       <a href="#search-input" className="skip-to-content">
         Skip to claim search
       </a>
-
-      {feedError && !loading && (
-        <section role="alert" data-testid="section-error" className="m-4 rounded-xl border border-amber-300 bg-amber-50 p-5 text-amber-950">
-          <h2 className="text-base font-semibold">Published reports could not be loaded</h2>
-          <p className="mt-1 text-sm">The rest of infoTrust is still available. No reports are shown because the feed could not be read, not because none exist.</p>
-          <button
-            type="button"
-            onClick={() => void loadFeed()}
-            className="mt-3 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 cursor-pointer"
-          >
-            Try again
-          </button>
-        </section>
-      )}
 
       {/* Screen Reader ARIA Live Region */}
       <div className="sr-only" aria-live="polite" aria-atomic="true">
@@ -1301,6 +1289,59 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       </div>
 
       {/* =========================================================================
+          FEED STATUS: a non-blocking, contextual notice. A data-source failure must
+          never displace the site header/hero or read as "the whole product is down".
+          ========================================================================= */}
+      {feedError && !loading && !feedNoticeDismissed && (
+        <section
+          role="alert"
+          data-testid="section-error"
+          aria-labelledby="feed-unavailable-title"
+          className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 w-full mt-6 animate-in fade-in duration-200"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-start gap-4 rounded-2xl border border-amber-300/90 bg-amber-50 p-4 sm:p-5 text-amber-950 shadow-xs">
+            <span aria-hidden="true" className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
+              <AlertTriangle className="h-5 w-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 id="feed-unavailable-title" className="text-sm sm:text-base font-extrabold tracking-tight">
+                Published reports are temporarily unavailable
+              </h2>
+              <p className="mt-1 text-xs sm:text-sm leading-relaxed">
+                We could not load the published-report feed. This is a connection or server problem — it is not evidence
+                that no reports exist. Search, claim submission and the verification workspace still work.
+              </p>
+              <p className="mt-1 text-[11px] sm:text-xs text-amber-900/80">
+                {isOnline
+                  ? 'Saved reports can still appear after an automatic retry.'
+                  : 'You appear to be offline. Previously saved reports are used when available.'}
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void loadFeed()}
+                  disabled={loading}
+                  className="rounded-lg bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:cursor-wait disabled:opacity-70 cursor-pointer"
+                >
+                  {loading ? 'Retrying…' : 'Try again'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFeedNoticeDismissed(true)}
+                  className="rounded-lg px-3 py-2 text-xs font-semibold text-amber-950 hover:bg-amber-100 cursor-pointer"
+                >
+                  Dismiss
+                </button>
+                <span aria-live="polite" className="text-[11px] font-medium text-amber-900/80">
+                  {loading ? 'Retrying the published-report feed…' : ''}
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* =========================================================================
           DYNAMIC SEARCH RESULTS SECTION (Only visible when user actively searches)
           ========================================================================= */}
       {hasSearched && (
@@ -1511,7 +1552,11 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             <div className="text-center py-12 bg-white rounded-2xl border border-neutral-200 p-8 space-y-3">
               <FileCheck2 className="w-8 h-8 text-neutral-500 mx-auto" />
               <div className="text-sm font-bold text-neutral-900">
-                {qaError ? 'No published report matches this claim' : 'No verified reports matching query'}
+                {feedError
+                  ? 'Published reports could not be loaded'
+                  : qaError
+                    ? 'No published report matches this claim'
+                    : 'No verified reports matching query'}
               </div>
               <p className="text-xs text-neutral-500 max-w-sm mx-auto">
                 {qaError
