@@ -77,7 +77,7 @@ interface ApiContextType {
 
   // Live Endpoints
   fetchFeed: (params?: { topic?: string; location?: string; cursor?: string; limit?: number }) => Promise<FeedResponse>;
-  askQaAction: (body: AskQaInput) => Promise<QAResponse>;
+  askQaAction: (body: AskQaInput, signal?: AbortSignal) => Promise<QAResponse>;
   fetchReport: (reportId: string) => Promise<ReportPayload>;
   fetchReportVersions: (reportId: string) => Promise<ReportPayload[]>;
   fetchReportManifest: (reportId: string, version?: number) => Promise<ReportManifest>;
@@ -509,8 +509,8 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const askQaAction = async (body: AskQaInput): Promise<QAResponse> => {
-    const res = await apiClient.askQa(body, { token });
+  const askQaAction = async (body: AskQaInput, signal?: AbortSignal): Promise<QAResponse> => {
+    const res = await apiClient.askQa(body, { token, signal });
     return res.data;
   };
 

@@ -54,6 +54,8 @@ export class ApiError extends Error {
 export interface RequestOptions {
   headers?: Record<string, string>;
   token?: string | null;
+  /** Optional AbortSignal so callers can enforce a UI timeout without leaking a hung request. */
+  signal?: AbortSignal;
 }
 
 export type ReportManifest = Record<string, unknown>;
@@ -113,6 +115,9 @@ export class ApiClient {
         headers,
       });
     } catch (err: any) {
+      // Preserve caller-initiated aborts so the UI can distinguish a user/UI
+      // timeout from a genuine network failure.
+      if (err?.name === 'AbortError') throw err;
       throw new ApiError(
         err.message || 'Network request failed. Ensure backend server is running.',
         'NETWORK_ERROR',

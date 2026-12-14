@@ -85,6 +85,27 @@ const GithubIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' })
   </svg>
 );
 
+const QA_SEARCH_TIMEOUT_MS = 20_000;
+
+/** Turn transport/provider failures into honest, non-technical citizen copy. */
+function describeQaFailure(err: any): string {
+  const code = err?.code;
+  const status = err?.statusCode;
+  if (code === 'QA_NOT_CONFIGURED') {
+    return 'Grounded answers are not configured on this deployment. You can still search published reports or submit a claim for human review.';
+  }
+  if (code === 'RETRIEVAL_TIMEOUT') {
+    return 'The evidence search took too long. No answer was guessed; please try again.';
+  }
+  if (code === 'RETRIEVAL_UNAVAILABLE') {
+    return 'Evidence retrieval is temporarily unavailable. No answer was guessed; please try again.';
+  }
+  if (code === 'NETWORK_ERROR' || status === 0) {
+    return 'The answer service could not be reached. Check your connection and try again; no answer was guessed.';
+  }
+  return 'The grounded-answer service is temporarily unavailable. No answer was guessed; you can still search published reports or submit a claim for human review.';
+}
+
 interface PublicPortalViewProps {
   onSelectReport: (reportId: string) => void;
   onOpenWorkspace: () => void;
@@ -102,7 +123,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   onSubmitClaim,
   onOpenA11y,
 }) => {
-  const { fetchFeed, askQaAction, currentUser, logout, isOnline, usingCachedData } = useApi();
+  const { fetchFeed, askQaAction, currentUser, logout, isOnline, usingCachedData, qaAvailable } = useApi();
   const {
     isListening,
     voicePhase,
@@ -125,6 +146,9 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   const [qaLoading, setQaLoading] = useState(false);
   const [qaResponse, setQaResponse] = useState<QAResponse | null>(null);
   const [qaError, setQaError] = useState<string | null>(null);
+  const [qaQuestion, setQaQuestion] = useState<string | null>(null);
+  const [searchValidation, setSearchValidation] = useState<string | null>(null);
+  const qaAbortRef = useRef<AbortController | null>(null);
 
   // Modals & Production Navigation
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -420,40 +444,81 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
     }, 100);
 
     const query = searchQuery.trim();
-    if (query.length >= 3) {
-      setQaLoading(true);
-      setQaError(null);
-      try {
-        const qa = await askQaAction({
-          text: query,
-          // The portal UI is English-only; the API accepts pcm/ha/yo/ig when a
-          // reviewed language selector is introduced. Sending the field keeps the
-          // browser contract aligned with the backend contract.
-          selected_language: 'en',
-          entered_by: isListening ? 'voice' : 'keyboard',
-          transcript_confirmed: isListening ? true : undefined,
-        });
-        setQaResponse(qa);
-      } catch (err: any) {
-        // 429 is actionable: tell the citizen how long to wait instead of showing
-        // an opaque provider error. Other failures keep the honest service notice.
-        const retryAfter = Number.parseInt(String(err?.retryAfter ?? ''), 10);
-        if (err?.statusCode === 429) {
-          setQaError(
-            Number.isFinite(retryAfter) && retryAfter > 0
-              ? `Too many questions right now. Please try again in ${retryAfter} second${retryAfter === 1 ? '' : 's'}.`
-              : 'Too many questions right now. Please wait a moment and try again.'
-          );
-        } else {
-          setQaError(err.message || 'Grounded QA service is on standby on this node.');
-        }
-        setQaResponse(null);
-      } finally {
-        setQaLoading(false);
-      }
-    } else {
+    if (!query) {
+      setSearchValidation('Enter a question or claim before checking. Empty searches are not sent.');
       setQaResponse(null);
       setQaError(null);
+      return;
+    }
+    if (query.length < 3) {
+      setSearchValidation('Enter at least 3 characters so the question can be understood.');
+      setQaResponse(null);
+      setQaError(null);
+      return;
+    }
+    if (query.length > 1000) {
+      setSearchValidation('Please shorten the question to 1,000 characters or fewer.');
+      setQaResponse(null);
+      setQaError(null);
+      return;
+    }
+    if (qaLoading) return; // one grounded request at a time; prevents duplicate submissions
+    setSearchValidation(null);
+    setQaResponse(null);
+    setQaError(null);
+    setQaQuestion(query);
+
+    // The capability endpoint is authoritative. If grounded answering is not
+    // configured, do not send a request that is guaranteed to fail: explain the
+    // honest deployment state and keep report search/human review available.
+    if (qaAvailable === false) {
+      setQaError(describeQaFailure({ code: 'QA_NOT_CONFIGURED', statusCode: 503 }));
+      return;
+    }
+
+    const controller = new AbortController();
+    qaAbortRef.current?.abort();
+    qaAbortRef.current = controller;
+    let didTimeout = false;
+    const timer = window.setTimeout(() => {
+      didTimeout = true;
+      controller.abort();
+    }, QA_SEARCH_TIMEOUT_MS);
+
+    setQaLoading(true);
+    try {
+      const qa = await askQaAction({
+        text: query,
+        // The portal UI is English-only; the API accepts pcm/ha/yo/ig when a
+        // reviewed language selector is introduced. Sending the field keeps the
+        // browser contract aligned with the backend contract.
+        selected_language: 'en',
+        entered_by: isListening ? 'voice' : 'keyboard',
+        transcript_confirmed: isListening ? true : undefined,
+      }, controller.signal);
+      setQaResponse(qa);
+    } catch (err: any) {
+      if (didTimeout) {
+        setQaError('The grounded-answer service did not respond within 20 seconds. No answer was guessed; please try again.');
+      } else if (controller.signal.aborted) {
+        // User cleared the search or left the page: no error banner.
+      } else if (err?.statusCode === 429) {
+        // 429 is actionable: tell the citizen how long to wait instead of showing
+        // an opaque provider error.
+        const retryAfter = Number.parseInt(String(err?.retryAfter ?? ''), 10);
+        setQaError(
+          Number.isFinite(retryAfter) && retryAfter > 0
+            ? `Too many questions right now. Please try again in ${retryAfter} second${retryAfter === 1 ? '' : 's'}.`
+            : 'Too many questions right now. Please wait a moment and try again.'
+        );
+      } else {
+        setQaError(describeQaFailure(err));
+      }
+      setQaResponse(null);
+    } finally {
+      window.clearTimeout(timer);
+      if (qaAbortRef.current === controller) qaAbortRef.current = null;
+      setQaLoading(false);
     }
   };
 
@@ -478,6 +543,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   const cancelVoiceRef = useRef(cancelListening);
   cancelVoiceRef.current = cancelListening;
   useEffect(() => () => cancelVoiceRef.current(), []);
+  // Never leave a request in flight after leaving the portal.
+  useEffect(() => () => qaAbortRef.current?.abort(), []);
 
   const handleMicClick = () => {
     if (voicePhase === 'transcribing') return; // aria-disabled: keeps keyboard focus on the button
@@ -1180,7 +1247,10 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 <input
                   id="search-input"
                   type="text"
+                  maxLength={1000}
                   aria-label="Ask a question about Nigerian elections or paste a claim to check"
+                  aria-invalid={searchValidation ? true : undefined}
+                  aria-describedby={searchValidation ? 'search-validation' : undefined}
                   value={searchQuery}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -1253,13 +1323,31 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               {/* Action CTA Button */}
               <button
                 type="submit"
-                className="py-2.5 sm:py-3 px-5 sm:px-6 bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs sm:text-sm uppercase tracking-wider rounded-xl sm:rounded-2xl transition-all cursor-pointer flex items-center justify-center gap-2 shadow-xs flex-shrink-0"
+                disabled={qaLoading}
+                aria-busy={qaLoading}
+                className="py-2.5 sm:py-3 px-5 sm:px-6 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-70 disabled:cursor-wait text-white font-extrabold text-xs sm:text-sm uppercase tracking-wider rounded-xl sm:rounded-2xl transition-all cursor-pointer flex items-center justify-center gap-2 shadow-xs flex-shrink-0"
               >
-                <span>CHECK CLAIM</span>
+                <span>{qaLoading ? 'CHECKING…' : 'CHECK CLAIM'}</span>
                 <Search className="w-4 h-4" />
               </button>
             </form>
           </div>
+
+          {/* Honest deployment state: do not let a citizen type a full question and
+              only then discover that grounded answering is not configured. */}
+          {qaAvailable === false && (
+            <div
+              role="status"
+              data-testid="qa-unavailable-notice"
+              className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950 flex items-start gap-2"
+            >
+              <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
+              <p>
+                <strong>Grounded answers are not configured on this deployment.</strong> You can still search
+                published reports below, or submit a claim for human review. No answer will be guessed.
+              </p>
+            </div>
+          )}
 
           {/* Voice Feedback Banner */}
           {voiceNotice && (
@@ -1356,6 +1444,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             </span>
             <button
               onClick={() => {
+                qaAbortRef.current?.abort();
                 setHasSearched(false);
                 setSearchQuery('');
                 setSelectedDomain('All Election Domains');
@@ -1363,6 +1452,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 setUploadedPreview(null);
                 setQaResponse(null);
                 setQaError(null);
+                setQaQuestion(null);
+                setSearchValidation(null);
               }}
               className="text-emerald-700 hover:underline cursor-pointer font-medium"
             >
@@ -1400,6 +1491,11 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 </div>
               </div>
 
+              {qaQuestion && (
+                <p className="text-[11px] text-neutral-500">
+                  Answer for: <span className="font-medium text-neutral-700">{qaQuestion}</span>
+                </p>
+              )}
               {/* Headline */}
               <div className="text-base sm:text-lg font-extrabold text-neutral-950 tracking-tight">
                 {extractPlainText(qaResponse.headline)}
@@ -1538,13 +1634,21 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-amber-500" />
                 <span>
-                  {qaError} Published-report search still works; a claim can be submitted for human review.
+                  {qaError} Published-report search remains available.
                 </span>
               </div>
             </div>
           )}
 
-          {loading ? (
+          {searchValidation ? (
+            <div
+              id="search-validation"
+              role="alert"
+              className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-950"
+            >
+              {searchValidation}
+            </div>
+          ) : loading ? (
             <div className="text-center py-12 text-xs text-neutral-500">
               Searching published reports...
             </div>
