@@ -18,6 +18,7 @@ from typing import Any, Sequence
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
+from app.core.metrics import QA_RETRIEVAL_DURATION, QA_RETRIEVAL_RUNS, QA_TRACE_FAILURES
 from app.db.models import RetrievalCandidate, RetrievalRun
 from app.modules.ai.qa_schemas import QAEvidence
 
@@ -149,9 +150,17 @@ def record_retrieval_run(
                 )
             )
         db.commit()
+        QA_RETRIEVAL_RUNS.labels(
+            outcome=outcome or "unknown", retriever=retriever
+        ).inc()
+        if retrieval_ms is not None:
+            QA_RETRIEVAL_DURATION.labels(retriever=retriever).observe(
+                max(0.0, float(retrieval_ms) / 1000.0)
+            )
         return run.id
     except Exception as exc:  # noqa: BLE001 - tracing must never break QA
         db.rollback()
+        QA_TRACE_FAILURES.inc()
         logger.error(
             "qa.trace.persist_failed",
             extra={"qa": {

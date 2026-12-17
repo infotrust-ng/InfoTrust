@@ -14,6 +14,7 @@ from typing import Protocol, Sequence
 import httpx
 
 from app.core.config import Settings
+from app.core.metrics import EMBEDDING_QUERY
 
 logger = logging.getLogger(__name__)
 
@@ -175,16 +176,20 @@ def embed_texts(
 def embed_query(settings: Settings, text: str) -> list[float] | None:
     """Best-effort query embedding; return None when not configured/unavailable."""
     if not embedding_configured(settings):
+        EMBEDDING_QUERY.labels(status="not_configured").inc()
         return None
     try:
         provider = build_embedding_provider(settings)
         vectors = provider.embed([text])
     except EmbeddingError as exc:
+        EMBEDDING_QUERY.labels(status=exc.code).inc()
         logger.warning("embedding.query.failed", extra={"embedding": {"code": exc.code}})
         return None
     except Exception as exc:  # noqa: BLE001 - fallback must be safe
+        EMBEDDING_QUERY.labels(status="unexpected").inc()
         logger.warning(
             "embedding.query.failed", extra={"embedding": {"code": "UNEXPECTED", "type": type(exc).__name__}}
         )
         return None
+    EMBEDDING_QUERY.labels(status="ok").inc()
     return vectors[0] if vectors else None

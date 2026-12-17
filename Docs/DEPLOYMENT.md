@@ -2,8 +2,8 @@
 
 **Custom Domain:** `infotrust.ng`  
 **Frontend Host:** Vercel  
-**Backend & Workers Host:** Render  
-**Object Storage:** Cloudflare R2 / AWS S3  
+**Backend & Workers Host:** Render (current live environment); Microsoft Azure is the decided target — see [AZURE_MIGRATION.md](AZURE_MIGRATION.md)  
+**Object Storage:** Cloudflare R2 / AWS S3 (current) or Azure Blob Storage (target; adapter installed)  
 **Blockchain Network:** Arbitrum One (`Chain ID: 42161`, Contract: `0xfa0adCE32c62862027E6eac315C49fB46e7E2899`)
 
 ---
@@ -153,6 +153,54 @@ curl -s -X POST https://api.infotrust.ng/api/v1/review/documents/<document-id>/a
 
 Without approved evidence the platform must return `INSUFFICIENT_EVIDENCE` (or
 `REVIEW_REQUIRED`); it is not allowed to invent a verdict from world knowledge.
+
+### 2.3 Evidence schema and retrieval v2
+
+Before deploying this release:
+
+1. Apply migrations through `0005_retrieval_v2` (see the
+   [production runbook](PRODUCTION_RELEASE_RUNBOOK.md)). `0005` requires the
+   PostgreSQL `vector` extension; if it is unavailable, keep the previous image
+   or use an Azure PostgreSQL server with pgvector. `/api/v1/health/ready` now
+   fails unless the database is at the expected head.
+2. Keep `RETRIEVAL_MODE=fts` until the evaluation gate passes. `hybrid` is
+   opt-in and falls back to FTS if the embedding service is missing or fails.
+3. To evaluate/run hybrid, set:
+
+   ```dotenv
+   RETRIEVAL_MODE=hybrid
+   EMBEDDING_ENABLED=true
+   EMBEDDING_API_URL=https://<hosted-embedding-endpoint>
+   EMBEDDING_API_KEY=<secret>
+   EMBEDDING_MODEL=BAAI/bge-m3
+   EMBEDDING_DIMENSIONS=1024
+   EMBEDDING_VERSION=bge-m3-v1
+   EMBEDDING_API_STYLE=openai
+   ```
+
+   Then backfill passages and embeddings:
+
+   ```bash
+   cd backend
+   python -m scripts.backfill_passages --apply
+   python -m scripts.backfill_embeddings --apply
+   ```
+
+   The backfills are idempotent. The scheduled `intelligence.sync` task keeps
+   new approved versions up to date; a passage/embedding backfill does not
+   change the source text or publish anything.
+4. `QA_TRACE_ENABLED=true` records retrieval runs and gate decisions without
+   evidence excerpts. `QA_TRACE_STORE_TEXT` defaults to false; enable it only
+   after the retention/privacy decision. Reviewers can inspect runs through
+   `GET /api/v1/qa/runs` and `GET /api/v1/qa/runs/{run_id}`.
+5. The human-reviewed evaluation dataset is still required before adopting a
+   new retrieval ranking. The `retrieval_v2` runner deliberately refuses to
+   score an empty/unreviewed dataset.
+
+For Azure Blob Storage, set `STORAGE_BACKEND=azure`,
+`AZURE_STORAGE_CONNECTION_STRING` and `AZURE_STORAGE_CONTAINER`; the container
+must be private. Keep the S3 variables unused. See
+[AZURE_MIGRATION.md](AZURE_MIGRATION.md) for the full target architecture.
 
 **Wake phrase.** “Hey InfoTrust” is a spoken opener **inside** the voice
 interface, not an always-on wake word. Opening the orb (or pressing `V`) is what

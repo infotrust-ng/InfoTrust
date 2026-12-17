@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { useApi } from '../../context/ApiContext';
 import {
   ClaimDetailResponse,
+  QARetrievalRunDetail,
+  QARetrievalRunSummary,
   ReviewDecision,
   ReviewQueueItem,
   UnextractedSubmissionItem,
@@ -29,6 +31,8 @@ export const ReviewView: React.FC = () => {
   const {
     currentUser,
     fetchReviewQueue,
+    fetchQaRuns,
+    fetchQaRun,
     fetchUnextractedQueue,
     fetchClaimDetail,
     decideAssessmentAction,
@@ -38,7 +42,10 @@ export const ReviewView: React.FC = () => {
 
   const isAuthorized = currentUser.role === 'reviewer' || currentUser.role === 'admin';
 
-  const [queueTab, setQueueTab] = useState<'claims' | 'unextracted' | 'documents'>('claims');
+  const [queueTab, setQueueTab] = useState<'claims' | 'unextracted' | 'documents' | 'traces'>('claims');
+  const [traceRuns, setTraceRuns] = useState<QARetrievalRunSummary[]>([]);
+  const [traceDetail, setTraceDetail] = useState<QARetrievalRunDetail | null>(null);
+  const [traceError, setTraceError] = useState<string | null>(null);
   const [documentsRefreshKey, setDocumentsRefreshKey] = useState(0);
   const [documentsCount, setDocumentsCount] = useState(0);
   const [queue, setQueue] = useState<ReviewQueueItem[]>([]);
@@ -71,6 +78,15 @@ export const ReviewView: React.FC = () => {
     setLoadingQueue(true);
     setActionMessage(null);
     try {
+      if (queueTab === 'traces') {
+        setTraceError(null);
+        const runs = await fetchQaRuns(50);
+        setTraceRuns(runs);
+        if (runs.length > 0 && !traceDetail) {
+          setTraceDetail(await fetchQaRun(runs[0].id));
+        }
+        return;
+      }
       if (queueTab === 'claims') {
         const items = await fetchReviewQueue(50);
         setQueue(items);
@@ -106,6 +122,15 @@ export const ReviewView: React.FC = () => {
     // The evidence documents panel loads its own queue on mount.
     if (queueTab !== 'documents') loadQueue();
   }, [currentUser, queueTab]);
+
+  const handleSelectTrace = async (runId: string) => {
+    setTraceError(null);
+    try {
+      setTraceDetail(await fetchQaRun(runId));
+    } catch (err: any) {
+      setTraceError(err?.message || 'Failed to load retrieval trace');
+    }
+  };
 
   const handleDecision = async (decision: ReviewDecision) => {
     if (!selectedQueueItem) return;
@@ -204,6 +229,8 @@ export const ReviewView: React.FC = () => {
                   ? '/api/v1/review/queue'
                   : queueTab === 'unextracted'
                   ? '/api/v1/review/unextracted'
+                  : queueTab === 'traces'
+                  ? '/api/v1/qa/runs'
                   : '/api/v1/review/evidence'
               }
             />
@@ -276,6 +303,21 @@ export const ReviewView: React.FC = () => {
           <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
           <span>Evidence documents ({documentsCount})</span>
         </button>
+
+        <button
+          onClick={() => {
+            setQueueTab('traces');
+            setActionMessage(null);
+          }}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+            queueTab === 'traces'
+              ? 'bg-white text-neutral-900 shadow-2xs font-semibold'
+              : 'text-neutral-600 hover:text-neutral-900'
+          }`}
+        >
+          <Layers className="w-3.5 h-3.5 text-sky-700" />
+          <span>Retrieval traces</span>
+        </button>
       </div>
 
       {actionMessage && (
@@ -300,6 +342,119 @@ export const ReviewView: React.FC = () => {
           refreshKey={documentsRefreshKey}
           onCountChange={setDocumentsCount}
         />
+      ) : queueTab === 'traces' ? (
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+          <div className="md:col-span-5 bg-white rounded-2xl border border-neutral-200 shadow-xs p-4 space-y-3">
+            <div className="flex items-center justify-between border-b border-neutral-100 pb-2">
+              <div className="text-xs font-semibold text-neutral-900">Recent QA retrieval runs</div>
+              <button
+                type="button"
+                onClick={() => void loadQueue()}
+                className="text-xs text-neutral-600 hover:text-neutral-900 inline-flex items-center gap-1"
+              >
+                <RefreshCw className={`w-3 h-3 ${loadingQueue ? 'animate-spin' : ''}`} /> Refresh
+              </button>
+            </div>
+            {loadingQueue && traceRuns.length === 0 ? (
+              <div className="py-8 text-center text-xs text-neutral-500">Loading traces...</div>
+            ) : traceRuns.length === 0 ? (
+              <div className="py-8 text-center text-xs text-neutral-500">
+                No retrieval runs stored yet. Ask a question first, or enable QA_TRACE_ENABLED.
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-[560px] overflow-y-auto">
+                {traceRuns.map(run => (
+                  <button
+                    key={run.id}
+                    type="button"
+                    onClick={() => void handleSelectTrace(run.id)}
+                    className={`w-full text-left rounded-xl border p-3 transition-colors cursor-pointer ${
+                      traceDetail?.id === run.id
+                        ? 'border-sky-300 bg-sky-50'
+                        : 'border-neutral-200 hover:bg-neutral-50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-neutral-900">
+                        {run.outcome || run.error_code || 'unknown'}
+                      </span>
+                      <span className="text-[10px] uppercase tracking-wide text-neutral-500">
+                        {run.retriever}
+                      </span>
+                    </div>
+                    <div className="mt-1 text-[11px] text-neutral-600">
+                      {run.created_at ? new Date(run.created_at).toLocaleString() : 'time unavailable'}
+                    </div>
+                    <div className="mt-1 text-[11px] text-neutral-500">
+                      candidates {run.candidate_count} · selected {run.selected_count}
+                      {run.error_code ? ` · ${run.error_code}` : ''}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="md:col-span-7 bg-white rounded-2xl border border-neutral-200 shadow-xs p-4 space-y-3">
+            {traceError ? (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs">
+                {traceError}
+              </div>
+            ) : !traceDetail ? (
+              <div className="py-8 text-center text-xs text-neutral-500">
+                Select a run to inspect its candidates and gate decisions.
+              </div>
+            ) : (
+              <>
+                <div className="border-b border-neutral-100 pb-2">
+                  <div className="text-xs font-semibold text-neutral-900">
+                    Run {traceDetail.correlation_id || traceDetail.id}
+                  </div>
+                  <div className="mt-1 text-[11px] text-neutral-500">
+                    {traceDetail.created_at ? new Date(traceDetail.created_at).toLocaleString() : ''} ·
+                    {' '}{traceDetail.retriever} · evidence IDs and decisions only (no excerpts)
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                  <div className="rounded-lg bg-neutral-50 p-2"><div className="text-neutral-500">Outcome</div><div className="font-semibold">{traceDetail.outcome || '—'}</div></div>
+                  <div className="rounded-lg bg-neutral-50 p-2"><div className="text-neutral-500">Candidates</div><div className="font-semibold">{traceDetail.candidate_count}</div></div>
+                  <div className="rounded-lg bg-neutral-50 p-2"><div className="text-neutral-500">Selected</div><div className="font-semibold">{traceDetail.selected_count}</div></div>
+                  <div className="rounded-lg bg-neutral-50 p-2"><div className="text-neutral-500">Retrieval</div><div className="font-semibold">{traceDetail.retrieval_ms ?? '—'} ms</div></div>
+                </div>
+                <div className="space-y-2 max-h-[480px] overflow-y-auto">
+                  {traceDetail.candidates.length === 0 ? (
+                    <div className="text-xs text-neutral-500">No candidates were stored for this run.</div>
+                  ) : traceDetail.candidates.map(candidate => (
+                    <div key={`${candidate.rank}-${candidate.evidence_id}`} className="rounded-xl border border-neutral-200 p-3 text-xs space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[10px] text-neutral-500">#{candidate.rank} · {candidate.evidence_id}</span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                          candidate.selected
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : candidate.eligible
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-neutral-100 text-neutral-700'
+                        }`}>
+                          {candidate.selected ? 'selected' : candidate.eligible ? 'eligible' : 'excluded'}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-neutral-600">
+                        {candidate.kind || 'unknown'} · score {candidate.score ?? '—'}
+                        {candidate.metadata && typeof candidate.metadata.publisher === 'string'
+                          ? ` · ${candidate.metadata.publisher}` : ''}
+                      </div>
+                      {Array.isArray(candidate.reasons) && candidate.reasons.length > 0 && (
+                        <div className="text-[10px] text-neutral-500 break-words">
+                          {candidate.reasons.join(', ')}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
       ) : queueTab === 'claims' ? (
         /* ============ CLAIMS QUEUE VIEW ============ */
         <div className="grid grid-cols-1 md:grid-cols-12 gap-5">

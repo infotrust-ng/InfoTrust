@@ -556,6 +556,41 @@ export interface QaStatus {
   retrieval: { available: boolean; approved_sources_only: boolean };
 }
 
+export interface QARetrievalRunSummary {
+  id: string;
+  created_at: string | null;
+  correlation_id: string | null;
+  question_id: string | null;
+  question_hash: string;
+  question_text: string | null;
+  language: string | null;
+  outcome: string | null;
+  retriever: string;
+  candidate_count: number;
+  selected_count: number;
+  retrieval_ms: number | null;
+  selection_ms: number | null;
+  error_code: string | null;
+}
+
+export interface QARetrievalCandidate {
+  rank: number;
+  evidence_id: string;
+  kind: string | null;
+  eligible: boolean;
+  selected: boolean;
+  score: number | null;
+  scores: Record<string, unknown> | null;
+  reasons: string[] | null;
+  metadata: Record<string, unknown> | null;
+}
+
+export interface QARetrievalRunDetail extends QARetrievalRunSummary {
+  diagnostics: Record<string, unknown> | null;
+  config: Record<string, unknown> | null;
+  candidates: QARetrievalCandidate[];
+}
+
 export interface AuthConfig {
   dev_auth_enabled: boolean;
   reviewer_token_required: boolean;

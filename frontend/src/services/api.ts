@@ -12,6 +12,8 @@ import type {
   NotificationPreferenceInput,
   QAResponse,
   QALanguage,
+  QARetrievalRunDetail,
+  QARetrievalRunSummary,
   QASpeechBinding,
   QaStatus,
   VoiceAgentSession,
@@ -502,6 +504,20 @@ export class ApiClient {
       body: JSON.stringify(body),
       ...options,
     });
+  }
+
+  async getQaRuns(limit: number = 20, options?: RequestOptions) {
+    return this.request<{ items: QARetrievalRunSummary[] }>(
+      `/api/v1/qa/runs?limit=${Math.max(1, Math.min(100, limit))}`,
+      { method: 'GET', ...options },
+    );
+  }
+
+  async getQaRun(runId: string, options?: RequestOptions) {
+    return this.request<QARetrievalRunDetail>(
+      `/api/v1/qa/runs/${encodeURIComponent(runId)}`,
+      { method: 'GET', ...options },
+    );
   }
 
   // --- Online voice (no offline or browser speech fallback) ---
