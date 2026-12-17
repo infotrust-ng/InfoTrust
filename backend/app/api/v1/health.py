@@ -14,6 +14,11 @@ router = APIRouter(prefix="/health", tags=["health"])
 # Hosts set these automatically (Render: RENDER_GIT_COMMIT, Railway:
 # RAILWAY_GIT_COMMIT_SHA); GIT_COMMIT covers a plain Docker build. Reporting the
 # deployed commit lets anyone confirm whether production runs the latest code.
+# Keep this in lockstep with the Alembic head. A reachable database at an older
+# revision is not a ready service: retrieval queries can fail or silently lack
+# columns the application expects.
+EXPECTED_SCHEMA_REVISION = "0004_evidence_intelligence"
+
 _COMMIT_ENV = ("RENDER_GIT_COMMIT", "RAILWAY_GIT_COMMIT_SHA", "GIT_COMMIT")
 _COMMIT = re.compile(r"[0-9a-f]{7,40}")
 
@@ -38,10 +43,41 @@ def ready(request: Request, db: Session = Depends(get_db)):
     except Exception as exc:
         raise HTTPException(status_code=503, detail="Database unavailable") from exc
     try:
-        db.execute(text("SELECT version_num FROM alembic_version"))
+        result = db.execute(text("SELECT version_num FROM alembic_version"))
     except Exception as exc:
         # A reachable database with no (or behind) schema must not report ready:
         # that is exactly the compose/Render failure mode where the API starts
         # before migrations run.
         raise HTTPException(status_code=503, detail="Database schema is not migrated") from exc
+    revision = None
+    if result is not None and hasattr(result, "scalar_one_or_none"):
+        try:
+            revision = result.scalar_one_or_none()
+        except Exception:
+            revision = None
+    if revision is not None and revision != EXPECTED_SCHEMA_REVISION:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Database schema is at revision {revision}, expected {EXPECTED_SCHEMA_REVISION}",
+        )
     return {"data": {"status": "ready"}, "request_id": request.state.request_id}
+
+
+@router.get("/corpus", response_model=DataEnvelope[dict[str, int]])
+def corpus_readiness(request: Request, db: Session = Depends(get_db)):
+    """Operator-facing corpus state; an empty corpus is valid but not answerable."""
+    try:
+        data = {
+            "approved_sources": int(db.execute(text(
+                "SELECT count(*) FROM sources WHERE is_enabled = true AND approved_at IS NOT NULL"
+            )).scalar_one()),
+            "approved_documents": int(db.execute(text(
+                "SELECT count(*) FROM documents WHERE is_public = true AND reviewed_at IS NOT NULL"
+            )).scalar_one()),
+            "published_reports": int(db.execute(text(
+                "SELECT count(*) FROM reports WHERE publication_status = 'published'"
+            )).scalar_one()),
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Corpus readiness unavailable") from exc
+    return {"data": data, "request_id": request.state.request_id}

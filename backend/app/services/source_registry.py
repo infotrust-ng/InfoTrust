@@ -21,6 +21,10 @@ from app.services.fetcher import USER_AGENT, FetchError, FetchResult, canonicali
 
 logger = logging.getLogger(__name__)
 
+_INDEPENDENCE_FIELDS = {
+    "publisher_owner", "ownership_type", "independence_group", "independence_notes",
+}
+
 
 NORMALISATION_VERSION = "source-v1"
 MAX_DISCOVERED_PAGES = 10
@@ -29,6 +33,8 @@ STARTER_SOURCES = (
         "name": "INEC", "base_url": "https://www.inecnigeria.org/",
         "publisher": "Independent National Electoral Commission", "source_type": "official",
         "jurisdiction": "Nigeria", "allowed_domains": ["www.inecnigeria.org"],
+        "publisher_owner": "Independent National Electoral Commission",
+        "ownership_type": "statutory_public", "independence_group": "inec",
         "crawl_method": "http", "rate_limit_per_minute": 6,
         "crawl_interval_seconds": 3600,
     },
@@ -36,6 +42,8 @@ STARTER_SOURCES = (
         "name": "Federal Ministry of Justice", "base_url": "https://justice.gov.ng/",
         "publisher": "Federal Ministry of Justice", "source_type": "official",
         "jurisdiction": "Nigeria", "allowed_domains": ["justice.gov.ng"],
+        "publisher_owner": "Federal Ministry of Justice",
+        "ownership_type": "statutory_public", "independence_group": "federal-ministry-of-justice",
         "crawl_method": "http", "rate_limit_per_minute": 4, "crawl_interval_seconds": 7200,
     },
     {
@@ -122,9 +130,14 @@ def create_source(db: Session, payload: SourceCreate, principal: Principal) -> S
         raise ValueError("source URL is already registered")
     values = payload.model_dump(mode="json")
     source = Source(**values)
-    if source.is_enabled:
-        source.approved_by = _actor(db, principal).id
-        source.approved_at = datetime.now(timezone.utc)
+    if source.is_enabled or any(getattr(source, field) for field in _INDEPENDENCE_FIELDS):
+        actor = _actor(db, principal)
+        if source.is_enabled:
+            source.approved_by = actor.id
+            source.approved_at = datetime.now(timezone.utc)
+        if any(getattr(source, field) for field in _INDEPENDENCE_FIELDS):
+            source.independence_reviewed_by = actor.id
+            source.independence_reviewed_at = datetime.now(timezone.utc)
     db.add(source)
     db.commit()
     db.refresh(source)
@@ -145,6 +158,10 @@ def patch_source(db: Session, source: Source, payload: SourcePatch, principal: P
     if changes.get("is_enabled") is True and source.approved_at is None:
         source.approved_by = _actor(db, principal).id
         source.approved_at = datetime.now(timezone.utc)
+    if set(changes) & _INDEPENDENCE_FIELDS:
+        actor = _actor(db, principal)
+        source.independence_reviewed_by = actor.id
+        source.independence_reviewed_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(source)
     return source

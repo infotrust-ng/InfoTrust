@@ -124,6 +124,13 @@ class EvidenceSelection:
             "sufficient": self.sufficient,
             "coverage": self.coverage,
             "reasons": list(self.reasons),
+            "independent_groups": sorted({
+                item.independence_group for item in self.selected
+                if item.independence_group
+            }),
+            "unknown_independence": sum(
+                1 for item in self.selected if not item.independence_group
+            ),
             "analysis": self.analysis.to_dict(),
             "decisions": [decision.to_dict() for decision in self.decisions],
         }
@@ -988,12 +995,23 @@ def select_evidence(
         reasons = ()
 
     # Deduplicate by canonical URL/content hash while preserving rank order.
+    # For secondary/reviewed reporting, the same independence group through
+    # different URLs is one origin, not independent corroboration. Primary
+    # official documents in the same group may cover different facts and are
+    # retained.
     deduped: list[QAEvidence] = []
     seen_docs = set()
+    seen_independence_groups = set()
     for evidence in chosen:
         key = evidence.evidence_id if evidence.series_key else evidence.content_hash or evidence.url
         if key in seen_docs:
             continue
+        group = (evidence.independence_group or "").strip().casefold()
+        official = evidence.source_authority in {"primary_official", "official_correction"}
+        if group and not official:
+            if group in seen_independence_groups:
+                continue
+            seen_independence_groups.add(group)
         seen_docs.add(key)
         deduped.append(evidence)
 

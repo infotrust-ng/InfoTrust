@@ -33,6 +33,13 @@ class Settings(BaseSettings):
     retrieval_timeout_ms: int = Field(default=5000, ge=100, le=120000)
     retrieval_max_attempts: int = Field(default=2, ge=1, le=3)
     retrieval_candidate_limit: int = Field(default=24, ge=8, le=100)
+    # Retrieval observability. Diagnostics and candidate IDs are always safe to
+    # retain; raw question text is opt-in and should remain off unless the
+    # retention/privacy policy has been approved.
+    qa_trace_enabled: bool = True
+    qa_trace_store_text: bool = False
+    qa_trace_text_retention_days: int = Field(default=30, ge=1, le=365)
+    qa_trace_diagnostics_retention_days: int = Field(default=365, ge=1, le=3650)
     ai_text_triage_enabled: bool = False
     ai_claim_extraction_enabled: bool = False
     allow_live_claim_extraction_tests: bool = False

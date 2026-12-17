@@ -433,6 +433,8 @@ class QuestionAnsweringPipeline:
                 published_at=e.published_at, retrieved_at=e.retrieved_at,
                 superseded=e.superseded, temporal_status=e.temporal_status,
                 effective_from=e.effective_from, effective_until=e.effective_until,
+                series_key=e.series_key, version_number=e.version_number,
+                content_hash=e.content_hash,
                 report_finding=PlainText(text=REPORT_FINDINGS[e.report_label], lang="en")
                 if e.report_label else None,
             )

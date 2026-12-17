@@ -673,6 +673,12 @@ def retrieve_qa_evidence(
                     source_type=source.source_type,
                     source_name=source.name,
                     source_authority=authority,
+                    independence_group=source.independence_group or (
+                        doc.original_publisher if doc.is_syndicated else None
+                    ),
+                    publisher_owner=source.publisher_owner,
+                    is_syndicated=bool(doc.is_syndicated),
+                    original_document_id=doc.original_document_id,
                     predecessors=tuple(predecessors.get(doc.id, [])),
                     temporal_status=("withdrawn" if analysis.clock.mode == "withdrawn" else
                                      "previous" if superseded else

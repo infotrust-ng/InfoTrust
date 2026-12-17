@@ -51,6 +51,28 @@ def evidence(
     )
 
 
+def test_independence_group_is_not_counted_twice():
+    value = analysis("What time do polling units open on election day?")
+    first = evidence(
+        "Polling units open at 8:30 AM on election day.",
+        title="Polling hours",
+        authority="reviewed_secondary",
+        source_type="media",
+    ).model_copy(update={"publisher": "Outlet A", "independence_group": "group-a"})
+    second = evidence(
+        "Polling units open at 8:30 AM on election day.",
+        title="Polling hours",
+        authority="reviewed_secondary",
+        source_type="media",
+    ).model_copy(update={"publisher": "Outlet B", "independence_group": "group-a"})
+
+    selection = select_evidence([first, second], value, simple_max_selected=3)
+
+    assert selection.sufficient
+    assert len(selection.selected) == 1
+    assert selection.to_dict()["independent_groups"] == ["group-a"]
+
+
 def test_analysis_does_not_invent_entities_or_years():
     value = analysis("Can I vote without a Permanent Voter Card?")
     assert value.years == ()

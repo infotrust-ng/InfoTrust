@@ -471,6 +471,9 @@ export interface QAAnswerSource {
   published_at?: string | null;
   retrieved_at: string;
   superseded: boolean;
+  series_key?: string | null;
+  version_number?: number | null;
+  content_hash?: string | null;
   report_finding?: PlainText | null;
 }
 
