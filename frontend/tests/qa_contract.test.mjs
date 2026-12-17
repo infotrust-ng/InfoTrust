@@ -4,15 +4,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 // Contract guards between the portal UI and POST /api/v1/qa/ask. The backend
-// accepts the documented language field and returns statement -> source ids and
-// a superseded flag; the UI must not silently drop them.
+// detects the question language when selected_language is omitted and returns
+// statement -> source ids and a superseded flag; the UI must not silently drop them.
 const portal = fs.readFileSync(
   path.resolve('src/components/endpoints/PublicPortalView.tsx'),
   'utf8'
 );
 
-test('qa/ask request sends the documented selected_language field', () => {
-  assert.ok(/selected_language:\s*'en'/.test(portal), 'portal must send selected_language to /qa/ask');
+test('qa/ask request lets the backend detect the question language', () => {
+  assert.ok(/askQaAction\(\{/.test(portal), 'portal must call askQaAction');
+  assert.ok(
+    !/selected_language:\s*['"]en['"]/.test(portal),
+    'portal must not hardcode selected_language en; omit it so non-English questions are translated back'
+  );
 });
 
 test('statement source_ids are mapped to the numbered citation list', () => {
