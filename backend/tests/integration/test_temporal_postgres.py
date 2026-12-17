@@ -169,6 +169,57 @@ def test_graph_and_postgres_retrieval(disposable):
             "gate_p50_ms":statistics.median(x[1] for x in samples),"checked_out_after":0},indent=2)+"\n")
 
 
+def test_hybrid_vector_retrieval_uses_version_passage(disposable):
+    """A passage embedding can retrieve a document outside the lexical hit set."""
+    engine, migrate = disposable
+    migrate("head")
+    reviewer = Principal("local-hybrid-reviewer", Role.REVIEWER)
+    now = datetime.now(timezone.utc) - timedelta(hours=1)
+    with Session(engine) as db:
+        src = Source(name="Hybrid registry", base_url="https://hybrid.example.invalid",
+                     publisher="Hybrid registry", source_type="official", crawl_method="http",
+                     is_enabled=True, approved_at=now)
+        db.add(src)
+        db.flush()
+        doc = Document(
+            source_id=src.id, series_key="hybrid", version_number=1, title="Unrelated title",
+            text_content="Alpha evidence is only reachable through the passage vector.",
+            content_hash="c" * 64, canonical_url=f"{src.base_url}/1",
+            normalisation_version="test", retrieved_at=now, published_at=now,
+        )
+        db.add(doc)
+        db.flush()
+        approve_document(db, doc.id, reviewer, "hybrid-test", expected_review_digest=review_digest(doc))
+        db.commit()
+        document_id = doc.id
+
+    vector = "[" + ",".join(["1"] + ["0"] * 1023) + "]"
+    with engine.begin() as conn:
+        conn.execute(text("""
+            INSERT INTO document_passages
+              (id, document_id, ordinal, char_start, char_end, text, text_hash, language,
+               embedding, embedding_model, embedding_version, embedded_at, created_at)
+            VALUES (gen_random_uuid(), :doc, 0, 0, 55, :text, md5(:text), 'en',
+                    CAST(:vector AS vector), 'BAAI/bge-m3', 'test-v1', now(), now())
+        """), {"doc": document_id, "text": "Alpha evidence is only reachable through the passage vector.",
+               "vector": vector})
+
+    asked = datetime.now(timezone.utc)
+    question = "zzzz"
+    analysis = analyze_question(question, asked_at=asked)
+    request = RetrievalRequest(
+        question_id=uuid.uuid4(),
+        queries=[RetrievalQuery(text=question, language="en", origin="original_question")],
+        scopes=["official_source"], include_review_status=False, topics=[], entities=[], as_of=asked,
+    )
+    with Session(engine) as db:
+        candidates = retrieve_qa_evidence_resilient(
+            db, request, analysis=analysis, candidate_limit=8,
+            query_embedding=[1.0] + [0.0] * 1023,
+        )
+    assert document_id in {item.evidence_id for item in candidates}
+
+
 def test_historical_filters_and_transaction_rollback(disposable):
     """Use the same externally specified valid/known labels on the live dialect."""
     from importlib.util import module_from_spec, spec_from_file_location
