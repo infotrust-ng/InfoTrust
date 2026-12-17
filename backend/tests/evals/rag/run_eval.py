@@ -93,6 +93,8 @@ def build_session(doc_keys, include_reports=True, database_url: str | None = Non
         # PostgreSQL enforces the foreign keys (Document->submissions, Claim->documents,
         # ...), so a subset cannot be created out of context. The database passed here
         # is disposable by contract; recreate the full fixture schema.
+        with engine.begin() as connection:
+            connection.exec_driver_sql("CREATE EXTENSION IF NOT EXISTS vector")
         Base.metadata.drop_all(engine)
         Base.metadata.create_all(engine)
     else:

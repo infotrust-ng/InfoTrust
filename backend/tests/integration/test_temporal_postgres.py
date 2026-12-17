@@ -40,7 +40,7 @@ def disposable():
     admin = create_engine(url)
     with admin.begin() as conn:
         conn.exec_driver_sql("CREATE SCHEMA " + schema)
-    options = "-csearch_path=" + schema
+    options = "-csearch_path=" + schema + ",public"
     engine = create_engine(url,connect_args={"options":options},pool_size=4,max_overflow=0)
     def migrate(target, *, check=True):
         env = {**os.environ,"DATABASE_URL":dsn,"PGOPTIONS":options,"ENABLE_DEV_AUTH":"true",
@@ -78,7 +78,7 @@ def test_original_upgrade_and_schema_drift(disposable):
     with engine.connect() as conn:
         assert conn.scalar(text("SELECT legacy_hold FROM document_supersessions"))
         assert conn.scalar(text("SELECT count(*) FROM documents")) == 2
-        assert conn.scalar(text("SELECT version_num FROM alembic_version")) == "0003_temporal_evidence"
+        assert conn.scalar(text("SELECT version_num FROM alembic_version")) == "0005_retrieval_v2"
 
 
 def test_graph_and_postgres_retrieval(disposable):

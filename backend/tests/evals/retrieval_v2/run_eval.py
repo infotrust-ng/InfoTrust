@@ -106,6 +106,9 @@ def build_session(database_url: str, corpus: dict[str, Any]):
     engine = create_engine(database_url)
     # PostgreSQL enforces the full foreign-key graph (Document->submissions, ...), so the
     # disposable database gets the complete schema; it is dropped/recreated per run.
+    if engine.dialect.name == "postgresql":
+        with engine.begin() as connection:
+            connection.exec_driver_sql("CREATE EXTENSION IF NOT EXISTS vector")
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     session = Session(engine)

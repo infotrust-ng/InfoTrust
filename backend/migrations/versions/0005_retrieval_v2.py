@@ -14,7 +14,17 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.execute("CREATE EXTENSION IF NOT EXISTS vector")
+    op.execute("""
+        DO $$ BEGIN
+          IF NOT EXISTS (
+            SELECT 1 FROM pg_available_extensions WHERE name = 'vector'
+          ) THEN
+            RAISE EXCEPTION
+              'pgvector extension is not available; enable it before applying 0005_retrieval_v2';
+          END IF;
+        END $$
+    """)
+    op.execute("CREATE EXTENSION IF NOT EXISTS vector SCHEMA public")
     op.create_table(
         "document_passages",
         sa.Column("id", postgresql.UUID(as_uuid=True), nullable=False),

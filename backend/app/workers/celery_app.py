@@ -37,7 +37,8 @@ celery_app.conf.update(
 )
 celery_app.conf.imports = tuple(
     f"app.workers.{name}" for name in
-    ("crawl_tasks", "extraction_tasks", "assessment_tasks", "notification_tasks", "maintenance_tasks")
+    ("crawl_tasks", "extraction_tasks", "assessment_tasks", "notification_tasks",
+     "maintenance_tasks", "intelligence_tasks")
     if find_spec(f"app.workers.{name}") is not None
 )
 celery_app.conf.beat_schedule = {
@@ -48,4 +49,6 @@ celery_app.conf.beat_schedule = {
     "purge-private-uploads": {"task": "maintenance.private_retention", "schedule": 6 * 60 * 60.0},
     # Recovers submissions whose worker died mid-extraction (stuck queued/processing).
     "requeue-stuck-submissions": {"task": "maintenance.requeue_stuck", "schedule": 10 * 60.0},
+    "sync-evidence-passages": {"task": "intelligence.sync", "schedule": 15 * 60.0},
+    "purge-qa-traces": {"task": "intelligence.purge_traces", "schedule": 24 * 60 * 60.0},
 }
