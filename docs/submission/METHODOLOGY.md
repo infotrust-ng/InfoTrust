@@ -106,6 +106,11 @@ flowchart LR
     → online speech of the exact validated answer text, bound to an HMAC speech token (ElevenLabs, otherwise Gemini TTS).
     The optional ElevenLabs Conversational AI mode may only answer through a secret-protected tool that calls the same
     QA path. There is no offline speech pack, local speech model or browser speech synthesis.
+13. **Grounded question answering.** Typed questions are auto-detected across `en`, `pcm`, `ha`, `yo` and `ig` when no
+    language is selected. Retrieval uses the original question plus English rewrites/translation; validated answer
+    statements are translated back into the question language with a `machine_translation` caveat. English frames
+    (headlines, caveats, clarification prompts and source lines) remain English-only until native review. Voice stays
+    English-only.
 
 ## 3. Data used
 Organiser starter data (`misinformation_claims_synthetic.jsonl`) and the organisers' multilingual voter FAQ
@@ -128,8 +133,10 @@ manifest and hash-checked quote references (full text withheld while the licence
   matching equivalence P/R/F1 by variation; negation sensitivity; Recall@1/3 and MRR against all anchors; hard-negative
   false-match rate. Fact-checking: verdict macro-F1, per-class P/R, false acceptance, false abstention, citation
   correctness, contradiction detection, and gate acceptance measured separately from verdicts.
-- **Providers:** routine tests use mocks and recorded responses. No live-provider result is claimed after the latest
-  repairs, because the credential is treated as compromised and the budget is exhausted.
+- **Providers:** routine tests use mocks and recorded responses. No complete live-provider acceptance result is
+  claimed: production Gemini is configured (verified 2026-12-17), but grounded retrieval-reaching QA returned
+  `RETRIEVAL_UNAVAILABLE` in the latest recorded verification (2026-12-14), and the previously compromised credential
+  and exhausted budget remain risk factors until replacement is confirmed.
 - **Reproduce:** `cd backend && python tests/evals/track1/run_track1_eval.py heldout_v2`; `python tests/evals/factcheck/run.py --claims-mode verifier --provider offline|label-oracle`.
 
 ## 5. Future work

@@ -223,7 +223,8 @@ CI job (`.github/workflows/rag-postgres.yml`) that exercises the same `to_tsvect
 Retrieval-only abstention on the unanswerable cases was 0/2 (dev) and 0/5 (held-out): retrieval returns candidates, and
 abstention is decided later by the deterministic evidence gate. Precision@8 is low by construction (K = 8 over a small
 fixture corpus; a perfect ranking scores ≈1/relevant-count). These are fixture-corpus retrieval metrics, not live answer
-correctness. Answer generation, citation support and latency remain unverified without a live provider.
+correctness. Answer generation, citation support and latency remain unverified in production; the latest recorded
+verification (2026-12-14) returned `RETRIEVAL_UNAVAILABLE` for retrieval-reaching questions.
 
 ## 5. Human-in-the-loop impact
 No consenting reviewers were available, so **no human time study was done** and no time-saving percentage is claimed.
