@@ -489,10 +489,9 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
     try {
       const qa = await askQaAction({
         text: query,
-        // The portal UI is English-only; the API accepts pcm/ha/yo/ig when a
-        // reviewed language selector is introduced. Sending the field keeps the
-        // browser contract aligned with the backend contract.
-        selected_language: 'en',
+        // Let the backend detect en/pcm/ha/yo/ig and translate validated answers
+        // back into the question's language. English frames (headlines, caveats,
+        // clarifications) remain English-only until native review.
         entered_by: isListening ? 'voice' : 'keyboard',
         transcript_confirmed: isListening ? true : undefined,
       }, controller.signal);
