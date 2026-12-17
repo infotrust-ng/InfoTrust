@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy.types import JSON, TypeDecorator
+from sqlalchemy.types import Float, JSON, TypeDecorator
 
 try:  # pgvector is a production dependency; the fallback keeps unit tooling usable.
     from pgvector.sqlalchemy import Vector
@@ -25,7 +25,9 @@ class EmbeddingVector(TypeDecorator):
 
     class Comparator(TypeDecorator.Comparator):
         def cosine_distance(self, other: Any):
-            return self.op("<=>")(other)
+            # The distance is a scalar; leaving the default return type would
+            # ask SQLAlchemy to run the vector result processor on a float.
+            return self.op("<=>", return_type=Float)(other)
 
     comparator_factory = Comparator
 
