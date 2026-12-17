@@ -13,6 +13,7 @@ from app.services.embedding_index import embed_missing_documents
 from app.services.embeddings import embedding_configured
 from app.services.passages import ensure_document_passages
 from app.services.qa_observability import purge_expired_traces
+from app.services.syndication import link_syndicated_documents
 from app.workers.celery_app import celery_app
 
 logger = logging.getLogger(__name__)
@@ -45,6 +46,16 @@ def sync_intelligence(limit: int = 200) -> dict[str, int]:
                     extra={"document_id": str(document.id), "error_type": type(exc).__name__},
                 )
         db.commit()
+        try:
+            syndicated = link_syndicated_documents(db)
+            db.commit()
+        except Exception as exc:  # noqa: BLE001
+            db.rollback()
+            syndicated = {"documents_scanned": 0, "syndicated_documents": 0}
+            logger.warning(
+                "intelligence.syndication.failed",
+                extra={"error_type": type(exc).__name__},
+            )
     embedded = {"documents_embedded": 0, "passages_embedded": 0}
     if embedding_configured(settings):
         with SessionLocal() as db:
@@ -55,7 +66,7 @@ def sync_intelligence(limit: int = 200) -> dict[str, int]:
                     "intelligence.embeddings.failed",
                     extra={"error_type": type(exc).__name__},
                 )
-    return {"passages": passages, **embedded}
+    return {"passages": passages, **embedded, **syndicated}
 
 
 @celery_app.task(name="intelligence.purge_traces")

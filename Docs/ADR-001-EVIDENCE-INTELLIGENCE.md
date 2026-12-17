@@ -94,6 +94,9 @@ The remaining weaknesses are retrieval quality and evidence governance:
 - Exact schema-head readiness check and `/api/v1/health/corpus`.
 - Migration `0005_retrieval_v2`: version-scoped `document_passages`, pgvector
   embeddings and HNSW index.
+- Exact-copy syndication linking marks public copies with their original
+  document/publisher (scheduled with passage sync); independent groups remain a
+  curated editorial decision.
 - Deterministic offset-preserving passage extraction; hosted embedding client;
   idempotent passage/embedding backfill; scheduled synchronization job.
 - Passage-informed vector ranking fused with FTS via RRF, behind
