@@ -20,9 +20,14 @@ production migration or Azure cutover has been executed.
   health readiness, Phase-1 evaluation tests.
 - Frontend: 110 unit tests, production build and lint.
 - Alembic offline generation reaches `0005_retrieval_v2`; CI uses
-  `pgvector/pgvector:pg16` and all workflow checks are re-run on the branch.
+  `pgvector/pgvector:pg16`.
+- **All GitHub checks are green on commit `e7aa0c1`** (backend/frontend,
+  blockchain, repository, RAG PostgreSQL, temporal PostgreSQL, Phase-1
+  evaluation).
 - The PostgreSQL integration test `test_hybrid_vector_retrieval_uses_version_passage`
-  exercises the vector path with a 1024-dimensional passage embedding.
+  exercises the vector path with a 1024-dimensional passage embedding; the
+  complete temporal PostgreSQL suite (4 tests) passes locally against a
+  disposable pgvector container.
 
 ## Not done / requires an owner
 
