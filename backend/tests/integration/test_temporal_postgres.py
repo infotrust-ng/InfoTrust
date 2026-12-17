@@ -182,7 +182,9 @@ def test_hybrid_vector_retrieval_uses_version_passage(disposable):
         db.add(src)
         db.flush()
         doc = Document(
-            source_id=src.id, series_key="hybrid", version_number=1, title="Unrelated title",
+            source_id=src.id, series_key="hybrid", version_number=1,
+            jurisdiction="Nigeria", election_type="presidential",
+            title="Unrelated title",
             text_content="Alpha evidence is only reachable through the passage vector.",
             content_hash="c" * 64, canonical_url=f"{src.base_url}/1",
             normalisation_version="test", retrieved_at=now, published_at=now,

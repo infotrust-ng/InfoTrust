@@ -148,6 +148,13 @@ Recommended order:
   hosting does not remove that data flow; confirm the provider terms/region and
   record the decision. If Azure-only egress is required, that is a separate
   generation-provider migration and must be benchmarked before adoption.
+- **Metrics/alerts:** the API exposes Prometheus metrics at `/metrics` when
+  `EXPOSE_OPS=true`. Alert on `qa_retrieval_runs_total{outcome="unavailable"}`,
+  non-zero `qa_trace_persist_failures_total`, non-`ok`
+  `embedding_query_requests_total`, `/api/v1/health/ready` failure, and p95
+  `qa_retrieval_duration_seconds`. Azure Monitor should scrape or forward these
+  metrics; structured `qa.*` logs carry correlation IDs but no question text or
+  evidence excerpts.
 - **Frontend:** keep the Vercel origin during the API cutover and add the Azure
   API origin to CORS only when it is verified. A full frontend move is a later
   release.
