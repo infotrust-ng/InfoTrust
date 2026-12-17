@@ -10,9 +10,10 @@ import uuid
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
-from sqlalchemy import func, literal, literal_column, or_, select, text, tuple_
+from sqlalchemy import cast, func, literal, literal_column, or_, select, text, tuple_
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
+from pgvector.sqlalchemy import Vector
 
 from app.db.models import (
     Assessment, Claim, Document, DocumentPassage, DocumentSupersession, EvidenceItem, Report, ReportVersion, Source,
@@ -423,7 +424,11 @@ def _vector_document_ids(
     base, _clock, _historical = _eligible_document_base(analysis)
     eligible_ids = base.with_only_columns(Document.id)
     vector = DocumentPassage.embedding
-    distance = vector.cosine_distance(literal(query_embedding, type_=vector.type))
+    dimensions = getattr(vector.type, "dimensions", 1024)
+    query_vector = cast(
+        literal(query_embedding, type_=Vector(dimensions)), Vector(dimensions)
+    )
+    distance = vector.cosine_distance(query_vector)
     statement = (
         select(DocumentPassage.document_id, func.min(distance).label("distance"))
         .where(

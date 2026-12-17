@@ -41,9 +41,16 @@ class EmbeddingVector(TypeDecorator):
     def process_bind_param(self, value, dialect):
         if value is None:
             return None
-        return [float(item) for item in value]
+        values = [float(item) for item in value]
+        if dialect.name == "postgresql":
+            # pgvector's psycopg adapter expects the textual vector form. The
+            # TypeDecorator's JSON fallback would otherwise hand psycopg a list.
+            return "[" + ",".join(format(item, ".17g") for item in values) + "]"
+        return values
 
     def process_result_value(self, value, dialect):
         if value is None:
             return None
+        if isinstance(value, str):
+            value = value.strip("[]").split(",") if value.strip("[]") else []
         return [float(item) for item in value]
