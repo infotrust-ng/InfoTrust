@@ -9,6 +9,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, CreatedAt, UUIDPrimaryKey, UpdatedAt
+from app.db.types import EmbeddingVector
 
 
 def fk(table: str, *, nullable: bool = False, ondelete: str = "RESTRICT"):
@@ -128,6 +129,32 @@ class Document(UUIDPrimaryKey, CreatedAt, Base):
     original_url: Mapped[str | None] = mapped_column(Text)
     original_document_id: Mapped[uuid.UUID | None] = fk("documents", nullable=True, ondelete="SET NULL")
     is_syndicated: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+
+
+class DocumentPassage(UUIDPrimaryKey, CreatedAt, Base):
+    """An immutable, offset-addressed chunk of one Document version.
+
+    Passages are derived data: deleting/recreating the derived row must never
+    mutate the source text. The embedding columns belong to a specific model
+    version so a change of embedding model can be backfilled safely.
+    """
+
+    __tablename__ = "document_passages"
+    __table_args__ = (
+        UniqueConstraint("document_id", "ordinal", name="uq_document_passage_ordinal"),
+    )
+    document_id: Mapped[uuid.UUID] = fk("documents", ondelete="CASCADE")
+    ordinal: Mapped[int] = mapped_column(Integer)
+    char_start: Mapped[int] = mapped_column(Integer)
+    char_end: Mapped[int] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text)
+    text_hash: Mapped[str] = mapped_column(String(64), index=True)
+    language: Mapped[str | None] = mapped_column(String(16))
+    section_title: Mapped[str | None] = mapped_column(String(255))
+    embedding: Mapped[list[float] | None] = mapped_column(EmbeddingVector(1024), nullable=True)
+    embedding_model: Mapped[str | None] = mapped_column(String(128))
+    embedding_version: Mapped[str | None] = mapped_column(String(64))
+    embedded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class DocumentSupersession(UUIDPrimaryKey, CreatedAt, Base):

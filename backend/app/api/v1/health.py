@@ -17,7 +17,7 @@ router = APIRouter(prefix="/health", tags=["health"])
 # Keep this in lockstep with the Alembic head. A reachable database at an older
 # revision is not a ready service: retrieval queries can fail or silently lack
 # columns the application expects.
-EXPECTED_SCHEMA_REVISION = "0004_evidence_intelligence"
+EXPECTED_SCHEMA_REVISION = "0005_retrieval_v2"
 
 _COMMIT_ENV = ("RENDER_GIT_COMMIT", "RAILWAY_GIT_COMMIT_SHA", "GIT_COMMIT")
 _COMMIT = re.compile(r"[0-9a-f]{7,40}")

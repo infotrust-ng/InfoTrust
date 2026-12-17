@@ -30,6 +30,7 @@ from app.modules.ai.qa_schemas import DisplayBlock, ClarificationPrompt, PlainTe
 from app.modules.ai.translation import TranslationPipeline
 from app.schemas.common import DataEnvelope
 from app.services.document_lifecycle import record_conflict
+from app.services.embeddings import embed_query, embedding_configured
 from app.services.evidence_gate import select_evidence
 from app.services.qa_retrieval import (
     RetrievalTimeout,
@@ -276,6 +277,8 @@ def _answer_question(
     candidates = []
     retrieval_ms = None
     selection_ms = None
+    retriever = "fts"
+    query_embedding: list[float] | None = None
 
     def persist_trace(*, outcome: str, error_code: str | None = None,
                       response_diagnostics=None) -> None:
@@ -293,6 +296,7 @@ def _answer_question(
             selection_ms=selection_ms,
             error_code=error_code,
             response_diagnostics=response_diagnostics,
+            retriever=retriever,
         )
 
     if plan.status == "ready" and plan.retrieval is not None:
@@ -303,6 +307,16 @@ def _answer_question(
         analysis_text = (
             plan.question.text if plan.language == "en" else english_query.text
         )
+        if settings.retrieval_mode == "hybrid":
+            if embedding_configured(settings):
+                query_embedding = embed_query(settings, analysis_text)
+                if query_embedding is not None:
+                    retriever = "hybrid"
+            else:
+                logger.warning(
+                    "qa.retrieval.hybrid_unconfigured",
+                    extra={"qa": {"correlation_id": correlation_id}},
+                )
         analysis = analyze_question(
             analysis_text,
             original_text=plan.question.text,
@@ -335,6 +349,7 @@ def _answer_question(
                 max_attempts=settings.retrieval_max_attempts,
                 candidate_limit=settings.retrieval_candidate_limit,
                 analysis=analysis,
+                query_embedding=query_embedding,
             )
             retrieved = perf_counter()
             selection = select_evidence(candidates, analysis)

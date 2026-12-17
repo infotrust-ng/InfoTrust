@@ -1,11 +1,11 @@
-x-runtime-env: &runtime-env
+﻿x-runtime-env: &runtime-env
   DATABASE_URL: postgresql+psycopg://election:election@postgres:5432/election
   REDIS_URL: redis://redis:6379/0
   S3_ENDPOINT_URL: http://minio:9000
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     environment:
       POSTGRES_DB: election
       POSTGRES_USER: election
