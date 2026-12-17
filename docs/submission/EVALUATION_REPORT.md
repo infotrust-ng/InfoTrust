@@ -181,10 +181,32 @@ synthetic PNG produced an `inconclusive` report with steps. No deepfake detector
 ### 4f. Operational (local, single machine, mock AI)
 Real uvicorn + Celery + PostgreSQL 16 + Redis on a disposable database: text, image and injection submissions were each
 accepted (202) and processed to `awaiting_review` in about 1.0 s. A full scripted run of 18 steps took 3.2 s. Gate latency in the
-benchmark: p50 3.5–6.4 ms, p95 7.8–14.7 ms across runs. Concurrency, provider latency and quota behaviour under load were **not measured**.
+benchmark: p50 3.5–6.4 ms, p95 7.8–14.7 ms across runs. Provider latency and quota behaviour under load were **not measured**;
+a small read-only public load sample is in §4f-2.
 Provider timeouts and quota errors (429/503) are covered by unit tests: bounded retry with backoff, then typed errors
 (`test_jev_provider.py`, `test_gemini_provider.py`, `test_media_extraction.py`). An unavailable assessment provider gives
 `REVIEW_REQUIRED` (`app/services/assessment.py`).
+
+### 4f-2. Public read-only load sample (2026-12-17, single client)
+`backend/scripts/load_test_public.py` (GET only, stdlib; non-local hosts require `--allow-remote`) ran from one client
+against the public Render deployment `https://api.infotrust.ng`: one warm-up request per endpoint, then 10 requests at
+concurrency 3. All 40 timed requests returned 200; no provider calls (`POST /qa/ask` deliberately excluded), no
+authentication and no writes.
+
+| Endpoint | 200 | p50 ms | p95 ms | max ms | req/s |
+|---|---:|---:|---:|---:|---:|
+| `/api/v1/health/live` | 10/10 | 1329 | 4703 | 6650 | 1.35 |
+| `/api/v1/health/ready` | 10/10 | 1334 | 7447 | 8548 | 0.89 |
+| `/api/v1/qa/status` | 10/10 | 751 | 1326 | 1681 | 3.40 |
+| `/api/v1/feed?limit=20` | 10/10 | 845 | 1463 | 1577 | 2.73 |
+
+Run conditions: single client over the public internet; latency includes client network and the Render `starter` instance.
+Warm-up requests took 0.7–3.2 s, and a first request to the service after idle took about 16 s earlier the same day (cold
+start). A second run at concurrency 1 was similarly variable (p95 6.6–9.3 s). The sample is tiny and not a capacity test:
+all read-only routes stayed correct, but the provisional “cached public read P95 below 500 ms” target in `Docs/BACKEND.md`
+is **not met** from this client. Provider latency, queue backlog, database connection exhaustion and error-rate behaviour
+under sustained load remain **not measured**. Before a pilot: always-on/paid instance to avoid cold starts, more workers,
+DB pooling/read replicas, and a multi-client staging load test.
 
 ### 4g. Organisers' official datasets (offline, 0 provider calls)
 `backend/tests/evals/official/run_official_eval.py` verifies the SHA-256 of all nine organiser files against `47ea94a`,
@@ -290,6 +312,8 @@ cd ../blockchain && pytest tests   # 103 passed, 3 skipped
 cd ../frontend && npm ci && npm run build && npm test   # 104 passed, 0 failed (build first: bundle checks read dist/)
 cd ../frontend && npx playwright test --project=chromium  # 39 passed, 2 skipped (device-specific)
 # CI runs all three browser projects: 90 passed
+# read-only public load sample (GET only; --allow-remote required for non-local hosts):
+python3 scripts/load_test_public.py --base-url https://api.infotrust.ng --allow-remote --count 10 --concurrency 3
 ```
 Deterministic: no seeds or provider calls. Stored outputs: `backend/tests/evals/track1/results_*.json`.
 
