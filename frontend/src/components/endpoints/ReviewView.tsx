@@ -33,6 +33,7 @@ export const ReviewView: React.FC = () => {
     fetchQaRuns,
     fetchQaRun,
     fetchUnextractedQueue,
+    fetchEvidenceReviewQueue,
     fetchClaimDetail,
     decideAssessmentAction,
     proposeCorrectionAction,
@@ -46,7 +47,7 @@ export const ReviewView: React.FC = () => {
   const [traceDetail, setTraceDetail] = useState<QARetrievalRunDetail | null>(null);
   const [traceError, setTraceError] = useState<string | null>(null);
   const [documentsRefreshKey, setDocumentsRefreshKey] = useState(0);
-  const [documentsCount, setDocumentsCount] = useState(0);
+  const [documentsCount, setDocumentsCount] = useState<number | null>(null);
   const [queue, setQueue] = useState<ReviewQueueItem[]>([]);
   const [unextractedQueue, setUnextractedQueue] = useState<UnextractedSubmissionItem[]>([]);
   const [selectedQueueItem, setSelectedQueueItem] = useState<ReviewQueueItem | null>(null);
@@ -68,6 +69,18 @@ export const ReviewView: React.FC = () => {
   const [publishReason, setPublishReason] = useState('');
   const [lastReportId, setLastReportId] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
+
+  // The documents panel only loads when opened, so fetch its count for the tab label here.
+  useEffect(() => {
+    if (!isAuthorized || queueTab === 'documents') return;
+    let active = true;
+    fetchEvidenceReviewQueue(50)
+      .then(q => active && setDocumentsCount(q.pending_documents?.length ?? 0))
+      .catch(() => active && setDocumentsCount(null));
+    return () => {
+      active = false;
+    };
+  }, [currentUser, isAuthorized, queueTab]);
 
   const loadQueue = async () => {
     if (queueTab === 'documents') {
@@ -288,7 +301,7 @@ export const ReviewView: React.FC = () => {
           }`}
         >
           <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
-          <span>Evidence documents ({documentsCount})</span>
+          <span>Evidence documents{documentsCount === null ? '' : ` (${documentsCount})`}</span>
         </button>
 
         <button

@@ -18,6 +18,7 @@ from app.services.document_lifecycle import (
     ReviewedScope,
     approve_document,
     decide_edge,
+    reject_document,
     review_digest,
     review_representation,
 )
@@ -102,7 +103,9 @@ def decision(assessment_id: uuid.UUID, body: DecisionInput, request: Request,
 @router.get("/evidence")
 def evidence_queue(request: Request, principal: Reviewer, db: Database, limit: int = Query(20, ge=1, le=100)):
     documents = db.scalars(select(Document.id).where(Document.source_id.is_not(None),
-                           Document.submission_id.is_(None), Document.reviewed_at.is_(None))
+                           Document.submission_id.is_(None), Document.reviewed_at.is_(None),
+                           ~select(AuditEvent.id).where(AuditEvent.entity_id == Document.id,
+                                                        AuditEvent.event_type == "document.rejected").exists())
                            .order_by(Document.created_at, Document.id).limit(limit)).all()
     edges = db.scalars(select(DocumentSupersession.id).where(DocumentSupersession.approved_at.is_(None), DocumentSupersession.dismissed_at.is_(None))
                        .order_by(DocumentSupersession.created_at, DocumentSupersession.id).limit(limit)).all()
@@ -152,6 +155,28 @@ def review_document(document_id: uuid.UUID, body: DocumentApproval, request: Req
         db.rollback()
         raise HTTPException(409, "Incompatible document review") from error
     return {"data": {"approved": True, "already_approved": not admitted}, "request_id": request.state.request_id}
+
+
+class DocumentRejection(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    expected_review_digest: str = Field(pattern=r"^[a-f0-9]{64}$")
+    reason: str = Field(min_length=3, max_length=500)
+
+
+@router.post("/documents/{document_id}/reject")
+def reject_review_document(document_id: uuid.UUID, body: DocumentRejection, request: Request,
+                           principal: Reviewer, db: Database):
+    try:
+        recorded = reject_document(db, document_id, principal, request.state.request_id, body.reason,
+                                   expected_review_digest=body.expected_review_digest)
+        db.commit()
+    except PermissionError as error:
+        db.rollback()
+        raise HTTPException(403, "Reviewer access required") from error
+    except ValueError as error:
+        db.rollback()
+        raise HTTPException(409, "This document can no longer be rejected") from error
+    return {"data": {"rejected": True, "already_rejected": not recorded}, "request_id": request.state.request_id}
 
 
 @router.post("/document-corrections/{edge_id}/{action}")

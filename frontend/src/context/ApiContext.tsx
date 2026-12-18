@@ -111,6 +111,7 @@ interface ApiContextType {
   fetchClaimDetail: (claimId: string) => Promise<ClaimDetailResponse>;
   fetchEvidenceReviewQueue: (limit?: number) => Promise<EvidenceReviewQueue>;
   fetchReviewDocument: (documentId: string) => Promise<ReviewDocumentDetail>;
+  rejectReviewDocumentAction: (documentId: string, reviewDigest: string, reason: string) => Promise<void>;
   approveReviewDocumentAction: (
     documentId: string,
     body: DocumentApprovalRequest
@@ -670,6 +671,10 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return res.data;
   };
 
+  const rejectReviewDocumentAction = async (documentId: string, reviewDigest: string, reason: string) => {
+    await apiClient.rejectReviewDocument(documentId, { expected_review_digest: reviewDigest, reason }, { token });
+  };
+
   const approveReviewDocumentAction = async (
     documentId: string,
     body: DocumentApprovalRequest
@@ -763,6 +768,7 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         fetchClaimDetail,
         fetchEvidenceReviewQueue,
         fetchReviewDocument,
+        rejectReviewDocumentAction,
         approveReviewDocumentAction,
         decideAssessmentAction,
         proposeCorrectionAction,

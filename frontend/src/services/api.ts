@@ -430,6 +430,17 @@ export class ApiClient {
     );
   }
 
+  async rejectReviewDocument(
+    documentId: string,
+    body: { expected_review_digest: string; reason: string },
+    options?: RequestOptions
+  ) {
+    return this.request<{ rejected: boolean; already_rejected: boolean }>(
+      `/api/v1/review/documents/${encodeURIComponent(documentId)}/reject`,
+      { method: 'POST', body: JSON.stringify(body), ...options }
+    );
+  }
+
   async approveReviewDocument(
     documentId: string,
     body: DocumentApprovalRequest,
