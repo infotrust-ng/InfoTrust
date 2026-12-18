@@ -5,12 +5,13 @@ InfoTrust is an electoral claim-verification **system**, not a single model. It 
 submissions, ranks them for human review, matches them to earlier published fact-checks, retrieves approved evidence,
 produces evidence-grounded **preliminary** assessments, and publishes only human-approved reports with verifiable
 integrity hashes.
-- **Components:** Google Gemini `gemini-3.5-flash-lite` (pinned; multimodal claim extraction and grounded judging),
+- **Components:** Google Gemini `gemini-3.5-flash-lite` (pinned; multimodal claim extraction, translation and question answering),
   `gemini-3.5-transcribe` (speech-to-text) and `gemini-3.8-flash-tts` (text-to-speech) when the Gemini voice path is used.
   Online voice speech-to-text and text-to-speech: ElevenLabs (`scribe_v3`, `eleven_multilingual_v2`) when
   `ELEVENLABS_API_KEY` is set; the speech provider never writes the answer, it only transcribes and reads the validated
   QA answer. (Provider names are disclosed here for responsible-AI transparency; the UI itself is branded InfoTrust Voice.)
-  TypeSafe JEV `jev-1.14.0` (optional advisory probability, off by default). Deterministic rules: triage `triage-v1`,
+  TypeSafe JEV `jev-1.14.0` (the only judge of claims; with it off, every claim goes to a person. Published evaluation
+  results were measured with the earlier Gemini judge). Deterministic rules: triage `triage-v1`,
   matching `match-v2` (lexical, with an offline Hausa/Yoruba/Igbo/Pidgin election glossary), evidence gate, temporal eligibility, fact grounding, citation validation. Media metadata inspection.
   RFC 8785 / SHA-256 / Merkle integrity, with an Arbitrum One anchor contract.
 - **Version / date:** AI4Elections submission build, 2026-12-12 (triage `triage-v1`, matching `match-v2`).
@@ -95,7 +96,7 @@ verdicts. Full details: `EVALUATION_REPORT.md`.
 ## Uncertainty and abstention
 - Verdicts: the deterministic gate must select eligible evidence, or the result is `UNVERIFIED`/`INSUFFICIENT_EVIDENCE`.
   Model confidence below 0.65, conflicting evidence, high-impact claims, mock output or provider failure gives
-  `REVIEW_REQUIRED`. JEV probabilities are advisory only. No model confidence can override the gates.
+  `REVIEW_REQUIRED`. JEV proposes a verdict but publishes nothing. No model confidence can override the gates.
 - Triage and matching are deterministic, so no probability is produced and calibration does not apply. Uncertainty is
   expressed through readable reasons, vetoes and the must-confirm rule.
 - Abstention rates: fact-check false abstention 39% (ideal judge); question gate refuses 18/58 answerable and 14/14 unanswerable.

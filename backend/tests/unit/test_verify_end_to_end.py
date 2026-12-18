@@ -14,9 +14,10 @@ from app.db.models import (
     Assessment, AuditEvent, Claim, ClaimCluster, Document, DocumentSupersession, EvidenceItem, Report,
     ReportVersion, Source, Submission, User,
 )
-from app.schemas.assessment import ClaimJudgementOutput, ProviderJudgement, ProviderStatus
+from app.schemas.assessment import ClaimAssessmentOutput, ClaimJudgementOutput, ProviderJudgement, ProviderStatus
 from app.schemas.common import VerificationLabel
-from app.services.claim_verification import persist_verification, verify_claim
+from app.services.claim_verification import Grounding, check_decision, persist_verification, verify_claim
+from app.workers.assessment_tasks import build_adapter
 
 TABLES = [
     User.__table__, Source.__table__, Submission.__table__, Document.__table__, DocumentSupersession.__table__,
@@ -120,3 +121,67 @@ def test_single_wrong_date_claim_is_not_split_and_misleading_needs_context(sessi
         assert judge.requests[0].parts == []
         # The partial quote is not context for a single wrong date: grounding contradicts it.
         assert result.label != VerificationLabel.MISLEADING_CONTEXT
+
+
+class DecidingJudge:
+    """Returns decisions the way JEV does: a label, a cited excerpt and no quotes."""
+
+    provider = "jev"
+
+    def __init__(self, label, status=ProviderStatus.SUCCESS):
+        self.label, self.status, self.requests = label, status, []
+
+    def assess(self, request):
+        self.requests.append(request)
+        return ClaimAssessmentOutput(
+            decision=self.label, summary="JEV decision.", evidence_ids=[request.context_documents[0].id],
+            requires_human_review=False, confidence=0.95, provider="jev", model_name="jev-1.14.0",
+            prompt_version="jev", provider_status=self.status,
+        )
+
+
+SENATE_RIGHT = "The senatorial election will hold on 4 March 2028."
+SENATE_WRONG = "The senatorial election will hold on 11 March 2028."
+
+
+@pytest.mark.parametrize("text,label,expected,reason", [
+    (SENATE_RIGHT, "SUPPORTED", "SUPPORTED", None),
+    (SENATE_WRONG, "CONTRADICTED", "CONTRADICTED", None),
+    # Plain-code checks still hold back a wrong JEV decision.
+    (SENATE_WRONG, "SUPPORTED", "REVIEW_REQUIRED", "grounding_disagreement"),
+    (SENATE_RIGHT, "CONTRADICTED", "REVIEW_REQUIRED", "grounding_disagreement"),
+    (MIXED, "SUPPORTED", "REVIEW_REQUIRED", "compound_claim"),
+])
+def test_jev_decides_alone_and_the_code_checks_still_apply(sessions, text, label, expected, reason):
+    claim_id = _seed(sessions, text)
+    judge = DecidingJudge(VerificationLabel(label))
+    with sessions() as db:
+        result = verify_claim(db, db.get(Claim, claim_id), judge)
+    assert len(judge.requests) == 1
+    assert result.label.value == expected, result.reasons
+    assert result.provider == "jev"
+    assert reason is None or reason in result.reasons
+
+
+def test_a_jev_failure_goes_to_a_person_and_not_to_gemini(sessions, monkeypatch):
+    monkeypatch.setenv("JEV_ENABLED", "false")
+    monkeypatch.setenv("GEMINI_API_KEY", "gemini-key")
+    monkeypatch.delenv("AI_MOCK_MODE", raising=False)
+    claim_id = _seed(sessions, SENATE_RIGHT)
+    with sessions() as db:
+        result = verify_claim(db, db.get(Claim, claim_id), build_adapter())
+    assert result.label == VerificationLabel.REVIEW_REQUIRED and result.requires_human_review
+    assert result.provider == "jev"
+
+
+def test_checks_for_verdicts_without_a_quote():
+    def check(claim, label="SUPPORTED", grounding=Grounding(), **extra):
+        values = {"negated": False, "parts": 1, "attribution": None, **extra}
+        return check_decision(VerificationLabel(label), [], grounding, claim, None, **values)
+
+    assert check("INEC will use BVAS.") == []
+    assert check("Voting is on 4 March 2028.")[0] == "date_not_in_evidence"
+    assert "number_mismatch" in check("There are 176,846 polling units.")
+    assert check("Voting has not moved.", negated=True) == ["negation_unverified"]
+    assert check("INEC said so.", attribution="not_found") == ["attribution_unverified"]
+    assert check("Voting is on 4 March 2028.", label="INSUFFICIENT_EVIDENCE") == []

@@ -578,7 +578,7 @@ Candidate claim
   -> relevance and urgency triage
   -> duplicate cluster lookup
   -> retrieve evidence from approved sources
-  -> Gemini analysis + optional JEV typed decision
+  -> JEV typed decision (the only judge; Gemini does not judge)
   -> deterministic policy checks
   -> human review when required
   -> reviewer approval

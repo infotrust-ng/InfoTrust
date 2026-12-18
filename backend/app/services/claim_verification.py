@@ -754,6 +754,7 @@ class Decision:
 
 
 _MESSAGES = {
+    "compound_claim": "The claim makes more than one statement; each needs its own check.",
     "conflicting_evidence": "Selected sources contain both supporting and contradicting statements.",
     "grounding_disagreement": "The model judgement disagrees with the value grounded in official evidence.",
     "invalid_citation": "The model cited evidence outside the selected set.",
@@ -1543,7 +1544,7 @@ def verify_claim(
     common["grounding"] = grounding
     judge = getattr(adapter, "judge", None)
     if judge is None:
-        return _legacy(claim, adapter, jev_adapter, selected, impact, common)
+        return _by_decision(claim, proposition, adapter, jev_adapter, selected, negated, impact, now, common)
 
     english = translated_text(db, claim)
     scope_texts = (proposition, english)
@@ -1651,22 +1652,65 @@ def _jev(result, primary_label, claim, jev_adapter, passages, impact):
     return result
 
 
-def _legacy(claim, adapter, jev_adapter, selected, impact, common) -> VerificationResult:
-    """Adapters without ``judge`` (e.g. JEV as primary) keep the assessment-v1 path,
-    now fed by gate-selected evidence and selection-based sufficiency."""
+def check_decision(label, cited: list[QAEvidence], grounding: Grounding, proposition: str, structure,
+                   *, negated: bool, parts: int, attribution: str | None) -> list[str]:
+    """Why a verdict from a judge that returns no quotes (JEV) needs a person.
+
+    These are the checks in ``decide`` that work without a quote. They can only
+    send a verdict to review; they never change one verdict into another.
+    """
+    if label not in _DEFINITIVE:
+        return []
+    agrees = {"support": {VerificationLabel.SUPPORTED},
+              "contradiction": {VerificationLabel.CONTRADICTED, VerificationLabel.OUTDATED}}
+    reasons = []
+    if grounding.signal in agrees and label not in agrees[grounding.signal]:
+        reasons.append("grounding_disagreement")
+    if parts >= 2:
+        reasons.append("compound_claim")
+    if label == VerificationLabel.SUPPORTED and grounding.signal != "support":
+        text = " ".join(f"{item.title or ''} {item.excerpt}" for item in cited)
+        if claim_dates(proposition, structure) - dates_in(text):
+            reasons.append("date_not_in_evidence")
+        if numbers_in(proposition) - numbers_in(text):
+            reasons.append("number_mismatch")
+        if negated:
+            reasons.append("negation_unverified")
+    if attribution in {"not_found", "not_checked"} and label in _ATTRIBUTION_LIMITED:
+        reasons.append("attribution_unverified")
+    return reasons
+
+
+def _by_decision(claim, proposition, adapter, jev_adapter, selected, negated, impact, now, common) -> VerificationResult:
+    """Adapters that return a decision without quotes. JEV, the production judge, is one."""
     passages = [JudgedPassage(item, EvidenceStance.CONTEXT, None, EvidenceStance.CONTEXT) for item in selected]
     request = ClaimAssessmentInput(
-        claim_id=claim.id, claim_text=claim.claim_text, language=claim.claim_language,
+        claim_id=claim.id, claim_text=proposition, language=claim.claim_language,
         context_documents=_contexts(passages), impact_level=impact, evidence_sufficient=True,
     )
     output = assess_claim(request, adapter, jev_adapter)
+    parts = split_claim(proposition)
+    part_results = assess_parts(parts, None, selected, now=now) if len(parts) >= 2 else []
+    reasons = check_decision(
+        output.decision, [item for item in selected if item.evidence_id in set(output.evidence_ids)],
+        common["grounding"], proposition, common["structure"], negated=negated, parts=len(parts),
+        attribution=common["attribution"],
+    )
+    if reasons:
+        held = _review(reasons, _LABEL_CATEGORY[output.decision])
+        return _result(
+            held.label, held.category, held.summary, held.uncertainty, held.reasons,
+            provider=output.provider, model_name=output.model_name, model_version=output.model_version,
+            prompt_version=output.prompt_version, status=output.provider_status,
+            jev_version=output.jev_version, passages=passages, parts=part_results, model_called=True, **common,
+        )
     category = _LABEL_CATEGORY.get(output.decision, VerdictCategory.UNVERIFIED)
     return _result(
         output.decision, category, output.summary, output.uncertainty,
         [] if output.decision in _DEFINITIVE else ["review_required"] if output.requires_human_review else [],
         provider=output.provider, model_name=output.model_name, model_version=output.model_version,
         prompt_version=output.prompt_version, status=output.provider_status, confidence=output.confidence,
-        jev_version=output.jev_version, passages=passages, model_called=True, **common,
+        jev_version=output.jev_version, passages=passages, parts=part_results, model_called=True, **common,
     )
 
 

@@ -120,7 +120,6 @@ def test_jev_build_adapter_returns_the_typed_systemone_pipeline(monkeypatch):
     for name in ("JEV_ENABLED", "JEV_API_KEY", "TYPESAFE_API_KEY", "JEV_ENDPOINT", "JEV_MODEL"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("APP_ENV", "development")
-    monkeypatch.setenv("ASSESSMENT_PROVIDER", "jev")
     monkeypatch.setenv("JEV_ENABLED", "true")
     monkeypatch.setenv("JEV_API_KEY", "k")
     from app.workers.assessment_tasks import build_adapter

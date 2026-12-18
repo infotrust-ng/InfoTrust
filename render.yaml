@@ -192,8 +192,6 @@ envVarGroups:
         value: "true"
       - key: AI_MOCK_MODE
         value: "false"
-      - key: ASSESSMENT_PROVIDER
-        value: gemini
       - key: GEMINI_MODEL
         value: gemini-3.5-flash-lite
       - key: S3_BUCKET

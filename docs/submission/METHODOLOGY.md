@@ -13,7 +13,7 @@ flowchart LR
   X --> MA[Media provenance report<br/>metadata + C2PA detection<br/>+ investigation steps]
   D --> R[Retrieval over APPROVED documents<br/>+ published reports]
   R --> G[Deterministic evidence gate<br/>temporal · jurisdiction · election type ·<br/>fact frames · polarity]
-  G --> J[Grounded assessment<br/>Gemini judge + verbatim quote check<br/>JEV advisory only]
+  G --> J[Grounded assessment<br/>JEV is the only judge<br/>+ deterministic checks]
   J --> PRE[Private preliminary result<br/>uploader + reviewers only]
   D --> T[Triage priority 1A<br/>harm · check-worthiness · reach]
   T --> RQ[Reviewer queue]
@@ -82,11 +82,13 @@ flowchart LR
    decide whether any passage is *eligible*: it must be in force at the claim's time (effective dates, supersession,
    corrections), match the jurisdiction and election type, and bind the asked fact through fact frames. Missing evidence
    leads to abstention (`UNVERIFIED`/`INSUFFICIENT_EVIDENCE`), never to "false".
-7. **Assessment and validation** — `claim_verification.py`. The Gemini judge sees only gate-selected passages. Output
-   is validated: quotations must be verbatim substrings, citations must come from the selected set, polarity must agree
-   with the claim's negation (minimal-pair tests), multi-part claims merge downgrade-only, and speaker attribution is
-   checked. High-impact claims always require human review. **JEV** (TypeSafe System One, pinned `jev-1.14.0`, off by default) gives an advisory
-   probability that cannot override admission, temporal eligibility, grounding, citation validation or authorisation.
+7. **Assessment and validation** — `claim_verification.py`. **JEV** (TypeSafe System One, pinned `jev-1.14.0`) is the
+   only judge and sees only gate-selected passages. Gemini extracts and translates claims but does not judge them.
+   JEV's citation must come from the selected set. Deterministic checks then send a verdict to human review when it
+   disagrees with a grounded value, when a date or number is missing from the cited passage, and for negated claims it
+   cannot confirm, multi-part claims and unverified speakers. High-impact claims always require human review. If JEV is
+   off or fails, the claim goes to a person. The published evaluation results were measured with the earlier Gemini
+   judge and do not describe JEV.
 8. **Preliminary result.** Visible only to the uploader and reviewers, labelled "Automated preliminary check — pending
    human review". It is never shown publicly.
 9. **Human review.** RBAC (`reviewer`, `admin`). Reviewers approve evidence documents against an exact review digest,
