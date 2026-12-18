@@ -351,7 +351,7 @@ def test_diagnostics_record_full_provenance():
     assert d.model_versions == ["resolved-model-v1"]
     assert d.total_tokens == 70 and d.provider_attempts == 2
     assert d.understand_prompt_version == "qa-understand-v1"
-    assert d.answer_prompt_version == "qa-answer-v3"
+    assert d.answer_prompt_version == "qa-answer-v4"
     assert d.evidence_supplied == [unreviewed().evidence_id, INEC]
     assert d.evidence_sent_to_model == [INEC]
     assert d.evidence_withheld_unreviewed == [unreviewed().evidence_id]
@@ -446,3 +446,15 @@ def test_the_model_gets_every_step_and_cannot_hide_the_approved_list(text, outco
     assert "drop it into the designated ballot box" in script.requests[-1].content.decode()
     assert response.outcome == outcome
     assert [s.text.text for s in response.statements] == (list(STEPS) if outcome == "answered" else [])
+
+
+def test_many_copied_sentences_are_not_rejected():
+    from app.modules.ai.tests.test_source_steps import STEPS
+
+    sentences = [part for step in STEPS for part in step.split(". ")]
+    assert len(sentences) > 6
+    script = Script(understanding(entities=[], search_queries_en=["lost card"]),
+                    model_answer(outcome="partially_answered",
+                                 statements=[{"text": text, "source_ids": ["S1"]} for text in sentences]))
+    response = ask(gemini(script)[0], [official(excerpt=" ".join(STEPS), steps=STEPS)], text="How do I vote if I lost my PVC?")
+    assert [s.text.text for s in response.statements] == list(STEPS)

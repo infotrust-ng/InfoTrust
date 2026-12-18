@@ -269,7 +269,8 @@ class AnswerRequest(QAContract):
 
 
 class ModelStatement(QAContract):
-    text: str = Field(min_length=1, max_length=400)
+    # Roomy enough for instructions copied word for word from a source.
+    text: str = Field(min_length=1, max_length=1000)
     source_ids: list[str] = Field(max_length=6)  # empty is rejected by validation
 
 
@@ -285,7 +286,7 @@ ModelOutcome = Literal[
 
 class ModelAnswer(QAContract):
     outcome: ModelOutcome
-    statements: list[ModelStatement] = Field(max_length=6)
+    statements: list[ModelStatement] = Field(max_length=20)
     conflicts: list[ModelConflict] = Field(max_length=4)
     instructions_in_evidence: bool
     uncertain: bool

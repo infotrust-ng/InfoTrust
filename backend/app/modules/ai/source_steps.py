@@ -14,6 +14,7 @@ from collections.abc import Sequence
 # "1 Arrival ...", "2. Verification ...", "6 & 7 Casting ..." at the start of a sentence.
 _MARKER = re.compile(r"(?:^|(?<=[.!?:] ))(\d{1,2})\.?(?: ?(?:&|and|-) ?(\d{1,2})\.?)? (?=[A-Z])")
 _SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9])")
+_LIST_NUMBER = re.compile(r"^\s*(?:[Ss]tep )?\d{1,2}[.:)]?(?: ?(?:&|and|-) ?\d{1,2}[.:)]?)? (?=[A-Z])")
 _SPACE = re.compile(r"\s+")
 _WORD = re.compile(r"[a-z]+")
 _NUMBER = re.compile(r"\d+(?:[.:,]\d+)*")
@@ -85,6 +86,7 @@ def _key_words(text: str) -> set[str]:
 
 
 def _step_for(statement: str, steps: Sequence[str]) -> int | None:
+    statement = _LIST_NUMBER.sub("", statement)  # "2 Verification ..." copied with its number
     words = _key_words(statement)
     if len(words) < 2:
         return None

@@ -106,3 +106,16 @@ def test_an_english_page_without_a_recorded_language_is_detected():
 ])
 def test_only_the_bare_question_counts_as_asking_how_to_vote(question, bare):
     assert asks_how_to_vote(question) is bare
+
+
+def test_steps_copied_with_their_number_and_heading_are_not_shown_twice():
+    copied = [  # live, 18 December 2026
+        "1 Arrival Join the Orderly Queue Arrive at your registered Polling Unit and join the orderly queue.",
+        "Ensure you have your physical Permanent Voter Card (PVC) with you.",
+        "2 Verification Present Your PVC Present your Permanent Voter Card (PVC) to the Assistant Presiding Officer "
+        "(APO II) who scans the card details on the BVAS reader.",
+        "3 Biometrics BVAS Biometric Accreditation The BVAS captures and verifies your fingerprint biometrics.",
+        "6 & 7 Casting & Observation Cast Ballot & Observe Peacefully Fold your ballot vertically inward and drop it "
+        "into the designated ballot box.",
+    ]
+    assert use_source_steps("What are the steps to vote at a polling unit?", copied, STEPS) == list(range(6))

@@ -347,7 +347,7 @@ class QuestionAnsweringPipeline:
             # The approved page that was found does list the steps; show them.
             steps = by_local[listed].steps
             model = model.model_copy(update={"statements": [
-                ModelStatement(text=step[:400], source_ids=[listed]) for step in steps]})
+                ModelStatement(text=step, source_ids=[listed]) for step in steps]})
             outcome = "answered"
         if outcome in ("out_of_scope", "insufficient_evidence"):
             return self._response(plan, outcome, audit, start, under_review=under_review)
