@@ -106,7 +106,10 @@ FACT_PATTERNS: dict[str, re.Pattern] = {
 CONTACT_ASK = re.compile(
     r"\b(?:how|where)\s+(?:can|do|could|should|to|may)\s+"
     r"(?:(?:i|we|you|one|people|citizens|voters)\s+)?"
-    r"(?:contact|reach|call|phone|e-?mail|get in touch with)\b",
+    r"(?:contact|reach|call|phone|e-?mail|get in touch with)\b"
+    # "Where is the INEC headquarters?", "What is INEC's phone number?"
+    r"|\b(?:where|what)(?:['’]s|\s+(?:is|are))\s+(?:the\s+)?(?:inec(?:['’]s)?\s+)?"
+    r"(?:headquarters|head\s+office|(?:phone|telephone|hotline|contact)\s+numbers?|e-?mail(?:\s+address)?|hotlines?)\b",
     re.IGNORECASE,
 )
 PREMISE_ACTION = re.compile(

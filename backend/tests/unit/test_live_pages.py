@@ -1,4 +1,4 @@
-"""Voters' questions against the real INEC pages approved on 18 December 2026.
+"""Voters' questions against the real INEC pages, as first crawled and as crawled again.
 
 Runs search and the evidence checks without a model, so every change is measured on
 what voters can actually ask.
@@ -24,7 +24,18 @@ from app.services.evidence_gate import select_evidence
 from app.services.qa_retrieval import retrieve_qa_evidence
 from app.services.query_analysis import analyze_question
 
-DATA = Path(__file__).parents[1] / "evals/official/data/inec_pages_20261218.json"
+DATA = Path(__file__).parents[1] / "evals/official/data"
+
+
+def _pages(version):
+    """The pages as first approved, or with the cleaner text crawled the next day."""
+    pages = json.loads((DATA / "inec_pages_20261218.json").read_text())["pages"]
+    if version == "clean":
+        newer = {p["url"]: p for p in json.loads((DATA / "inec_pages_20261219.json").read_text())["pages"]}
+        pages = [newer.get(page["url"], page) for page in pages]
+    return pages
+
+
 ASKED = datetime(2026, 12, 18, 12, tzinfo=timezone.utc)
 VOTE, CALENDAR, COLLECT, DOWNLOAD, CONTACT, HOME, UPDATE = (
     "voters/education", "elections/calendar", "press/devolution", "press/get-your", "/contact", "inecnigeria.org/",
@@ -63,8 +74,8 @@ UNANSWERABLE = [
 ]
 
 
-@pytest.fixture(scope="module")
-def search():
+@pytest.fixture(scope="module", params=["first", "clean"])
+def search(request):
     engine = create_engine("sqlite+pysqlite:///:memory:", connect_args={"check_same_thread": False},
                            poolclass=StaticPool)
     Base.metadata.create_all(engine, tables=[m.__table__ for m in (
@@ -78,7 +89,7 @@ def search():
                         is_enabled=True, approved_at=before)
         db.add_all([reviewer, source])
         db.flush()
-        for number, page in enumerate(json.loads(DATA.read_text())["pages"]):
+        for number, page in enumerate(_pages(request.param)):
             db.add(Document(
                 source_id=source.id, title=page["title"], text_content=page["text"], canonical_url=page["url"],
                 content_hash=str(number) * 64, normalisation_version="test", retrieved_at=before, created_at=before,
@@ -88,10 +99,10 @@ def search():
 
         def run(question):
             analysis = analyze_question(question, original_text=question, asked_at=ASKED)
-            request = RetrievalRequest(
+            query = RetrievalRequest(
                 question_id=uuid.uuid4(), entities=[], topics=[], as_of=ASKED,
                 queries=[RetrievalQuery(text=question, language="en", origin="original_question")])
-            found = retrieve_qa_evidence(db, request, analysis=analysis, hybrid=True)
+            found = retrieve_qa_evidence(db, query, analysis=analysis, hybrid=True)
             return found, select_evidence(found, analysis)
 
         yield run
