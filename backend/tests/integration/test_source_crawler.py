@@ -150,7 +150,7 @@ def test_admin_auth_and_crawl_trigger(monkeypatch):
     db = MemorySession(item)
     app.dependency_overrides[get_db] = lambda: db
     queued = []
-    monkeypatch.setattr(sources_api.crawl_source_task, "delay", lambda source_id: queued.append(source_id))
+    monkeypatch.setattr(sources_api.crawl_source_task, "apply_async", lambda args, **_: queued.extend(args))
     monkeypatch.setattr(sources_api, "list_sources", lambda db, include_disabled=False: [item])
     try:
         with TestClient(app) as client:
@@ -198,3 +198,35 @@ def test_crawl_auto_extracts_candidate_claims():
         assert len(claims) >= 1
         assert "INEC announced" in claims[0].claim_text
     engine.dispose()
+
+
+def test_crawl_reports_unavailable_queue_quickly_and_readably(monkeypatch):
+    """A dead broker must give the browser a CORS-readable 503, not a long hang."""
+    import time
+    from types import SimpleNamespace
+
+    from celery import Celery
+
+    broken = Celery("broken", broker="redis://127.0.0.1:1/0", backend="redis://127.0.0.1:1/0")
+
+    @broken.task(name="sources.crawl")
+    def unreachable_crawl(source_id):
+        raise AssertionError("must never run")
+
+    monkeypatch.setattr(sources_api, "crawl_source_task", unreachable_crawl)
+    item = source()
+    origin = get_settings().parsed_cors_origins()[0]
+    app.dependency_overrides[get_db] = lambda: MemorySession(item)
+    app.dependency_overrides[sources_api.active_admin] = lambda: SimpleNamespace(subject="admin")
+    try:
+        with TestClient(app, raise_server_exceptions=False) as client:
+            started = time.monotonic()
+            response = client.post(f"/api/v1/admin/sources/{item.id}/crawl", headers={"Origin": origin})
+            elapsed = time.monotonic() - started
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+        app.dependency_overrides.pop(sources_api.active_admin, None)
+    assert response.status_code == 503
+    assert "Crawl queue is unavailable" in response.json()["error"]["message"]
+    assert response.headers["access-control-allow-origin"] == origin
+    assert elapsed < 12  # kombu itself retries the connection for ~6 s
