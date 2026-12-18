@@ -254,3 +254,43 @@ def test_historical_filters_and_transaction_rollback(disposable):
             db.rollback()
     with engine.connect() as conn:
         assert conn.scalar(text("SELECT count(*) FROM documents"))==0
+
+
+def test_approved_documents_are_indexed_and_searchable(disposable):
+    """The write path: chunk, embed and store through the ORM, then search it."""
+    from app.services.embedding_index import embed_missing_documents
+
+    settings = get_settings().model_copy(update={"embedding_enabled": True, "gemini_api_key": "unused"})
+
+    class Provider:
+        model, version, dimensions = settings.embedding_model, settings.embedding_version, 1024
+
+        def embed(self, texts):
+            return [[1.0, 0.25] + [0.0] * 1022 for _ in texts]
+
+    engine, migrate = disposable
+    migrate("head")
+    now = datetime.now(timezone.utc) - timedelta(hours=1)
+    with Session(engine, expire_on_commit=False) as db:
+        src = Source(name="Index registry", base_url="https://index.example.invalid", publisher="Index registry",
+                     source_type="official", crawl_method="http", is_enabled=True, approved_at=now)
+        db.add(src)
+        db.flush()
+        for number in range(2):
+            doc = Document(source_id=src.id, series_key=f"index-{number}", version_number=1, jurisdiction="nigeria",
+                           election_type="general", title=f"Guide {number}", text_content="Voting is easy. " * 150,
+                           content_hash=str(number) * 64, canonical_url=f"{src.base_url}/{number}",
+                           normalisation_version="test", retrieved_at=now, published_at=now)
+            db.add(doc)
+            db.flush()
+            approve_document(db, doc.id, Principal("index-reviewer", Role.REVIEWER), "index-test",
+                             expected_review_digest=review_digest(doc))
+        db.commit()
+    with Session(engine, expire_on_commit=False) as db:
+        done = embed_missing_documents(db, settings, provider=Provider())
+        assert done["documents_embedded"] == 2 and done["passages_embedded"] > 2
+        assert embed_missing_documents(db, settings, provider=Provider())["passages_embedded"] == 0
+    with Session(engine) as db:
+        near = db.scalar(text("SELECT min(embedding <=> CAST(:v AS vector)) FROM document_passages"),
+                         {"v": "[" + ",".join(["1", "0.25"] + ["0"] * 1022) + "]"})
+        assert near < 0.001

@@ -40,6 +40,25 @@ def protected_spans(text: str) -> list[str]:
     return list(dict.fromkeys([*NUMBER.findall(text), *PROPER.findall(text)]))
 
 
+_ORDINAL = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)\b", re.IGNORECASE)
+_CLOCK = re.compile(r"\b(\d{1,2})(?:[.:](\d{2}))?\s*([ap])\.?m\b", re.IGNORECASE)
+
+
+def _clock(match: re.Match) -> str:
+    hour = int(match[1])
+    if not 1 <= hour <= 12:
+        return match[0]
+    return f"{hour % 12 + (12 if match[3].lower() == 'p' else 0)}:{match[2] or '00'}"
+
+
+def same_form(text: str) -> str:
+    """Write days and clock times one way: "14th" as "14", "3.00pm" as "15:00".
+
+    Only the writing changes. Another day or time, or AM for PM, does not match.
+    """
+    return _CLOCK.sub(_clock, _ORDINAL.sub(r"\1", text))
+
+
 def statement_issues(text: str, cited_excerpts: str, known_urls: Iterable[str]) -> list[str]:
     """Literal grounding failures for one statement, in a fixed severity order.
 
@@ -52,6 +71,7 @@ def statement_issues(text: str, cited_excerpts: str, known_urls: Iterable[str]) 
         issues.append("UNSAFE_TEXT")
     if any(u.rstrip(".,;)") not in urls for u in URL.findall(text)):
         issues.append("FABRICATED_SOURCE_REFERENCE")
+    text, cited_excerpts = same_form(text), same_form(cited_excerpts)
     if any(not has_token(cited_excerpts, n) for n in NUMBER.findall(text)):
         issues.append("UNGROUNDED_NUMBER")
     if any(not has_token(cited_excerpts, p) for p in PROPER.findall(text)):
