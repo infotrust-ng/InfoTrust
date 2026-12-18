@@ -211,7 +211,7 @@ test('leaving the homepage mid-recording releases the microphone and uploads not
   await instrument(page)
   await openHome(page)
   await startRecording(page)
-  await page.getByRole('button', { name: 'Open Verification Workspace' }).click()
+  await page.getByRole('button', { name: 'Start checking' }).click()
   await expect(page.locator('#search-input')).toHaveCount(0)
   await expect.poll(() => page.evaluate(() => (window as any).__tracks.every((t: MediaStreamTrack) => t.readyState === 'ended'))).toBe(true)
   // The metering context is shared and intentionally stays running (unlocked once

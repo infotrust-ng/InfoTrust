@@ -483,7 +483,7 @@ export const ReviewView: React.FC = () => {
                       }`}
                     >
                       <div className="flex items-center justify-between">
-                        <LabelBadge label={item.label} size="sm" />
+                        <LabelBadge label={item.label} size="sm" exact />
                         <span className="text-[10px] text-neutral-500 font-mono">
                           {new Date(item.created_at).toLocaleTimeString()}
                         </span>

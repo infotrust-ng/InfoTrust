@@ -19,10 +19,10 @@ async function openPortal(page: import('@playwright/test').Page) {
 test('homepage explains that questions and claims are both supported', async ({ page }) => {
   await openPortal(page)
   const input = page.locator('#search-input')
-  await expect(input).toHaveAttribute('placeholder', /Ask anything about Nigerian elections/)
+  await expect(input).toHaveAttribute('placeholder', /Ask about voting, or paste something you heard/)
   await expect(input).toHaveAttribute('aria-describedby', /search-help/)
   await expect(page.locator('#search-help')).toContainText(/Ask questions/i)
-  await expect(page.locator('#search-help')).toContainText(/evidence-backed answers with sources/i)
+  await expect(page.locator('#search-help')).toContainText(/where every answer came from/i)
 })
 
 test('empty and too-short searches show useful validation and send no request', async ({ page }) => {
@@ -57,11 +57,11 @@ test('unconfigured grounded answering is explained up front and no doomed reques
     if (request.url().includes('/api/v1/qa/ask')) askRequests += 1
   })
   await openPortal(page)
-  await expect(page.getByTestId('qa-unavailable-notice')).toContainText(/Grounded answers are not configured/i)
+  await expect(page.getByTestId('qa-unavailable-notice')).toContainText(/We cannot answer questions right now/i)
 
   await page.locator('#search-input').fill('How does voter accreditation work in Nigeria?')
   await page.getByRole('button', { name: /check claim/i }).click()
-  await expect(page.getByRole('alert')).toContainText(/Grounded answers are not configured/i)
+  await expect(page.getByRole('alert')).toContainText(/We cannot answer questions right now/i)
   expect(askRequests).toBe(0)
 })
 
@@ -83,9 +83,9 @@ test('slow request keeps one submission in flight and disables the button', asyn
   await page.locator('#search-input').fill('What should a registered voter do before election day?')
   const submit = page.locator('form[role="search"] button[type="submit"]')
   await submit.click()
-  await expect(page.getByRole('button', { name: /checking/i })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /^checking/i })).toBeDisabled()
   await submit.click({ force: true }).catch(() => {})
-  await expect(page.getByRole('alert')).toContainText(/could not be reached|temporarily unavailable/i, { timeout: 10_000 })
+  await expect(page.getByRole('alert')).toContainText(/could not connect|cannot look through|cannot answer/i, { timeout: 10_000 })
   expect(askRequests).toBe(1)
 })
 

@@ -215,30 +215,30 @@ export const AccessibilityToolbar: React.FC<AccessibilityToolbarProps> = ({ isOp
 
           <hr className="border-neutral-100" />
 
-          {/* Section 5: Plain Language Mode (Cognitive & Low-Literacy) */}
+          {/* Section 5: Wording. Simple words are the default. */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <div>
                 <span className="font-semibold text-xs text-neutral-900 block">
-                  Plain-Language Explanations
+                  Technical Wording
                 </span>
                 <span className="text-[11px] text-neutral-500">
-                  Converts complex legal and cryptographic election jargon into simple, citizen-friendly summaries.
+                  The site uses simple, everyday words. Turn this on to see the technical version. Official quotes and approved findings are the same in both.
                 </span>
               </div>
               <button
                 type="button"
                 onClick={togglePlainLanguage}
                 className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
-                  plainLanguage ? 'bg-emerald-600' : 'bg-neutral-200'
+                  plainLanguage ? 'bg-neutral-200' : 'bg-emerald-600'
                 }`}
                 role="switch"
-                aria-checked={plainLanguage}
-                aria-label="Toggle plain-language explanations"
+                aria-checked={!plainLanguage}
+                aria-label="Technical wording"
               >
                 <span
                   className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-xs ring-0 transition duration-200 ease-in-out ${
-                    plainLanguage ? 'translate-x-5' : 'translate-x-0'
+                    plainLanguage ? 'translate-x-0' : 'translate-x-5'
                   }`}
                 />
               </button>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Clock3, ExternalLink, Loader2, ShieldCheck, X, XCircle } from 'lucide-react';
 import type { ReportVerificationResult } from '../../services/api';
+import { useSay } from '../../context/AccessibilityContext';
 import { describeAnchor } from '../../services/chainNetworks';
 
 export type IntegrityStatus = 'PENDING' | 'SUBMITTED' | 'CONFIRMED' | 'FAILED' | 'UNAVAILABLE';
@@ -54,6 +55,7 @@ export const BlockchainIntegrityBadge: React.FC<BlockchainIntegrityBadgeProps> =
   verifying,
   onVerify,
 }) => {
+  const say = useSay();
   const [open, setOpen] = useState(false);
   const confirmed = status === 'CONFIRMED';
   const transactionHash = proofPackage?.transaction_hash;
@@ -70,7 +72,7 @@ export const BlockchainIntegrityBadge: React.FC<BlockchainIntegrityBadgeProps> =
         aria-label={`Blockchain integrity status: ${status}`}
       >
         {confirmed ? <ShieldCheck className="h-3.5 w-3.5" /> : <Clock3 className="h-3.5 w-3.5" />}
-        Blockchain {status}
+        {say(`Blockchain ${status}`)}
       </button>
 
       {open && (
@@ -80,10 +82,10 @@ export const BlockchainIntegrityBadge: React.FC<BlockchainIntegrityBadgeProps> =
               <div>
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="h-5 w-5 text-emerald-600" />
-                  <h2 className="text-base font-bold text-neutral-950">Blockchain Integrity Proof</h2>
+                  <h2 className="text-base font-bold text-neutral-950">{say('Blockchain Integrity Proof')}</h2>
                 </div>
                 <p className="mt-1 text-xs text-neutral-500">
-                  Integrity confirms publication history; it does not prove that a claim is true.
+                  {say('Integrity confirms publication history; it does not prove that a claim is true.')}
                 </p>
               </div>
               <button type="button" onClick={() => setOpen(false)} className="rounded-lg p-1.5 text-neutral-500 hover:bg-neutral-100 cursor-pointer" aria-label="Close proof dialog">
@@ -95,11 +97,11 @@ export const BlockchainIntegrityBadge: React.FC<BlockchainIntegrityBadgeProps> =
               <div className={`rounded-xl border p-3 ${styles[status]}`}>
                 <div className="font-semibold">Anchor status: {status}</div>
                 <div className="mt-1 opacity-80">
-                  {status === 'PENDING' && 'The report is published while its anchor waits for batching.'}
-                  {status === 'SUBMITTED' && 'The Merkle root was submitted and is awaiting confirmation depth.'}
+                  {status === 'PENDING' && say('The report is published while its anchor waits for batching.')}
+                  {status === 'SUBMITTED' && say('The Merkle root was submitted and is awaiting confirmation depth.')}
                   {status === 'CONFIRMED' && `The report proof is included in a confirmed anchor on ${networkLabel}.`}
-                  {status === 'FAILED' && 'The anchoring attempt failed and requires an operator retry.'}
-                  {status === 'UNAVAILABLE' && 'Blockchain proof data is currently unavailable.'}
+                  {status === 'FAILED' && say('The anchoring attempt failed and requires an operator retry.')}
+                  {status === 'UNAVAILABLE' && say('Blockchain proof data is currently unavailable.')}
                 </div>
               </div>
 
@@ -150,9 +152,9 @@ export const BlockchainIntegrityBadge: React.FC<BlockchainIntegrityBadgeProps> =
               <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <div className="font-semibold text-neutral-900">Verify this report</div>
+                    <div className="font-semibold text-neutral-900">{say('Verify this report')}</div>
                     <div className="mt-0.5 text-[11px] text-neutral-500">
-                      Recompute the manifest hash and validate its stored Merkle proof.
+                      {say('Recompute the manifest hash and validate its stored Merkle proof.')}
                     </div>
                   </div>
                   <button
@@ -162,7 +164,7 @@ export const BlockchainIntegrityBadge: React.FC<BlockchainIntegrityBadgeProps> =
                     className="inline-flex items-center gap-1.5 rounded-lg bg-neutral-900 px-3 py-2 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                   >
                     {verifying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldCheck className="h-3.5 w-3.5" />}
-                    Verify Report
+                    {say('Verify Report')}
                   </button>
                 </div>
 
@@ -170,7 +172,7 @@ export const BlockchainIntegrityBadge: React.FC<BlockchainIntegrityBadgeProps> =
                   <div className={`mt-3 flex items-start gap-2 rounded-lg border p-2.5 ${verified ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-red-200 bg-red-50 text-red-900'}`}>
                     {verified ? <CheckCircle2 className="mt-0.5 h-4 w-4 flex-none" /> : <XCircle className="mt-0.5 h-4 w-4 flex-none" />}
                     <div>
-                      <div className="font-semibold">{verified ? 'Proof and manifest hash match' : 'Verification did not pass'}</div>
+                      <div className="font-semibold">{verified ? say('Proof and manifest hash match') : say('Verification did not pass')}</div>
                       <div className="mt-0.5 text-[11px]">
                         {verificationError || verification?.outcome}
                         {verification && !verification.independently_verified && ' — offline proof check; use the network\'s block explorer for independent chain confirmation.'}
