@@ -351,7 +351,7 @@ def test_diagnostics_record_full_provenance():
     assert d.model_versions == ["resolved-model-v1"]
     assert d.total_tokens == 70 and d.provider_attempts == 2
     assert d.understand_prompt_version == "qa-understand-v1"
-    assert d.answer_prompt_version == "qa-answer-v2"
+    assert d.answer_prompt_version == "qa-answer-v3"
     assert d.evidence_supplied == [unreviewed().evidence_id, INEC]
     assert d.evidence_sent_to_model == [INEC]
     assert d.evidence_withheld_unreviewed == [unreviewed().evidence_id]
@@ -430,3 +430,19 @@ def test_collecting_a_card_gets_the_general_answer_first(text, asks):
                                   ambiguities=[{"kind": "location", "span": None}]))
     plan = gemini(script)[0].prepare(question(text=text))
     assert (plan.status == "needs_clarification") is asks
+
+
+@pytest.mark.parametrize("text,outcome", [
+    ("What are the steps to vote at a polling unit?", "answered"),
+    ("How do I vote without a PVC?", "insufficient_evidence"),
+])
+def test_the_model_gets_every_step_and_cannot_hide_the_approved_list(text, outcome):
+    from app.modules.ai.tests.test_source_steps import PAGE, STEPS
+
+    script = Script(understanding(entities=[], search_queries_en=["voting steps"]),
+                    model_answer(outcome="insufficient_evidence", statements=[]))
+    cut = official(excerpt=PAGE[: PAGE.index("6 & 7")], steps=STEPS)  # as sent live: no last step
+    response = ask(gemini(script)[0], [cut], text=text)
+    assert "drop it into the designated ballot box" in script.requests[-1].content.decode()
+    assert response.outcome == outcome
+    assert [s.text.text for s in response.statements] == (list(STEPS) if outcome == "answered" else [])
