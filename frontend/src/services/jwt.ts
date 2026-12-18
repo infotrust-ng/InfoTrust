@@ -12,6 +12,8 @@ export interface TokenPayload {
   iat?: number;
   aud?: string | string[];
   iss?: string;
+  email?: string;
+  user_metadata?: { full_name?: unknown; name?: unknown };
 }
 
 function decodeBase64Url(value: string): string {
@@ -63,4 +65,22 @@ export function isTokenExpired(
 export function secondsUntilExpiry(token: string | null | undefined, now = Date.now()): number | null {
   const expiresAt = tokenExpiresAt(token);
   return expiresAt === null ? null : Math.max(0, Math.round((expiresAt - now) / 1000));
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/**
+ * Human-readable label for the signed-in account: name, then email. Display
+ * only: the claims are unverified and must never drive authorisation. A raw
+ * account UUID is never shown.
+ */
+export function accountDisplayName(subject: string, token: string | null | undefined): string {
+  const claims = decodeJwtPayload(token);
+  // Ignore a token that belongs to a different account than the confirmed one.
+  if (claims?.sub === subject) {
+    for (const value of [claims.user_metadata?.full_name, claims.user_metadata?.name, claims.email]) {
+      if (typeof value === 'string' && value.trim()) return value.trim();
+    }
+  }
+  return UUID_PATTERN.test(subject) ? 'Signed-in user' : subject;
 }
