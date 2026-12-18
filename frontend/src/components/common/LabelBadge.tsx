@@ -1,11 +1,15 @@
 import React from 'react';
 import { VerificationLabel } from '../../types/api';
+import { useAccessibility } from '../../context/AccessibilityContext';
+import { LABEL_MEANINGS } from '../../lib/plainLanguage';
 import { CheckCircle2, XCircle, AlertCircle, Clock, HelpCircle, Eye } from 'lucide-react';
 
 interface LabelBadgeProps {
   label: VerificationLabel | string;
   size?: 'sm' | 'md' | 'lg';
   showDescription?: boolean;
+  /** Always show the official label name, for reviewers who have to choose one. */
+  exact?: boolean;
 }
 
 export const LABEL_CONFIG: Record<
@@ -103,8 +107,9 @@ export const LABEL_CONFIG: Record<
   },
 };
 
-export const LabelBadge: React.FC<LabelBadgeProps> = ({ label, size = 'md', showDescription = false }) => {
-  const config = LABEL_CONFIG[label] || {
+export const LabelBadge: React.FC<LabelBadgeProps> = ({ label, size = 'md', showDescription = false, exact = false }) => {
+  const { plainLanguage } = useAccessibility();
+  const base = LABEL_CONFIG[label] || {
     bg: 'bg-neutral-100',
     text: 'text-neutral-800',
     border: 'border-neutral-200',
@@ -114,6 +119,8 @@ export const LabelBadge: React.FC<LabelBadgeProps> = ({ label, size = 'md', show
     title: label,
     description: 'Status label',
   };
+  const simple = plainLanguage && !exact ? LABEL_MEANINGS[label] : undefined;
+  const config = simple ? { ...base, title: simple.title, description: simple.meaning } : base;
 
   const sizeClasses = {
     sm: 'text-[11px] px-2.5 py-0.5 gap-1.5 font-medium',

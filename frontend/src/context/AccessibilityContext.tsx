@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { plainText } from '../lib/plainLanguage';
 import { safeStorage } from '../lib/safeStorage';
 import { defaultApiClient } from '../services/api';
 import { LevelSource, RecorderLike, VOICE_UNAVAILABLE_MESSAGE, isVoiceServiceFailure } from '../services/voiceAssistant';
@@ -12,6 +13,7 @@ interface AccessibilityContextType {
   highContrast: boolean;
   reducedMotion: boolean;
   dyslexicFont: boolean;
+  /** Simple wording. On unless the visitor chooses the technical wording. */
   plainLanguage: boolean;
   /** True while the microphone is recording or the recording is being transcribed online. */
   isListening: boolean;
@@ -40,7 +42,7 @@ const STORAGE_KEYS = {
   HIGH_CONTRAST: 'elec_a11y_high_contrast',
   REDUCED_MOTION: 'elec_a11y_reduced_motion',
   DYSLEXIC_FONT: 'elec_a11y_dyslexic_font',
-  PLAIN_LANGUAGE: 'elec_a11y_plain_language',
+  TECHNICAL_WORDING: 'elec_a11y_technical_wording',
 };
 
 export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -71,7 +73,7 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
 
   // 5. Plain Language Mode
   const [plainLanguage, setPlainLanguage] = useState<boolean>(() => {
-    return safeStorage.get(STORAGE_KEYS.PLAIN_LANGUAGE) === 'true';
+    return safeStorage.get(STORAGE_KEYS.TECHNICAL_WORDING) !== 'true';
   });
 
   // 6. Voice input: ONLINE transcription only (no browser speech recognition).
@@ -147,7 +149,7 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
   const togglePlainLanguage = () => {
     setPlainLanguage((prev) => {
       const next = !prev;
-      safeStorage.set(STORAGE_KEYS.PLAIN_LANGUAGE, String(next));
+      safeStorage.set(STORAGE_KEYS.TECHNICAL_WORDING, String(!next));
       return next;
     });
   };
@@ -157,7 +159,8 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
     setHighContrast(false);
     setReducedMotion(false);
     setDyslexicFont(false);
-    setPlainLanguage(false);
+    setPlainLanguage(true);
+    safeStorage.set(STORAGE_KEYS.TECHNICAL_WORDING, 'false');
     cancelListening();
   };
 
@@ -307,4 +310,10 @@ export const useAccessibility = (): AccessibilityContextType => {
     throw new Error('useAccessibility must be used within an AccessibilityProvider');
   }
   return context;
+};
+
+/** Returns `say(text)`: the simple version of a page text unless technical wording is on. */
+export const useSay = () => {
+  const { plainLanguage } = useAccessibility();
+  return (text: string) => plainText(text, plainLanguage);
 };

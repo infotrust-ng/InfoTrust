@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useApi } from '../../context/ApiContext';
-import { useAccessibility } from '../../context/AccessibilityContext';
+import { useAccessibility, useSay } from '../../context/AccessibilityContext';
+import { labelMeaning } from '../../lib/plainLanguage';
+import { WordsExplained } from '../common/WordsExplained';
 import { ReportPayload } from '../../types/api';
 import { LabelBadge } from '../common/LabelBadge';
 import { CodeBlock } from '../common/CodeBlock';
@@ -24,6 +26,7 @@ interface ReportViewProps {
 export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
   const { fetchReport, fetchReportVersions, fetchReportManifest, verifyReportManifestAction } = useApi();
   const { plainLanguage, togglePlainLanguage } = useAccessibility();
+  const say = useSay();
   const [report, setReport] = useState<ReportPayload | null>(null);
   const [versions, setVersions] = useState<ReportPayload[]>([]);
   const [loading, setLoading] = useState(true);
@@ -223,7 +226,7 @@ export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
           <div className="bg-neutral-50 rounded-xl p-4 border border-neutral-100 space-y-2">
             <div className="flex items-center justify-between">
               <div className="text-[11px] font-semibold text-neutral-500 uppercase tracking-wider">
-                {plainLanguage ? 'Citizen Plain-Language Summary' : 'Evidentiary Summary'}
+                {say('Evidentiary Summary')}
               </div>
               <div className="flex items-center gap-2">
                 {/* Plain-Language Toggle */}
@@ -235,42 +238,36 @@ export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
                       ? 'bg-amber-100 text-amber-900 border-amber-300'
                       : 'bg-white hover:bg-neutral-100 text-neutral-600 border-neutral-200'
                   }`}
-                  title="Toggle simplified plain language mode for low-literacy voters"
-                  aria-pressed={plainLanguage}
                 >
                   <Sparkles className="w-3.5 h-3.5 text-amber-600" />
                   <span className="text-[11px] font-medium">
-                    {plainLanguage ? 'Plain Language: ON' : 'Plain Language'}
+                    {plainLanguage ? 'Show technical wording' : 'Show simple wording'}
                   </span>
                 </button>
               </div>
             </div>
 
-            {plainLanguage ? (
-              <div className="bg-amber-50/70 p-3 rounded-lg border border-amber-200/80 text-amber-950 text-xs sm:text-sm leading-relaxed space-y-1">
-                <span className="font-bold text-[11px] text-amber-800 uppercase tracking-wide block">
-                  Simple Takeaway:
-                </span>
-                <p>{report.summary}</p>
-              </div>
-            ) : (
-              <p className="text-xs sm:text-sm text-neutral-800 leading-relaxed">
-                {report.summary}
+            {plainLanguage && labelMeaning(report.label) && (
+              <p className="bg-amber-50/70 p-3 rounded-lg border border-amber-200/80 text-amber-950 text-xs sm:text-sm leading-relaxed">
+                <strong>In short:</strong> {labelMeaning(report.label)}
               </p>
             )}
+            {/* Approved by a reviewer, so it is shown word for word in both modes. */}
+            <p className="text-xs sm:text-sm text-neutral-800 leading-relaxed">{report.summary}</p>
+            <WordsExplained text={[report.claim, report.summary, report.context, report.uncertainty].filter(Boolean).join(' ')} />
           </div>
 
           {(report.context || report.uncertainty) && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
               {report.context && (
                 <div className="p-3 rounded-xl border border-neutral-100 bg-neutral-50/50 space-y-1">
-                  <span className="text-[10px] font-semibold text-neutral-500 uppercase">Context</span>
+                  <span className="text-[10px] font-semibold text-neutral-500 uppercase">{say('Context')}</span>
                   <p className="text-neutral-700">{report.context}</p>
                 </div>
               )}
               {report.uncertainty && (
                 <div className="p-3 rounded-xl border border-neutral-100 bg-neutral-50/50 space-y-1">
-                  <span className="text-[10px] font-semibold text-neutral-500 uppercase">Notes</span>
+                  <span className="text-[10px] font-semibold text-neutral-500 uppercase">{say('Notes')}</span>
                   <p className="text-neutral-700">{report.uncertainty}</p>
                 </div>
               )}
@@ -281,10 +278,10 @@ export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
         {/* Tabs (WAI-ARIA tabs pattern: arrow keys move focus, aria-selected + aria-controls) */}
         {(() => {
           const tabs = [
-            { id: 'evidence', label: `Evidence (${report.evidence?.length || 0})` },
-            { id: 'versions', label: `Versions (${versions.length})` },
-            { id: 'tamper', label: 'Tamper Verification' },
-            { id: 'json', label: 'Raw JSON' },
+            { id: 'evidence', label: `${say('Evidence')} (${report.evidence?.length || 0})` },
+            { id: 'versions', label: `${say('Versions')} (${versions.length})` },
+            { id: 'tamper', label: say('Tamper Verification') },
+            { id: 'json', label: say('Raw JSON') },
           ] as const;
           const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
             const index = tabs.findIndex((tab) => tab.id === activeTab);
@@ -329,7 +326,7 @@ export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
           {activeTab === 'evidence' && (
             <div className="space-y-3">
               {report.evidence.length === 0 ? (
-                <div className="py-8 text-center text-xs text-neutral-500">No citations attached.</div>
+                <div className="py-8 text-center text-xs text-neutral-500">{say('No citations attached.')}</div>
               ) : (
                 report.evidence.map((item, idx) => (
                   <div
@@ -347,7 +344,7 @@ export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
                             : 'bg-neutral-100 text-neutral-700 border-neutral-200'
                         }`}
                       >
-                        {item.direction}
+                        {say(item.direction)}
                       </span>
                     </div>
                     <blockquote className="border-l-2 border-neutral-300 pl-3 py-0.5 text-neutral-700 italic">
@@ -408,19 +405,19 @@ export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
                 )}
                 <div>
                   <div className="font-semibold text-sm">
-                    {hashMatches ? 'Cryptographic Hash Verified' : 'Integrity Mismatch (Tamper Detected)'}
+                    {hashMatches ? say('Cryptographic Hash Verified') : say('Integrity Mismatch (Tamper Detected)')}
                   </div>
                   <p className="opacity-90 mt-0.5">
                     {hashMatches
-                      ? 'The calculated SHA-256 matches the published ledger hash. No content was altered.'
-                      : 'A character was modified. Collision-resistant hashing detected the discrepancy.'}
+                      ? say('The calculated SHA-256 matches the published ledger hash. No content was altered.')
+                      : say('A character was modified. Collision-resistant hashing detected the discrepancy.')}
                   </p>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-mono">
                 <div className="p-3 rounded-xl bg-neutral-100 border border-neutral-200 space-y-1">
-                  <div className="text-[10px] font-semibold text-neutral-500 uppercase">Anchored Hash</div>
+                  <div className="text-[10px] font-semibold text-neutral-500 uppercase">{say('Anchored Hash')}</div>
                   <div className="break-all text-[11px] text-neutral-800">{registeredHash}</div>
                 </div>
                 <div
@@ -430,27 +427,27 @@ export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
                       : 'bg-red-50 border-red-200 text-red-900'
                   }`}
                 >
-                  <div className="text-[10px] font-semibold text-neutral-500 uppercase">Recalculated Hash</div>
+                  <div className="text-[10px] font-semibold text-neutral-500 uppercase">{say('Recalculated Hash')}</div>
                   <div className="break-all text-[11px] font-semibold">{computedHash}</div>
                 </div>
               </div>
 
               <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 space-y-2 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-neutral-800">Test Tampering</span>
+                  <span className="font-semibold text-neutral-800">{say('Test Tampering')}</span>
                   <div className="flex items-center gap-2">
                     <button
                       onClick={handleSimulateTamper}
                       className="px-2.5 py-1 bg-neutral-900 text-white rounded-lg text-xs font-medium cursor-pointer"
                     >
-                      Alter Text
+                      {say('Alter Text')}
                     </button>
                     <button
                       onClick={handleRestoreTamper}
                       disabled={!isTampered}
                       className="px-2.5 py-1 bg-white border border-neutral-200 rounded-lg text-xs text-neutral-700 disabled:opacity-40 cursor-pointer"
                     >
-                      Restore
+                      {say('Restore')}
                     </button>
                   </div>
                 </div>

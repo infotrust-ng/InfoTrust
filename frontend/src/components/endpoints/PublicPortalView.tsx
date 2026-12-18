@@ -1,12 +1,14 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useApi } from '../../context/ApiContext';
-import { useAccessibility } from '../../context/AccessibilityContext';
+import { useAccessibility, useSay } from '../../context/AccessibilityContext';
 import { QAResponse, ReportPayload, extractPlainText } from '../../types/api';
 import { LabelBadge } from '../common/LabelBadge';
 import { InfoTrustLogo } from '../common/InfoTrustLogo';
 import { MediaLogosCarousel } from '../common/MediaLogosCarousel';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { PolicyModal, PolicyTopic } from '../common/PolicyModal';
+import { labelMeaning } from '../../lib/plainLanguage';
+import { WordsExplained } from '../common/WordsExplained';
 import { AuditProofModal } from '../common/AuditProofModal';
 import { ClaimSubmissionModal } from '../common/ClaimSubmissionModal';
 import { ListenToAnswerButton } from '../common/ListenToAnswerButton';
@@ -135,6 +137,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
     highContrast,
     toggleHighContrast,
   } = useAccessibility();
+  const say = useSay();
 
   // Scroll detection for floating pill header & pipeline reveal
   const [isScrolled, setIsScrolled] = useState(false);
@@ -740,13 +743,13 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 onClick={() => scrollToSection('audit-proofs')}
                 className="text-emerald-100/90 hover:text-white transition-colors cursor-pointer"
               >
-                Audit Proofs
+                {say('Audit Proofs')}
               </button>
               <button
                 onClick={() => scrollToSection('transparency')}
                 className="text-emerald-100/90 hover:text-white transition-colors cursor-pointer"
               >
-                Transparency
+                {say('Transparency')}
               </button>
             </nav>
 
@@ -922,13 +925,13 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 onClick={() => scrollToSection('audit-proofs')}
                 className="text-white/80 hover:text-white transition-colors cursor-pointer"
               >
-                Audit Proofs
+                {say('Audit Proofs')}
               </button>
               <button
                 onClick={() => scrollToSection('transparency')}
                 className="text-white/80 hover:text-white transition-colors cursor-pointer"
               >
-                Transparency
+                {say('Transparency')}
               </button>
             </nav>
 
@@ -1086,13 +1089,13 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     onClick={() => scrollToSection('audit-proofs')}
                     className="text-left py-2 hover:text-emerald-700 cursor-pointer"
                   >
-                    Audit Proofs
+                    {say('Audit Proofs')}
                   </button>
                   <button
                     onClick={() => scrollToSection('transparency')}
                     className="text-left py-2 hover:text-emerald-700 cursor-pointer"
                   >
-                    Transparency
+                    {say('Transparency')}
                   </button>
                 </nav>
               </div>
@@ -1167,12 +1170,12 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 w-full my-auto py-4 sm:py-6 space-y-6 sm:space-y-8 lg:space-y-10">
           <div className="max-w-3xl space-y-3 sm:space-y-4 select-none">
             <p className="text-xs sm:text-sm text-emerald-200/90 font-medium tracking-wide truncate max-w-full">
-              <span className="block sm:hidden truncate">Nigerian election verification & integrity</span>
-              <span className="hidden sm:inline">Nigerian election verification, INEC record grounding & cryptographic integrity</span>
+              <span className="block sm:hidden truncate">{say('Nigerian election verification & integrity')}</span>
+              <span className="hidden sm:inline">{say('Nigerian election verification, INEC record grounding & cryptographic integrity')}</span>
             </p>
             <h1 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white leading-tight uppercase font-sans mt-3 sm:mt-4">
               PROTECT THE VOTE. <br />
-              <span className="text-white drop-shadow-md">VERIFY ANY ELECTION CLAIM</span>
+              <span className="text-white drop-shadow-md">{say('VERIFY ANY ELECTION CLAIM')}</span>
             </h1>
           </div>
 
@@ -1259,7 +1262,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   placeholder={
                     uploadedFile
                       ? 'Add claim text or context for this file...'
-                      : 'Ask anything about Nigerian elections, voter education or electoral procedures — or paste a claim/link to check...'
+                      : say('Ask anything about Nigerian elections, voter education or electoral procedures — or paste a claim/link to check...')
                   }
                   readOnly={voicePhase !== 'idle'}
                   aria-hidden={voicePhase !== 'idle' ? true : undefined}
@@ -1334,8 +1337,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
           {/* Make the two supported actions explicit without splitting the input. */}
           <p id="search-help" className="mt-2.5 text-center text-[11px] sm:text-xs text-emerald-100/90">
-            <strong className="font-semibold text-white">Ask questions.</strong> Get evidence-backed answers with
-            sources. <span className="text-emerald-200/80">Or paste a claim to verify.</span>
+            <strong className="font-semibold text-white">Ask questions.</strong> {say('Get evidence-backed answers with sources.')} <span className="text-emerald-200/80">{say('Or paste a claim to verify.')}</span>
           </p>
 
           {/* Honest deployment state: do not let a citizen type a full question and
@@ -1348,8 +1350,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             >
               <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
               <p>
-                <strong>Grounded answers are not configured on this deployment.</strong> You can still search
-                published reports below, or submit a claim for human review. No answer will be guessed.
+                <strong>{say('Grounded answers are not configured on this deployment.')}</strong>{' '}
+                {say('You can still search published reports below, or submit a claim for human review. No answer will be guessed.')}
               </p>
             </div>
           )}
@@ -1445,7 +1447,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         >
           <div className="flex items-center justify-between text-xs text-neutral-500 pb-2 border-b border-neutral-200">
             <span className="font-semibold text-neutral-800">
-              Verified Records ({filteredReports.length})
+              {say('Verified Records')} ({filteredReports.length})
             </span>
             <button
               onClick={() => {
@@ -1473,7 +1475,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               <div className="text-xs">
                 <div className="font-bold text-emerald-900">Searching verified election information...</div>
                 <div className="text-emerald-700 text-[11px]">
-                  Searching approved official sources and published human-reviewed findings.
+                  {say('Searching approved official sources and published human-reviewed findings.')}
                 </div>
               </div>
             </div>
@@ -1485,14 +1487,14 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 <div className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
                   <span className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-900">
-                    Grounded Electoral Intelligence
+                    {say('Grounded Electoral Intelligence')}
                   </span>
                   <span className="text-[10px] bg-emerald-100 text-emerald-800 font-semibold px-2 py-0.5 rounded-full border border-emerald-300">
-                    {qaResponse.outcome === 'partially_answered' ? 'Partially Answered from Records' : 'Grounded in Official Records'}
+                    {qaResponse.outcome === 'partially_answered' ? say('Partially Answered from Records') : say('Grounded in Official Records')}
                   </span>
                 </div>
                 <div className="text-[11px] font-mono text-neutral-500">
-                  Strict Evidence Guardrail
+                  {say('Strict Evidence Guardrail')}
                 </div>
               </div>
 
@@ -1541,12 +1543,17 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 })}
               </div>
 
+              {/* The answer itself is never reworded; its election words are explained. */}
+              <WordsExplained
+                text={[qaResponse.headline, ...qaResponse.statements.map((stmt) => stmt.text)].map(extractPlainText).join(' ')}
+              />
+
               {/* Cited Sources */}
               {qaResponse.sources.length > 0 && (
                 <div className="space-y-2 pt-2 border-t border-neutral-100">
                   <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-500 flex items-center gap-1.5">
                     <FileSearch className="w-3.5 h-3.5 text-emerald-700" />
-                    Primary Document Citations ({qaResponse.sources.length})
+                    {say('Primary Document Citations')} ({qaResponse.sources.length})
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {qaResponse.sources.map((src, idx) => (
@@ -1560,16 +1567,16 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         <div className="min-w-0 pr-2">
                           <div className="font-mono text-[10px] text-emerald-700 font-bold">[{idx + 1}]</div>
                           <div className="font-bold text-neutral-900 group-hover:text-emerald-800 truncate">
-                            {src.publisher || 'Official Electoral Registry'}
+                            {src.publisher || say('Official Electoral Registry')}
                           </div>
                           <div className="text-[10px] text-neutral-500 font-mono truncate">
-                            {src.kind === 'official_source' ? 'Official Source' : 'Published Reviewed Report'}
+                            {src.kind === 'official_source' ? 'Official Source' : say('Published Reviewed Report')}
                             {src.version_number ? ` · version ${src.version_number}` : ''}
                             {src.published_at ? ` · ${src.published_at}` : ''}
                           </div>
                           {src.superseded && (
                             <div className="mt-1 inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-800">
-                              Superseded — shown for history only
+                              {say('Superseded — shown for history only')}
                             </div>
                           )}
                         </div>
@@ -1600,14 +1607,14 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
                 <span className="text-xs font-mono font-bold uppercase tracking-wider text-amber-900">
                   {qaResponse.outcome === 'needs_clarification' || qaResponse.outcome === 'clarification_needed'
-                    ? 'Clarification Needed'
+                    ? say('Clarification Needed')
                     : qaResponse.outcome === 'under_review'
-                    ? 'Under Review'
+                    ? say('Under Review')
                     : qaResponse.outcome === 'conflicting_evidence'
-                    ? 'Conflicting Evidence'
+                    ? say('Conflicting Evidence')
                     : qaResponse.outcome === 'out_of_scope' || qaResponse.outcome === 'abstain_not_electoral'
-                    ? 'Out of Electoral Scope'
-                    : 'Insufficient Official Evidence'}
+                    ? say('Out of Electoral Scope')
+                    : say('Insufficient Official Evidence')}
                 </span>
               </div>
               <p className="text-sm text-neutral-800 font-medium">
@@ -1640,7 +1647,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-amber-500" />
                 <span>
-                  {qaError} Published-report search remains available.
+                  {say(qaError)} {say('Published-report search remains available.')}
                 </span>
               </div>
             </div>
@@ -1665,20 +1672,20 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 {feedError
                   ? 'Published reports could not be loaded'
                   : qaError
-                    ? 'No published report matches this claim'
-                    : 'No verified reports matching query'}
+                    ? say('No published report matches this claim')
+                    : say('No verified reports matching query')}
               </div>
               <p className="text-xs text-neutral-500 max-w-sm mx-auto">
                 {qaError
-                  ? 'AI answering is offline on this deployment, so this claim cannot be assessed automatically yet. You can still submit it for human review.'
-                  : 'This claim has not yet been processed. Submit it to our multi-agent pipeline for immediate analysis.'}
+                  ? say('AI answering is offline on this deployment, so this claim cannot be assessed automatically yet. You can still submit it for human review.')
+                  : say('This claim has not yet been processed. Submit it to our multi-agent pipeline for immediate analysis.')}
               </p>
               <button
                 onClick={handleActionSubmit}
                 className="mt-2 inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-700 text-white rounded-xl text-xs font-semibold hover:bg-emerald-800 transition-colors cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>Submit for Verification</span>
+                <span>{say('Submit for Verification')}</span>
               </button>
             </div>
           ) : (
@@ -1712,16 +1719,10 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
                       {/* Summary with Plain-Language Mode */}
                       <div className="text-xs text-neutral-600 leading-relaxed">
-                        {plainLanguage ? (
-                          <div className="bg-neutral-50 p-2.5 rounded-xl border border-neutral-200 text-neutral-900 space-y-1">
-                            <span className="font-bold text-[10px] text-neutral-500 uppercase tracking-wider block">
-                              Plain Summary
-                            </span>
-                            <p>{report.summary}</p>
-                          </div>
-                        ) : (
-                          <p className="line-clamp-3">{report.summary}</p>
+                        {plainLanguage && labelMeaning(report.label) && (
+                          <p className="mb-1.5 font-medium text-neutral-900">{labelMeaning(report.label)}</p>
                         )}
+                        <p className={plainLanguage ? undefined : 'line-clamp-3'}>{report.summary}</p>
                       </div>
                     </div>
 
@@ -1731,7 +1732,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         onClick={() => onSelectReport(report.report_id)}
                         className="text-emerald-700 hover:underline font-semibold flex items-center gap-1 cursor-pointer"
                       >
-                        <span>Audit Trail & Proofs</span>
+                        <span>{say('Audit Trail & Proofs')}</span>
                         <ExternalLink className="w-3 h-3" />
                       </button>
                     </div>
@@ -1753,10 +1754,10 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             <span>Why infoTrust</span>
           </div>
           <h2 className="text-2xl sm:text-4xl font-extrabold text-neutral-950 tracking-tight">
-            Cryptographic Integrity in an Age of Disinformation
+            {say('Cryptographic Integrity in an Age of Disinformation')}
           </h2>
           <p className="text-sm text-neutral-600 leading-relaxed">
-            infoTrust combines automated claim extraction and evidence search, approval by an authorised human reviewer, and integrity hashes for published reports anchored on Arbitrum.
+            {say('infoTrust combines automated claim extraction and evidence search, approval by an authorised human reviewer, and integrity hashes for published reports anchored on Arbitrum.')}
           </p>
         </div>
 
@@ -1771,10 +1772,10 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   01
                 </div>
                 <h3 className="text-sm sm:text-base font-extrabold text-neutral-950 tracking-wider uppercase leading-snug group-hover:text-emerald-900 transition-colors">
-                  Tamper-Proof Anchoring
+                  {say('Tamper-Proof Anchoring')}
                 </h3>
                 <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed font-normal">
-                  Every published fact-check is canonicalised via RFC 8785 and its hash is anchored on Arbitrum, so anyone can check offline that a published report has not been altered.
+                  {say('Every published fact-check is canonicalised via RFC 8785 and its hash is anchored on Arbitrum, so anyone can check offline that a published report has not been altered.')}
                 </p>
               </div>
               <div className="pt-6">
@@ -1789,10 +1790,10 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   02
                 </div>
                 <h3 className="text-sm sm:text-base font-extrabold text-neutral-950 tracking-wider uppercase leading-snug group-hover:text-emerald-900 transition-colors">
-                  Multimodal Claim Checks
+                  {say('Multimodal Claim Checks')}
                 </h3>
                 <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed font-normal">
-                  Accepts text statements, links, images, PDFs, voice notes, and video, and extracts the claims they contain. It checks claims, not whether media is genuine, and abstains when evidence is missing.
+                  {say('Accepts text statements, links, images, PDFs, voice notes, and video, and extracts the claims they contain. It checks claims, not whether media is genuine, and abstains when evidence is missing.')}
                 </p>
               </div>
               <div className="pt-6">
@@ -1807,10 +1808,10 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   03
                 </div>
                 <h3 className="text-sm sm:text-base font-extrabold text-neutral-950 tracking-wider uppercase leading-snug group-hover:text-emerald-900 transition-colors">
-                  Human Editorial Rigor
+                  {say('Human Editorial Rigor')}
                 </h3>
                 <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed font-normal">
-                  Automated checks are preliminary. An authorised InfoTrust reviewer checks the evidence and approves the finding before anything is published.
+                  {say('Automated checks are preliminary. An authorised InfoTrust reviewer checks the evidence and approves the finding before anything is published.')}
                 </p>
               </div>
               <div className="pt-6">
@@ -1825,10 +1826,10 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   04
                 </div>
                 <h3 className="text-sm sm:text-base font-extrabold text-neutral-950 tracking-wider uppercase leading-snug group-hover:text-emerald-900 transition-colors">
-                  Nationwide Reach
+                  {say('Nationwide Reach')}
                 </h3>
                 <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed font-normal">
-                  InfoTrust Voice answers in English. Text questions are accepted in English, Nigerian Pidgin, Hausa, Yorùbá and Igbo.
+                  {say('InfoTrust Voice answers in English. Text questions are accepted in English, Nigerian Pidgin, Hausa, Yorùbá and Igbo.')}
                 </p>
               </div>
               <div className="pt-6">
@@ -1847,13 +1848,13 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         <div className="max-w-3xl mb-12 space-y-2">
           <div className="inline-flex items-center gap-2 text-xs font-bold text-emerald-700 uppercase tracking-wider">
             <Layers className="w-4 h-4" />
-            <span>Core Capabilities</span>
+            <span>{say('Core Capabilities')}</span>
           </div>
           <h2 className="text-2xl sm:text-4xl font-extrabold text-neutral-950 tracking-tight">
-            Comprehensive Verification Services
+            {say('Comprehensive Verification Services')}
           </h2>
           <p className="text-sm text-neutral-600 leading-relaxed">
-            Enterprise and citizen solutions built for speed, evidentiary rigor, and complete transparency.
+            {say('Enterprise and citizen solutions built for speed, evidentiary rigor, and complete transparency.')}
           </p>
         </div>
 
@@ -1903,7 +1904,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     onClick={() => setActiveServiceIdx(idx)}
                     className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-30 focus:rounded focus:bg-white focus:px-2 focus:py-1 focus:text-xs focus:font-semibold focus:text-emerald-900"
                   >
-                    Show details for {svc.title}
+                    Show details for {say(svc.title)}
                   </button>
                   {/* Top Row: Circular Icon Badge & Step / Tag */}
                   <div>
@@ -1940,7 +1941,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                             : 'opacity-0 translate-x-2 pointer-events-none'
                         }`}
                       >
-                        {svc.tag}
+                        {say(svc.tag)}
                       </span>
                     </div>
 
@@ -1953,14 +1954,14 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                             : 'text-neutral-900 group-hover:text-emerald-950'
                         }`}
                       >
-                        {svc.title}
+                        {say(svc.title)}
                       </h3>
                       <p
                         className={`text-xs sm:text-sm font-semibold mt-1 transition-colors duration-500 ${
                           isActive ? 'text-emerald-200' : 'text-neutral-500 line-clamp-1'
                         }`}
                       >
-                        {svc.subtitle}
+                        {say(svc.subtitle)}
                       </p>
                       <p
                         className={`text-xs sm:text-sm leading-relaxed mt-2.5 transition-colors duration-500 line-clamp-3 ${
@@ -1969,7 +1970,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                             : 'text-neutral-600'
                         }`}
                       >
-                        {svc.description}
+                        {say(svc.description)}
                       </p>
                     </div>
                   </div>
@@ -1991,10 +1992,10 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     >
                       <div>
                         <div className="text-xl sm:text-2xl font-black font-mono text-white tracking-tight">
-                          {svc.stat}
+                          {say(svc.stat)}
                         </div>
                         <div className="text-[10px] font-mono text-emerald-300 uppercase tracking-wider">
-                          {svc.statLabel}
+                          {say(svc.statLabel)}
                         </div>
                       </div>
                       <button
@@ -2009,7 +2010,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         }}
                         className="px-4 sm:px-5 py-2.5 rounded-full bg-white hover:bg-neutral-100 text-emerald-950 font-bold text-xs uppercase tracking-wider transition-all duration-300 shadow-xl flex items-center gap-1.5 cursor-pointer transform hover:scale-105 active:scale-95 group/btn"
                       >
-                        <span>{svc.actionLabel}</span>
+                        <span>{say(svc.actionLabel)}</span>
                         <ArrowRight className="w-3.5 h-3.5 text-emerald-900 transform group-hover/btn:translate-x-1 transition-transform duration-300" />
                       </button>
                     </div>
@@ -2023,7 +2024,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       }`}
                     >
                       <span className="font-mono text-neutral-500 text-[11px] font-semibold">
-                        {svc.stat}
+                        {say(svc.stat)}
                       </span>
                       <span className="font-bold text-emerald-700 flex items-center gap-1 group-hover:translate-x-1.5 transition-transform duration-300">
                         <span>Explore</span>
@@ -2041,7 +2042,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         <div className="flex flex-col sm:flex-row items-center justify-between gap-6 pt-8 mt-8 border-t border-neutral-200/70">
           <div className="text-xs text-neutral-500 flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
-            <span>Select any card or number to inspect service capabilities</span>
+            <span>{say('Select any card or number to inspect service capabilities')}</span>
           </div>
 
           <div className="flex items-center gap-6 sm:gap-8">
@@ -2084,7 +2085,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       ? 'text-3xl sm:text-4xl font-extrabold text-neutral-950 scale-110'
                       : 'text-sm sm:text-base font-bold text-neutral-300 hover:text-neutral-600'
                   }`}
-                  aria-label={`Select service ${idx + 1}: ${svc.title}`}
+                  aria-label={`Select service ${idx + 1}: ${say(svc.title)}`}
                   aria-current={activeServiceIdx === idx ? 'true' : undefined}
                 >
                   {idx + 1}
@@ -2107,15 +2108,15 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         <div className="max-w-3xl mb-16 space-y-3">
           <div className="inline-flex items-center gap-2 text-xs font-bold text-emerald-700 uppercase tracking-wider bg-emerald-50 border border-emerald-200/60 px-3 py-1 rounded-full">
             <Activity className="w-4 h-4 text-emerald-600" />
-            <span>Verification Pipeline</span>
+            <span>{say('Verification Pipeline')}</span>
           </div>
           <h2 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold text-neutral-950 tracking-tight leading-tight">
-            How infoTrust Verifies Information
+            {say('How infoTrust Verifies Information')}
           </h2>
           <p className="text-sm sm:text-base text-neutral-600 leading-relaxed max-w-2xl">
-            A multi-stage process in which automated checks are preliminary and an authorised reviewer approves every finding before it is published.
+            {say('A multi-stage process in which automated checks are preliminary and an authorised reviewer approves every finding before it is published.')}
           </p>
-          <p className="inline-flex items-center gap-2 text-xs font-bold text-amber-900 bg-amber-50 border border-amber-300 px-3 py-1 rounded-full">
+          <p hidden={plainLanguage} className="inline-flex items-center gap-2 text-xs font-bold text-amber-900 bg-amber-50 border border-amber-300 px-3 py-1 rounded-full">
             <AlertTriangle className="w-3.5 h-3.5 text-amber-700" aria-hidden="true" />
             <span>Illustrative example — not a real verification result. Sample data only.</span>
           </p>
@@ -2231,31 +2232,31 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                               {step.num}
                             </span>
                             <span className="font-mono text-xs font-bold text-neutral-700 uppercase tracking-wider">
-                              {step.phase}
+                              {say(step.phase)}
                             </span>
                           </div>
                           <span className="text-[11px] font-mono uppercase px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-700 font-bold border border-neutral-200/80 group-hover:bg-emerald-50 group-hover:text-emerald-800 group-hover:border-emerald-200 transition-colors">
-                            {step.tag}
+                            {say(step.tag)}
                           </span>
                         </div>
 
                         {/* Title, Subtitle & Description */}
                         <div className="relative z-10">
                           <h3 className="text-xl sm:text-2xl font-black text-neutral-950 tracking-tight leading-snug">
-                            {step.title}
+                            {say(step.title)}
                           </h3>
                           <p className="text-xs sm:text-sm font-semibold text-neutral-500 mt-0.5">
-                            {step.subtitle}
+                            {say(step.subtitle)}
                           </p>
                           <p className="text-xs text-neutral-600 leading-relaxed mt-2">
-                            {step.description}
+                            {say(step.description)}
                           </p>
                         </div>
 
                         {/* =========================================================================
                             ACTUAL UI INTERACTIVE DEMOS FOR EACH VERIFICATION STEP
                             ========================================================================= */}
-                        <div className="relative z-10 mt-4">
+                        <div className="relative z-10 mt-4" hidden={plainLanguage}>
                           {/* Step 1: Actual Ingestion Console UI Demo */}
                           {idx === 0 && (
                             <div className="rounded-2xl bg-neutral-50/90 border border-neutral-200/80 p-3.5 space-y-2.5 font-sans">
@@ -2520,15 +2521,15 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
                         {/* Card Footer */}
                         <div className="mt-4 pt-3 border-t border-neutral-100 flex items-center justify-between text-xs font-mono text-neutral-500 relative z-10">
-                          <span>STAGE {idx + 1} OF 5</span>
+                          <span>{say('STAGE')} {idx + 1} OF 5</span>
                           {isCurrent ? (
                             <span className="text-emerald-700 font-bold flex items-center gap-1.5">
                               <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
-                              Active Step Demo
+                              {say('Active Step Demo')}
                             </span>
                           ) : (
                             <span className="text-neutral-500 group-hover:text-emerald-700 transition-colors flex items-center gap-1">
-                              <span>Inspect Step</span>
+                              <span>{say('Inspect Step')}</span>
                               <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                             </span>
                           )}
@@ -2598,24 +2599,24 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     <div className="bg-white rounded-[14.5px] p-5">
                       <div className="flex items-center justify-between mb-2">
                         <span className="text-xs font-mono font-bold text-neutral-800">
-                          {step.num} / {step.phase}
+                          {step.num} / {say(step.phase)}
                         </span>
                         <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-600 font-semibold border border-neutral-200/60">
-                          {step.tag}
+                          {say(step.tag)}
                         </span>
                       </div>
                       <h4 className="font-extrabold text-base text-neutral-900">
-                        {step.title}
+                        {say(step.title)}
                       </h4>
                       <p className="text-xs font-semibold text-neutral-500 mt-0.5">
-                        {step.subtitle}
+                        {say(step.subtitle)}
                       </p>
                       <p className="text-xs text-neutral-600 leading-relaxed mt-2">
-                        {step.description}
+                        {say(step.description)}
                       </p>
 
                       {/* Brief Demo Preview for Mobile */}
-                      <div className="mt-3 p-2.5 rounded-xl bg-neutral-50 border border-neutral-200/80 font-mono text-[10px] text-neutral-600 space-y-1">
+                      <div hidden={plainLanguage} className="mt-3 p-2.5 rounded-xl bg-neutral-50 border border-neutral-200/80 font-mono text-[10px] text-neutral-600 space-y-1">
                         {idx === 0 && (
                           <div className="flex items-center justify-between">
                             <span>SAMPLE CLAIM:</span>
@@ -2657,12 +2658,12 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
         {/* Bottom Interactive Progress Note */}
         <div className="mt-12 flex items-center justify-between text-xs text-neutral-500 border-t border-neutral-200/60 pt-6">
-          <div className="flex items-center gap-2">
+          <div hidden={plainLanguage} className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
             <span>Illustrative example — not a real verification result</span>
           </div>
           <div className="font-mono text-neutral-500 hidden sm:block">
-            ACTIVE STAGE: {activePipelineStep + 1} / 5
+            {say('ACTIVE STAGE')}: {activePipelineStep + 1} / 5
           </div>
         </div>
       </section>
@@ -2682,7 +2683,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 <div className="bg-white text-neutral-900 rounded-3xl shadow-[0_25px_60px_-10px_rgba(0,0,0,0.3)] p-5 sm:p-6 border-l-2 border-t border-b border-r-0 border-neutral-200/90 transition-transform hover:-translate-y-1 duration-300 w-full max-w-md lg:max-w-none min-h-[500px] lg:h-[540px] flex flex-col justify-between select-none">
                   
                   {/* Segmented Mode Switcher: Architecture Specification vs. Live Feed */}
-                  <div className="flex items-center gap-1 p-1 bg-neutral-100 rounded-xl mb-2 text-xs">
+                  <div hidden={plainLanguage} className="flex items-center gap-1 p-1 bg-neutral-100 rounded-xl mb-2 text-xs">
                     <button
                       type="button"
                       onClick={() => setAuditMode('architecture')}
@@ -2707,7 +2708,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     </button>
                   </div>
 
-                  {auditMode === 'architecture' ? (
+                  {auditMode === 'architecture' && !plainLanguage ? (
                     <>
                       {/* Infographic Header: On-Chain Specification Guarantee */}
                       <div className="flex items-center justify-between pb-2.5 border-b border-neutral-100">
@@ -2717,7 +2718,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                             <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-600" />
                           </span>
                           <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-950">
-                            Arbitrum Sepolia 421614 (test) · Arbitrum One 42161
+                            {say('Arbitrum Sepolia 421614 (test) · Arbitrum One 42161')}
                           </span>
                         </div>
                         <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
@@ -2888,11 +2889,11 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                                 <div className="flex items-center gap-2">
                                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 animate-ping" />
                                   <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-950">
-                                    Arbitrum Sepolia 421614 (test) · Arbitrum One 42161
+                                    {say('Arbitrum Sepolia 421614 (test) · Arbitrum One 42161')}
                                   </span>
                                 </div>
                                 <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
-                                  Live Published Report
+                                  {say('Live Published Report')}
                                 </span>
                               </div>
 
@@ -2932,7 +2933,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                                   className="w-full py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-xs"
                                 >
                                   <Lock className="w-3.5 h-3.5" />
-                                  <span>Recalculate Hash in Browser</span>
+                                  <span>{say('Recalculate Hash in Browser')}</span>
                                 </button>
                               </div>
                             </div>
@@ -2942,14 +2943,14 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         <div className="py-12 text-center space-y-3 my-auto">
                           <Lock className="w-8 h-8 text-neutral-300 mx-auto" />
                           <div className="text-xs font-bold text-neutral-700 uppercase tracking-wider">
-                            Awaiting Initial Editorial Publication
+                            {say('Awaiting Initial Editorial Publication')}
                           </div>
                           <p className="text-[11px] text-neutral-500 max-w-xs mx-auto leading-relaxed">
-                            No published reports are available on this instance yet. Once an authorised InfoTrust reviewer approves and publishes a report, its integrity hash and anchoring details will appear here.
+                            {say('No published reports are available on this instance yet. Once an authorised InfoTrust reviewer approves and publishes a report, its integrity hash and anchoring details will appear here.')}
                           </p>
                           <div className="pt-2">
                             <span className="text-[10px] font-mono px-3 py-1 rounded-full bg-neutral-100 text-neutral-600 border border-neutral-200">
-                              Status: Pending Editorial Dispatch
+                              {say('Status: Pending Editorial Dispatch')}
                             </span>
                           </div>
                         </div>
@@ -2964,22 +2965,28 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               <div className="lg:col-span-7 space-y-4 lg:pl-6">
                 {/* Shortened, Punchy Title */}
                 <h2 className="text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-extrabold text-white tracking-tight leading-tight">
-                  Verifiable Published Reports
+                  {say('Verifiable Published Reports')}
                 </h2>
 
                 {/* Shortened, Meaningful Description */}
                 <p className="text-sm sm:text-base lg:text-lg text-emerald-50/95 leading-relaxed font-normal">
-                  Each published, reviewer-approved report is serialised as canonical RFC 8785 JSON and hashed, and the hashes are batched into Merkle roots for anchoring on Arbitrum (the Arbitrum Sepolia test network or Arbitrum One; each proof names its network). Anyone can recompute a report's hash to check it has not changed since publication.
+                  {say("Each published, reviewer-approved report is serialised as canonical RFC 8785 JSON and hashed, and the hashes are batched into Merkle roots for anchoring on Arbitrum (the Arbitrum Sepolia test network or Arbitrum One; each proof names its network). Anyone can recompute a report's hash to check it has not changed since publication.")}
                 </p>
 
                 {/* Evidentiary Integrity Notice: Guaranteeing Immutability vs. Factual Truth */}
                 <div className="bg-emerald-950/50 border border-emerald-400/30 rounded-2xl p-4 text-xs text-emerald-100/90 leading-relaxed space-y-1">
                   <div className="flex items-center gap-2 font-bold text-emerald-300 uppercase tracking-wider text-[11px]">
                     <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                    <span>Evidentiary Notice: Cryptographic Integrity vs. Factual Truth</span>
+                    <span>{say('Evidentiary Notice: Cryptographic Integrity vs. Factual Truth')}</span>
                   </div>
                   <p className="text-[11.5px] text-emerald-100/80">
-                    Hashing (RFC 8785) and Arbitrum anchoring provide <strong>tamper detection</strong>: they show whether a published report has been changed since it was anchored. They do not show that the report is factually correct. Factual accuracy comes from the cited evidence and from an authorised InfoTrust reviewer who checks it and approves the finding before publication.
+                    {plainLanguage ? (
+                      'The seal only shows if a report was changed. It does not show that the report is right. For that, look at the proof in the report and who approved it.'
+                    ) : (
+                      <>
+                        Hashing (RFC 8785) and Arbitrum anchoring provide <strong>tamper detection</strong>: they show whether a published report has been changed since it was anchored. They do not show that the report is factually correct. Factual accuracy comes from the cited evidence and from an authorised InfoTrust reviewer who checks it and approves the finding before publication.
+                      </>
+                    )}
                   </p>
                 </div>
 
@@ -2992,7 +2999,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     }}
                     className="px-6 py-3 rounded-full bg-white hover:bg-neutral-100 text-emerald-950 font-bold text-xs uppercase tracking-wider transition-all shadow-xl flex items-center gap-2 border border-white/20 cursor-pointer transform hover:scale-105 active:scale-95 group"
                   >
-                    <span>Open Audit Explorer</span>
+                    <span>{say('Open Audit Explorer')}</span>
                     <ChevronRight className="w-4 h-4 text-emerald-800 transform group-hover:translate-x-1 transition-transform" />
                   </button>
                   <button
@@ -3002,7 +3009,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     }}
                     className="px-5 py-3 rounded-full bg-emerald-900/60 hover:bg-emerald-900/90 text-white font-semibold text-xs tracking-wider transition-all border border-emerald-400/30 cursor-pointer"
                   >
-                    View Cryptographic Charter
+                    {say('View Cryptographic Charter')}
                   </button>
                 </div>
               </div>
@@ -3020,13 +3027,13 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         <div className="max-w-3xl mb-10 space-y-2">
           <div className="inline-flex items-center gap-2 text-xs font-bold text-emerald-700 uppercase tracking-wider">
             <CheckCircle2 className="w-4 h-4" />
-            <span>Editorial Standards</span>
+            <span>{say('Editorial Standards')}</span>
           </div>
           <h2 className="text-2xl sm:text-4xl font-extrabold text-neutral-950 tracking-tight">
-            Nonpartisan Verification Principles
+            {say('Nonpartisan Verification Principles')}
           </h2>
           <p className="text-sm text-neutral-600 leading-relaxed">
-            infoTrust operates under strict nonpartisan evidentiary guidelines:
+            {say('infoTrust operates under strict nonpartisan evidentiary guidelines:')}
           </p>
         </div>
 
@@ -3053,7 +3060,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     onClick={() => setActivePrincipleIdx(idx)}
                     className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-30 focus:rounded focus:bg-white focus:px-2 focus:py-1 focus:text-xs focus:font-semibold focus:text-emerald-900"
                   >
-                    Show principle: {item.title}
+                    Show principle: {say(item.title)}
                   </button>
                   <div className="space-y-4">
                     {/* Top Row: Large Monospace Step Number & Tag Pill */}
@@ -3075,7 +3082,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                             : 'bg-neutral-100/80 text-neutral-600 border border-neutral-200/60'
                         }`}
                       >
-                        {item.tag}
+                        {say(item.tag)}
                       </span>
                     </div>
 
@@ -3088,7 +3095,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                             : 'text-neutral-950 group-hover:text-emerald-900'
                         }`}
                       >
-                        {item.title}
+                        {say(item.title)}
                       </h3>
                       <p
                         className={`text-xs font-semibold mt-1 transition-colors ${
@@ -3097,13 +3104,13 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                             : 'text-neutral-500 group-hover:text-emerald-600'
                         }`}
                       >
-                        {item.subtitle}
+                        {say(item.subtitle)}
                       </p>
                     </div>
 
                     {/* Principle Body Description */}
                     <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed font-normal">
-                      {item.description}
+                      {say(item.description)}
                     </p>
                   </div>
 
@@ -3122,7 +3129,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       }`}
                     >
                       <IconComponent className="w-3.5 h-3.5" />
-                      <span>{item.stat}</span>
+                      <span>{say(item.stat)}</span>
                     </span>
                   </div>
                 </div>
@@ -3147,11 +3154,11 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         {/* CTA Content Container: Matching Attached Reference Layout */}
         <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center space-y-6 pb-16 sm:pb-24 relative z-10">
           <h2 className="text-3xl sm:text-5xl lg:text-6xl font-black text-emerald-950 tracking-tight leading-tight sm:leading-none">
-            Your Next Unforgettable Truth Journey Awaits
+            {say('Your Next Unforgettable Truth Journey Awaits')}
           </h2>
 
           <p className="text-sm sm:text-base lg:text-lg text-emerald-900/85 font-medium max-w-2xl mx-auto leading-relaxed">
-            Don't just consume news—check the claims in it against approved official sources, with every published finding approved by a human reviewer and protected by a verifiable integrity hash.
+            {say("Don't just consume news—check the claims in it against approved official sources, with every published finding approved by a human reviewer and protected by a verifiable integrity hash.")}
           </p>
 
           <div className="pt-2 flex justify-center">
@@ -3159,7 +3166,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               onClick={onOpenWorkspace}
               className="px-8 py-3.5 bg-neutral-950 hover:bg-neutral-900 text-white font-bold text-sm tracking-wide rounded-xl shadow-xl hover:shadow-2xl transition-all cursor-pointer transform hover:scale-105 active:scale-95 flex items-center gap-2 group"
             >
-              <span>Open Verification Workspace</span>
+              <span>{say('Open Verification Workspace')}</span>
               <ArrowRight className="w-4 h-4 text-emerald-400 group-hover:translate-x-1 transition-transform" />
             </button>
           </div>
@@ -3196,12 +3203,12 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   </div>
 
                   <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed max-w-sm">
-                    Evidence-based checks of Nigerian election claims, approved by human reviewers, with verifiable integrity hashes for published reports.
+                    {say('Evidence-based checks of Nigerian election claims, approved by human reviewers, with verifiable integrity hashes for published reports.')}
                   </p>
 
                   <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/90 border border-emerald-200/90 text-[11px] font-mono text-emerald-900 shadow-xs">
                     <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                    <span>Arbitrum anchoring</span>
+                    <span>{say('Arbitrum anchoring')}</span>
                   </div>
                 </div>
 
@@ -3240,7 +3247,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         onClick={() => scrollToSection('audit-proofs')}
                         className="hover:text-emerald-800 transition-colors cursor-pointer"
                       >
-                        Audit Proofs
+                        {say('Audit Proofs')}
                       </button>
                     </li>
                     <li>
@@ -3290,7 +3297,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         }}
                         className="hover:text-emerald-800 transition-colors cursor-pointer text-left"
                       >
-                        Editorial Guidelines
+                        {say('Editorial Guidelines')}
                       </button>
                     </li>
                     <li>
@@ -3301,7 +3308,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         }}
                         className="hover:text-emerald-800 transition-colors cursor-pointer text-left"
                       >
-                        Cryptographic Assurance
+                        {say('Cryptographic Assurance')}
                       </button>
                     </li>
                     <li>
@@ -3324,7 +3331,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     Stay Connected
                   </h4>
                   <p className="text-xs text-neutral-600 truncate max-w-full">
-                    Subscribe for verified updates & intelligence alerts.
+                    {say('Subscribe for verified updates & intelligence alerts.')}
                   </p>
 
                   {/* Newsletter Subscription with Send Button */}
@@ -3431,8 +3438,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                       Accessibility
                     </button>
                   )}
-                  <span>Arbitrum Sepolia 421614 (test) · Arbitrum One 42161</span>
-                  <span>RFC 8785 Proofs</span>
+                  <span>{say('Arbitrum Sepolia 421614 (test) · Arbitrum One 42161')}</span>
+                  <span>{say('RFC 8785 Proofs')}</span>
                 </div>
               </div>
             </div>

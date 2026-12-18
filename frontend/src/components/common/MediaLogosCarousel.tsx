@@ -1,4 +1,5 @@
 import React from 'react';
+import { useSay } from '../../context/AccessibilityContext';
 
 interface MediaPlatform {
   name: string;
@@ -140,6 +141,7 @@ interface MediaLogosCarouselProps {
 }
 
 export const MediaLogosCarousel: React.FC<MediaLogosCarouselProps> = ({ onSelectPlatform }) => {
+  const say = useSay();
   // Duplicate array 2x for a seamless, continuous infinite loop
   const duplicatedPlatforms = [...PLATFORMS, ...PLATFORMS];
 
@@ -152,11 +154,11 @@ export const MediaLogosCarousel: React.FC<MediaLogosCarouselProps> = ({ onSelect
         <div className="flex items-center gap-1.5">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" aria-hidden="true" />
           <span className="text-[10px] font-bold tracking-wider text-neutral-500 uppercase">
-            Universal Ingestion & Verification Across All Media Channels
+            {say('Universal Ingestion & Verification Across All Media Channels')}
           </span>
         </div>
         <span className="text-[10px] text-neutral-500 hidden sm:inline">
-          Hover to pause & inspect
+          {say('Hover to pause & inspect')}
         </span>
       </div>
 
