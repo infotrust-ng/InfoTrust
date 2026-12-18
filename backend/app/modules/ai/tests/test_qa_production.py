@@ -458,3 +458,26 @@ def test_many_copied_sentences_are_not_rejected():
                                  statements=[{"text": text, "source_ids": ["S1"]} for text in sentences]))
     response = ask(gemini(script)[0], [official(excerpt=" ".join(STEPS), steps=STEPS)], text="How do I vote if I lost my PVC?")
     assert [s.text.text for s in response.statements] == list(STEPS)
+
+
+@pytest.mark.parametrize("link,outcome", [
+    ("https://cvr.inecnigeria.org", "answered"),
+    ("https://cvr.inecnigeria.org.evil.example", "unavailable"),
+    ("https://cvr.inecnigeria.org/login", "unavailable"),
+    ("http://cvr.inecnigeria.org", "unavailable"),
+])
+def test_a_link_is_allowed_only_exactly_as_the_cited_official_page_prints_it(link, outcome):
+    page = "Visit the INEC Voter Registration Portal https://cvr.inecnigeria.org. Select Get Downloadable PVC."
+    script = Script(understanding(entities=[], search_queries_en=["lost card"]), model_answer(
+        statements=[{"text": f"Visit the INEC Voter Registration Portal {link}.", "source_ids": ["S1"]}]))
+    response = ask(gemini(script)[0], [official(excerpt=page)], text="How do I vote if I lost my PVC?")
+    assert response.outcome == outcome
+
+
+def test_a_link_printed_only_by_another_source_is_still_rejected():
+    from uuid import UUID
+
+    script = Script(understanding(entities=[], search_queries_en=["card"]), model_answer(
+        statements=[{"text": "Visit https://cvr.inecnigeria.org.", "source_ids": ["S1"]}]))
+    other = official(eid=UUID(int=99), excerpt="Portal: https://cvr.inecnigeria.org")
+    assert ask(gemini(script)[0], [official(), other]).outcome == "unavailable"
