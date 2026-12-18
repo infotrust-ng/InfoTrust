@@ -80,6 +80,12 @@ def asks_how_to_vote(question: str) -> bool:
     return _HOW_TO_VOTE.fullmatch(_SPACE.sub(" ", question).strip(" ?.!")) is not None
 
 
+def are_voting_steps(steps: Sequence[str]) -> bool:
+    """Whether a list is about casting a vote, and not, say, downloading a card."""
+    text = " ".join(steps).casefold()
+    return "ballot" in text and "polling unit" in text
+
+
 def _key_words(text: str) -> set[str]:
     words = (w for w in _WORD.findall(text.casefold()) if len(w) > 2 and w not in _COMMON)
     return {w[:-1] if w.endswith("s") and len(w) > 3 else w for w in words}

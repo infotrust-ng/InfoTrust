@@ -318,7 +318,9 @@ def _answer_question(
         )
         if settings.retrieval_mode == "hybrid":
             retriever = "bm25"
-            if embedding_configured(settings):
+            if plan.without_ai:
+                pass  # the same AI service makes the embeddings; do not wait for it again
+            elif embedding_configured(settings):
                 query_embedding = embed_query(settings, analysis_text)
                 if query_embedding is not None:
                     retriever = "hybrid"

@@ -124,3 +124,11 @@ Igbo or Pidgin, where it has not been evaluated. Voice and translation have no b
 
 Privacy: the question and the public evidence excerpts go to Groq (United States). Turn on
 Zero Data Retention in the Groq console before setting the key.
+
+## When every model is down
+
+A plain question about how to vote can be answered without a model. If Gemini and the
+backup both fail, `qa.py` searches with fixed English queries and shows the numbered
+steps from an approved, current official page word for word (`source_steps.py`). No
+other question is answered this way. Without such a page the outcome is `unavailable`.
+The failure code stays in the diagnostics, and the log records `qa.answer.steps_without_ai`.
