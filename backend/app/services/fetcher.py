@@ -15,6 +15,7 @@ from urllib.parse import parse_qsl, unquote, urlencode, urljoin, urlsplit, urlun
 
 
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+MAX_PDF_BYTES = 10 * 1024 * 1024
 MAX_REDIRECTS = 3
 USER_AGENT = "ElectionVerificationCrawler/0.1 (+contact project administrator)"
 ALLOWED_CONTENT_TYPES = ("text/", "application/rss+xml", "application/atom+xml", "application/xml", "application/json")
@@ -119,11 +120,17 @@ class FetchResult:
     duration_ms: int
 
 
+def fetch_source_url(url: str, **kwargs) -> "FetchResult":
+    """Fetch for approved sources, which may publish notices as PDF."""
+    return fetch_url(url, accept_pdf=True, **kwargs)
+
+
 def fetch_url(
     url: str, *, allowed_domains: list[str], allowed_paths: list[str] | None = None,
     etag: str | None = None, last_modified: str | None = None,
-    resolver=None, timeout: float = 8, max_bytes: int = MAX_RESPONSE_BYTES,
+    resolver=None, timeout: float = 8, max_bytes: int = MAX_RESPONSE_BYTES, accept_pdf: bool = False,
 ) -> FetchResult:
+    """Fetch one validated URL. PDFs are refused unless the caller opts in."""
     requested = canonicalize_url(url)
     current = requested
     started = time.monotonic()
@@ -132,7 +139,7 @@ def fetch_url(
         parts = urlsplit(current)
         port = parts.port or (443 if parts.scheme == "https" else 80)
         connection = (_PinnedHTTPSConnection if parts.scheme == "https" else _PinnedHTTPConnection)(parts.hostname or "", ip, port, timeout)
-        headers = {"Host": parts.netloc, "User-Agent": USER_AGENT, "Accept": "text/html,text/plain,application/xml,application/rss+xml,application/atom+xml,application/json", "Accept-Encoding": "identity"}
+        headers = {"Host": parts.netloc, "User-Agent": USER_AGENT, "Accept": "text/html,text/plain,application/xml,application/rss+xml,application/atom+xml,application/json" + (",application/pdf" if accept_pdf else ""), "Accept-Encoding": "identity"}
         if etag:
             headers["If-None-Match"] = etag
         if last_modified:
@@ -149,10 +156,12 @@ def fetch_url(
                 continue
             content_type = response.getheader("Content-Type")
             mime = (content_type or "").split(";", 1)[0].strip().lower()
-            if status != 304 and not any(mime.startswith(prefix) for prefix in ALLOWED_CONTENT_TYPES):
+            is_pdf = accept_pdf and mime == "application/pdf"
+            if status != 304 and not is_pdf and not any(mime.startswith(prefix) for prefix in ALLOWED_CONTENT_TYPES):
                 raise FetchError("UNSUPPORTED_CONTENT", "Source returned an unsupported content type")
-            body = response.read(max_bytes + 1) if status != 304 else b""
-            if len(body) > max_bytes:
+            limit = max(max_bytes, MAX_PDF_BYTES) if is_pdf else max_bytes
+            body = response.read(limit + 1) if status != 304 else b""
+            if len(body) > limit:
                 raise FetchError("TOO_LARGE", "Source response exceeds size limit")
             return FetchResult(requested, current, status, content_type, response.getheader("ETag"), response.getheader("Last-Modified"), body, hashlib.sha256(body).hexdigest() if status == 200 else None, int((time.monotonic() - started) * 1000))
         except (OSError, ssl.SSLError, http.client.HTTPException) as exc:

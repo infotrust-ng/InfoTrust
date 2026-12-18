@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from urllib.parse import urlsplit, urlunsplit
 from urllib.robotparser import RobotFileParser
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -17,7 +17,7 @@ from app.db.models import AuditEvent, Document, Source, SourceFetch, User
 from app.schemas.sources import SourceCreate, SourcePatch
 from app.services.accounts import ensure_active
 from app.services.claim_pipeline import ingest_document
-from app.services.fetcher import USER_AGENT, FetchError, FetchResult, canonicalize_url, fetch_url
+from app.services.fetcher import USER_AGENT, FetchError, FetchResult, canonicalize_url, fetch_source_url
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +28,7 @@ _INDEPENDENCE_FIELDS = {
 
 NORMALISATION_VERSION = "source-v1"
 MAX_DISCOVERED_PAGES = 10
+MAX_DISCOVERED_PDFS = 10
 STARTER_SOURCES = (
     {
         "name": "INEC", "base_url": "https://www.inecnigeria.org/",
@@ -82,7 +83,7 @@ STARTER_SOURCES = (
 class RobotsPolicy:
     """Fetch and cache robots.txt rules through the SSRF-safe source fetcher."""
 
-    def __init__(self, source: Source, fetch=fetch_url, before_fetch=None):
+    def __init__(self, source: Source, fetch=fetch_source_url, before_fetch=None):
         self.source = source
         self.fetch = fetch
         self.before_fetch = before_fetch
@@ -210,7 +211,10 @@ def _record_failure(db: Session, source: Source, requested: str, now: datetime, 
     return fetch_row
 
 
-NOT_STAGEABLE = frozenset({"UNSUPPORTED_MEDIA", "EMPTY_EXTRACTION", "STALE_ACQUISITION"})
+NOT_STAGEABLE = frozenset({
+    "UNSUPPORTED_MEDIA", "EMPTY_EXTRACTION", "STALE_ACQUISITION", "PDF_UNREADABLE", "PDF_TOO_LONG",
+    "PERSONAL_DATA",
+})
 
 
 def _record_not_staged(db: Session, source: Source, requested: str, result: FetchResult, now: datetime,
@@ -265,7 +269,7 @@ def _stage(db: Session, source: Source, requested: str, result: FetchResult, pre
     return fetch_row, document
 
 
-def fetch_and_record(db: Session, source: Source, url: str, *, fetch=fetch_url, before_fetch=None) -> tuple[SourceFetch, Document | None, FetchResult | None]:
+def fetch_and_record(db: Session, source: Source, url: str, *, fetch=fetch_source_url, before_fetch=None) -> tuple[SourceFetch, Document | None, FetchResult | None]:
     """Fetch one URL and stage any new representation as a private pending version.
 
     Returns the new version only when one was created. Staging commits atomically or
@@ -341,11 +345,37 @@ def fetch_and_record(db: Session, source: Source, url: str, *, fetch=fetch_url, 
     return fetch_row, document, result
 
 
+# Lists of named people are not downloaded at all; document_lifecycle refuses any that slip through.
+_PEOPLE_LIST = re.compile(r"candidate|nominat|final-?list|particulars|voters?-?(?:register|list)|ad-?hoc-?staff", re.I)
+
+
+def _is_pdf_url(url: str) -> bool:
+    return urlsplit(url).path.lower().endswith(".pdf")
+
+
+def _may_list_people(url: str) -> bool:
+    return bool(_PEOPLE_LIST.search(re.sub(r"[\s_]+|%20", "-", urlsplit(url).path)))
+
+
+def _pdfs_to_fetch(db: Session, source_id: uuid.UUID, links: list[str]) -> list[str]:
+    """Never-fetched PDFs first, then the ones checked longest ago, so a long list
+    is completed over several crawls instead of repeating its first entries."""
+    links = [link for link in links if not _may_list_people(link)]
+    if not links:
+        return []
+    checked = dict(db.execute(
+        select(SourceFetch.requested_url, func.max(SourceFetch.fetched_at))
+        .where(SourceFetch.source_id == source_id, SourceFetch.requested_url.in_(links))
+        .group_by(SourceFetch.requested_url)).all())
+    fresh = [link for link in links if link not in checked]
+    return (fresh + sorted((link for link in links if link in checked), key=checked.get))[:MAX_DISCOVERED_PDFS]
+
+
 def crawl_source(
     db: Session,
     source_id: uuid.UUID,
     *,
-    fetch=fetch_url,
+    fetch=fetch_source_url,
     pace=time.sleep,
     before_fetch=None,
     policy_check=None,
@@ -367,12 +397,26 @@ def crawl_source(
     if result and result.status == 200 and source.crawl_method in ("rss", "sitemap", "http"):
         from crawler.spiders.source_spider import SourceSpider
 
-        links = SourceSpider(source.allowed_domains, source.allowed_paths).parse_links(result.final_url, result.body, result.content_type)
-        for link in links[:MAX_DISCOVERED_PAGES]:
-            if link == result.final_url:
-                continue
+        spider = SourceSpider(source.allowed_domains, source.allowed_paths)
+
+        def links_in(page: FetchResult | None) -> list[str]:
+            if page is None or page.status != 200 or "pdf" in (page.content_type or "").lower():
+                return []
+            return spider.parse_links(page.final_url, page.body, page.content_type)
+
+        def follow(link: str) -> FetchResult | None:
+            nonlocal fetched, changed
             pace(max(1, 60 / source.rate_limit_per_minute))
-            _, child_document, _ = fetch_and_record(db, source, link, fetch=fetch, before_fetch=validate_access)
+            _, child_document, child = fetch_and_record(db, source, link, fetch=fetch, before_fetch=validate_access)
             fetched += 1
             changed += int(child_document is not None)
+            return child
+
+        links = [link for link in links_in(result) if link != result.final_url]
+        pdfs = [link for link in links if _is_pdf_url(link)]
+        for link in [link for link in links if not _is_pdf_url(link)][:MAX_DISCOVERED_PAGES]:
+            # Notices often hold only a download link, so PDFs are followed one level deeper.
+            pdfs += [found for found in links_in(follow(link)) if _is_pdf_url(found)]
+        for link in _pdfs_to_fetch(db, source.id, list(dict.fromkeys(pdfs))):
+            follow(link)
     return {"source_id": str(source.id), "fetched": fetched, "changed": changed, "status": first.result_status}
