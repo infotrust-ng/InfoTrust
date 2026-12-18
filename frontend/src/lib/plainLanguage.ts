@@ -67,7 +67,7 @@ export const PLAIN: Record<string, string> = {
     'We could not connect. Check your internet and try again. We did not guess an answer.',
   'The grounded-answer service is temporarily unavailable. No answer was guessed; you can still search published reports or submit a claim for human review.':
     'We cannot answer right now. We did not guess an answer. You can still send us something to check.',
-  'The grounded-answer service did not respond within 20 seconds. No answer was guessed; please try again.':
+  'The grounded-answer service did not respond within 45 seconds. No answer was guessed; please try again.':
     'This took too long. We did not guess an answer. Please try again.',
 
   // Why infoTrust

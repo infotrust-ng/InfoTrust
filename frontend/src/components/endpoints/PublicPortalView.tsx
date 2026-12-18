@@ -86,7 +86,8 @@ const GithubIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' })
   </svg>
 );
 
-const QA_SEARCH_TIMEOUT_MS = 20_000;
+// Long enough for a correct answer on a slow mobile connection.
+const QA_SEARCH_TIMEOUT_MS = 45_000;
 
 /** Turn transport/provider failures into honest, non-technical citizen copy. */
 function describeQaFailure(err: any): string {
@@ -498,7 +499,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       setQaResponse(qa);
     } catch (err: any) {
       if (didTimeout) {
-        setQaError('The grounded-answer service did not respond within 20 seconds. No answer was guessed; please try again.');
+        setQaError('The grounded-answer service did not respond within 45 seconds. No answer was guessed; please try again.');
       } else if (controller.signal.aborted) {
         // User cleared the search or left the page: no error banner.
       } else if (err?.statusCode === 429) {

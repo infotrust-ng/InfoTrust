@@ -270,7 +270,11 @@ def validate_answer(
             raise QAValidationError("UNREVIEWED_CITATION")
         text = statement.text
         excerpts = " ".join(item.excerpt for item in cited)
-        issues = statement_issues(text, excerpts, known_urls)
+        # A link is known if it is a source's own address, or if an approved official
+        # page that this statement cites prints exactly that link.
+        printed = {url.rstrip(".,;)") for item in cited if item.kind == "official_source"
+                   for url in URL.findall(item.excerpt)}
+        issues = statement_issues(text, excerpts, known_urls | printed)
         if issues:
             raise QAValidationError(issues[0])
         checkable = all(item.language in ("en", "pcm") for item in cited)
