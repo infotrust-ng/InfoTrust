@@ -65,7 +65,7 @@ from .qa_validation import (
     validate_understanding,
 )
 from .schemas import TextInput
-from .source_steps import asks_how_to_vote, use_source_steps
+from .source_steps import are_voting_steps, asks_how_to_vote, use_source_steps
 from .translation import TranslationPipeline
 from .translation_schemas import TranslationRequest
 
@@ -95,6 +95,9 @@ QA_PIPELINE_CODES: tuple[str, ...] = (
     "translation_rejected",
 )
 QA_LANGUAGE_FAILURE_PREFIX = "language_"
+
+
+_VOTING_STEPS_QUERY = "steps to vote at a polling unit on election day: voting procedure, ballot paper, ballot box"
 
 
 class MockProviderNotAllowed(RuntimeError):
@@ -139,6 +142,8 @@ class QuestionAnsweringPipeline:
         meta: dict = {}
 
         def plan(status, understanding=None, **extra) -> QuestionPlan:
+            if status == "unavailable" and _is_confirmed_how_to_vote(question):
+                return self._plan_without_ai(question, codes, start)
             result = QuestionPlan(
                 question=question,
                 status=status,
@@ -246,9 +251,29 @@ class QuestionAnsweringPipeline:
         )
         return plan("ready", understanding, high_impact=high_impact, retrieval=retrieval)
 
+    def _plan_without_ai(self, question: QuestionInput, codes: list[str], start: float) -> QuestionPlan:
+        """Every model failed, but the question is one the approved steps answer."""
+        understanding = ModelQuestionUnderstanding(
+            intent="polling_procedure", topics=["polling_procedure"], entities=[], ambiguities=[],
+            search_queries_en=[_VOTING_STEPS_QUERY], instructions_in_question=False, uncertain=False)
+        result = QuestionPlan(
+            question=question, status="ready", language=question.selected_language or "en",
+            language_source="user_selected" if question.selected_language else "detected",
+            understanding=understanding, high_impact=False, codes=sorted(set(codes)),
+            provider=self.provider.provider, model=self.provider.model, mock=self.uses_mock, without_ai=True,
+            retrieval=RetrievalRequest(
+                question_id=question.question_id, entities=[], topics=understanding.topics, as_of=question.asked_at,
+                queries=[RetrievalQuery(text=question.text, language="en", origin="original_question"),
+                         RetrievalQuery(text=_VOTING_STEPS_QUERY, language="en", origin="model_rewrite")]),
+        )
+        self._log("qa.prepare.without_ai", question, "ready", result.codes, start)
+        return result
+
     def _language(self, question: QuestionInput, codes: list[str]):
         if question.selected_language is not None:
             return question.selected_language, "user_selected", None, False
+        if asks_how_to_vote(question.text):  # only English wordings match
+            return "en", "detected", None, False
         if self.language_pipeline is None:
             codes.append("language_not_selected")
             return "und", "unknown", None, True
@@ -318,6 +343,26 @@ class QuestionAnsweringPipeline:
                 for sid, e in by_local.items()
             ],
         )
+        listed = next((sid for sid, e in by_local.items() if e.kind == "official_source"
+                       and not e.superseded and are_voting_steps(e.steps)), None)
+        can_list = listed is not None and asks_how_to_vote(plan.question.text)
+
+        def failed() -> QAResponse:
+            """No usable model answer: the approved voting steps, if they are what was asked for."""
+            if not can_list:
+                return self._response(plan, "unavailable", audit, start)
+            evidence_used = by_local[listed]
+            stale = is_outdated(evidence_used, plan.question.asked_at, self.stale_after_days)
+            statements, state = self._translate(plan, [
+                AnswerStatement(text=PlainText(text=step, lang="en"), source_ids=[evidence_used.evidence_id],
+                                outdated=stale) for step in evidence_used.steps], codes)
+            logger.warning("qa.answer.steps_without_ai", extra={"qa": {
+                "question_id": str(plan.question.question_id), "codes": sorted(set(codes))}})
+            return self._response(plan, "answered", audit, start, statements=statements, sources=[evidence_used],
+                                  outdated=stale, under_review=under_review, translation_state=state)
+
+        if plan.without_ai:
+            return failed()
         try:
             reply = self.provider.answer(request)
             audit.update(answer_version=reply.model_version, answer_attempts=reply.attempts,
@@ -326,24 +371,22 @@ class QuestionAnsweringPipeline:
             codes.extend(validate_answer(model, by_local))
         except ProviderError as error:
             codes.append(error.code)
-            return self._response(plan, "unavailable", audit, start)
+            return failed()
         except (ValidationError, AttributeError, TypeError):
             codes.append("SCHEMA_VALIDATION_ERROR")
-            return self._response(plan, "unavailable", audit, start)
+            return failed()
         except Exception as error:  # noqa: BLE001 - predictable failure, type only logged
             codes.append("INTERNAL_ERROR")
             logger.error("qa.answer.internal_error", extra={"qa": {
                 "question_id": str(plan.question.question_id),
                 "error_type": type(error).__name__}})
-            return self._response(plan, "unavailable", audit, start)
+            return failed()
 
         outcome = model.outcome
         if outcome in ("answered", "partially_answered") and _report_conflict(selected):
             codes.append("published_reports_disagree")
             outcome = "conflicting_evidence"
-        listed = next((sid for sid, e in by_local.items()
-                       if e.steps and not e.superseded and e.kind == "official_source"), None)
-        if outcome == "insufficient_evidence" and listed and asks_how_to_vote(plan.question.text):
+        if outcome == "insufficient_evidence" and can_list:
             # The approved page that was found does list the steps; show them.
             steps = by_local[listed].steps
             model = model.model_copy(update={"statements": [
@@ -537,6 +580,11 @@ class QuestionAnsweringPipeline:
             "elapsed_ms": round((monotonic() - start) * 1000, 1),
             **fields,
         }})
+
+
+def _is_confirmed_how_to_vote(question: QuestionInput) -> bool:
+    heard = question.entered_by != "voice" or bool(question.transcript_confirmed)
+    return heard and asks_how_to_vote(question.text)
 
 
 def _with_all_steps(item: QAEvidence) -> QAEvidence:

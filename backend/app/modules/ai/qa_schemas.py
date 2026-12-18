@@ -450,6 +450,8 @@ class QuestionPlan(QAContract):
     provider_attempts: int = Field(default=0, ge=0)
     total_tokens: int | None = Field(default=None, ge=0)
     mock: bool
+    # No model could read the question. Only approved voting steps may answer it.
+    without_ai: bool = False
 
     @model_validator(mode="after")
     def _consistent(self):

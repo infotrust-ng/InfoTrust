@@ -494,3 +494,61 @@ def test_asking_how_to_vote_needs_no_clarification(text, kind, asks):
     script = Script(understanding(entities=[], search_queries_en=["vote"], ambiguities=[{"kind": kind, "span": span}]))
     plan = gemini(script)[0].prepare(question(text=text))
     assert (plan.status == "needs_clarification") is asks
+
+
+# --- voting steps when every model is down ---------------------------------
+
+
+def steps_page(**changes):
+    from app.modules.ai.tests.test_source_steps import PAGE, STEPS
+
+    return official(excerpt=PAGE, steps=STEPS, **changes)
+
+
+@pytest.mark.parametrize("script", [
+    [503, 503, 503],  # down from the start
+    [understanding(entities=[], search_queries_en=["vote"]), 503, 503, 503],  # down while answering
+    [understanding(entities=[], search_queries_en=["vote"]), {"not": "an answer"}],
+])
+def test_the_voting_steps_are_shown_when_the_models_fail(script):
+    from app.modules.ai.tests.test_source_steps import STEPS
+
+    pipeline, _ = gemini(Script(*script))
+    response = ask(pipeline, [steps_page()], text="How do I vote?", selected_language=None)
+    assert response.outcome == "answered" and response.original_language == "en"
+    assert [s.text.text for s in response.statements] == list(STEPS)
+    assert [s.evidence_id for s in response.sources] == [INEC]
+    assert response.diagnostics.codes  # the failure stays visible to reviewers
+
+
+def test_no_model_is_called_again_once_none_could_read_the_question():
+    script = Script(503, 503, 503)
+    pipeline, _ = gemini(script)
+    plan = pipeline.prepare(question(text="how to vote"))
+    calls = len(script.requests)
+    assert plan.without_ai and plan.status == "ready"
+    pipeline.answer(plan, [steps_page()])
+    assert len(script.requests) == calls
+
+
+@pytest.mark.parametrize("text,evidence", [
+    ("How do I vote if I lost my PVC?", "steps"),  # the list does not answer this
+    ("When is the election?", "steps"),
+    ("How do I vote?", "no list"), ("How do I vote?", "other list"),
+    ("How do I vote?", "replaced"), ("How do I vote?", "report"), ("How do I vote?", "unreviewed"),
+])
+def test_without_a_model_nothing_else_is_answered(text, evidence):
+    other = ("Open the portal.", "Select your PVC.", "Print it and take it to your polling unit.")
+    supplied = {"steps": steps_page, "no list": official, "other list": lambda: official(steps=other),
+                "replaced": lambda: steps_page(superseded=True),
+                "report": lambda: steps_page(kind="published_report", review_status="published",
+                                             report_label="SUPPORTED"),
+                "unreviewed": unreviewed}[evidence]()
+    response = ask(gemini(Script(503, 503, 503))[0], [supplied], text=text)
+    assert response.outcome != "answered" and response.statements == []
+
+
+def test_an_unconfirmed_transcript_is_never_answered_without_a_model():
+    plan = gemini(Script(503, 503, 503))[0].prepare(
+        question(text="How do I vote?", entered_by="voice", transcript_confirmed=False))
+    assert plan.status == "unavailable" and not plan.without_ai

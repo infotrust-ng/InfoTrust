@@ -294,3 +294,54 @@ def test_approved_documents_are_indexed_and_searchable(disposable):
         near = db.scalar(text("SELECT min(embedding <=> CAST(:v AS vector)) FROM document_passages"),
                          {"v": "[" + ",".join(["1", "0.25"] + ["0"] * 1022) + "]"})
         assert near < 0.001
+
+
+@pytest.mark.parametrize("wording", ["How do I vote?", "What are the steps to vote at a polling unit?", "voting process"])
+def test_voting_steps_are_found_and_shown_with_every_ai_service_down(disposable, monkeypatch, wording):
+    """The whole question endpoint on a real database, with every model call failing."""
+    from app.api.v1 import qa
+    from app.modules.ai.providers.base import ProviderError
+    from app.modules.ai.qa import QuestionAnsweringPipeline
+    from app.modules.ai.tests.test_source_steps import PAGE, STEPS
+
+    class Down:
+        provider, model, mock = "gemini", "down", False
+
+        def understand(self, request):
+            raise ProviderError("PROVIDER_UNAVAILABLE")
+
+        answer = understand
+
+    def no_embedding(*args):
+        raise AssertionError("the AI service must not be called again")
+
+    monkeypatch.setattr(qa, "get_qa_pipeline", lambda settings: QuestionAnsweringPipeline(Down()))
+    monkeypatch.setattr(qa, "embed_query", no_embedding)
+    settings = get_settings().model_copy(update={"retrieval_mode": "hybrid", "embedding_enabled": True,
+                                                 "gemini_api_key": "unused"})
+    engine, migrate = disposable
+    migrate("head")
+    now = datetime.now(timezone.utc) - timedelta(hours=1)
+    menu = "Home News Voters Polling Unit Election Results Voter Education Election Calendar. "
+    pages = [("Voter Education & Guidelines | INEC Nigeria", PAGE),
+             ("Contact Us - INEC", menu + "Call us or visit an office to ask about voting. " * 5),
+             ("Election Calendar - INEC", menu + "The presidential election is on January 16, 2027. " * 5)]
+    with Session(engine, expire_on_commit=False) as db:
+        src = Source(name="INEC", base_url="https://inec.example.invalid", publisher="INEC", source_type="official",
+                     crawl_method="http", is_enabled=True, approved_at=now)
+        db.add(src)
+        db.flush()
+        for number, (title, body) in enumerate(pages):
+            doc = Document(source_id=src.id, title=title, text_content=body, content_hash=str(number) * 64,
+                           jurisdiction="nigeria", election_type="general", series_key=f"steps-{number}",
+                           version_number=1, effective_from=now, published_at=now,
+                           canonical_url=f"{src.base_url}/{number}", normalisation_version="test", retrieved_at=now)
+            db.add(doc)
+            db.flush()
+            approve_document(db, doc.id, Principal("steps-reviewer", Role.REVIEWER), "steps-test",
+                             expected_review_digest=review_digest(doc))
+        db.commit()
+        result = qa.answer_for_voice(db, settings, wording)["data"]
+    assert result["outcome"] == "answered", result["diagnostics"]
+    assert [item["text"]["text"] for item in result["statements"]] == list(STEPS)
+    assert [item["url"] for item in result["sources"]] == ["https://inec.example.invalid/0"]
