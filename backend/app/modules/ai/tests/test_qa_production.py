@@ -351,7 +351,7 @@ def test_diagnostics_record_full_provenance():
     assert d.model_versions == ["resolved-model-v1"]
     assert d.total_tokens == 70 and d.provider_attempts == 2
     assert d.understand_prompt_version == "qa-understand-v1"
-    assert d.answer_prompt_version == "qa-answer-v1"
+    assert d.answer_prompt_version == "qa-answer-v2"
     assert d.evidence_supplied == [unreviewed().evidence_id, INEC]
     assert d.evidence_sent_to_model == [INEC]
     assert d.evidence_withheld_unreviewed == [unreviewed().evidence_id]
@@ -401,3 +401,32 @@ def test_evidence_contract_is_frozen():
     with pytest.raises(ValidationError):
         item.excerpt = "changed"
     assert isinstance(item, QAEvidence)
+
+
+def test_a_reworded_voting_step_is_replaced_by_the_whole_source_list():
+    from app.modules.ai.tests.test_source_steps import LIVE, PAGE, STEPS
+
+    script = Script(
+        understanding(entities=[], search_queries_en=["voting steps"]),
+        model_answer(outcome="partially_answered",
+                     statements=[{"text": text, "source_ids": ["S1"]} for text in LIVE]),
+    )
+    evidence = official(excerpt=PAGE, steps=STEPS)
+    response = ask(gemini(script)[0], [evidence], text="What are the steps to vote at a polling unit?")
+    shown = [s.text.text for s in response.statements]
+    assert shown == [LIVE[0], *STEPS]
+    assert not any("on the ballot box" in text for text in shown)
+    assert response.outcome == "answered"
+    assert all(s.source_ids == [evidence.evidence_id] for s in response.statements)
+
+
+@pytest.mark.parametrize("text,asks", [
+    ("Where can I pick up my voter card?", False),
+    ("How do I collect my PVC?", False),
+    ("Where is my polling unit?", True),
+])
+def test_collecting_a_card_gets_the_general_answer_first(text, asks):
+    script = Script(understanding(intent="polling_location", entities=[], search_queries_en=["card"],
+                                  ambiguities=[{"kind": "location", "span": None}]))
+    plan = gemini(script)[0].prepare(question(text=text))
+    assert (plan.status == "needs_clarification") is asks

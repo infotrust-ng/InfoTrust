@@ -23,6 +23,7 @@ from app.services.bm25 import rank_documents
 from app.services.passages import passage_context
 from app.services.retrieval_fusion import rrf_fuse
 from app.modules.ai.qa_schemas import QAEvidence, RetrievalQuery, RetrievalRequest
+from app.modules.ai.source_steps import numbered_steps
 from app.services.temporal_eligibility import correction_flags, current_document, known_version
 from app.services.fact_grounding import (
     document_change_notice,
@@ -185,6 +186,19 @@ def _excerpt(text: str | None, terms: list[str], max_chars: int = 1600,
     body = (_windowed_excerpt(cleaned, terms, start, budget, entities)
             or _to_sentence(cleaned[start:start + budget]))
     return (body + _PASSAGE_BREAK + notice) if body else notice
+
+
+_ENGLISH = frozenset("the and of to your for will with from this that have been shall their which".split())
+
+
+def _detected_english(text: str | None) -> str | None:
+    """"en" for a page whose language was never recorded but is plainly English.
+
+    Without a language, the check for an added or dropped "not" is skipped.
+    """
+    words = re.findall(r"[a-z]+", (text or "")[:20_000].casefold())
+    common = [word for word in words if word in _ENGLISH]
+    return "en" if len(set(common)) >= 4 and len(common) >= len(words) * 0.06 else None
 
 
 _PASSAGE_BREAK = "\n…\n"  # a sentence of its own: no reference crosses passages
@@ -788,7 +802,7 @@ def retrieve_qa_evidence(
             lang = (
                 doc.language.lower()
                 if doc.language and doc.language.lower() in _VALID_LANGS
-                else None
+                else _detected_english(doc.text_content)
             )
             authority = classify_source(
                 kind="official_source",
@@ -807,6 +821,7 @@ def retrieve_qa_evidence(
                     url=_safe_http_url(doc.canonical_url, f"/sources/{doc.id}"),
                     excerpt=_with_chunks(_excerpt(doc.text_content, terms, 1600, entities, doc.title),
                                          best_chunks.get(doc.id, [])),
+                    steps=numbered_steps(doc.text_content),
                     language=lang,
                     published_at=_ensure_aware(doc.published_at),
                     retrieved_at=_ensure_aware(doc.retrieved_at)

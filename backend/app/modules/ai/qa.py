@@ -64,6 +64,7 @@ from .qa_validation import (
     validate_understanding,
 )
 from .schemas import TextInput
+from .source_steps import use_source_steps
 from .translation import TranslationPipeline
 from .translation_schemas import TranslationRequest
 
@@ -346,15 +347,20 @@ class QuestionAnsweringPipeline:
             return self._response(plan, outcome, audit, start, sources=selected,
                                   under_review=under_review)
         statements, sources, outdated = [], {}, False
-        for s in model.statements:
-            cited = [by_local[sid] for sid in dict.fromkeys(s.source_ids)]
+        shown, complete = _with_source_steps(plan.question.text, model.statements, by_local)
+        if complete:
+            logger.info("qa.answer.source_steps", extra={"qa": {
+                "question_id": str(plan.question.question_id)}})
+            outcome = "answered"  # nothing in the list is missing
+        for text, source_ids in shown:
+            cited = [by_local[sid] for sid in dict.fromkeys(source_ids)]
             stale = all(
                 is_outdated(e, plan.question.asked_at, self.stale_after_days) for e in cited
             )
             outdated = outdated or stale
             for e in cited:
                 sources[e.evidence_id] = e
-            statements.append(AnswerStatement(text=PlainText(text=s.text, lang="en"),
+            statements.append(AnswerStatement(text=PlainText(text=text, lang="en"),
                                               source_ids=[e.evidence_id for e in cited],
                                               outdated=stale))
         for conflict in model.conflicts:
@@ -522,6 +528,23 @@ class QuestionAnsweringPipeline:
             "elapsed_ms": round((monotonic() - start) * 1000, 1),
             **fields,
         }})
+
+
+def _with_source_steps(question, statements, by_local) -> tuple[list[tuple[str, list[str]]], bool]:
+    """Statements with reworded instructions replaced by the source's own steps."""
+    sid = next((sid for s in statements for sid in s.source_ids
+                if by_local[sid].steps and not by_local[sid].superseded), None)
+    if sid is None:
+        return [(s.text, s.source_ids) for s in statements], False
+    steps = by_local[sid].steps
+    # Only statements that cite the list's own document can be replaced by it.
+    ours = [s for s in statements if sid in s.source_ids]
+    others = [(s.text, s.source_ids) for s in statements if sid not in s.source_ids]
+    cites = {s.text: s.source_ids for s in ours}
+    shown = use_source_steps(question, [s.text for s in ours], steps)
+    complete = sum(isinstance(item, int) for item in shown) == len(steps)
+    return [(steps[item], [sid]) if isinstance(item, int) else (item, cites[item])
+            for item in shown] + others, complete
 
 
 def _report_conflict(evidence: list[QAEvidence]) -> bool:
