@@ -57,7 +57,6 @@ import {
   User,
   Sun,
   Moon,
-  Phone,
   Mail,
 } from 'lucide-react';
 
@@ -161,8 +160,6 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   const [policyModalOpen, setPolicyModalOpen] = useState(false);
   const [policyTopic, setPolicyTopic] = useState<PolicyTopic>('editorial');
   const [claimModalOpen, setClaimModalOpen] = useState(false);
-  const [newsletterSubscribed, setNewsletterSubscribed] = useState(false);
-  const [newsletterEmail, setNewsletterEmail] = useState('');
   const mobileDrawerRef = useRef<HTMLDivElement>(null);
 
   useFocusTrap(mobileDrawerRef, mobileMenuOpen, () => setMobileMenuOpen(false));
@@ -3325,55 +3322,14 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   </ul>
                 </div>
 
-                {/* Column 4: Stay Connected & Newsletter */}
+                {/* Column 4: Stay Connected */}
                 <div className="lg:col-span-3 space-y-3.5">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-900">
                     Stay Connected
                   </h4>
-                  <p className="text-xs text-neutral-600 truncate max-w-full">
-                    {say('Subscribe for verified updates & intelligence alerts.')}
-                  </p>
-
-                  {/* Newsletter Subscription with Send Button */}
-                  {newsletterSubscribed ? (
-                    <div className="p-2.5 rounded-xl bg-emerald-100/90 border border-emerald-300 text-emerald-950 text-xs font-semibold flex items-center gap-1.5 animate-in fade-in">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-700 flex-shrink-0" />
-                      <span>Subscribed! infoTrust civic alerts queued.</span>
-                    </div>
-                  ) : (
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        if (newsletterEmail.trim()) {
-                          setNewsletterSubscribed(true);
-                        }
-                      }}
-                      className="flex items-center gap-1.5 bg-white border border-neutral-300 rounded-xl p-1 shadow-xs focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20 transition-all"
-                    >
-                      <input
-                        type="email"
-                        required
-                        value={newsletterEmail}
-                        onChange={(e) => setNewsletterEmail(e.target.value)}
-                        placeholder="Enter your email"
-                        className="w-full bg-transparent px-3 py-1.5 text-xs text-neutral-900 placeholder:text-neutral-500 focus:outline-none"
-                      />
-                      <button
-                        type="submit"
-                        aria-label="Subscribe to updates"
-                        className="p-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition-colors cursor-pointer shadow-xs flex-shrink-0"
-                      >
-                        <Send className="w-3.5 h-3.5" />
-                      </button>
-                    </form>
-                  )}
 
                   {/* Contact Channels */}
                   <div className="space-y-1.5 text-xs text-neutral-600 font-medium">
-                    <div className="flex items-center gap-2">
-                      <Phone className="w-3.5 h-3.5 text-emerald-700" />
-                      <span>+234 (0) 700-INFOTRUST</span>
-                    </div>
                     <div className="flex items-center gap-2">
                       <Mail className="w-3.5 h-3.5 text-emerald-700" />
                       <a href="mailto:support@infotrust.ng" className="hover:text-emerald-800 transition-colors">

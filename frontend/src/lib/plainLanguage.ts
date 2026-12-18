@@ -229,7 +229,6 @@ export const PLAIN: Record<string, string> = {
   'Arbitrum anchoring': 'Digital seals',
   'Editorial Guidelines': 'Our rules',
   'Cryptographic Assurance': 'How the seal works',
-  'Subscribe for verified updates & intelligence alerts.': 'Get our updates by email.',
 
   // Report page
   'Evidentiary Summary': 'What we found',
