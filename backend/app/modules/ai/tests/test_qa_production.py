@@ -423,6 +423,8 @@ def test_a_reworded_voting_step_is_replaced_by_the_whole_source_list():
 @pytest.mark.parametrize("text,asks", [
     ("Where can I pick up my voter card?", False),
     ("How do I collect my PVC?", False),
+    ("Where is the INEC headquarters?", False),
+    ("What is the INEC phone number?", False),
     ("Where is my polling unit?", True),
 ])
 def test_collecting_a_card_gets_the_general_answer_first(text, asks):
@@ -592,3 +594,21 @@ def test_clear_places_and_contests_are_not_questioned(kind, span, text, asks):
                                   ambiguities=[{"kind": kind, "span": span}]))
     plan = gemini(script)[0].prepare(question(text=text))
     assert (plan.status == "needs_clarification") is asks
+
+
+# --- Senate and House of Representatives dates --------------------------------
+
+
+@pytest.mark.parametrize("text,bare", [
+    ("When is the senatorial election?", True), ("When is the senate election coming up?", True),
+    ("When is the House of Representatives election?", True), ("When is the House of Reps election in 2027?", True),
+    ("What date is the Senate and House of Representatives election?", True),
+    ("How many days until the senate election?", True),
+    ("When is the senatorial election in Lagos?", False), ("When is the Kano Central senatorial election?", False),
+    ("Who won the senate election?", False), ("When was the senatorial bye-election?", False),
+    ("When is the House of Assembly election?", False), ("When is the senate sitting?", False),
+])
+def test_only_the_bare_date_question_uses_the_national_assembly_entry(text, bare):
+    from app.modules.ai.chambers import asks_chamber_date
+
+    assert asks_chamber_date(text) is bare

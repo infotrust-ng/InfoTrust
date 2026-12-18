@@ -452,6 +452,9 @@ class QuestionPlan(QAContract):
     mock: bool
     # No model could read the question. Only approved voting steps may answer it.
     without_ai: bool = False
+    # The question asks about the Senate or the House of Representatives, and only
+    # INEC's National Assembly entry gives the date (see chambers).
+    as_national_assembly: bool = False
 
     @model_validator(mode="after")
     def _consistent(self):

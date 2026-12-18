@@ -21,7 +21,7 @@ from app.db.models import (
 )
 from app.modules.ai.qa_schemas import RetrievalQuery, RetrievalRequest
 from app.services.evidence_gate import select_evidence
-from app.services.qa_retrieval import retrieve_qa_evidence
+from app.services.qa_retrieval import _detected_english, retrieve_qa_evidence
 from app.services.query_analysis import analyze_question
 
 DATA = Path(__file__).parents[1] / "evals/official/data"
@@ -126,3 +126,10 @@ def test_nothing_is_sent_when_no_page_answers(search, question):
 def test_a_countdown_clock_never_reaches_the_model(search):
     found, _ = search("How many days until the presidential election?")
     assert found and not any("11 Months" in item.excerpt for item in found)
+
+
+@pytest.mark.parametrize("version", ["first", "clean"])
+def test_every_page_is_recognised_as_english(version):
+    """Otherwise the check for an added or dropped "not" is skipped."""
+    pages = _pages(version)
+    assert len(pages) == 7 and [p["url"] for p in pages if _detected_english(p["text"]) != "en"] == []
