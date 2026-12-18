@@ -50,6 +50,10 @@ class JSONFormatter(logging.Formatter):
                 }
                 if safe:
                     payload["retrieval"] = safe
+        if record.name == "app.services.embedding_index":
+            error_type = getattr(record, "error_type", None)
+            if isinstance(error_type, str):
+                payload["error_type"] = error_type[:64]
         if record.name in _VOICE_LOGGERS:
             voice = getattr(record, "voice", None)
             if isinstance(voice, dict):

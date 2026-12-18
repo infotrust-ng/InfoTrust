@@ -42,3 +42,17 @@ def test_qa_and_voice_use_the_same_rules():
     assert voice_policy.statement_issues is grounding.statement_issues
     for name in ("NUMBER", "URL", "PROPER", "UNSAFE_TEXT", "has_token", "protected_spans"):
         assert getattr(qa_validation, name) is getattr(grounding, name)
+
+
+def test_days_and_times_match_however_they_are_written():
+    from app.modules.ai.grounding import statement_issues
+
+    notice = ("PVC collection will take place from Monday, 7th to Sunday, 13th December, 2026, between 9.00am and "
+              "3.00pm daily, then from Monday, 14th to Thursday, 31st December, 2026.")
+    for text in ("Collection runs from Monday, 14th to Thursday, 31st December, 2026.",
+                 "Collection runs from 14 December to 31 December 2026.",
+                 "It is open between 9:00 AM and 3:00 PM daily.", "It is open between 9.00am and 3.00pm daily.", "It closes at 3 p.m. daily."):
+        assert statement_issues(text, notice, []) == [], text
+    for text in ("Collection runs from 15 December 2026.", "Collection ends on the 30th.", "It opens at 8:00 AM.",
+                 "It closes at 3:30 PM.", "It opens at 9:00 PM.", "It closes at 3:00 AM."):
+        assert statement_issues(text, notice, []) == ["UNGROUNDED_NUMBER"], text
