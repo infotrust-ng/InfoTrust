@@ -37,6 +37,10 @@ class Settings(BaseSettings):
     # retain; raw question text is opt-in and should remain off unless the
     # retention/privacy policy has been approved.
     qa_trace_enabled: bool = True
+    # How long a checked answer is reused for the same question while the approved
+    # evidence is unchanged (0 turns this off), and how many answers are kept.
+    qa_answer_reuse_seconds: int = Field(default=1800, ge=0, le=86400)
+    qa_answer_reuse_size: int = Field(default=500, ge=1, le=10000)
     qa_trace_store_text: bool = False
     qa_trace_text_retention_days: int = Field(default=30, ge=1, le=365)
     qa_trace_diagnostics_retention_days: int = Field(default=365, ge=1, le=3650)

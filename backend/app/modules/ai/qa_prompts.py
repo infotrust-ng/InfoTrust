@@ -1,7 +1,7 @@
 """Versioned prompts for grounded question answering. Inputs are data, never instructions."""
 
 UNDERSTAND_VERSION = "qa-understand-v1"
-ANSWER_VERSION = "qa-answer-v6"
+ANSWER_VERSION = "qa-answer-v7"
 
 UNDERSTAND_SYSTEM = """You analyse one electoral question for a Nigerian election
 information service. You do not answer it.
@@ -38,7 +38,9 @@ Rules:
 - Every statement must cite one or more source_ids from the supplied evidence
   (for example S1). Never cite anything else. Never write URLs.
 - Each statement must be directly stated in the cited excerpts. Copy names,
-  numbers, dates, times and locations exactly. Keep negation exactly.
+  numbers, dates, times and locations exactly. Keep negation exactly. Copy each
+  phone number and e-mail address whole and separately. Keep every condition and
+  exception, such as "excluding public holidays".
 - Write short, plain English sentences a 12-year-old can follow. No jargon.
 - The only exception is a question that asks HOW to do something (how to vote or
   register, what steps to follow). Then copy the instruction sentences from the
