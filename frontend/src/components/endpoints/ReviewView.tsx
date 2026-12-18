@@ -10,7 +10,6 @@ import {
   VerificationLabel,
 } from '../../types/api';
 import { LabelBadge } from '../common/LabelBadge';
-import { EndpointPill } from '../common/EndpointPill';
 import { EvidenceDocumentsPanel } from './EvidenceDocumentsPanel';
 import {
   RefreshCw,
@@ -222,18 +221,6 @@ export const ReviewView: React.FC = () => {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-lg font-bold text-neutral-900 tracking-tight">Reviewer Desk</h1>
-            <EndpointPill
-              method="GET"
-              endpoint={
-                queueTab === 'claims'
-                  ? '/api/v1/review/queue'
-                  : queueTab === 'unextracted'
-                  ? '/api/v1/review/unextracted'
-                  : queueTab === 'traces'
-                  ? '/api/v1/qa/runs'
-                  : '/api/v1/review/evidence'
-              }
-            />
           </div>
           <p className="text-xs text-neutral-500 mt-0.5">
             Audit candidate claims, inspect unextracted AI triage abstentions, and approve publication.

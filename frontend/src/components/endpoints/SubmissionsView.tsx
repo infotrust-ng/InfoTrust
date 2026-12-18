@@ -12,7 +12,6 @@ import {
 } from '../../types/api';
 import { StatusBadge } from '../common/StatusBadge';
 import { LabelBadge } from '../common/LabelBadge';
-import { EndpointPill } from '../common/EndpointPill';
 import {
   DEFAULT_AUTHENTICITY_NOTICE,
   MEDIA_RULES,
@@ -899,7 +898,6 @@ export const SubmissionsView: React.FC = () => {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-lg font-bold text-neutral-900 tracking-tight">Submit Claim</h1>
-            <EndpointPill method="POST" endpoint="/api/v1/submissions" />
           </div>
           <p className="text-xs text-neutral-500 mt-0.5">
             Submit text, links, images, PDFs, voice notes or videos. We check the factual claims they contain.

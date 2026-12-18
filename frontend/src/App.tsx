@@ -19,6 +19,7 @@ import { PublicPortalView } from './components/endpoints/PublicPortalView';
 import { AuthModal } from './components/common/AuthModal';
 import { AppErrorBoundary } from './components/common/AppErrorBoundary';
 import { OfflineNotice } from './components/common/OfflineNotice';
+import { canAccessTab, isAnonymous } from './lib/access';
 import { VoiceMode } from './components/voice/VoiceMode';
 import { X, ArrowLeft } from 'lucide-react';
 
@@ -159,19 +160,15 @@ const AppContent: React.FC = () => {
       return;
     }
 
-    // Protected Route: review requires reviewer or admin role
-    if (tab === 'review') {
-      if (currentUser.role !== 'reviewer' && currentUser.role !== 'admin') {
-        setAuthIntent('general');
-        setPendingActionAfterAuth(() => () => {
-          setActiveTab('review');
-          setViewMode('expert');
-        });
-        setAuthModalOpen(true);
-        return;
-      }
-      setActiveTab('review');
-      setViewMode('expert');
+    // Role-restricted pages: ask signed-out visitors to sign in. Signed-in accounts
+    // without the role get the access message from the page guard below.
+    if (!canAccessTab(tab, currentUser) && isAnonymous(currentUser)) {
+      setAuthIntent('general');
+      setPendingActionAfterAuth(() => () => {
+        setActiveTab(tab);
+        setViewMode('expert');
+      });
+      setAuthModalOpen(true);
       return;
     }
 
@@ -185,8 +182,14 @@ const AppContent: React.FC = () => {
     setViewMode('expert');
   };
 
+  // The signed-in bottom bar shares the corner with the voice button; the class
+  // moves that button clear of it and keeps the footer readable above both.
+  const showBottomNav = !isAnonymous(currentUser) && viewMode !== 'portal';
+  const canReview = canAccessTab('review', currentUser);
+  const tabAllowed = canAccessTab(activeTab, currentUser);
+
   return (
-    <div className="min-h-screen bg-[#fafafa] flex flex-col text-neutral-900 font-sans relative overflow-x-hidden">
+    <div className={`min-h-screen bg-[#fafafa] flex flex-col text-neutral-900 font-sans relative overflow-x-hidden ${showBottomNav ? 'has-bottom-nav' : ''} ${canReview ? 'can-review' : ''}`}>
       <OfflineNotice />
       {!voiceOpen && (
         <button
@@ -286,7 +289,7 @@ const AppContent: React.FC = () => {
           />
 
           {/* Centered Workspace Canvas: Sidebar replaced by Breno-style Floating Nav */}
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full flex-1 pt-6 pb-28">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full flex-1 pt-6 pb-12">
             {/* Slide-over Full Navigation Drawer (Triggered by Grip / Menu) */}
             {mobileMenuOpen && (
               <div className="fixed inset-0 z-50 flex">
@@ -350,34 +353,32 @@ const AppContent: React.FC = () => {
                   <SubmissionsView />
                 )
               )}
-              {activeTab === 'review' && (
-                currentUser.role !== 'reviewer' && currentUser.role !== 'admin' ? (
-                  <div className="p-8 text-center bg-white/95 rounded-2xl border border-neutral-200 space-y-3">
-                    <h3 className="font-bold text-sm text-neutral-900">Reviewer Access Required</h3>
-                    <p className="text-xs text-neutral-500 max-w-sm mx-auto">
-                      Only accredited fact-checkers and administrators can review candidate claims and approve publication.
-                    </p>
-                    <button
-                      onClick={() => {
-                        setAuthIntent('general');
-                        setAuthModalOpen(true);
-                      }}
-                      className="px-4 py-2 bg-neutral-900 text-white rounded-xl text-xs font-semibold hover:bg-neutral-800 cursor-pointer"
-                    >
-                      Sign in as Reviewer
-                    </button>
-                  </div>
-                ) : (
-                  <ReviewView />
-                )
+              {!tabAllowed && (
+                <div className="p-8 text-center bg-white/95 rounded-2xl border border-neutral-200 space-y-3">
+                  <h3 className="font-bold text-sm text-neutral-900">
+                    {activeTab === 'review' ? 'Reviewer Access Required' : 'Administrator Access Required'}
+                  </h3>
+                  <p className="text-xs text-neutral-500 max-w-sm mx-auto">
+                    {activeTab === 'review'
+                      ? 'Only accredited fact-checkers and administrators can review candidate claims and approve publication.'
+                      : 'Only administrators can open this page.'}
+                  </p>
+                  <button
+                    onClick={() => handleSelectTab('feed')}
+                    className="px-4 py-2 bg-neutral-900 text-white rounded-xl text-xs font-semibold hover:bg-neutral-800 cursor-pointer"
+                  >
+                    Back to Verified Feed
+                  </button>
+                </div>
               )}
+              {tabAllowed && activeTab === 'review' && <ReviewView />}
               {activeTab === 'sources' && <SourcesView />}
               {activeTab === 'notifications' && (
                 <NotificationsView onSelectReport={handleSelectReport} />
               )}
-              {activeTab === 'health' && <HealthView />}
-              {activeTab === 'demo' && <LiveDemoView />}
-              {activeTab === 'api-explorer' && <ApiExplorerView />}
+              {tabAllowed && activeTab === 'health' && <HealthView />}
+              {tabAllowed && activeTab === 'demo' && <LiveDemoView />}
+              {tabAllowed && activeTab === 'api-explorer' && <ApiExplorerView />}
               </AppErrorBoundary>
             </main>
           </div>
@@ -387,7 +388,7 @@ const AppContent: React.FC = () => {
       )}
 
       {/* Breno-style Floating Bottom Navigation (Only after login, replaces sidebar) */}
-      {currentUser.subject !== 'anonymous' && viewMode !== 'portal' && (
+      {showBottomNav && (
         <FloatingBottomNav
           activeTab={activeTab}
           onSelectTab={(tab) => handleSelectTab(tab)}
@@ -395,9 +396,7 @@ const AppContent: React.FC = () => {
           onAddContent={() => {
             setViewMode('submissions');
           }}
-          onQuickVerify={() => {
-            handleSelectTab('review');
-          }}
+          onQuickVerify={canReview ? () => handleSelectTab('review') : undefined}
         />
       )}
 

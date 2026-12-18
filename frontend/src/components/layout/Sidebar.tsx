@@ -13,6 +13,7 @@ import {
   Terminal,
 } from 'lucide-react';
 import { useApi } from '../../context/ApiContext';
+import { showsInMenu } from '../../lib/access';
 
 export type NavTab =
   | 'portal'
@@ -38,7 +39,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab }) => {
   const navItems: {
     id: NavTab;
     label: string;
-    endpoint: string;
     icon: React.ElementType;
     group: string;
     badge?: string;
@@ -46,84 +46,74 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab }) => {
     {
       id: 'portal',
       label: 'Citizen Search',
-      endpoint: 'Public Interface',
       icon: Search,
       group: 'Public Access',
     },
     {
       id: 'feed',
       label: 'Verified Feed',
-      endpoint: 'GET /feed',
       icon: Rss,
       group: 'Public Access',
     },
     {
       id: 'report',
       label: 'Report & Audit',
-      endpoint: 'GET /reports/{id}',
       icon: FileCheck2,
       group: 'Public Access',
     },
     {
       id: 'sources',
       label: 'Approved Sources',
-      endpoint: 'GET /sources',
       icon: Database,
       group: 'Public Access',
     },
     {
       id: 'submissions',
       label: 'Submit Content',
-      endpoint: 'POST /submissions',
       icon: Send,
       group: 'Citizen Verification',
     },
     {
       id: 'notifications',
       label: 'Alerts & Topics',
-      endpoint: 'GET /notifications',
       icon: Bell,
       group: 'Citizen Verification',
     },
     {
       id: 'review',
       label: 'Review Queue',
-      endpoint: 'GET /review/queue',
       icon: ClipboardList,
       group: 'Editorial & Ops',
-      badge: currentUser.role === 'reviewer' || currentUser.role === 'admin' ? 'Active' : undefined,
+      badge: 'Active',
     },
     {
       id: 'auth',
-      label: 'Authentication',
-      endpoint: 'POST /auth/dev-token',
+      label: 'Sign In',
       icon: KeyRound,
       group: 'System & Tools',
     },
     {
       id: 'health',
       label: 'System Health',
-      endpoint: 'GET /health/live',
       icon: HeartPulse,
       group: 'System & Tools',
     },
     {
       id: 'demo',
       label: 'Audit Walkthrough',
-      endpoint: 'Section 16 Story',
       icon: PlayCircle,
       group: 'Testing & Specs',
     },
     {
       id: 'api-explorer',
       label: 'API Console',
-      endpoint: 'All 15 Endpoints',
       icon: Terminal,
       group: 'Testing & Specs',
     },
   ];
 
-  const groups = Array.from(new Set(navItems.map(item => item.group)));
+  const visibleItems = navItems.filter(item => showsInMenu(item.id, currentUser));
+  const groups = Array.from(new Set(visibleItems.map(item => item.group)));
 
   return (
     <aside className="w-56 flex-shrink-0 sticky top-20 self-start space-y-4">
@@ -142,7 +132,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab }) => {
               <div className="px-2.5 mb-1 text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
                 {groupName}
               </div>
-              {navItems
+              {visibleItems
                 .filter(item => item.group === groupName)
                 .map(item => {
                   const Icon = item.icon;

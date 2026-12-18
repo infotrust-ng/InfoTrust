@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useApi } from '../../context/ApiContext';
 import { CrawlMethod, SourceCreate, SourceRead, SourceType } from '../../types/api';
-import { EndpointPill } from '../common/EndpointPill';
 import { Plus, RefreshCw, ExternalLink } from 'lucide-react';
 
 export const SourcesView: React.FC = () => {
@@ -19,6 +18,8 @@ export const SourcesView: React.FC = () => {
   const isAdmin = currentUser.role === 'admin';
 
   const [activeTab, setActiveTab] = useState<'public' | 'admin'>('public');
+  // Falls back to the public list if the admin role is lost (for example on sign-out).
+  const isAdminTab = isAdmin && activeTab === 'admin';
   const [sources, setSources] = useState<SourceRead[]>([]);
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -36,7 +37,7 @@ export const SourcesView: React.FC = () => {
     setLoading(true);
     setNotice(null);
     try {
-      const data = await fetchSources(activeTab === 'admin');
+      const data = await fetchSources(isAdminTab);
       setSources(data);
     } catch (err: any) {
       setNotice({ type: 'error', text: err.message || 'Failed to load sources' });
@@ -139,7 +140,6 @@ export const SourcesView: React.FC = () => {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-lg font-bold text-neutral-900 tracking-tight">Approved Sources</h1>
-            <EndpointPill method="GET" endpoint="/api/v1/sources" />
           </div>
           <p className="text-xs text-neutral-500 mt-0.5">
             Registry of verified official and news sources.
@@ -147,6 +147,7 @@ export const SourcesView: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-center">
+          {isAdmin && (
           <div className="flex items-center bg-neutral-100 p-0.5 rounded-lg text-xs font-medium border border-neutral-200">
             <button
               onClick={() => setActiveTab('public')}
@@ -165,10 +166,11 @@ export const SourcesView: React.FC = () => {
               Admin
             </button>
           </div>
+          )}
         </div>
       </div>
 
-      {activeTab === 'admin' && (
+      {isAdminTab && (
         <div className="p-3.5 bg-neutral-900 text-white rounded-xl flex items-center justify-between text-xs">
           <span>Manage source domains, crawl schedules, and triggers.</span>
           <div className="flex items-center gap-2">
@@ -242,7 +244,7 @@ export const SourcesView: React.FC = () => {
                 <ExternalLink className="w-3 h-3 flex-shrink-0" />
               </a>
 
-              {activeTab === 'admin' && (
+              {isAdminTab && (
                 <div className="pt-2 border-t border-neutral-100 flex items-center gap-2">
                   <button
                     onClick={() => handleTriggerCrawl(s.id, s.name)}

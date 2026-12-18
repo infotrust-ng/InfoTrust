@@ -2,8 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { useApi } from '../../context/ApiContext';
 import { ReportPayload } from '../../types/api';
 import { LabelBadge } from '../common/LabelBadge';
-import { EndpointPill } from '../common/EndpointPill';
-import { CodeBlock } from '../common/CodeBlock';
 import { Search, RefreshCw, ChevronRight, WifiOff, ExternalLink } from 'lucide-react';
 
 interface FeedViewProps {
@@ -19,8 +17,6 @@ export const FeedView: React.FC<FeedViewProps> = ({ onSelectReport }) => {
   const [topicFilter, setTopicFilter] = useState('');
   const [locationFilter, setLocationFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [rawResponse, setRawResponse] = useState<any>(null);
-  const [showJson, setShowJson] = useState(false);
 
   const loadFeed = async () => {
     setLoading(true);
@@ -31,7 +27,6 @@ export const FeedView: React.FC<FeedViewProps> = ({ onSelectReport }) => {
         location: locationFilter || undefined,
       });
       setReports(res.items);
-      setRawResponse(res);
     } catch (err: any) {
       setError(err.message || 'Failed to fetch feed');
     } finally {
@@ -60,7 +55,6 @@ export const FeedView: React.FC<FeedViewProps> = ({ onSelectReport }) => {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-lg font-bold text-neutral-900 tracking-tight">Verified Feed</h1>
-            <EndpointPill method="GET" endpoint="/api/v1/feed" />
           </div>
           <p className="text-xs text-neutral-500 mt-0.5">
             Public verification updates and early warnings.
@@ -68,12 +62,6 @@ export const FeedView: React.FC<FeedViewProps> = ({ onSelectReport }) => {
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            onClick={() => setShowJson(!showJson)}
-            className="text-xs text-neutral-600 hover:text-neutral-900 transition-colors cursor-pointer px-2 py-1"
-          >
-            {showJson ? 'Hide JSON' : 'JSON'}
-          </button>
           <button
             onClick={loadFeed}
             disabled={loading}
@@ -148,10 +136,6 @@ export const FeedView: React.FC<FeedViewProps> = ({ onSelectReport }) => {
           ))}
         </div>
       </div>
-
-      {showJson && rawResponse && (
-        <CodeBlock code={JSON.stringify(rawResponse, null, 2)} title="GET /api/v1/feed" />
-      )}
 
       {/* Feed List */}
       {loading ? (

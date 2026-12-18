@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { useApi } from '../../context/ApiContext';
-import { EndpointPill } from '../common/EndpointPill';
 import { CodeBlock } from '../common/CodeBlock';
 import { RefreshCw } from 'lucide-react';
 
@@ -42,8 +41,6 @@ export const HealthView: React.FC = () => {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-lg font-bold text-neutral-900 tracking-tight">System Health</h1>
-            <EndpointPill method="GET" endpoint="/api/v1/health/live" />
-            <EndpointPill method="GET" endpoint="/api/v1/health/ready" />
           </div>
           <p className="text-xs text-neutral-500 mt-0.5">
             Process probes and telemetry metrics.
@@ -93,7 +90,6 @@ export const HealthView: React.FC = () => {
         <div className="bg-white rounded-2xl border border-neutral-200 shadow-xs p-4 space-y-2">
           <div className="flex items-center justify-between text-[11px] text-neutral-500 font-semibold uppercase">
             <span>Last Check</span>
-            <EndpointPill method="GET" endpoint="/metrics" />
           </div>
           <div className="text-base font-bold text-neutral-900">
             {lastHealthCheck || 'Recent'}
@@ -119,7 +115,7 @@ export const HealthView: React.FC = () => {
         {metricsError ? (
           <div className="p-3 bg-red-50 text-red-800 rounded-lg text-xs">{metricsError}</div>
         ) : (
-          <CodeBlock code={metricsRaw} language="plain" title="GET /metrics" maxHeight="max-h-80" />
+          <CodeBlock code={metricsRaw} language="plain" title="Metrics" maxHeight="max-h-80" />
         )}
       </div>
     </div>
