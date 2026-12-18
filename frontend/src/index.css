@@ -549,6 +549,26 @@ html.reduced-motion ::after {
   box-shadow: 0 18px 40px rgba(6, 78, 59, 0.35);
   cursor: pointer;
 }
+/* Signed-in bottom bar (FloatingMobileNav) occupies the same corner: sit above it
+   on phones, and to the left of its 3rem action buttons (two for reviewers, one otherwise) on wider screens. */
+.has-bottom-nav .voice-launcher {
+  right: 1rem;
+  bottom: calc(max(1rem, env(safe-area-inset-bottom, 1rem)) + 4.25rem);
+}
+.has-bottom-nav footer {
+  padding-bottom: calc(max(1rem, env(safe-area-inset-bottom, 1rem)) + 8.25rem);
+}
+@media (min-width: 768px) {
+  .has-bottom-nav .voice-launcher {
+    right: 4.625rem;
+    bottom: calc(max(1rem, env(safe-area-inset-bottom, 1rem)) + 0.3125rem);
+    min-height: 3rem;
+  }
+  .has-bottom-nav.can-review .voice-launcher { right: 8.25rem; }
+  .has-bottom-nav footer {
+    padding-bottom: calc(max(1rem, env(safe-area-inset-bottom, 1rem)) + 4.5rem);
+  }
+}
 .voice-launcher:hover { background: linear-gradient(135deg, #047857, #059669); }
 .voice-launcher:focus-visible { outline: 3px solid #6ee7b7; outline-offset: 3px; }
 .voice-launcher__dot {

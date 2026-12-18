@@ -3,7 +3,6 @@ import { useApi } from '../../context/ApiContext';
 import { useAccessibility } from '../../context/AccessibilityContext';
 import { ReportPayload } from '../../types/api';
 import { LabelBadge } from '../common/LabelBadge';
-import { EndpointPill } from '../common/EndpointPill';
 import { CodeBlock } from '../common/CodeBlock';
 import { BlockchainIntegrityBadge, IntegrityStatus, MerkleProofPackage } from '../common/BlockchainIntegrityBadge';
 import { calculateCanonicalHash, calculateReportHash } from '../../services/crypto';
@@ -187,7 +186,7 @@ export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
             <span>Feed</span>
           </button>
           <span className="text-neutral-300">/</span>
-          <EndpointPill method="GET" endpoint={`/api/v1/reports/${report.report_id}`} />
+          <span className="text-xs font-medium text-neutral-800">Report</span>
         </div>
 
         <button
@@ -466,7 +465,7 @@ export const ReportView: React.FC<ReportViewProps> = ({ reportId, onBack }) => {
           )}
 
           {activeTab === 'json' && (
-            <CodeBlock code={JSON.stringify(report, null, 2)} title="GET /api/v1/reports/{id}" />
+            <CodeBlock code={JSON.stringify(report, null, 2)} title="Report data" />
           )}
         </div>
       </div>

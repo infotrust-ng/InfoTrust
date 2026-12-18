@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useApi } from '../../context/ApiContext';
 import { NotificationHistoryItem, NotificationPreferenceInput } from '../../types/api';
-import { EndpointPill } from '../common/EndpointPill';
 import { RefreshCw, ExternalLink, Trash2, Plus } from 'lucide-react';
 
 interface NotificationsViewProps {
@@ -89,7 +88,6 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ onSelectRe
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-lg font-bold text-neutral-900 tracking-tight">Notifications</h1>
-            <EndpointPill method="GET" endpoint="/api/v1/notifications" />
           </div>
           <p className="text-xs text-neutral-500 mt-0.5">
             In-app alerts and delivery records.

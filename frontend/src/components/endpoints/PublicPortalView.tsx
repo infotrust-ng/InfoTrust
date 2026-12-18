@@ -1471,7 +1471,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             <div role="status" aria-live="polite" className="bg-emerald-50/80 border border-emerald-200/90 rounded-2xl p-4 text-emerald-950 flex items-center gap-3 animate-pulse shadow-xs">
               <Cpu className="w-5 h-5 text-emerald-700 animate-spin" />
               <div className="text-xs">
-                <div className="font-bold text-emerald-900">Querying Grounded Electoral Intelligence (POST /api/v1/qa/ask)...</div>
+                <div className="font-bold text-emerald-900">Searching verified election information...</div>
                 <div className="text-emerald-700 text-[11px]">
                   Searching approved official sources and published human-reviewed findings.
                 </div>

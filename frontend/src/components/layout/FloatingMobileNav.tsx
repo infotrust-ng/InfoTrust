@@ -15,6 +15,7 @@ interface FloatingBottomNavProps {
   onSelectTab: (tab: NavTab) => void;
   onOpenMoreMenu?: () => void;
   onAddContent: () => void;
+  /** Reviewer/admin only: when absent, the review shortcuts are hidden. */
   onQuickVerify?: () => void;
 }
 
@@ -73,6 +74,7 @@ export const FloatingBottomNav: React.FC<FloatingBottomNavProps> = ({
         </button>
 
         {/* 3. Review Queue / Analyst Desk */}
+        {onQuickVerify && (
         <button
           type="button"
           onClick={() => onSelectTab('review')}
@@ -86,6 +88,7 @@ export const FloatingBottomNav: React.FC<FloatingBottomNavProps> = ({
         >
           <Hash className="w-5 h-5 stroke-[2px]" />
         </button>
+        )}
 
         {/* 4. More Menu / Grip Toggle */}
         {onOpenMoreMenu && (
@@ -115,15 +118,17 @@ export const FloatingBottomNav: React.FC<FloatingBottomNavProps> = ({
         </button>
 
         {/* Primary Action Button (Verify FAB) */}
+        {onQuickVerify && (
         <button
           type="button"
-          onClick={onQuickVerify || onAddContent}
+          onClick={onQuickVerify}
           aria-label="Audit Proofs"
           className="flex h-12 w-12 items-center justify-center rounded-full border border-emerald-600 bg-emerald-700 text-white shadow-xl transition-all active:scale-95 hover:bg-emerald-800 cursor-pointer"
           title="Verify & Audit"
         >
           <ShieldCheck className="w-5 h-5 stroke-[2.2px]" />
         </button>
+        )}
       </div>
     </nav>
   );
