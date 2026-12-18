@@ -105,7 +105,7 @@ Track 1 evaluation: `cd backend && python tests/evals/track1/run_track1_eval.py 
 | Uploads | `MAX_UPLOAD_BYTES` (20 MB), `PRIVATE_UPLOAD_RETENTION_DAYS` (30) |
 | Auth | `JWT_ISSUER`, `JWT_AUDIENCE` (`authenticated` for Supabase), `JWT_JWKS_URL`, `JWT_DEV_SECRET`, `ENABLE_DEV_AUTH`, `RATE_LIMIT_AUTH_PER_MINUTE`; frontend: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` |
 | AI (Gemini) | `AI_MOCK_MODE`, `AI_TEXT_TRIAGE_ENABLED`, `AI_CLAIM_EXTRACTION_ENABLED`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_MODEL_VERSION`, `GEMINI_PROMPT_VERSION`; optional backup for English questions: `GROQ_API_KEY`, `GROQ_MODEL` |
-| JEV (advisory) | `JEV_ENABLED`, `JEV_ENDPOINT`, `JEV_API_KEY`/`TYPESAFE_API_KEY`, `JEV_MODEL`, `JEV_VERSION` |
+| JEV (the only claim judge) | `JEV_ENABLED`, `JEV_ENDPOINT`, `JEV_API_KEY`/`TYPESAFE_API_KEY`, `JEV_MODEL`, `JEV_VERSION` |
 | Retrieval | `RETRIEVAL_TIMEOUT_MS`, `RETRIEVAL_MAX_ATTEMPTS`, `RETRIEVAL_CANDIDATE_LIMIT` |
 | Blockchain | `BLOCKCHAIN_RPC_URL`, `BLOCKCHAIN_CHAIN_ID` (42161), `BLOCKCHAIN_CONTRACT_ADDRESS`, `BLOCKCHAIN_PRIVATE_KEY`, `BATCH_*` |
 | Voice (online only) | `VOICE_ENABLED`, `GEMINI_TRANSCRIBE_MODEL`, `GEMINI_TTS_MODEL`, `GEMINI_TTS_VOICE`, `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_TTS_MODEL`, `ELEVENLABS_STT_MODEL`, `ELEVENLABS_AGENT_ID`, `VOICE_AGENT_TOOL_SECRET`, `VOICE_TOKEN_SECRET`, `VOICE_MAX_*` |
@@ -126,7 +126,7 @@ excerpts remain in test fixtures (measured in the datasheet). Running that bench
 
 ## How it works
 FastAPI modular monolith + PostgreSQL + Redis/Celery workers + MinIO, a React/Vite PWA, Gemini for multimodal extraction
-and grounded explanation, JEV as an optional advisory check, deterministic evidence gates, and an Arbitrum One integrity
+and question answering, JEV as the only judge of claims, deterministic evidence gates, and an Arbitrum One integrity
 anchor. See [`docs/submission/METHODOLOGY.md`](docs/submission/METHODOLOGY.md) and
 [`docs/submission/MODEL_CARD.md`](docs/submission/MODEL_CARD.md).
 

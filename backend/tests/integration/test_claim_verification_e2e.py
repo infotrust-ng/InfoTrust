@@ -132,7 +132,6 @@ def env(monkeypatch, database_engine):
     fake = FakeJudge()
     monkeypatch.setattr(assessment_tasks, "SessionLocal", sessions)
     monkeypatch.setattr(assessment_tasks, "build_adapter", lambda: fake)
-    monkeypatch.setattr(assessment_tasks, "build_optional_jev_adapter", lambda: None)
     return {"sessions": sessions, "ids": ids, "fake": fake}
 
 

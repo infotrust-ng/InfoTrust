@@ -1,8 +1,7 @@
-import os
 import pytest
 
 from app.core.config import Settings
-from app.workers.assessment_tasks import build_adapter, build_optional_jev_adapter
+from app.workers.assessment_tasks import build_adapter
 
 
 def test_ai_mock_mode_defaults_to_false_and_refuses_in_production(monkeypatch):
@@ -23,25 +22,18 @@ def test_ai_mock_mode_defaults_to_false_and_refuses_in_production(monkeypatch):
         build_adapter()
 
 
-def test_assessment_provider_jev_bypassing_jev_enabled_fails_closed(monkeypatch):
-    # When ASSESSMENT_PROVIDER=jev and JEV_ENABLED=false, Settings raises ValueError
-    with pytest.raises(ValueError, match="ASSESSMENT_PROVIDER cannot be 'jev' when JEV_ENABLED is false"):
-        Settings(
-            app_env="development",
-            enable_dev_auth=True,
-            jwt_dev_secret="secret-dev",
-            assessment_provider="jev",
-            jev_enabled=False,
-        )
+def test_jev_is_the_only_judge_and_is_never_replaced_by_gemini(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("GEMINI_API_KEY", "gemini-key")
+    monkeypatch.setenv("ASSESSMENT_PROVIDER", "gemini")  # the old switch no longer does anything
+    for name in ("AI_MOCK_MODE", "JEV_API_KEY", "TYPESAFE_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
 
-    # In worker build_adapter, JEV_ENABLED=false raises RuntimeError
-    monkeypatch.setenv("APP_ENV", "development")
-    monkeypatch.setenv("ASSESSMENT_PROVIDER", "jev")
     monkeypatch.setenv("JEV_ENABLED", "false")
-    with pytest.raises(RuntimeError, match="ASSESSMENT_PROVIDER cannot be 'jev' when JEV_ENABLED is false"):
-        build_adapter()
+    off = build_adapter()
+    assert off.provider == "jev" and off.client is None
 
-
-def test_jev_optional_adapter_disabled_by_default(monkeypatch):
-    monkeypatch.setenv("JEV_ENABLED", "false")
-    assert build_optional_jev_adapter() is None
+    monkeypatch.setenv("JEV_ENABLED", "true")
+    monkeypatch.setenv("JEV_API_KEY", "k")
+    on = build_adapter()
+    assert on.provider == "jev" and on.client is not None and not hasattr(on, "judge")

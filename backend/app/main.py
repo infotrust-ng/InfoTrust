@@ -1,6 +1,8 @@
 import re
+import threading
 import time
 import uuid
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -13,6 +15,7 @@ from starlette.exceptions import HTTPException
 from app.api.router import build_v1_router
 from app.core.config import get_settings
 from app.core.logging import configure_logging, request_id_context
+from app.services.embedding_index import index_approved_documents
 
 
 REQUESTS = Counter("api_requests_total", "API requests", ["method", "path", "status"])
@@ -38,12 +41,20 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         return response
 
 
+@asynccontextmanager
+async def _lifespan(_: FastAPI):
+    # Catch up on approvals that were not indexed, without delaying startup.
+    threading.Thread(target=index_approved_documents, kwargs={"limit": 500}, daemon=True).start()
+    yield
+
+
 def create_app() -> FastAPI:
     configure_logging()
     settings = get_settings()
     app = FastAPI(
         title="Electoral Information API",
         version="0.1.0",
+        lifespan=_lifespan,
         docs_url="/docs" if settings.expose_ops else None,
         redoc_url=None,
         openapi_url="/openapi.json" if settings.expose_ops else None,
