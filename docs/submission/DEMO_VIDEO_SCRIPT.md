@@ -2,6 +2,10 @@
 
 **Team NKWERA · AI4Elections · Runtime 03:00 (180 s), including the closing card.**
 
+**Public captioned video (1280×720, 180 s):**
+[InfoTrust-Captioned-NG.mp4](https://github.com/infotrust-ng/InfoTrust-AI4Elections/releases/download/demo-video/InfoTrust-Captioned-NG.mp4)
+· [release page](https://github.com/infotrust-ng/InfoTrust-AI4Elections/releases/tag/demo-video)
+
 This script describes the finished film in the InfoTrust Nigeria Kit (`InfoTrust-Nigeria-4K.mp4`, 3840 × 2160, seven
 chapters). Ezinne, a synthetic Nigerian English voice (TTSFree), narrates. The family exchange is fictional and
 nonpartisan: the forwards name no party, candidate, official date or endorsement. Citizen scenes are generated stills

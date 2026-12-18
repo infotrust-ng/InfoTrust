@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -29,7 +29,7 @@ def test_syndicated_copy_points_at_original_document():
     )
     original = Document(
         id=uuid.uuid4(), source_id=first.id, title="Original", publisher="Origin",
-        canonical_url="https://origin.example/a", retrieved_at=now, content_hash="x" * 64,
+        canonical_url="https://origin.example/a", retrieved_at=now - timedelta(hours=1), content_hash="x" * 64,
         normalisation_version="v1", is_public=True, reviewed_at=now, reviewed_by=user.id,
         text_content="same text",
     )

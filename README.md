@@ -44,7 +44,7 @@ Does NOT:
 - Access, test or integrate with any live electoral system.
 
 ## Demo
-- Demo video (3 min): see `docs/submission/DEMO_VIDEO_SCRIPT.md` for the storyboard. The recording link is added by the team.
+- **Demo video (≤3 min, captioned, 1280×720):** [InfoTrust-Captioned-NG.mp4](https://github.com/infotrust-ng/InfoTrust-AI4Elections/releases/download/demo-video/InfoTrust-Captioned-NG.mp4) ([release page](https://github.com/infotrust-ng/InfoTrust-AI4Elections/releases/tag/demo-video)). The script and storyboard are in [`docs/submission/DEMO_VIDEO_SCRIPT.md`](docs/submission/DEMO_VIDEO_SCRIPT.md).
 - Evidence package: [`docs/submission/EVALUATION_REPORT.md`](docs/submission/EVALUATION_REPORT.md).
 
 ## Quick start (local, safe test mode — no API keys, no external calls)
@@ -147,9 +147,10 @@ loaded into the evidence corpus or shown in the application as real election inf
 - Triage under-ranks some urgent claims written in unfamiliar phrasing (10 of 25 urgent test items below "high").
 - Fact-checking often abstains: some claims that approved evidence supports still receive "insufficient evidence".
 - C2PA content credentials are detected but their signatures are not verified; there is no deepfake detection.
-- Live AI behaviour was not accepted after the latest repairs (no secure provider credential and budget at submission),
-  genuine evidence documents still await human approval, and there has been no reviewer time study, load test or
-  accessibility audit.
+- Live Gemini QA and ElevenLabs voice are configured on the production deployment (verified 2026-12-17), but
+  grounded retrieval-reaching questions returned `RETRIEVAL_UNAVAILABLE` in the latest recorded verification
+  (2026-12-14); genuine evidence documents still await human approval, and there has been no reviewer time study,
+  load test or independent accessibility audit.
 
 ## Safety, privacy and limitations
 [`docs/submission/SAFETY_AND_LIMITATIONS.md`](docs/submission/SAFETY_AND_LIMITATIONS.md). Human oversight points:
@@ -159,8 +160,13 @@ preliminary results are visible only to the uploader and reviewers.
 ## Accessibility and languages
 English is the supported language. Nigerian Pidgin is partially supported. Hausa, Yoruba and Igbo are experimental:
 claims are kept in their original language, and verification needs live translation. Online voice: English is supported,
-Pidgin and Yoruba are experimental, and Hausa and Igbo are unsupported. Typed questions accept the five language codes;
-the voice UI is English-only with no language selector. Accessibility notes: `Docs/ACCESSIBILITY.md`.
+Pidgin and Yoruba are experimental, and Hausa and Igbo are unsupported. Typed questions accept the five language codes
+(`en`, `pcm`, `ha`, `yo`, `ig`) and are auto-detected when no language is selected; validated answer statements are
+translated back into the question language with a machine-translation caveat. English frames (headlines, caveats,
+clarification prompts and source lines) remain English-only until native review. The voice UI is English-only with no
+language selector. Automated axe-core scans (WCAG 2.0/2.1/2.2 A/AA) report 0 critical/serious violations on the public
+portal, sign-in dialog and report view in CI; this is not an independent WCAG audit or screen-reader usability test, and
+those remain open. Accessibility notes: `Docs/ACCESSIBILITY.md`.
 
 ## Team and contributions
 Team NKWERA. Members and roles are credited in the demo (`docs/submission/DEMO_VIDEO_SCRIPT.md`, 02:25–02:45); see also

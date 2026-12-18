@@ -1,6 +1,9 @@
 import os
 import re
+from pathlib import Path
 
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -14,11 +17,6 @@ router = APIRouter(prefix="/health", tags=["health"])
 # Hosts set these automatically (Render: RENDER_GIT_COMMIT, Railway:
 # RAILWAY_GIT_COMMIT_SHA); GIT_COMMIT covers a plain Docker build. Reporting the
 # deployed commit lets anyone confirm whether production runs the latest code.
-# Keep this in lockstep with the Alembic head. A reachable database at an older
-# revision is not a ready service: retrieval queries can fail or silently lack
-# columns the application expects.
-EXPECTED_SCHEMA_REVISION = "0005_retrieval_v2"
-
 _COMMIT_ENV = ("RENDER_GIT_COMMIT", "RAILWAY_GIT_COMMIT_SHA", "GIT_COMMIT")
 _COMMIT = re.compile(r"[0-9a-f]{7,40}")
 
@@ -29,6 +27,20 @@ def deployed_commit() -> str:
         if _COMMIT.fullmatch(value):
             return value
     return "unknown"
+
+
+def expected_schema_head() -> str | None:
+    """Head revision from the migration scripts shipped with this image.
+
+    Returns None when the scripts are unavailable (for example a minimal test
+    environment); readiness then keeps the legacy "alembic_version exists" check.
+    """
+    try:
+        config = Config(str(Path(__file__).resolve().parents[3] / "alembic.ini"))
+        config.set_main_option("script_location", str(Path(__file__).resolve().parents[3] / "migrations"))
+        return ScriptDirectory.from_config(config).get_current_head()
+    except Exception:  # noqa: BLE001 - never break readiness on a missing script dir
+        return None
 
 
 @router.get("/live", response_model=DataEnvelope[dict[str, str]])
@@ -43,22 +55,22 @@ def ready(request: Request, db: Session = Depends(get_db)):
     except Exception as exc:
         raise HTTPException(status_code=503, detail="Database unavailable") from exc
     try:
-        result = db.execute(text("SELECT version_num FROM alembic_version"))
+        row = db.execute(text("SELECT version_num FROM alembic_version")).fetchone()
     except Exception as exc:
         # A reachable database with no (or behind) schema must not report ready:
         # that is exactly the compose/Render failure mode where the API starts
         # before migrations run.
         raise HTTPException(status_code=503, detail="Database schema is not migrated") from exc
-    revision = None
-    if result is not None and hasattr(result, "scalar_one_or_none"):
-        try:
-            revision = result.scalar_one_or_none()
-        except Exception:
-            revision = None
-    if revision is not None and revision != EXPECTED_SCHEMA_REVISION:
+    current = str(row[0]) if row is not None and row[0] is not None else None
+    head = expected_schema_head()
+    if current is None:
+        raise HTTPException(status_code=503, detail="Database schema is not migrated")
+    if head is not None and current != head:
+        # Being behind head silently breaks queries that depend on newer columns
+        # (for example grounded retrieval after 0003); readiness must say so.
         raise HTTPException(
             status_code=503,
-            detail=f"Database schema is at revision {revision}, expected {EXPECTED_SCHEMA_REVISION}",
+            detail=f"Database schema is behind: revision {current}, expected {head}. Run alembic upgrade head.",
         )
     return {"data": {"status": "ready"}, "request_id": request.state.request_id}
 
