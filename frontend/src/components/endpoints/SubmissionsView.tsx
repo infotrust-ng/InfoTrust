@@ -845,7 +845,7 @@ export const SubmissionTracker: React.FC<{ submissionId: string; mediaKind: Subm
 /* ------------------------------------------------------------------------- */
 
 export const SubmissionsView: React.FC = () => {
-  const { createSubmissionAction, fetchSubmission, currentUser, switchPersona, devAuthEnabled } = useApi();
+  const { createSubmissionAction, fetchSubmission, currentUser, displayName, switchPersona, devAuthEnabled } = useApi();
 
   const [subType, setSubType] = useState<SubmissionType>('text');
   const [textInput, setTextInput] = useState('');
@@ -928,7 +928,7 @@ export const SubmissionsView: React.FC = () => {
         <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 flex items-center justify-between text-xs text-emerald-900">
           <div className="flex items-center gap-2">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
-            <span>Authenticated session: <strong>{currentUser.subject}</strong> ({currentUser.role})</span>
+            <span>Authenticated session: <strong>{displayName}</strong> ({currentUser.role})</span>
           </div>
         </div>
       )}

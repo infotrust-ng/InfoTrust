@@ -24,6 +24,7 @@ interface AuthModalProps {
 export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess, intent = 'general' }) => {
   const {
     currentUser,
+    displayName,
     devAuthEnabled,
     externalAuthEnabled,
     authConfig,
@@ -343,7 +344,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
               <ShieldCheck className="w-3 h-3 mt-0.5 shrink-0" />
               <span>
                 Your identity is confirmed by the server. Roles always come from the token
-                {currentUser.subject !== 'anonymous' ? `; signed in as ${currentUser.subject}.` : '.'}
+                {currentUser.subject !== 'anonymous' ? `; signed in as ${displayName}.` : '.'}
               </span>
             </p>
           </form>

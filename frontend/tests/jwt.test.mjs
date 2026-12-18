@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { decodeJwtPayload, isTokenExpired, secondsUntilExpiry, tokenExpiresAt } from '../src/services/jwt.ts';
+import { accountDisplayName, decodeJwtPayload, isTokenExpired, secondsUntilExpiry, tokenExpiresAt } from '../src/services/jwt.ts';
 
 function token(payload) {
   const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -37,4 +37,17 @@ test('a token without exp is left to the server to judge', () => {
   const opaque = token({ sub: 'u' });
   assert.equal(tokenExpiresAt(opaque), null);
   assert.equal(isTokenExpired(opaque), false);
+});
+
+test('shows the account name or email, never the raw account UUID', () => {
+  const sub = '00000000-0000-4000-8000-000000000001';
+  const email = 'ada@example.org';
+  assert.equal(accountDisplayName(sub, token({ sub, email, user_metadata: { full_name: 'Ada Obi' } })), 'Ada Obi');
+  assert.equal(accountDisplayName(sub, token({ sub, email, user_metadata: { full_name: ' ' } })), email);
+  assert.equal(accountDisplayName(sub, token({ sub })), 'Signed-in user');
+  assert.equal(accountDisplayName(sub, null), 'Signed-in user');
+  // A token for another account must not label the confirmed one.
+  assert.equal(accountDisplayName(sub, token({ sub: 'someone-else', email })), 'Signed-in user');
+  assert.equal(accountDisplayName('citizen-demo', null), 'citizen-demo');
+  assert.equal(accountDisplayName('anonymous', null), 'anonymous');
 });

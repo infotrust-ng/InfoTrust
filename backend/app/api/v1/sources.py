@@ -1,7 +1,10 @@
+import logging
 import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from kombu.exceptions import OperationalError
+from redis.exceptions import RedisError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -15,6 +18,7 @@ from app.workers.crawl_tasks import crawl_source_task
 
 
 router = APIRouter(tags=["sources"])
+logger = logging.getLogger(__name__)
 
 
 def active_admin(
@@ -98,5 +102,14 @@ def trigger_crawl(source_id: uuid.UUID, request: Request, db: Session = Depends(
         raise HTTPException(status_code=404, detail="Source not found")
     if not source.is_enabled or source.approved_at is None:
         raise HTTPException(status_code=409, detail="Source is not approved and enabled")
-    crawl_source_task.delay(str(source_id))
+    try:
+        # Fail sooner: default retries hold the request for ~20 s when Redis is
+        # down. The outcome is recorded on the source, so no Celery result is kept.
+        crawl_source_task.apply_async(args=[str(source_id)], retry=False, ignore_result=True)
+    except (OperationalError, RedisError, OSError) as exc:
+        logger.error("crawl could not be queued for source %s: %s", source_id, type(exc).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Crawl queue is unavailable. No crawl was started; check that Redis is running.",
+        ) from exc
     return {"data": {"id": str(source_id), "status": "queued", "status_url": f"/api/v1/admin/sources/{source_id}"}, "request_id": request.state.request_id}

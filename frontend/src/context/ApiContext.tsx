@@ -32,7 +32,7 @@ import {
 } from '../types/api';
 import { ApiClient, ApiError, ReportManifest, ReportVerificationResult } from '../services/api';
 import { safeStorage } from '../lib/safeStorage';
-import { isTokenExpired } from '../services/jwt';
+import { accountDisplayName, isTokenExpired } from '../services/jwt';
 import {
   consumeSessionFromUrl,
   externalAuthConfigured,
@@ -46,6 +46,8 @@ import { feedKey, isUnreachable, offlineCache } from '../services/offlineCache';
 interface ApiContextType {
   token: string | null;
   currentUser: AuthMe;
+  /** Name or email for display; never used for authorisation. */
+  displayName: string;
   isOnline: boolean;
   serverLive: boolean | null;
   serverReady: boolean | null;
@@ -160,6 +162,8 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [authConfig, setAuthConfig] = useState<AuthConfig | null>(null);
   const [qaStatus, setQaStatus] = useState<QaStatus | null>(null);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
+
+  const displayName = accountDisplayName(currentUser.subject, token);
 
   const apiClient = new ApiClient();
 
@@ -712,6 +716,7 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       value={{
         token,
         currentUser,
+        displayName,
         isOnline,
         serverLive,
         serverReady,

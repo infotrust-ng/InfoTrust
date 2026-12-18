@@ -38,6 +38,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const {
     currentUser,
+    displayName,
     switchPersona,
     devAuthEnabled,
     serverLive,
@@ -140,7 +141,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-neutral-900" />
                 <span className="font-medium text-[11px] truncate max-w-[110px] sm:max-w-[140px]">
-                  {currentUser.subject}
+                  {displayName}
                 </span>
                 <span className="text-[10px] font-mono uppercase text-neutral-500 bg-neutral-100 px-1.5 py-0.2 rounded hidden sm:inline-block">
                   {currentUser.role.replace('_', ' ')}
@@ -152,7 +153,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <div className="absolute right-0 mt-1.5 w-64 rounded-xl bg-white shadow-xl border border-neutral-200 py-1.5 z-50 text-xs animate-in fade-in zoom-in-95 duration-100">
                   <div className="px-3 py-1.5 border-b border-neutral-100">
                     <div className="text-[10px] text-neutral-500 uppercase font-semibold">Active Session</div>
-                    <div className="font-medium text-neutral-900 truncate mt-0.5">{currentUser.subject}</div>
+                    <div className="font-medium text-neutral-900 truncate mt-0.5">{displayName}</div>
                     <div className="text-[11px] text-neutral-500 font-mono mt-0.5">Role: {currentUser.role}</div>
                   </div>
 

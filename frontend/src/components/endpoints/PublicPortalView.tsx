@@ -123,7 +123,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   onSubmitClaim,
   onOpenA11y,
 }) => {
-  const { fetchFeed, askQaAction, currentUser, logout, isOnline, usingCachedData, qaAvailable } = useApi();
+  const { fetchFeed, askQaAction, currentUser, displayName, logout, isOnline, usingCachedData, qaAvailable } = useApi();
   const {
     isListening,
     voicePhase,
@@ -788,16 +788,16 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     <button
                       onClick={() => setUserMenuOpen(!userMenuOpen)}
                       className="w-8 h-8 rounded-full bg-emerald-500 text-emerald-950 text-xs font-bold flex items-center justify-center shadow-xs cursor-pointer hover:ring-2 hover:ring-white transition-all"
-                      aria-label={`User profile for ${currentUser.subject}`}
+                      aria-label={`User profile for ${displayName}`}
                       aria-expanded={userMenuOpen}
                     >
-                      {currentUser.subject.charAt(0).toUpperCase()}
+                      {displayName.charAt(0).toUpperCase()}
                     </button>
 
                     {userMenuOpen && (
                       <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-white text-neutral-900 shadow-2xl border border-neutral-200 py-2.5 z-50 text-xs animate-in fade-in zoom-in-95 duration-100">
                         <div className="px-4 py-2 border-b border-neutral-100">
-                          <div className="font-semibold text-neutral-900 truncate">{currentUser.subject}</div>
+                          <div className="font-semibold text-neutral-900 truncate" title={displayName}>{displayName}</div>
                           <div className="text-[11px] text-emerald-700 font-mono uppercase mt-0.5">
                             {currentUser.role.replace('_', ' ')}
                           </div>
@@ -970,18 +970,18 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     <button
                       onClick={() => setUserMenuOpen(!userMenuOpen)}
                       className="flex items-center gap-2 p-1 rounded-full bg-white/20 hover:bg-white/30 transition-all cursor-pointer"
-                      aria-label={`User menu for ${currentUser.subject}`}
+                      aria-label={`User menu for ${displayName}`}
                       aria-expanded={userMenuOpen}
                     >
                       <div className="w-7 h-7 rounded-full bg-white text-emerald-900 text-xs font-bold flex items-center justify-center shadow-xs">
-                        {currentUser.subject.charAt(0).toUpperCase()}
+                        {displayName.charAt(0).toUpperCase()}
                       </div>
                     </button>
 
                     {userMenuOpen && (
                       <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-white text-neutral-900 shadow-2xl border border-neutral-200 py-2.5 z-50 text-xs animate-in fade-in zoom-in-95 duration-100">
                         <div className="px-4 py-2 border-b border-neutral-100">
-                          <div className="font-semibold text-neutral-900 truncate">{currentUser.subject}</div>
+                          <div className="font-semibold text-neutral-900 truncate" title={displayName}>{displayName}</div>
                           <div className="text-[11px] text-emerald-700 font-mono uppercase mt-0.5">
                             {currentUser.role.replace('_', ' ')}
                           </div>
