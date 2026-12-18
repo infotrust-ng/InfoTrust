@@ -351,7 +351,7 @@ def test_diagnostics_record_full_provenance():
     assert d.model_versions == ["resolved-model-v1"]
     assert d.total_tokens == 70 and d.provider_attempts == 2
     assert d.understand_prompt_version == "qa-understand-v1"
-    assert d.answer_prompt_version == "qa-answer-v6"
+    assert d.answer_prompt_version == "qa-answer-v7"
     assert d.evidence_supplied == [unreviewed().evidence_id, INEC]
     assert d.evidence_sent_to_model == [INEC]
     assert d.evidence_withheld_unreviewed == [unreviewed().evidence_id]
@@ -612,3 +612,27 @@ def test_only_the_bare_date_question_uses_the_national_assembly_entry(text, bare
     from app.modules.ai.chambers import asks_chamber_date
 
     assert asks_chamber_date(text) is bare
+
+
+# --- contact details ----------------------------------------------------------
+
+
+def test_a_garbled_phone_number_is_replaced_by_the_sources_list():
+    from app.modules.ai.tests.test_contact_details import CONTACT, LIST
+
+    script = Script(understanding(entities=[], search_queries_en=["INEC phone"]), model_answer(statements=[
+        {"text": "The contact numbers are +234 908 444 4333 and +234 905 085 8629.", "source_ids": ["S1"]},
+        {"text": "You can also dial 4632 0700 (CALL-INEC).", "source_ids": ["S1"]},
+        {"text": "You can write to iccc@inec.gov.ng.", "source_ids": ["S1"]},
+    ]))
+    response = ask(gemini(script)[0], [official(excerpt=CONTACT)], text="What is the INEC phone number?")
+    assert [s.text.text for s in response.statements] == [LIST, "You can write to iccc@inec.gov.ng."]
+
+
+def test_a_changed_email_address_is_rejected():
+    from app.modules.ai.tests.test_contact_details import CONTACT
+
+    script = Script(understanding(entities=[], search_queries_en=["INEC email"]), model_answer(
+        statements=[{"text": "You can write to help@inec.gov.ng.", "source_ids": ["S1"]}]))
+    response = ask(gemini(script)[0], [official(excerpt=CONTACT)], text="What is the INEC email?")
+    assert response.outcome == "unavailable" and "FABRICATED_SOURCE_REFERENCE" in response.diagnostics.codes

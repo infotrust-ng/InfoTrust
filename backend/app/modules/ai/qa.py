@@ -26,9 +26,11 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 from pydantic import ValidationError
 
 from .chambers import AS_NATIONAL_ASSEMBLY, NOTE as CHAMBER_NOTE
+from .contact_details import garbled_number, number_list, phone_numbers, with_exception
 from .countdown import countdown_event, days_left
 from .handoff import HIGH_IMPACT_TOPICS
 from .language import LanguagePipeline
+from .plain_english import is_plain_english
 from .providers.base import ProviderError
 from .providers.qa import ProviderReply, QAProvider
 from .qa_prompts import ANSWER_VERSION, UNDERSTAND_VERSION
@@ -120,6 +122,7 @@ class QuestionAnsweringPipeline:
         stale_after_days: int = 365,
         max_evidence_chars: int = MAX_EVIDENCE_CHARS,
         allow_mock: bool = False,
+        skip_detection_for_plain_english: bool = False,
     ):
         components = [provider]
         components += [p.provider for p in (language_pipeline, translation_pipeline) if p]
@@ -128,6 +131,7 @@ class QuestionAnsweringPipeline:
             raise MockProviderNotAllowed(
                 "fixture providers require allow_mock=True and must never serve users"
             )
+        self.skip_detection_for_plain_english = skip_detection_for_plain_english
         self.provider = provider
         self.language_pipeline = language_pipeline
         self.translation_pipeline = translation_pipeline
@@ -274,7 +278,8 @@ class QuestionAnsweringPipeline:
     def _language(self, question: QuestionInput, codes: list[str]):
         if question.selected_language is not None:
             return question.selected_language, "user_selected", None, False
-        if asks_how_to_vote(question.text):  # only English wordings match
+        if asks_how_to_vote(question.text) or (  # saves a model call
+                self.skip_detection_for_plain_english and is_plain_english(question.text)):
             return "en", "detected", None, False
         if self.language_pipeline is None:
             codes.append("language_not_selected")
@@ -406,7 +411,7 @@ class QuestionAnsweringPipeline:
             logger.info("qa.answer.source_steps", extra={"qa": {
                 "question_id": str(plan.question.question_id)}})
             outcome = "answered"  # nothing in the list is missing
-        for text, source_ids in shown:
+        for text, source_ids in _with_exact_contacts(shown, by_local):
             cited = [by_local[sid] for sid in dict.fromkeys(source_ids)]
             stale = all(
                 is_outdated(e, plan.question.asked_at, self.stale_after_days) for e in cited
@@ -619,6 +624,25 @@ def _with_source_steps(question, statements, by_local) -> tuple[list[tuple[str, 
     complete = sum(isinstance(item, int) for item in shown) == len(steps)
     return [(steps[item], [sid]) if isinstance(item, int) else (item, cites[item])
             for item in shown] + others, complete
+
+
+def _with_exact_contacts(statements, by_local) -> list[tuple[str, list[str]]]:
+    """Replace garbled phone numbers with the source's own list, and restore exceptions."""
+    result: list[tuple[str, list[str]]] = []
+    for text, source_ids in statements:
+        source = " ".join(by_local[sid].excerpt for sid in dict.fromkeys(source_ids))
+        if garbled_number(text, source):
+            text = number_list(source)
+        else:
+            text = with_exception(text, source)
+        if (text, source_ids) not in result:
+            result.append((text, source_ids))
+    if any(text.startswith("You can call ") and text == number_list(
+            " ".join(by_local[sid].excerpt for sid in dict.fromkeys(ids))) for text, ids in result):
+        # The full list is there: drop statements that only repeat some of its numbers.
+        complete = [item for item in result if item[0].startswith("You can call ")]
+        result = [item for item in result if item in complete or not phone_numbers(item[0])]
+    return result
 
 
 def _report_conflict(evidence: list[QAEvidence]) -> bool:

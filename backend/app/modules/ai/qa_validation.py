@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from datetime import datetime
 
+from .contact_details import unknown_email
 from .grounding import (  # noqa: F401 - re-exported for QA callers
     GROUNDING_CODES,
     NUMBER,
@@ -292,6 +293,8 @@ def validate_answer(
         # page that this statement cites prints exactly that link.
         printed = {url.rstrip(".,;)") for item in cited if item.kind == "official_source"
                    for url in URL.findall(item.excerpt)}
+        if unknown_email(text, excerpts):
+            raise QAValidationError("FABRICATED_SOURCE_REFERENCE")
         issues = statement_issues(text, excerpts, known_urls | printed)
         if issues:
             raise QAValidationError(issues[0])

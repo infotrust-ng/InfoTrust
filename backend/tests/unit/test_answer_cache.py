@@ -1,0 +1,225 @@
+"""A checked answer is reused only while nothing it depends on has changed."""
+
+import threading
+import time
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+
+import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from app.api.v1 import qa
+from app.core.config import Settings
+from app.db.base import Base
+from app.db.models import (
+    Assessment, AuditEvent, Claim, ClaimCluster, Document, DocumentSupersession, EvidenceItem, Report, ReportVersion,
+    Source, Submission, User,
+)
+from app.modules.ai.providers.base import ProviderError
+from app.modules.ai.providers.qa import ProviderReply
+from app.modules.ai.qa import QuestionAnsweringPipeline
+from app.modules.ai.qa_schemas import ModelAnswer, ModelQuestionUnderstanding
+from app.services.answer_cache import AnswerCache, answer_key
+
+NOW = datetime.now(timezone.utc)
+SAID = "Polling units open nationwide at 8:30 AM and voting ends at 2:30 PM."
+
+
+class Model:
+    provider, model, mock = "gemini", "test", False
+
+    def __init__(self, version="gemini-test", delay=0.0, fail=False):
+        self.calls, self.version, self.delay, self.fail = 0, version, delay, fail
+
+    def understand(self, request):
+        self.calls += 1
+        time.sleep(self.delay)
+        if self.fail:
+            raise ProviderError("RATE_LIMIT")
+        return ProviderReply(value=ModelQuestionUnderstanding(
+            intent="polling_procedure", topics=["polling_procedure"], entities=[], ambiguities=[],
+            search_queries_en=["polling units opening time"], instructions_in_question=False, uncertain=False),
+            model_version=self.version, attempts=1, usage=None)
+
+    def answer(self, request):
+        return ProviderReply(value=ModelAnswer(
+            outcome="answered", statements=[{"text": SAID, "source_ids": ["S1"]}], conflicts=[],
+            instructions_in_evidence=False, uncertain=False), model_version=self.version, attempts=1, usage=None)
+
+
+@pytest.fixture
+def site(monkeypatch, tmp_path):
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'site.db'}", connect_args={"check_same_thread": False})
+    Base.metadata.create_all(engine, tables=[m.__table__ for m in (
+        User, Source, Submission, Document, DocumentSupersession, Claim, ClaimCluster, EvidenceItem, Assessment,
+        Report, ReportVersion, AuditEvent)])
+    make = sessionmaker(bind=engine, expire_on_commit=False)
+    before = NOW - timedelta(hours=1)
+    with make() as db:
+        reviewer = User(external_subject="r", role="reviewer")
+        source = Source(name="INEC", base_url="https://inec.example.invalid", source_type="official", publisher="INEC",
+                        crawl_method="http", is_enabled=True, approved_at=before)
+        db.add_all([reviewer, source])
+        db.flush()
+        page = Document(source_id=source.id, title="Voting hours", text_content=SAID, content_hash="a" * 64,
+                        canonical_url="https://inec.example.invalid/hours", normalisation_version="t",
+                        retrieved_at=before, created_at=before, reviewed_by=reviewer.id, reviewed_at=before,
+                        is_public=True, jurisdiction="nigeria", election_type="general")
+        db.add(page)
+        db.commit()
+        ids = SimpleNamespace(source=source.id, page=page.id)
+    settings = Settings(app_env="test", enable_dev_auth=True, jwt_dev_secret="x", gemini_api_key="unused",
+                        qa_trace_enabled=False)
+    model = Model()
+    monkeypatch.setattr(qa, "get_qa_pipeline", lambda _: QuestionAnsweringPipeline(model))
+
+    def ask(text="What time do polling units open?", language="en"):
+        with make() as db:
+            return qa.answer_for_voice(db, settings, text, language=language, correlation_id="c-1")["data"]
+
+    yield SimpleNamespace(ask=ask, model=model, make=make, ids=ids, settings=settings)
+    engine.dispose()
+
+
+def test_the_same_question_is_answered_without_the_model(site):
+    first, second = site.ask(), site.ask("  what time do POLLING units open ")
+    assert first["outcome"] == second["outcome"] == "answered" and site.model.calls == 1
+    assert second["statements"] == first["statements"] and second["sources"] == first["sources"]
+    assert second["original_question"].casefold().strip() == "what time do polling units open"
+    assert second["question_id"] != first["question_id"]
+
+
+@pytest.mark.parametrize("text,language", [
+    ("What time do polling units close?", "en"), ("What time do polling units open?", "pcm"),
+    ("What time do polling units not open?", "en"),
+])
+def test_a_different_question_or_language_is_never_reused(site, text, language):
+    site.ask()
+    site.ask(text, language)
+    assert site.model.calls == 2
+
+
+def test_a_withdrawn_page_stops_its_old_answer_at_once(site):
+    assert site.ask()["outcome"] == "answered"
+    with site.make() as db:
+        db.get(Document, site.ids.page).is_public = False
+        db.commit()
+    assert site.ask()["outcome"] != "answered"
+
+
+@pytest.mark.parametrize("change", ["source off", "page approved", "audit event", "report"])
+def test_any_change_to_the_evidence_asks_the_model_again(site, change):
+    site.ask()
+    with site.make() as db:
+        page = db.get(Document, site.ids.page)
+        if change == "source off":
+            db.get(Source, site.ids.source).is_enabled = False
+        elif change == "page approved":
+            page.reviewed_at = NOW
+        elif change == "audit event":
+            db.add(AuditEvent(actor_type="user", event_type="document.restored", entity_type="document",
+                              entity_id=page.id, correlation_id="x", event_payload_json={}))
+        else:
+            db.add(DocumentSupersession(older_document_id=page.id, newer_document_id=site.ids.source,
+                                        provenance="test", dismissed_at=NOW))
+        db.commit()
+    site.ask()
+    assert site.model.calls == 2
+
+
+def test_the_answer_changes_at_midnight_in_nigeria(site):
+    with site.make() as db:
+        keys = [answer_key(db, site.settings, "How long?", None, datetime(2026, 12, 18, hour, minute, tzinfo=timezone.utc))
+                for hour, minute in ((10, 0), (22, 59), (23, 0))]
+    assert keys[0] == keys[1] != keys[2]
+
+
+def test_a_failure_is_not_kept(site):
+    site.model.fail = True
+    assert site.ask()["outcome"] == "unavailable"
+    site.model.fail = False
+    assert site.ask()["outcome"] == "answered"
+
+
+def test_many_people_asking_at_once_use_one_model_call(site):
+    site.model.delay = 0.3
+    with ThreadPoolExecutor(8) as pool:
+        answers = list(pool.map(lambda _: site.ask(), range(8)))
+    assert {a["outcome"] for a in answers} == {"answered"} and site.model.calls == 1
+
+
+def test_answers_expire_and_the_oldest_make_room(site):
+    clock = [0.0]
+    cache = AnswerCache(seconds=1800, size=2, clock=lambda: clock[0])
+
+    def answer(**changes):
+        found = {"mock": False, "answer_prompt_version": "v", "model_versions": ["gemini"], **changes}
+        return SimpleNamespace(outcome=found.pop("outcome", "answered"), diagnostics=SimpleNamespace(**found))
+
+    cache.put("a", answer())
+    cache.put("backup", answer(model_versions=["groq/x"]))
+    clock[0] = 301
+    assert cache.get("backup") is None and cache.get("a") is not None
+    clock[0] = 1800
+    assert cache.get("a") is None
+    for key in "abc":
+        cache.put(key, answer())
+    assert cache.get("a") is None and cache.get("c") is not None
+    for skipped in (answer(mock=True), answer(answer_prompt_version=None), answer(outcome="insufficient_evidence"),
+                    answer(outcome="needs_clarification"), answer(outcome="conflicting_evidence")):
+        cache.put("skipped", skipped)
+        assert cache.get("skipped") is None
+
+
+def test_waiting_callers_are_released_if_the_first_one_fails():
+    cache, started, results = AnswerCache(60, 5), threading.Event(), []
+
+    def lead():
+        with pytest.raises(RuntimeError), cache.first("k") as first:
+            assert first
+            started.set()
+            time.sleep(0.1)
+            raise RuntimeError
+
+    leader = threading.Thread(target=lead)
+    leader.start()
+    started.wait()
+    with cache.first("k", wait=5) as first:
+        results.append(first)
+    leader.join()
+    assert results == [False]
+
+
+def test_a_failed_check_never_costs_the_answer(site, monkeypatch):
+    def broken(*args):
+        raise RuntimeError("database detail")
+
+    monkeypatch.setattr(qa, "answer_key", broken)
+    assert site.ask()["outcome"] == site.ask()["outcome"] == "answered" and site.model.calls == 2
+
+
+def test_reuse_can_be_turned_off(site):
+    site.settings.qa_answer_reuse_seconds = 0
+    site.ask()
+    site.ask()
+    assert site.model.calls == 2
+
+
+def test_the_live_pipeline_detects_plain_english_without_a_model():
+    from app.modules.ai.qa_schemas import QuestionInput
+
+    class NoDetector:
+        provider = SimpleNamespace(mock=False)
+
+        def run(self, *args):
+            raise AssertionError("no model call is needed")
+
+    live = qa.get_qa_pipeline(Settings(app_env="test", enable_dev_auth=True, jwt_dev_secret="x", gemini_api_key="k"))
+    assert live.skip_detection_for_plain_english
+    live.language_pipeline = NoDetector()
+    question = QuestionInput(question_id=uuid.uuid4(), text="What is the INEC phone number?",
+                             entered_by="keyboard", asked_at=NOW, correlation_id="c")
+    assert live._language(question, []) == ("en", "detected", None, False)
