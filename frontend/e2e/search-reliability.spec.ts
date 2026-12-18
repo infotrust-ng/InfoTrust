@@ -16,6 +16,15 @@ async function openPortal(page: import('@playwright/test').Page) {
   await expect(page.locator('#search-input')).toBeVisible()
 }
 
+test('homepage explains that questions and claims are both supported', async ({ page }) => {
+  await openPortal(page)
+  const input = page.locator('#search-input')
+  await expect(input).toHaveAttribute('placeholder', /Ask anything about Nigerian elections/)
+  await expect(input).toHaveAttribute('aria-describedby', /search-help/)
+  await expect(page.locator('#search-help')).toContainText(/Ask questions/i)
+  await expect(page.locator('#search-help')).toContainText(/evidence-backed answers with sources/i)
+})
+
 test('empty and too-short searches show useful validation and send no request', async ({ page }) => {
   let askRequests = 0
   page.on('request', (request) => {

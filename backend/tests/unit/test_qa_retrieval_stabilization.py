@@ -4,6 +4,7 @@ multilingual query normalization and correction supersession.
 
 import datetime
 import hashlib
+import json
 import uuid
 
 import pytest
@@ -15,9 +16,12 @@ import app.services.qa_retrieval as retrieval_module
 from app.db.base import Base
 from app.db.models import Assessment, Claim, Document, DocumentSupersession, Report, ReportVersion, Source, User
 from app.modules.ai.qa_schemas import RetrievalQuery, RetrievalRequest
+from types import SimpleNamespace
+
 from app.services.qa_retrieval import (
     RetrievalTimeout,
     RetrievalUnavailable,
+    _begin_retrieval,
     retrieve_qa_evidence,
     retrieve_qa_evidence_resilient,
 )
@@ -326,3 +330,175 @@ def test_duplicate_documents_are_deduplicated_by_content_hash():
     ids = {item.evidence_id for item in items}
     assert len([value for value in (first.id, second.id) if value in ids]) == 1
     db.close()
+
+
+def test_pooler_rejecting_isolation_falls_back_instead_of_failing():
+    """Supabase/Supavisor transaction mode may reject session isolation changes.
+
+    Retrieval is read-only: falling back to the pooler's default isolation must
+    not fail the request; the per-transaction statement timeout still applies.
+    """
+    class Bind:
+        dialect = SimpleNamespace(name="postgresql")
+
+    class PoolerSession:
+        def __init__(self):
+            self.rolled_back = False
+            self.statements = []
+
+        def get_bind(self):
+            return Bind()
+
+        def in_transaction(self):
+            return False
+
+        def connection(self, **kwargs):
+            raise OperationalError("SET SESSION CHARACTERISTICS", {}, Exception("pooler rejected SET"))
+
+        def rollback(self):
+            self.rolled_back = True
+
+        def execute(self, statement, params=None):
+            self.statements.append(str(statement))
+            return None
+
+    db = PoolerSession()
+    _begin_retrieval(db, 5000)
+    assert db.rolled_back is True
+    assert any("set_config" in statement for statement in db.statements)
+
+
+# --- sanitized retrieval diagnostics -----------------------------------------
+
+
+class _SQLStateError(Exception):
+    """Stands in for a psycopg exception carrying a SQLSTATE."""
+
+    def __init__(self, sqlstate):
+        super().__init__("raw provider message must never be logged")
+        self.sqlstate = sqlstate
+
+
+def _db_error(sqlstate=None, message="SELECT secret FROM documents; postgresql://user:pass@host/db"):
+    from sqlalchemy.exc import ProgrammingError
+
+    orig = _SQLStateError(sqlstate) if sqlstate else Exception("raw provider detail")
+    return ProgrammingError(message, {}, orig)
+
+
+def test_error_metadata_is_sanitized_and_classifies_retryability():
+    from app.services.qa_retrieval import _error_metadata, _is_retryable, _mark_stage
+
+    for state, retryable in [
+        ("42P01", False), ("42703", False), ("42501", False), ("25001", False),
+        ("08006", True), ("40001", True), ("57P01", True), ("55P03", True),
+    ]:
+        error = _db_error(state)
+        assert _is_retryable(error) is retryable
+    assert _is_retryable(_db_error(None)) is False
+
+    error = _db_error("42703")
+    _mark_stage(error, "retrieval")
+    metadata = _error_metadata(error, "setup")
+    assert metadata["error_type"] == "ProgrammingError"
+    assert metadata["orig_type"] == "_SQLStateError"
+    assert metadata["sqlstate"] == "42703"
+    assert metadata["stage"] == "retrieval"
+    assert metadata["retryable"] is False
+    serialized = json.dumps(metadata)
+    assert "secret" not in serialized.lower()
+    assert "SELECT" not in serialized and "postgresql://" not in serialized
+
+
+def test_retrieval_unavailable_logs_sanitized_metadata_and_preserves_cause(monkeypatch, caplog):
+    import logging
+
+    db = _db()
+    error = _db_error("42703")
+
+    def fail(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(retrieval_module, "retrieve_qa_evidence", fail)
+    with caplog.at_level(logging.WARNING, logger="app.services.qa_retrieval"):
+        with pytest.raises(RetrievalUnavailable) as caught:
+            retrieve_qa_evidence_resilient(db, _request(
+                RetrievalQuery(text="polling units", language="en",
+                               origin="original_question"),
+            ), max_attempts=2)
+    db.close()
+
+    assert caught.value.__cause__ is error  # original exception preserved internally
+    assert caught.value.sqlstate == "42703"
+    assert caught.value.stage == "retrieval"
+    assert caught.value.retryable is False
+
+    records = [r for r in caplog.records if r.getMessage() in {
+        "qa.retrieval.retry", "qa.retrieval.unavailable"}]
+    assert [r.getMessage() for r in records] == ["qa.retrieval.retry", "qa.retrieval.unavailable"]
+    for record in records:
+        assert record.retrieval["error_type"] == "ProgrammingError"
+        assert record.retrieval["sqlstate"] == "42703"
+        assert record.retrieval["stage"] == "retrieval"
+        assert record.retrieval["retryable"] is False
+    assert "raw provider message" not in caplog.text
+    assert "postgresql://" not in caplog.text
+    assert "SELECT secret" not in caplog.text
+
+
+def test_json_formatter_emits_only_allowlisted_retrieval_fields():
+    import json as jsonlib
+    import logging
+
+    from app.core.logging import JSONFormatter
+
+    record = logging.LogRecord(
+        "app.services.qa_retrieval", logging.WARNING, __file__, 1,
+        "qa.retrieval.retry", (), None,
+    )
+    record.retrieval = {
+        "attempt": 1, "max_attempts": 2, "error_type": "ProgrammingError",
+        "sqlstate": "42703", "stage": "retrieval", "retryable": False,
+        "raw_exception": "SELECT secret FROM documents",
+        "connection_string": "postgresql://user:pass@host/db",
+    }
+    payload = jsonlib.loads(JSONFormatter().format(record))
+    assert payload["retrieval"] == {
+        "attempt": 1, "max_attempts": 2, "error_type": "ProgrammingError",
+        "sqlstate": "42703", "stage": "retrieval", "retryable": False,
+    }
+    rendered = jsonlib.dumps(payload)
+    assert "secret" not in rendered.lower() and "postgresql://" not in rendered
+
+
+def test_isolation_fallback_logs_safe_stage_and_sqlstate(caplog):
+    import logging
+    from sqlalchemy.exc import OperationalError
+
+    class Bind:
+        dialect = SimpleNamespace(name="postgresql")
+
+    class PoolerSession:
+        def get_bind(self):
+            return Bind()
+
+        def in_transaction(self):
+            return False
+
+        def connection(self, **kwargs):
+            raise OperationalError("SET SESSION CHARACTERISTICS", {}, _SQLStateError("0A000"))
+
+        def rollback(self):
+            return None
+
+        def execute(self, statement, params=None):
+            return None
+
+    with caplog.at_level(logging.WARNING, logger="app.services.qa_retrieval"):
+        _begin_retrieval(PoolerSession(), 5000)
+    records = [r for r in caplog.records if r.getMessage() == "qa.retrieval.isolation_fallback"]
+    assert len(records) == 1
+    assert records[0].retrieval["stage"] == "isolation"
+    assert records[0].retrieval["sqlstate"] == "0A000"
+    assert records[0].retrieval["retryable"] is False
+    assert "raw provider message" not in caplog.text

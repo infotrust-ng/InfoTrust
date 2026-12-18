@@ -1249,7 +1249,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   maxLength={1000}
                   aria-label="Ask a question about Nigerian elections or paste a claim to check"
                   aria-invalid={searchValidation ? true : undefined}
-                  aria-describedby={searchValidation ? 'search-validation' : undefined}
+                  aria-describedby={searchValidation ? 'search-help search-validation' : 'search-help'}
                   value={searchQuery}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -1259,7 +1259,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   placeholder={
                     uploadedFile
                       ? 'Add claim text or context for this file...'
-                      : 'Add text or paste a link from YouTube, X, WhatsApp, TikTok...'
+                      : 'Ask anything about Nigerian elections, voter education or electoral procedures — or paste a claim/link to check...'
                   }
                   readOnly={voicePhase !== 'idle'}
                   aria-hidden={voicePhase !== 'idle' ? true : undefined}
@@ -1331,6 +1331,12 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               </button>
             </form>
           </div>
+
+          {/* Make the two supported actions explicit without splitting the input. */}
+          <p id="search-help" className="mt-2.5 text-center text-[11px] sm:text-xs text-emerald-100/90">
+            <strong className="font-semibold text-white">Ask questions.</strong> Get evidence-backed answers with
+            sources. <span className="text-emerald-200/80">Or paste a claim to verify.</span>
+          </p>
 
           {/* Honest deployment state: do not let a citizen type a full question and
               only then discover that grounded answering is not configured. */}

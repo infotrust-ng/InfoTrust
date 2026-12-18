@@ -44,9 +44,36 @@ RETRIEVAL_ERROR_CODES: tuple[str, ...] = ("RETRIEVAL_TIMEOUT", "RETRIEVAL_UNAVAI
 
 
 class RetrievalError(RuntimeError):
-    """Base class for sanitized retrieval failures."""
+    """Base class for sanitized retrieval failures.
+
+    Only safe classification metadata (exception class names, SQLSTATE, stage,
+    retryability) may be attached; the original exception is preserved as
+    ``__cause__`` and its message/SQL text is never logged.
+    """
 
     code = "RETRIEVAL_UNAVAILABLE"
+
+    def __init__(self, message: str, *, error_type: str | None = None,
+                 cause_type: str | None = None, orig_type: str | None = None,
+                 sqlstate: str | None = None, stage: str | None = None,
+                 retryable: bool | None = None):
+        super().__init__(message)
+        self.error_type = error_type
+        self.cause_type = cause_type
+        self.orig_type = orig_type
+        self.sqlstate = sqlstate
+        self.stage = stage
+        self.retryable = retryable
+
+    def safe_metadata(self) -> dict:
+        return {key: value for key, value in {
+            "error_type": self.error_type,
+            "cause_type": self.cause_type,
+            "orig_type": self.orig_type,
+            "sqlstate": self.sqlstate,
+            "stage": self.stage,
+            "retryable": self.retryable,
+        }.items() if value is not None}
 
 
 class RetrievalTimeout(RetrievalError):
@@ -788,6 +815,85 @@ def _is_timeout(error: BaseException) -> bool:
     return "timeout" in message or "canceling statement" in message
 
 
+def _sqlstate(error: BaseException) -> str | None:
+    original = getattr(error, "orig", None)
+    value = getattr(original, "sqlstate", None) or getattr(original, "pgcode", None)
+    if value is None:
+        cause = getattr(error, "__cause__", None)
+        if cause is not None and cause is not error:
+            original = getattr(cause, "orig", cause)
+            value = getattr(original, "sqlstate", None) or getattr(original, "pgcode", None)
+    if not isinstance(value, str):
+        return None
+    value = value.strip()
+    return value if 1 <= len(value) <= 8 and value.isalnum() else None
+
+
+# SQLSTATE classes worth retrying: connection, transaction rollback, insufficient
+# resources, operator intervention. Deterministic errors (42*, 28*, 22*, 23*,
+# 0A*) are not retryable. Unknown/absent SQLSTATE is treated as non-retryable.
+_TRANSIENT_SQLSTATE_CLASSES = ("08", "40", "53", "57")
+_TRANSIENT_SQLSTATES = frozenset({"55P03"})
+_RETRIEVAL_STAGES = frozenset({"setup", "isolation", "statement_timeout", "retrieval"})
+
+
+def _is_retryable(error: BaseException) -> bool:
+    state = _sqlstate(error)
+    if state is None:
+        return False
+    return state in _TRANSIENT_SQLSTATES or state[:2] in _TRANSIENT_SQLSTATE_CLASSES
+
+
+def _mark_stage(error: BaseException, stage: str) -> None:
+    """Attach a bounded stage label to the internal exception (never logged raw)."""
+    if stage in _RETRIEVAL_STAGES:
+        try:
+            setattr(error, "_infotrust_stage", stage)
+        except Exception:  # noqa: BLE001 - metadata must never mask the error
+            pass
+
+
+def _error_metadata(error: BaseException, stage: str | None = None) -> dict:
+    """Return only sanitized classification fields (never messages or SQL text)."""
+    orig = getattr(error, "orig", None)
+    cause = getattr(error, "__cause__", None)
+    return {
+        "error_type": type(error).__name__[:64],
+        "cause_type": type(cause).__name__[:64] if cause is not None and cause is not error else None,
+        "orig_type": type(orig).__name__[:64] if orig is not None else None,
+        "sqlstate": _sqlstate(error),
+        "stage": getattr(error, "_infotrust_stage", stage),
+        "retryable": _is_retryable(error),
+    }
+
+
+def _begin_retrieval(db: Session, timeout_ms: int) -> None:
+    """Prepare a PostgreSQL retrieval transaction without assuming pooler support.
+
+    Managed PostgreSQL poolers (Supabase/Supavisor transaction mode) may reject
+    session-level isolation changes. Retrieval is read-only, so falling back to
+    the connection's default isolation is safe and better than failing every
+    question; the statement timeout still bounds the query.
+    """
+    if db.get_bind().dialect.name != "postgresql":
+        return
+    if not db.in_transaction():
+        try:
+            db.connection(execution_options={"isolation_level": "REPEATABLE READ"})
+        except SQLAlchemyError as error:
+            _mark_stage(error, "isolation")
+            _safe_rollback(db)
+            logger.warning(
+                "qa.retrieval.isolation_fallback",
+                extra={"retrieval": _error_metadata(error, "isolation")},
+            )
+    try:
+        _set_statement_timeout(db, timeout_ms)
+    except SQLAlchemyError as error:
+        _mark_stage(error, "statement_timeout")
+        raise
+
+
 def retrieve_qa_evidence_resilient(
     db: Session,
     request: RetrievalRequest,
@@ -804,36 +910,28 @@ def retrieve_qa_evidence_resilient(
     """
     attempts = max(1, min(max_attempts, 3))
     for attempt in range(1, attempts + 1):
+        stage = "setup"
         try:
-            if db.get_bind().dialect.name == "postgresql" and not db.in_transaction():
-                db.connection(execution_options={"isolation_level": "REPEATABLE READ"})
-            _set_statement_timeout(db, timeout_ms)
+            _begin_retrieval(db, timeout_ms)
+            stage = "retrieval"
             return retrieve_qa_evidence(
                 db, request, candidate_limit=candidate_limit, analysis=analysis,
             )
         except TimeoutError as error:
+            _mark_stage(error, stage)
+            metadata = _error_metadata(error, stage)
             _safe_rollback(db)
-            raise RetrievalTimeout("evidence retrieval timed out") from error
+            raise RetrievalTimeout("evidence retrieval timed out", **metadata) from error
         except SQLAlchemyError as error:
+            metadata = _error_metadata(error, stage)
             _safe_rollback(db)
             if _is_timeout(error):
-                raise RetrievalTimeout("evidence retrieval timed out") from error
+                raise RetrievalTimeout("evidence retrieval timed out", **metadata) from error
+            logged = {**metadata, "attempt": attempt, "max_attempts": attempts}
             if attempt >= attempts:
-                logger.error(
-                    "qa.retrieval.unavailable",
-                    extra={"retrieval": {
-                        "attempt": attempt,
-                        "error_type": type(error).__name__,
-                    }},
-                )
-                raise RetrievalUnavailable("evidence retrieval unavailable") from error
-            logger.warning(
-                "qa.retrieval.retry",
-                extra={"retrieval": {
-                    "attempt": attempt,
-                    "error_type": type(error).__name__,
-                }},
-            )
+                logger.error("qa.retrieval.unavailable", extra={"retrieval": logged})
+                raise RetrievalUnavailable("evidence retrieval unavailable", **metadata) from error
+            logger.warning("qa.retrieval.retry", extra={"retrieval": logged})
             time.sleep(0.05 * attempt)
     raise RetrievalUnavailable("evidence retrieval unavailable")
 

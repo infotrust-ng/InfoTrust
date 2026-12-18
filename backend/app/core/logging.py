@@ -12,6 +12,16 @@ request_id_context: ContextVar[str | None] = ContextVar("request_id", default=No
 _VOICE_LOGGERS = frozenset({"app.api.v1.voice", "app.modules.ai.providers.elevenlabs_voice"})
 _VOICE_FIELDS = ("code", "provider", "purpose", "http_status", "provider_status", "zero_retention")
 
+# Retrieval diagnostics: fixed classification fields only. Never messages, SQL
+# text, connection strings, question content or source text.
+_RETRIEVAL_LOGGERS = frozenset({"app.services.qa_retrieval", "app.api.v1.qa"})
+_RETRIEVAL_MESSAGES = frozenset({
+    "qa.retrieval.retry", "qa.retrieval.unavailable", "qa.retrieval.timeout",
+    "qa.retrieval.unexpected", "qa.retrieval.isolation_fallback",
+})
+_RETRIEVAL_FIELDS = ("attempt", "max_attempts", "error_type", "cause_type", "orig_type",
+                     "sqlstate", "stage", "retryable")
+
 
 class JSONFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
@@ -28,6 +38,18 @@ class JSONFormatter(logging.Formatter):
                        "temporal_interpretation", "superseded_exclusions", "conflict", "reasons",
                        "knowledge_cutoff_applied", "applicability_required", "requirements_satisfied", "category")
             payload["qa"] = {key: measurements[key] for key in allowed if key in measurements}
+        if record.name in _RETRIEVAL_LOGGERS and record.msg in _RETRIEVAL_MESSAGES:
+            retrieval = getattr(record, "retrieval", None)
+            if isinstance(retrieval, dict):
+                safe = {
+                    key: retrieval[key]
+                    for key in _RETRIEVAL_FIELDS
+                    if key in retrieval
+                    and isinstance(retrieval[key], (str, int, bool))
+                    and len(str(retrieval[key])) <= 64
+                }
+                if safe:
+                    payload["retrieval"] = safe
         if record.name in _VOICE_LOGGERS:
             voice = getattr(record, "voice", None)
             if isinstance(voice, dict):

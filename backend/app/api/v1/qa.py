@@ -254,10 +254,11 @@ def _answer_question(
                     for r in d.matched_requirements}),
             }})
             evidence = list(selection.selected) if selection.sufficient else list(selection.status_only)
-        except RetrievalTimeout:
+        except RetrievalTimeout as error:
             logger.warning(
                 "qa.retrieval.timeout",
-                extra={"qa": {"correlation_id": correlation_id}},
+                extra={"qa": {"correlation_id": correlation_id},
+                       "retrieval": error.safe_metadata()},
             )
             return JSONResponse(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -270,10 +271,11 @@ def _answer_question(
                     "request_id": correlation_id,
                 },
             )
-        except RetrievalUnavailable:
+        except RetrievalUnavailable as error:
             logger.error(
                 "qa.retrieval.unavailable",
-                extra={"qa": {"correlation_id": correlation_id}},
+                extra={"qa": {"correlation_id": correlation_id},
+                       "retrieval": error.safe_metadata()},
             )
             return JSONResponse(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -292,7 +294,7 @@ def _answer_question(
                 extra={"qa": {
                     "correlation_id": correlation_id,
                     "error_type": type(error).__name__,
-                }},
+                }, "retrieval": {"error_type": type(error).__name__}},
             )
             return JSONResponse(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
