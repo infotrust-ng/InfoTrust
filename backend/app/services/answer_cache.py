@@ -56,11 +56,19 @@ def answer_key(db: Session, settings: Settings, text: str, language: str | None,
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
 
+class Flight:
+    """One question being answered now. ``response`` is set once it has an outcome."""
+
+    def __init__(self) -> None:
+        self.done = threading.Event()
+        self.response: QAResponse | None = None
+
+
 class AnswerCache:
     def __init__(self, seconds: int, size: int, clock: Callable[[], float] = time.monotonic):
         self.seconds, self.size, self._clock = seconds, size, clock
         self._answers: OrderedDict[str, tuple[float, QAResponse]] = OrderedDict()
-        self._flights: dict[str, threading.Event] = {}
+        self._flights: dict[str, Flight] = {}
         self._lock = threading.Lock()
 
     def get(self, key: str) -> QAResponse | None:
@@ -89,23 +97,27 @@ class AnswerCache:
                 self._answers.popitem(last=False)
 
     @contextmanager
-    def first(self, key: str, wait: float = 30.0) -> Iterator[bool]:
-        """True for the first caller; others wait for it, then look for its answer once."""
+    def first(self, key: str, wait: float = 30.0) -> Iterator[tuple[bool, Flight]]:
+        """``(True, flight)`` for the first caller. Others wait and get the same flight.
+
+        Whatever the first caller got is shared with those who waited, a failure too:
+        otherwise one failure would send them all to the AI services at once.
+        """
         with self._lock:
             flight = self._flights.get(key)
             leading = flight is None
             if leading:
-                flight = self._flights[key] = threading.Event()
+                flight = self._flights[key] = Flight()
         if not leading:
-            flight.wait(wait)
-            yield False
+            flight.done.wait(wait)
+            yield False, flight
             return
         try:
-            yield True
+            yield True, flight
         finally:
             with self._lock:
                 self._flights.pop(key, None)
-            flight.set()
+            flight.done.set()
 
 
 _caches: dict[int, tuple[weakref.ref, AnswerCache]] = {}

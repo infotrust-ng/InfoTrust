@@ -280,12 +280,17 @@ def _answer(body: AskQuestionInput, request: Request, db: Session, settings: Set
     if key is None:
         with slot():
             return _answer_question(body, request, db, settings)
-    with cache.first(key):
-        ready = cache.get(key)
+    with cache.first(key) as (leading, flight):
+        ready = cache.get(key) or (None if leading else flight.response)
         if ready is not None:
             return _reused(ready, body, request, db, settings)
+
+        def remember(response: QAResponse) -> None:
+            flight.response = response
+            cache.put(key, response)
+
         with slot():
-            return _answer_question(body, request, db, settings, remember=lambda response: cache.put(key, response))
+            return _answer_question(body, request, db, settings, remember=remember)
 
 
 def _reused(ready: QAResponse, body: AskQuestionInput, request: Request, db: Session, settings: Settings):

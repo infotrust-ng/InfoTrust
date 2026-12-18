@@ -636,3 +636,19 @@ def test_a_changed_email_address_is_rejected():
         statements=[{"text": "You can write to help@inec.gov.ng.", "source_ids": ["S1"]}]))
     response = ask(gemini(script)[0], [official(excerpt=CONTACT)], text="What is the INEC email?")
     assert response.outcome == "unavailable" and "FABRICATED_SOURCE_REFERENCE" in response.diagnostics.codes
+
+
+@pytest.mark.parametrize("text,kind,span,asks", [
+    ("When is the governorship election?", "location", None, False),
+    ("When is the governorship election?", "location", "governorship election", False),
+    ("When is the governorship election?", "date", None, False),
+    ("What date is the House of Assembly election?", "scope", None, False),
+    ("When is the local government election?", "location", None, True),
+    ("When is the governorship election in the new area?", "location", "the new area", True),
+    ("Who won the governorship election?", "location", None, True),
+])
+def test_a_national_election_date_needs_no_place(text, kind, span, asks):
+    script = Script(understanding(intent="election_schedule", entities=[], search_queries_en=["election date"],
+                                  ambiguities=[{"kind": kind, "span": span}]))
+    plan = gemini(script)[0].prepare(question(text=text))
+    assert (plan.status == "needs_clarification") is asks

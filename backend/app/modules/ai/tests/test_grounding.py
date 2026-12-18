@@ -56,3 +56,15 @@ def test_days_and_times_match_however_they_are_written():
     for text in ("Collection runs from 15 December 2026.", "Collection ends on the 30th.", "It opens at 8:00 AM.",
                  "It closes at 3:30 PM.", "It opens at 9:00 PM.", "It closes at 3:00 AM."):
         assert statement_issues(text, notice, []) == ["UNGROUNDED_NUMBER"], text
+
+
+def test_round_numbers_match_however_they_are_written():
+    from app.modules.ai.grounding import statement_issues
+
+    page = "100M+ Registered Voters 177K+ Polling Units 22 Political Parties"
+    for text in ("There are 177K+ polling units.", "There are over 177,000 polling units.", "INEC has 100M+ voters.",
+                 "There are more than 100,000,000 registered voters."):
+        assert "UNGROUNDED_NUMBER" not in statement_issues(text, page, []), text
+    for text in ("There are 177 polling units.", "There are 177M polling units.", "There are 178K polling units.",
+                 "There are 100K voters.", "There are 22K parties."):
+        assert "UNGROUNDED_NUMBER" in statement_issues(text, page, []), text
