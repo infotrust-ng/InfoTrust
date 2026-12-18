@@ -351,7 +351,7 @@ def test_diagnostics_record_full_provenance():
     assert d.model_versions == ["resolved-model-v1"]
     assert d.total_tokens == 70 and d.provider_attempts == 2
     assert d.understand_prompt_version == "qa-understand-v1"
-    assert d.answer_prompt_version == "qa-answer-v5"
+    assert d.answer_prompt_version == "qa-answer-v6"
     assert d.evidence_supplied == [unreviewed().evidence_id, INEC]
     assert d.evidence_sent_to_model == [INEC]
     assert d.evidence_withheld_unreviewed == [unreviewed().evidence_id]
@@ -552,3 +552,43 @@ def test_an_unconfirmed_transcript_is_never_answered_without_a_model():
     plan = gemini(Script(503, 503, 503))[0].prepare(
         question(text="How do I vote?", entered_by="voice", transcript_confirmed=False))
     assert plan.status == "unavailable" and not plan.without_ai
+
+
+# --- how long until an election ----------------------------------------------
+
+
+@pytest.mark.parametrize("text,said,expected", [
+    ("How many days until the presidential election?", "The presidential election is on January 16, 2027.",
+     "That is 29 days from today, 18 December 2026."),
+    ("How long is it to the governorship election?", "It is on 19 December 2026.",
+     "That is 1 day from today, 18 December 2026."),
+    ("How many days left before the general election?", "It is on 18 December 2026.", "That is today."),
+    ("When is the presidential election?", "The presidential election is on January 16, 2027.", None),
+    ("How many days until the election?", "The election was on 1 March 2026.", None),
+    ("How many days until the election?", "One is on 16 January 2027 and one is on 6 February 2027.", None),
+])
+def test_days_left_are_counted_in_code(text, said, expected):
+    from datetime import datetime, timezone
+
+    script = Script(understanding(entities=[], search_queries_en=["election date"]),
+                    model_answer(statements=[{"text": said, "source_ids": ["S1"]}]))
+    # 23:30 UTC on 17 December is already 18 December in Nigeria.
+    response = ask(gemini(script)[0], [official(excerpt=said)], text=text,
+                   asked_at=datetime(2026, 12, 17, 23, 30, tzinfo=timezone.utc))
+    shown = [s.text.text for s in response.statements]
+    assert shown == [said, *([expected] if expected else [])]
+
+
+@pytest.mark.parametrize("kind,span,text,asks", [
+    ("location", "Abuja", "Where do I collect my PVC in Abuja?", False),
+    ("location", "House of Assembly", "When is the House of Assembly election?", False),
+    ("scope", None, "When was the bye-election in Kano?", False),
+    ("location", "the town", "When was the election in the town?", True),
+    ("location", "Kano", "Where is my polling unit in Kano?", True),
+])
+def test_clear_places_and_contests_are_not_questioned(kind, span, text, asks):
+    intent = "polling_location" if "polling unit" in text else "election_schedule"
+    script = Script(understanding(intent=intent, entities=[], search_queries_en=["x"],
+                                  ambiguities=[{"kind": kind, "span": span}]))
+    plan = gemini(script)[0].prepare(question(text=text))
+    assert (plan.status == "needs_clarification") is asks

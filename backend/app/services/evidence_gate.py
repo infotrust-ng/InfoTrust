@@ -60,8 +60,12 @@ YEAR = re.compile(r"\b(19\d{2}|20\d{2})\b")
 # Elections conducted together as a Nigerian general election (Electoral Act 2022).
 GENERAL_ELECTION_COMPONENTS = frozenset({
     "general", "presidential", "senatorial", "house_of_representatives", "governorship",
-    "state_house_of_assembly",
+    "state_house_of_assembly", "national_assembly",
 })
+# INEC's own pages are approved for the whole country.
+NATIONAL_SCOPE = frozenset({"nigeria", "national", "nationwide", "federal"})
+CAPITAL = ("abuja", "fct", "federal capital territory")
+NATIONWIDE = re.compile(r"\b(?:nationwide|all (?:36 |the )?states|across the country|throughout nigeria)\b", re.IGNORECASE)
 ORG_ALIASES = {
     "inec": ("inec", "independent national electoral commission"),
     "apc": ("apc", "all progressives congress"),
@@ -82,6 +86,7 @@ GENERIC_QUERY_TERMS = frozenset(
         "information", "tell", "say", "said", "make", "made", "currently",
         "current", "today", "now", "latest", "please", "last", "next",
         "previous", "before", "after", "since", "until",
+        "happen", "happens", "still", "used", "know", "want",
     }
 )
 FACT_MATCHERS = {
@@ -168,7 +173,18 @@ def _years(evidence: QAEvidence) -> set[int]:
 
 
 def _has_state(text: str, state: str) -> bool:
-    return contains_term(text, state)
+    return any(contains_term(text, name) for name in (CAPITAL if state in CAPITAL else (state,)))
+
+
+def _applies_nationwide(analysis: QueryAnalysis, evidence: QAEvidence, text: str) -> bool:
+    """A national rule or service ("at LGA offices nationwide") holds in every state.
+
+    Only for how and where questions: a date, a result, a number or a name can differ
+    by state, so the page must then mention the state itself.
+    """
+    return (bool(analysis.core_facts) and analysis.core_facts <= {"procedure"}
+            and not analysis.election_types and not analysis.fact_requests
+            and (evidence.jurisdiction or "").casefold() in NATIONAL_SCOPE and bool(NATIONWIDE.search(text)))
 
 
 def _has_org(evidence: QAEvidence, org: str) -> bool:
@@ -207,6 +223,18 @@ def _is_administrative(analysis: QueryAnalysis) -> bool:
     } or analysis.core_facts <= {"date", "procedure", "count", "contact"}
 
 
+# "Phone number" is answered by a hotline or a number, whatever the page calls it.
+PHONE_WORDS = frozenset({"phone", "telephone", "hotline", "helpline"})
+
+
+def _base(term: str) -> str:
+    """One form for "collect" and "collection", or "download" and "downloaded"."""
+    for ending in ("ions", "ion", "ing", "ed", "s"):
+        if term.endswith(ending) and len(term) - len(ending) >= 4:
+            return term[: -len(ending)]
+    return term
+
+
 def _specific_overlap(analysis: QueryAnalysis, text: str) -> int:
     specific = {
         term for term in analysis.content_terms
@@ -214,8 +242,12 @@ def _specific_overlap(analysis: QueryAnalysis, text: str) -> int:
     }
     if not specific:
         return 0
-    evidence_terms = set(content_terms(text))
-    return len(specific.intersection(evidence_terms))
+    evidence_terms = {_base(term) for term in content_terms(text)}
+    if CONTACT.search(text):
+        evidence_terms |= PHONE_WORDS
+    if evidence_terms.intersection(CAPITAL):
+        evidence_terms.update(CAPITAL)
+    return sum(_base(term) in evidence_terms or term in evidence_terms for term in specific)
 
 
 def _evidence_years_match(analysis: QueryAnalysis, evidence: QAEvidence) -> bool:
@@ -234,12 +266,18 @@ def _evidence_years_match(analysis: QueryAnalysis, evidence: QAEvidence) -> bool
 def _entity_reasons(analysis: QueryAnalysis, evidence: QAEvidence) -> list[str]:
     text = _text(evidence)
     reasons: list[str] = []
-    if evidence.jurisdiction and analysis.states and evidence.jurisdiction.casefold() not in analysis.states:
+    if (evidence.jurisdiction and analysis.states
+            and evidence.jurisdiction.casefold() not in {*analysis.states, *NATIONAL_SCOPE}):
         reasons.append("jurisdiction_mismatch")
     if evidence.election_type and analysis.election_types and evidence.election_type not in analysis.election_types:
         # A reviewed "general" scope covers the elections held as part of a general
         # election; it never covers bye-elections or local government elections.
-        covered = evidence.election_type == "general" and set(analysis.election_types) <= GENERAL_ELECTION_COMPONENTS
+        # A national calendar that lists bye-elections row by row is the exception: the
+        # date must then come from a row that names the place (see fact_grounding).
+        covered = evidence.election_type == "general" and (
+            set(analysis.election_types) <= GENERAL_ELECTION_COMPONENTS
+            or (analysis.election_types == ("bye_election",)
+                and any(r.predicate == "election.date" for r in analysis.fact_requests)))
         if not covered:
             reasons.append("entity_mismatch")
     if analysis.states:
@@ -249,7 +287,8 @@ def _entity_reasons(analysis: QueryAnalysis, evidence: QAEvidence) -> list[str]:
         }
         if title_states and not title_states.intersection(analysis.states):
             reasons.append("jurisdiction_mismatch")
-        elif not any(_has_state(text, state) for state in analysis.states):
+        elif not (any(_has_state(text, state) for state in analysis.states)
+                  or _applies_nationwide(analysis, evidence, text)):
             reasons.append("jurisdiction_mismatch")
     if analysis.parties:
         party_haystack = f"{text} {evidence.source_name or ''} {evidence.publisher}"
@@ -282,7 +321,8 @@ def _entity_reasons(analysis: QueryAnalysis, evidence: QAEvidence) -> list[str]:
             "governorship": ("governorship", "governor", "gubernatorial"),
             "senatorial": ("senatorial", "senate"),
             "house_of_representatives": ("house of representatives", "representatives"),
-            "state_house_of_assembly": ("state house of assembly", "state assembly"),
+            "national_assembly": ("national assembly",),
+            "state_house_of_assembly": ("house of assembly", "houses of assembly", "state assembly"),
             "local_government": ("local government", "lga"),
             "bye_election": ("bye-election", "by-election", "bye election", "by election"),
             "general": ("general election", "general elections"),
@@ -364,7 +404,7 @@ def _stems(text: str) -> set[str]:
 
 
 def _has_focus(text: str, terms: tuple[str, ...], mode: str) -> bool:
-    present = _stems(text)
+    present = _stems(text) | (PHONE_WORDS if CONTACT.search(text) else frozenset())
     hits = [_stem(term) in present for term in terms]
     return all(hits) if mode == "all" else any(hits)
 
@@ -925,6 +965,7 @@ def select_evidence(
             decisions=tuple(decisions), sufficient=False,
             coverage="none", reasons=tuple(dict.fromkeys(reasons)), analysis=analysis,
         )
+    searched = {evidence.evidence_id: rank for rank, evidence in enumerate(candidates)}
     eligible: list[tuple[QAEvidence, EvidenceDecision]] = [
         (evidence, decision)
         for evidence, decision in zip(candidates, decisions)
@@ -934,7 +975,7 @@ def select_evidence(
         key=lambda pair: (
             -pair[1].score,
             -(pair[0].published_at.timestamp() if pair[0].published_at else 0.0),
-            pair[0].evidence_id,
+            searched[pair[0].evidence_id],  # equal scores keep the order search gave them
         )
     )
 

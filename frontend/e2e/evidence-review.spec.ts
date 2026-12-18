@@ -20,6 +20,11 @@ test('a reviewer sees the pending count at once and can reject a document', asyn
   await stubApi(context, 'healthy')
   let pending = [...ids]
   const rejections: unknown[] = []
+  const withdrawals: unknown[] = []
+  const approved = [{
+    id: ids[0], title: 'Election home page', url: 'https://commission.example/', version_number: 1,
+    approved_at: '2026-12-18T11:00:00Z', in_use: true, review_digest: '9'.repeat(64),
+  }]
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }
   await context.route(/\/api\/v1\/(auth\/me|review\/)/, async route => {
     const req = route.request()
@@ -32,6 +37,12 @@ test('a reviewer sees the pending count at once and can reject a document', asyn
       rejections.push({ path, body: req.postDataJSON() })
       pending = pending.slice(1)
       return reply({ rejected: true, already_rejected: false })
+    }
+    if (path.endsWith('/review/approved-documents')) return reply({ items: approved })
+    if (path.endsWith('/withdraw')) {
+      withdrawals.push({ path, body: req.postDataJSON() })
+      approved[0].in_use = false
+      return reply({ in_use: false, changed: true })
     }
     if (path.includes('/review/documents/')) return reply(detail(path.split('/').pop()!))
     return reply([])
@@ -64,6 +75,19 @@ test('a reviewer sees the pending count at once and can reject a document', asyn
   expect(rejections).toEqual([{
     path: `/api/v1/review/documents/${ids[0]}/reject`,
     body: { expected_review_digest: '1'.repeat(64), reason: 'Only download links' },
+  }])
+
+  // An approved page can be taken out of use, with a reason.
+  await page.getByRole('button', { name: 'Withdraw Election home page' }).click()
+  const withdraw = page.getByRole('button', { name: 'Confirm withdrawal' })
+  await expect(withdraw).toBeDisabled()
+  await page.getByLabel('Why are you withdrawing this page?').fill('Shows a wrong countdown')
+  await withdraw.click()
+  await expect(page.getByRole('status').filter({ hasText: 'Page withdrawn' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Restore Election home page' })).toBeVisible()
+  expect(withdrawals).toEqual([{
+    path: `/api/v1/review/documents/${ids[0]}/withdraw`,
+    body: { expected_review_digest: '9'.repeat(64), reason: 'Shows a wrong countdown' },
   }])
   await page.screenshot({ path: test.info().outputPath('evidence-review.png') })
 })

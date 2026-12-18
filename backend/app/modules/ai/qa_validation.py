@@ -60,7 +60,13 @@ KNOWN_TERM = re.compile(
     r"|polling units?|(?:presidential|general|governorship) elections?)", re.IGNORECASE)
 NAMED_CONTEST = re.compile(
     r"\b(?:presidential|general elections?|governorship|gubernatorial|senatorial|national assembly"
-    r"|house of representatives|state (?:house of )?assembly|local government|area council)\b", re.IGNORECASE)
+    r"|house of representatives|houses? of assembly|state assembly|bye?[- ]?elections?|local government|area council)\b",
+    re.IGNORECASE)
+# A state named in the question is a clear place, unless a polling unit is asked for.
+NIGERIAN_PLACE = re.compile(
+    r"(?:the )?(?:abia|adamawa|akwa ibom|anambra|bauchi|bayelsa|benue|borno|cross river|delta|ebonyi|edo|ekiti|enugu"
+    r"|gombe|imo|jigawa|kaduna|kano|katsina|kebbi|kogi|kwara|lagos|nasarawa|niger|ogun|ondo|osun|oyo|plateau|rivers"
+    r"|sokoto|taraba|yobe|zamfara|fct|abuja|federal capital territory|nigeria)(?: state)?", re.IGNORECASE)
 POINTING_WORD = re.compile(
     r"\b(?:it|this|that|these|those|they|them|he|she|him|her|his|their|there|one|ones|thing|things"
     r"|dis|dat|dem|im)\b", re.IGNORECASE)
@@ -183,7 +189,8 @@ def clarification(kind: ClarificationKind, span: str | None = None) -> Clarifica
     )
 
 
-def _is_open(kind: AmbiguityKind, span: str | None, question: str, language: str | None) -> bool:
+def _is_open(kind: AmbiguityKind, span: str | None, question: str, language: str | None,
+             place_needed: bool = False) -> bool:
     """Whether a doubt the model raised is worth asking the voter about.
 
     Dropping one never produces a guess: the evidence checks still decide whether
@@ -196,6 +203,10 @@ def _is_open(kind: AmbiguityKind, span: str | None, question: str, language: str
         return False
     if kind in ("scope", "date", "location") and asks_how_to_vote(question):
         return False  # the steps are the same wherever and whenever the vote is
+    if kind == "location" and NAMED_CONTEST.fullmatch(words):
+        return False  # "House of Assembly" names a contest, not a place
+    if kind == "location" and not place_needed and NIGERIAN_PLACE.fullmatch(words):
+        return False
     if kind == "location" and not words and CARD_COLLECTION.search(question):
         return False
     if language not in ("en", "pcm"):  # the word lists below cover only these
@@ -220,15 +231,15 @@ def question_clarifications(
         wanted.append(("confirm_transcript", None))
     if language_unclear:
         wanted.append(("language", None))
+    place_needed = understanding.intent in LOCATION_INTENTS and not (
+        CARD_COLLECTION.search(question) or asks_how_to_vote(question))
     for ambiguity in understanding.ambiguities:
         kind: AmbiguityKind = ambiguity.kind
-        if _is_open(kind, ambiguity.span, question, language):
+        if _is_open(kind, ambiguity.span, question, language, place_needed):
             wanted.append((kind, ambiguity.span))
     # Relative dates cannot be matched safely against dated evidence.
     for match in RELATIVE_DATE.finditer(question):
         wanted.append(("date", match.group(0)))
-    place_needed = understanding.intent in LOCATION_INTENTS and not (
-        CARD_COLLECTION.search(question) or asks_how_to_vote(question))
     if place_needed and not any(e.kind in ("location", "polling_unit") for e in understanding.entities):
         wanted.append(("location", None))
     seen_kinds_with_span = {k for k, s in wanted if s}

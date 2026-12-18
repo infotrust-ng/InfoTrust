@@ -5,6 +5,7 @@ import type {
   ClaimDetailResponse,
   DocumentApprovalRequest,
   DocumentApprovalResult,
+  ApprovedPage,
   EvidenceReviewQueue,
   FeedResponse,
   NotificationHistoryItem,
@@ -437,6 +438,22 @@ export class ApiClient {
   ) {
     return this.request<{ rejected: boolean; already_rejected: boolean }>(
       `/api/v1/review/documents/${encodeURIComponent(documentId)}/reject`,
+      { method: 'POST', body: JSON.stringify(body), ...options }
+    );
+  }
+
+  async getApprovedPages(options?: RequestOptions) {
+    return this.request<{ items: ApprovedPage[] }>('/api/v1/review/approved-documents', { method: 'GET', ...options });
+  }
+
+  async changePageUse(
+    documentId: string,
+    action: 'withdraw' | 'restore',
+    body: { expected_review_digest: string; reason: string },
+    options?: RequestOptions
+  ) {
+    return this.request<{ in_use: boolean; changed: boolean }>(
+      `/api/v1/review/documents/${encodeURIComponent(documentId)}/${action}`,
       { method: 'POST', body: JSON.stringify(body), ...options }
     );
   }

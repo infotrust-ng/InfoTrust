@@ -685,3 +685,14 @@ export interface DocumentApprovalResult {
   approved: boolean;
   already_approved: boolean;
 }
+
+/** GET /api/v1/review/approved-documents */
+export interface ApprovedPage {
+  id: string;
+  title: string | null;
+  url: string | null;
+  version_number: number | null;
+  approved_at: string;
+  in_use: boolean;
+  review_digest: string;
+}

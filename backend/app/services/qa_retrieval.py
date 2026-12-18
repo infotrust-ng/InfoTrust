@@ -10,9 +10,9 @@ import uuid
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
-from sqlalchemy import cast, func, literal, literal_column, or_, select, text, tuple_
+from sqlalchemy import and_, cast, func, literal, literal_column, or_, select, text, tuple_
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 from pgvector.sqlalchemy import Vector
 
 from app.core.config import get_settings
@@ -33,6 +33,7 @@ from app.services.fact_grounding import (
 from app.services.query_analysis import QueryAnalysis, analyze_question
 from app.services.source_authority import authority_weight, classify_source
 from app.services.text_terms import (
+    without_countdown,
     STOPWORDS as _STOPWORDS,
     content_terms as _content_terms,
     tokens as _tokens,
@@ -152,7 +153,7 @@ def _excerpt(text: str | None, terms: list[str], max_chars: int = 1600,
              entities: tuple[str, ...] = (), title: str | None = None) -> str:
     if not text:
         return "Official verified electoral reference document."
-    cleaned = re.sub(r"[\x00-\x1f\x7f-\x9f]", " ", text).strip()
+    cleaned = re.sub(r"[\x00-\x1f\x7f-\x9f]", " ", without_countdown(text)).strip()
     if not cleaned:
         return "Official verified electoral reference document."
     lowered = cleaned.casefold()
@@ -428,8 +429,17 @@ def _eligible_document_base(analysis: QueryAnalysis):
     clock = analysis.clock
     historical_year = analysis.asks_about_past_year
     obsolete, withdrawn, future, hold = correction_flags(clock.known_at, clock.valid_at)
+    # Approving a newer version of the same web page replaces the older one, which is
+    # kept for questions about history.
+    newer = aliased(Document)
+    replaced = and_(Document.series_key.like("url-sha256:%"), select(newer.id).where(
+        newer.source_id == Document.source_id, newer.series_key == Document.series_key,
+        newer.version_number > Document.version_number, newer.is_public.is_(True),
+        newer.reviewed_by.is_not(None), newer.reviewed_at <= clock.known_at,
+        or_(newer.effective_from.is_(None), newer.effective_from <= clock.valid_at),
+    ).exists())
     base = (
-        select(Document, Source, obsolete.label("obsolete"))
+        select(Document, Source, or_(obsolete, replaced).label("obsolete"))
         .join(Source, Document.source_id == Source.id)
         .where(Document.is_public.is_(True), Document.canonical_url.is_not(None),
                Document.text_content.is_not(None), Source.is_enabled.is_(True),
@@ -500,7 +510,7 @@ def _vector_passages(
 def _with_chunks(excerpt: str, chunks: list[str]) -> str:
     """Add the best-matching chunks that the excerpt does not already show."""
     for chunk in chunks:
-        chunk = re.sub(r"[\x00-\x1f\x7f-\x9f]", " ", chunk).strip()
+        chunk = re.sub(r"[\x00-\x1f\x7f-\x9f]", " ", without_countdown(chunk)).strip()
         if chunk and chunk not in excerpt:
             excerpt += _PASSAGE_BREAK + chunk
     return excerpt

@@ -9,7 +9,7 @@ backend contract was changed.
 | `qa_schemas.py` | Request, retrieval, evidence and response contracts (strict, frozen, `extra="forbid"`) |
 | `qa.py` | `QuestionAnsweringPipeline`: `prepare()` then `answer()` |
 | `qa_validation.py` | Deterministic checks, clarification prompts and plain-language text |
-| `qa_prompts.py` | Versioned prompts `qa-understand-v1` and `qa-answer-v5` |
+| `qa_prompts.py` | Versioned prompts `qa-understand-v1` and `qa-answer-v6` |
 | `providers/qa.py` | `GeminiQAProvider` (existing bounded Gemini transport) and `MockQAProvider` (fixture replay) |
 | `tests/test_qa.py` | 59 behaviour tests |
 | `tests/test_qa_production.py` | 39 failure-injection and production tests |

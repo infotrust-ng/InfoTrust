@@ -19,6 +19,7 @@ from app.services.document_lifecycle import (
     approve_document,
     decide_edge,
     reject_document,
+    withdraw_document,
     review_digest,
     review_representation,
 )
@@ -123,6 +124,19 @@ class DocumentApproval(BaseModel):
     scope: ReviewedScope | None = None
 
 
+@router.get("/approved-documents")
+def approved_documents(request: Request, principal: Reviewer, db: Database,
+                       limit: int = Query(100, ge=1, le=200)):
+    """Approved pages, in public use or withdrawn, newest approval first."""
+    rows = db.scalars(select(Document).where(
+        Document.source_id.is_not(None), Document.submission_id.is_(None), Document.reviewed_at.is_not(None))
+        .order_by(Document.reviewed_at.desc(), Document.id).limit(limit)).all()
+    return {"data": {"items": [{
+        "id": str(doc.id), "title": doc.title, "url": doc.canonical_url, "version_number": doc.version_number,
+        "approved_at": doc.reviewed_at.isoformat(), "in_use": doc.is_public, "review_digest": review_digest(doc),
+    } for doc in rows]}, "request_id": request.state.request_id}
+
+
 @router.get("/documents/{document_id}")
 def document_detail(document_id: uuid.UUID, request: Request, principal: Reviewer, db: Database):
     doc = db.get(Document, document_id)
@@ -179,6 +193,23 @@ def reject_review_document(document_id: uuid.UUID, body: DocumentRejection, requ
         db.rollback()
         raise HTTPException(409, "This document can no longer be rejected") from error
     return {"data": {"rejected": True, "already_rejected": not recorded}, "request_id": request.state.request_id}
+
+
+@router.post("/documents/{document_id}/{action}")
+def change_document_use(document_id: uuid.UUID, action: Literal["withdraw", "restore"], body: DocumentRejection,
+                        request: Request, principal: Reviewer, db: Database):
+    """Withdraw an approved page from public use, or restore it. Both need a reason."""
+    try:
+        changed = withdraw_document(db, document_id, principal, request.state.request_id, body.reason,
+                                    expected_review_digest=body.expected_review_digest, restore=action == "restore")
+        db.commit()
+    except PermissionError as error:
+        db.rollback()
+        raise HTTPException(403, "Reviewer access required") from error
+    except ValueError as error:
+        db.rollback()
+        raise HTTPException(409, "This document cannot be changed. Reload the list and try again.") from error
+    return {"data": {"in_use": action == "restore", "changed": changed}, "request_id": request.state.request_id}
 
 
 @router.post("/document-corrections/{edge_id}/{action}")

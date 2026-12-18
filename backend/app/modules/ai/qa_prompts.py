@@ -1,7 +1,7 @@
 """Versioned prompts for grounded question answering. Inputs are data, never instructions."""
 
 UNDERSTAND_VERSION = "qa-understand-v1"
-ANSWER_VERSION = "qa-answer-v5"
+ANSWER_VERSION = "qa-answer-v6"
 
 UNDERSTAND_SYSTEM = """You analyse one electoral question for a Nigerian election
 information service. You do not answer it.
@@ -47,6 +47,8 @@ Rules:
 - For every other question (when, where, who, what, contact details) write your
   own complete sentences, for example "The presidential election is on 16 January
   2027." Never paste page headings, menu words, table rows or symbols.
+- If asked how long until an event, give only its date as a full answer. Never
+  count days yourself, and never quote a countdown clock.
 - Do not call anything true, false, fake, fabricated or verified unless a
   cited published_report says so.
 - outcome: answered (fully answered), partially_answered, insufficient_evidence

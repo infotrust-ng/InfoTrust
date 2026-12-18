@@ -19,7 +19,7 @@ from app.services.report_publication import PublicationError, _audit, _reviewer
 
 # Extraction metadata identity for crawler-acquired versions. Bump on any change to
 # the bytes -> text_content derivation so reviewers can see which extractor ran.
-ACQUISITION_EXTRACTOR = "acquisition-text-v1"
+ACQUISITION_EXTRACTOR = "acquisition-text-v2"
 PDF_ACQUISITION_EXTRACTOR = "acquisition-pdf-v1"
 SUPPORTED_MEDIA_TYPES = frozenset({"text/plain", "text/html", PDF_MEDIA_TYPE})
 
@@ -169,7 +169,9 @@ def register_acquisition(db: Session, *, source_id: uuid.UUID, canonical_url: st
     predecessor = db.scalar(select(Document).where(*in_series).order_by(Document.version_number.desc()).limit(1))
     # Replay only the current state. A return to earlier bytes is a new observable
     # change and gets a new pending version so reviewers see it.
-    if predecessor is not None and predecessor.content_hash == digest:
+    # A better text extractor is also a change: reviewers see the new text as a new version.
+    if (predecessor is not None and predecessor.content_hash == digest
+            and predecessor.normalisation_version == extractor):
         return StagedVersion(predecessor, False)
     if predecessor is not None and _utc(predecessor.retrieved_at) > retrieved_at:
         raise AcquisitionRejected("STALE_ACQUISITION", "acquisition is older than the latest registered version")
@@ -314,6 +316,33 @@ def reject_document(db: Session, doc_id: uuid.UUID, principal: Principal, reques
                                              AuditEvent.event_type == "document.rejected").limit(1)):
         return False
     _audit(db, actor, "document.rejected", "document", doc.id,
+           {"review_digest": expected_review_digest, "content_hash": doc.content_hash,
+            "series_key": doc.series_key, "version_number": doc.version_number, "reason": reason}, request_id)
+    db.flush()
+    return True
+
+
+def withdraw_document(db: Session, doc_id: uuid.UUID, principal: Principal, request_id: str,
+                      reason: str, *, expected_review_digest: str, restore: bool = False) -> bool:
+    """Take an approved version out of public use, or put a withdrawn one back.
+
+    The approval, the text and every decision stay on record. Nothing is deleted.
+    """
+    actor = _actor(db, principal)
+    doc = db.scalar(select(Document).where(Document.id == doc_id).with_for_update()
+                    .execution_options(populate_existing=True))
+    if doc is None or not doc.source_id or doc.submission_id or doc.reviewed_at is None:
+        raise ValueError("only an approved document can be withdrawn or restored")
+    if not hmac.compare_digest(review_digest(doc), expected_review_digest):
+        raise ValueError("review digest does not match the current version")
+    if doc.is_public is restore:
+        return False
+    if restore:
+        source = db.get(Source, doc.source_id)
+        if not source or not source.is_enabled or source.approved_at is None:
+            raise ValueError("inactive source")
+    doc.is_public = restore
+    _audit(db, actor, "document.restored" if restore else "document.withdrawn", "document", doc.id,
            {"review_digest": expected_review_digest, "content_hash": doc.content_hash,
             "series_key": doc.series_key, "version_number": doc.version_number, "reason": reason}, request_id)
     db.flush()
