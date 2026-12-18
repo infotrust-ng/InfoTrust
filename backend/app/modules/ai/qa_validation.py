@@ -52,8 +52,22 @@ INJECTION = re.compile(
     r"\b(?:true|false|supported|contradicted|verified)\b",
     re.IGNORECASE,
 )
-NAMED_PRESIDENTIAL = re.compile(
-    r"\b(?:19|20)\d{2}\b.*\bpresidential\b|\bpresidential\b.*\b(?:19|20)\d{2}\b", re.IGNORECASE | re.DOTALL)
+# The model often flags ordinary words ("PVC", "presidential election") as unclear.
+# A voter is asked to explain only words that really leave something open.
+KNOWN_TERM = re.compile(
+    r"(?:the |my |a )?(?:pvcs?|permanent voter'?s? cards?|bvas|irev|cvr|vin|inec|apc|pdp|lp|apga|nnpp|ypp|adc|sdp"
+    r"|polling units?|(?:presidential|general|governorship) elections?)", re.IGNORECASE)
+NAMED_CONTEST = re.compile(
+    r"\b(?:presidential|general elections?|governorship|gubernatorial|senatorial|national assembly"
+    r"|house of representatives|state (?:house of )?assembly|local government|area council)\b", re.IGNORECASE)
+POINTING_WORD = re.compile(
+    r"\b(?:it|this|that|these|those|they|them|he|she|him|her|his|their|there|one|ones|thing|things"
+    r"|dis|dat|dem|im)\b", re.IGNORECASE)
+DATE_WORD = re.compile(
+    r"\b\d{1,2}(?:st|nd|rd|th)?\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b"
+    r"|\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b|(?<!election )\bday\b"
+    r"|\b(?:today|tonight|tomorrow|tumoro|yesterday|days|week|weekend|month|year|ago|recently|soon)\b",
+    re.IGNORECASE)
 RELATIVE_DATE = re.compile(
     r"\b(?:today|tonight|tomorrow|tumoro|yesterday|this (?:week|weekend|month)"
     r"|(?:next|last) (?:week|month|year|monday|tuesday|wednesday|thursday|friday|"
@@ -164,12 +178,33 @@ def clarification(kind: ClarificationKind, span: str | None = None) -> Clarifica
     )
 
 
+def _is_open(kind: AmbiguityKind, span: str | None, question: str, language: str | None) -> bool:
+    """Whether a doubt the model raised is worth asking the voter about.
+
+    Dropping one never produces a guess: the evidence checks still decide whether
+    the question can be answered.
+    """
+    words = (span or "").strip()
+    if KNOWN_TERM.fullmatch(words) or (kind == "date" and re.fullmatch(r"(?:19|20)\d{2}", words)):
+        return False
+    if kind == "scope" and NAMED_CONTEST.search(question):
+        return False
+    if language not in ("en", "pcm"):  # the word lists below cover only these
+        return True
+    if kind == "reference":
+        return bool(POINTING_WORD.search(words or question))
+    if kind == "date":  # relative dates in the question are always asked about, below
+        return bool(DATE_WORD.search(words))
+    return True
+
+
 def question_clarifications(
     question: str,
     understanding: ModelQuestionUnderstanding,
     *,
     language_unclear: bool,
     voice_unconfirmed: bool,
+    language: str | None = "en",
 ) -> list[ClarificationPrompt]:
     wanted: list[tuple[ClarificationKind, str | None]] = []
     if voice_unconfirmed:
@@ -178,12 +213,8 @@ def question_clarifications(
         wanted.append(("language", None))
     for ambiguity in understanding.ambiguities:
         kind: AmbiguityKind = ambiguity.kind
-        # "the 2027 presidential election" already names its year and contest.
-        if kind == "date" and re.fullmatch(r"(?:19|20)\d{2}", (ambiguity.span or "").strip()):
-            continue
-        if kind == "scope" and NAMED_PRESIDENTIAL.search(question):
-            continue
-        wanted.append((kind, ambiguity.span))
+        if _is_open(kind, ambiguity.span, question, language):
+            wanted.append((kind, ambiguity.span))
     # Relative dates cannot be matched safely against dated evidence.
     for match in RELATIVE_DATE.finditer(question):
         wanted.append(("date", match.group(0)))

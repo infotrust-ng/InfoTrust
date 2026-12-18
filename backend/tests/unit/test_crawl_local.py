@@ -27,3 +27,19 @@ def test_database_url_needs_its_own_variable_and_uses_psycopg(monkeypatch, tmp_p
         crawl_local.database_url()
     monkeypatch.setenv("CRAWL_DATABASE_URL", "postgres://h/db")
     assert crawl_local.database_url() == "postgresql+psycopg://h/db"
+
+
+def test_chosen_pages_are_the_only_ones_fetched_and_people_lists_are_refused(monkeypatch):
+    source, fetched, waits = _source("INEC", rate_limit_per_minute=6), [], []
+
+    def record(db, src, url, *, fetch, before_fetch):
+        fetched.append(url)
+        return Row(result_status="succeeded" if len(fetched) == 1 else "failed"), object() if len(fetched) == 1 else None, None
+
+    monkeypatch.setattr(crawl_local.source_registry, "fetch_and_record", record)
+    pages = ["https://inec.example/voters/education", "https://inec.example/elections/calendar"]
+    result = crawl_local.fetch_pages(None, source, pages, pace=waits.append)
+    assert fetched == pages and waits == [10]
+    assert result == {"fetched": 2, "changed": 1, "status": "succeeded"}
+    with pytest.raises(SystemExit):
+        crawl_local.fetch_pages(None, source, ["https://inec.example/final-list.pdf"])

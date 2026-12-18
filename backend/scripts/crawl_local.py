@@ -10,6 +10,7 @@ Then, from ``backend/``:
 
     python -m scripts.crawl_local                          # list sources
     python -m scripts.crawl_local --source "INEC" --max-links 5
+    python -m scripts.crawl_local --source "INEC" --page https://www.inecnigeria.org/contact
 
 Uses the same crawler as the worker: only approved and enabled sources, with
 robots.txt, allowed domains and the source's rate limit enforced. New pages and PDFs
@@ -20,6 +21,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+import time
 
 from dotenv import dotenv_values
 from sqlalchemy import create_engine, select
@@ -50,7 +52,24 @@ def choose(sources: list[Source], wanted: str) -> Source:
     return source
 
 
-def run(db: Session, wanted: str | None, max_links: int, max_pdfs: int = 10) -> int:
+def fetch_pages(db: Session, source: Source, pages: list[str], fetch=source_registry.fetch_source_url,
+                pace=time.sleep) -> dict[str, int | str]:
+    """Fetch exactly these pages, under the source's domain, robots and rate rules."""
+    if any(source_registry._may_list_people(page) for page in pages):
+        raise SystemExit("A page looks like a list of people. Personal data must not be collected.")
+    policy = source_registry.RobotsPolicy(source, fetch=fetch)
+    changed, status = 0, "failed"
+    for index, page in enumerate(pages):
+        if index:
+            pace(max(1, 60 / source.rate_limit_per_minute))
+        row, document, _ = source_registry.fetch_and_record(db, source, page, fetch=fetch, before_fetch=policy)
+        changed += document is not None
+        if row.result_status != "failed":
+            status = row.result_status
+    return {"fetched": len(pages), "changed": changed, "status": status}
+
+
+def run(db: Session, wanted: str | None, max_links: int, max_pdfs: int = 10, pages: list[str] | None = None) -> int:
     sources = source_registry.list_sources(db, include_disabled=True)
     if wanted is None:
         for s in sources:
@@ -59,11 +78,12 @@ def run(db: Session, wanted: str | None, max_links: int, max_pdfs: int = 10) -> 
     source = choose(sources, wanted)
     source_id, name = source.id, source.name
     seen = set(db.scalars(select(SourceFetch.id).where(SourceFetch.source_id == source_id)))
-    print(f"Crawling {name}: 1 page and up to {max_links} links and {max_pdfs} PDFs, "
+    scope = f"{len(pages)} chosen pages" if pages else f"1 page and up to {max_links} links and {max_pdfs} PDFs"
+    print(f"Crawling {name}: {scope}, "
           f"{source.rate_limit_per_minute} pages a minute. This can take a few minutes; results print at the end.", flush=True)
     source_registry.MAX_DISCOVERED_PAGES = max_links
     source_registry.MAX_DISCOVERED_PDFS = max_pdfs
-    result = source_registry.crawl_source(db, source_id)
+    result = fetch_pages(db, source, pages) if pages else source_registry.crawl_source(db, source_id)
     for fetch in db.scalars(select(SourceFetch).where(SourceFetch.source_id == source_id)
                             .order_by(SourceFetch.fetched_at)):
         if fetch.id not in seen:
@@ -81,13 +101,17 @@ def main() -> int:
                         help="links to follow from the source page (default 5)")
     parser.add_argument("--max-pdfs", type=int, default=10, choices=range(0, 51), metavar="0-50",
                         help="PDFs to fetch, unseen ones first (default 10)")
+    parser.add_argument("--page", action="append", metavar="URL",
+                        help="fetch only this page or PDF of the source (repeat for more)")
     args = parser.parse_args()
+    if args.page and not args.source:
+        parser.error("--page needs --source")
     # prepare_threshold=None keeps Supabase's connection pooler working.
     engine = create_engine(database_url(), pool_pre_ping=True,
                            connect_args={"prepare_threshold": None, "connect_timeout": 15})
     try:
         with Session(engine, expire_on_commit=False) as db:
-            return run(db, args.source, args.max_links, args.max_pdfs)
+            return run(db, args.source, args.max_links, args.max_pdfs, args.page)
     except SQLAlchemyError as exc:
         # Driver messages can contain the host and user name; show the type only.
         raise SystemExit(f"Database error: {type(exc).__name__}. Check CRAWL_DATABASE_URL.") from None

@@ -79,3 +79,27 @@ def test_passages_are_idempotent_and_version_scoped():
         assert first and len(first) == len(second)
         count = db.scalar(select(func.count()).select_from(DocumentPassage))
         assert count == len(first)
+
+
+def test_chunks_overlap_by_ten_percent_on_whole_words():
+    text = " ".join(f"Sentence number {i} explains one step of voting at the polling unit today." for i in range(120))
+    chunks = extract_passages(text, max_chars=800, overlap_chars=80)
+
+    assert len(chunks) > 5
+    for before, after in zip(chunks, chunks[1:]):
+        overlap = before.char_end - after.char_start
+        assert 80 <= overlap <= 145  # 10%, extended to the start of a word
+        assert text[after.char_start - 1] == " "
+        assert after.char_end > before.char_end
+    assert all(len(c.text) <= 800 and text[c.char_start:c.char_end] == c.text for c in chunks)
+    assert chunks[0].char_start == 0 and chunks[-1].char_end == len(text)
+
+
+def test_chunking_always_finishes_and_covers_awkward_text():
+    for text in ("x" * 5000, "a. " * 2000, ("word " * 150 + "\n") * 9, "y" * 790 + ". " + "z" * 900, "One. " + "b" * 799 + " end."):
+        chunks = extract_passages(text, max_chars=800, overlap_chars=80)
+        covered = set()
+        for c in chunks:
+            assert 0 < len(c.text) <= 800 and text[c.char_start:c.char_end] == c.text
+            covered.update(range(c.char_start, c.char_end))
+        assert all(i in covered or ch.isspace() for i, ch in enumerate(text))

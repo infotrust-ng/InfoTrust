@@ -10,6 +10,7 @@ from app.core.config import Settings
 from app.services.embeddings import (
     EmbeddingError,
     HttpEmbeddingProvider,
+    build_embedding_provider,
     embed_texts,
     embedding_configured,
 )
@@ -110,3 +111,24 @@ def test_embedding_configuration_requires_all_fields():
     )
     assert embedding_configured(settings) is True
     assert embedding_configured(settings.model_copy(update={"embedding_api_key": ""})) is False
+
+
+def test_gemini_sends_one_request_per_text_and_uses_the_app_key():
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(200, json={"embeddings": [{"values": [1, 0, 0, 0]}, {"values": [0, 1, 0, 0]}]})
+
+    assert _provider(handler, style="gemini", model="gemini-embedding-2").embed(["a", "b"])[1] == [0, 1, 0, 0]
+    assert seen[0].headers["x-goog-api-key"] == "embed-key" and "authorization" not in seen[0].headers
+    sent = json.loads(seen[0].content)["requests"]
+    assert [item["content"]["parts"][0]["text"] for item in sent] == ["a", "b"]
+    assert sent[0]["model"] == "models/gemini-embedding-2" and sent[0]["outputDimensionality"] == 4
+
+    settings = Settings(app_env="test", enable_dev_auth=True, jwt_dev_secret="x", embedding_enabled=True,
+                        gemini_api_key="app-key", embedding_api_key="", embedding_api_url="")
+    assert embedding_configured(settings)
+    provider = build_embedding_provider(settings)
+    assert provider.url.endswith("/gemini-embedding-2:batchEmbedContents") and provider._api_key == "app-key"
+    assert not embedding_configured(settings.model_copy(update={"gemini_api_key": ""}))

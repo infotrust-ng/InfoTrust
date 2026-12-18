@@ -3,7 +3,7 @@
 import uuid
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -22,6 +22,7 @@ from app.services.document_lifecycle import (
     review_digest,
     review_representation,
 )
+from app.services.embedding_index import index_approved_documents
 from app.services.report_publication import (
     PublicationError,
     claim_detail,
@@ -143,7 +144,7 @@ def document_detail(document_id: uuid.UUID, request: Request, principal: Reviewe
 
 @router.post("/documents/{document_id}/approve")
 def review_document(document_id: uuid.UUID, body: DocumentApproval, request: Request, principal: Reviewer,
-                    db: Database):
+                    db: Database, background: BackgroundTasks):
     try:
         admitted = approve_document(db, document_id, principal, request.state.request_id, body.scope,
                                     expected_review_digest=body.expected_review_digest)
@@ -154,6 +155,7 @@ def review_document(document_id: uuid.UUID, body: DocumentApproval, request: Req
     except (ValueError, IntegrityError) as error:
         db.rollback()
         raise HTTPException(409, "Incompatible document review") from error
+    background.add_task(index_approved_documents)
     return {"data": {"approved": True, "already_approved": not admitted}, "request_id": request.state.request_id}
 
 

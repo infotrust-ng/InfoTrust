@@ -317,6 +317,7 @@ def _answer_question(
             plan.question.text if plan.language == "en" else english_query.text
         )
         if settings.retrieval_mode == "hybrid":
+            retriever = "bm25"
             if embedding_configured(settings):
                 query_embedding = embed_query(settings, analysis_text)
                 if query_embedding is not None:
@@ -359,6 +360,7 @@ def _answer_question(
                 candidate_limit=settings.retrieval_candidate_limit,
                 analysis=analysis,
                 query_embedding=query_embedding,
+                hybrid=settings.retrieval_mode == "hybrid",
             )
             retrieved = perf_counter()
             selection = select_evidence(candidates, analysis)

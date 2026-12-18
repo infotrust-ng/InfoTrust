@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings
 from app.db.models import Document, DocumentPassage
 
-PASSAGE_EXTRACTOR_VERSION = "passage-v1"
+PASSAGE_EXTRACTOR_VERSION = "passage-v2"
 _BOUNDARY = re.compile(r"(?<=[.!?])\s+|\n+")
 _WHITESPACE = re.compile(r"\s+")
 
@@ -78,8 +78,8 @@ def _split_long(text: str, span: tuple[int, int], max_chars: int) -> list[tuple[
 def extract_passages(
     text: str | None,
     *,
-    max_chars: int = 1200,
-    overlap_chars: int = 150,
+    max_chars: int = 800,
+    overlap_chars: int = 80,
 ) -> list[PassageChunk]:
     """Split text into ordered, non-empty passages that preserve source offsets."""
     if not text or not text.strip():
@@ -94,36 +94,45 @@ def extract_passages(
         return []
 
     chunks: list[PassageChunk] = []
-    index = 0
-    while index < len(units):
-        start = units[index][0]
-        end = units[index][1]
-        next_index = index + 1
-        while next_index < len(units) and units[next_index][1] - start <= max_chars:
-            end = units[next_index][1]
-            next_index += 1
-        body = text[start:end].strip()
-        if body:
-            chunks.append(
-                PassageChunk(
-                    ordinal=len(chunks),
-                    char_start=start,
-                    char_end=end,
-                    text=body,
-                    text_hash=hashlib.sha256(body.encode("utf-8")).hexdigest(),
-                )
-            )
-        if next_index >= len(units):
-            break
-        if overlap_chars:
-            overlap_start = max(start + 1, end - overlap_chars)
-            candidate = next_index
-            while candidate > index + 1 and units[candidate - 1][0] >= overlap_start:
-                candidate -= 1
-            index = max(candidate, index + 1)
-        else:
-            index = next_index
-    return chunks
+    ends = [end for _, end in units]
+    start = units[0][0]
+    while True:
+        # End at the last sentence that fits, or at a word if none does.
+        fitting = [end for end in ends if start < end <= start + max_chars]
+        end = fitting[-1] if fitting else _word_start(text, start + max_chars, start)
+        while end > start and text[end - 1].isspace():
+            end -= 1
+        if chunks and end <= chunks[-1].char_end:
+            # The next sentence does not fit beside the overlap: cut it at a word.
+            end = min(start + max_chars, ends[-1])
+            cut = text.rfind(" ", chunks[-1].char_end + 1, end)
+            end = cut if cut > 0 and end < ends[-1] else end
+        body = text[start:end]
+        chunks.append(PassageChunk(
+            ordinal=len(chunks), char_start=start, char_end=end, text=body,
+            text_hash=hashlib.sha256(body.encode("utf-8")).hexdigest(),
+        ))
+        if end >= ends[-1]:
+            return chunks
+        # Every chunk repeats the end of the one before, from a whole word.
+        start = _word_start(text, end - overlap_chars, start)
+        while start < len(text) and text[start].isspace():
+            start += 1
+
+
+def _word_start(text: str, at: int, floor: int) -> int:
+    """The start of the word at ``at``, or ``at`` itself inside one very long word."""
+    if at <= floor:
+        return floor + 1
+    cut = max(text.rfind(" ", floor + 1, at), text.rfind("\n", floor + 1, at))
+    return cut + 1 if cut > floor and at - cut <= 60 else at
+
+
+def passage_context(document: Document) -> str:
+    """Which document a chunk belongs to, kept with the chunk for search."""
+    parts = [document.title, document.publisher, document.jurisdiction,
+             f"{document.election_type} election" if document.election_type else None]
+    return " - ".join(" ".join(part.split()) for part in parts if part)[:400]
 
 
 def ensure_document_passages(

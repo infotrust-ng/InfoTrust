@@ -19,6 +19,9 @@ from app.core.metrics import EMBEDDING_QUERY
 logger = logging.getLogger(__name__)
 
 
+GEMINI_API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models"
+
+
 class EmbeddingError(RuntimeError):
     def __init__(self, code: str, message: str = "Embedding service unavailable"):
         super().__init__(message)
@@ -34,7 +37,7 @@ class EmbeddingProvider(Protocol):
 
 
 class HttpEmbeddingProvider:
-    """Calls a hosted embeddings endpoint; supports OpenAI and HF-style payloads."""
+    """Calls a hosted embeddings endpoint: Gemini, OpenAI or HF-style payloads."""
 
     def __init__(
         self,
@@ -52,7 +55,7 @@ class HttpEmbeddingProvider:
             raise EmbeddingError("EMBEDDING_NOT_CONFIGURED", "Embedding URL must use HTTPS")
         if not api_key.strip():
             raise EmbeddingError("EMBEDDING_NOT_CONFIGURED", "Embedding API key is missing")
-        if style not in ("openai", "huggingface"):
+        if style not in ("gemini", "openai", "huggingface"):
             raise EmbeddingError("EMBEDDING_NOT_CONFIGURED", "Unsupported embedding API style")
         self.url = url
         self._api_key = api_key.strip()
@@ -64,6 +67,13 @@ class HttpEmbeddingProvider:
         self.transport = transport
 
     def _payload(self, texts: list[str]) -> dict:
+        if self.style == "gemini":
+            # One request per text: several parts in one request become one vector.
+            return {"requests": [
+                {"model": f"models/{self.model}", "content": {"parts": [{"text": text}]},
+                 "outputDimensionality": self.dimensions}
+                for text in texts
+            ]}
         if self.style == "openai":
             return {"model": self.model, "input": texts}
         return {"inputs": texts, "normalize": True}
@@ -80,10 +90,8 @@ class HttpEmbeddingProvider:
             ) as client:
                 response = client.post(
                     self.url,
-                    headers={
-                        "Authorization": f"Bearer {self._api_key}",
-                        "Content-Type": "application/json",
-                    },
+                    headers={"x-goog-api-key": self._api_key} if self.style == "gemini"
+                    else {"Authorization": f"Bearer {self._api_key}"},
                     json=self._payload(values),
                 )
         except httpx.TimeoutException as exc:
@@ -123,6 +131,11 @@ class HttpEmbeddingProvider:
         return result
 
     def _vectors(self, body: object) -> list[list[float]]:
+        if self.style == "gemini":
+            data = body.get("embeddings") if isinstance(body, dict) else None
+            if not isinstance(data, list):
+                raise EmbeddingError("EMBEDDING_INVALID_RESPONSE", "Missing embeddings array")
+            return [item.get("values") if isinstance(item, dict) else None for item in data]
         if self.style == "openai":
             data = body.get("data") if isinstance(body, dict) else None
             if not isinstance(data, list):
@@ -138,18 +151,33 @@ class HttpEmbeddingProvider:
         raise EmbeddingError("EMBEDDING_INVALID_RESPONSE", "Unexpected embedding response shape")
 
 
+def _endpoint(settings: Settings) -> tuple[str, str]:
+    """The URL and key to use. Gemini needs neither of its own when the app has a Gemini key."""
+    url, key = settings.embedding_api_url.strip(), settings.embedding_api_key.strip()
+    if settings.embedding_api_style == "gemini":
+        url = url or f"{GEMINI_API_ROOT}/{settings.embedding_model}:batchEmbedContents"
+        key = key or settings.gemini_api_key.strip()
+    return url, key
+
+
 def embedding_configured(settings: Settings) -> bool:
-    return bool(
-        settings.embedding_enabled
-        and settings.embedding_api_url.strip()
-        and settings.embedding_api_key.strip()
-    )
+    return bool(settings.embedding_enabled and all(_endpoint(settings)))
+
+
+def passage_input(text: str, context: str) -> str:
+    """A chunk with the document it came from, so it keeps its meaning on its own."""
+    return f"title: {context or 'none'} | text: {text}"
+
+
+def query_input(text: str, style: str) -> str:
+    return f"task: question answering | query: {text}" if style == "gemini" else text
 
 
 def build_embedding_provider(settings: Settings) -> HttpEmbeddingProvider:
+    url, key = _endpoint(settings)
     return HttpEmbeddingProvider(
-        url=settings.embedding_api_url.strip(),
-        api_key=settings.embedding_api_key,
+        url=url,
+        api_key=key,
         model=settings.embedding_model,
         dimensions=settings.embedding_dimensions,
         version=settings.embedding_version,
@@ -180,7 +208,7 @@ def embed_query(settings: Settings, text: str) -> list[float] | None:
         return None
     try:
         provider = build_embedding_provider(settings)
-        vectors = provider.embed([text])
+        vectors = provider.embed([query_input(text, settings.embedding_api_style)])
     except EmbeddingError as exc:
         EMBEDDING_QUERY.labels(status=exc.code).inc()
         logger.warning("embedding.query.failed", extra={"embedding": {"code": exc.code}})

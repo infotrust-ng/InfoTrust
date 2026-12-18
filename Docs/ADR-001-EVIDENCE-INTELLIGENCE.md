@@ -124,3 +124,16 @@ The remaining weaknesses are retrieval quality and evidence governance:
   validated with the operator's Azure subscription before production use.
   The [Azure migration guide](AZURE_MIGRATION.md) defines the required shape;
   no live Azure resources have been created from this checkout.
+
+## Update, 2026-12-18: hybrid search
+
+- The owner chose BM25 and semantic search together, with contextual chunks and a
+  10% overlap (800 characters, 80 shared). `RETRIEVAL_MODE=hybrid` turns it on.
+- The default embedding model is now Gemini `gemini-embedding-2` at 1,024
+  dimensions, using the existing Gemini key. BGE-M3 stays available through the
+  `openai` and `huggingface` styles.
+- Each chunk is searched with its document's title, publisher, jurisdiction and
+  election type. The stored chunk text stays an exact copy of the source.
+- Approving a document indexes it. If embeddings fail, BM25 still answers.
+- On the 50 synthetic cases, BM25 sent the same evidence to the model as before.
+  Semantic search has not been measured with real embeddings yet.

@@ -680,7 +680,10 @@ def _assess(
         reasons.extend(fact_reasons)
         if "fact_relationship_missing" in fact_reasons:
             reasons.append("requested_fact_missing")
-        reasons.extend(_low_relevance_reasons(analysis, evidence))
+        # "All voters must present their PVC" answers "Can I vote without a PVC?" though
+        # they share one word: a bound voter-ID rule is relevant by itself.
+        if not any(b.predicate == "voter.credential" for b in bindings):
+            reasons.extend(_low_relevance_reasons(analysis, evidence))
     else:
         reasons.extend(_fact_reasons(analysis, evidence))
     reasons.extend(_premise_reasons(analysis, evidence))

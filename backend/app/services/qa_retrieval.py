@@ -15,9 +15,12 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from pgvector.sqlalchemy import Vector
 
+from app.core.config import get_settings
 from app.db.models import (
     Assessment, Claim, Document, DocumentPassage, DocumentSupersession, EvidenceItem, Report, ReportVersion, Source,
 )
+from app.services.bm25 import rank_documents
+from app.services.passages import passage_context
 from app.services.retrieval_fusion import rrf_fuse
 from app.modules.ai.qa_schemas import QAEvidence, RetrievalQuery, RetrievalRequest
 from app.services.temporal_eligibility import correction_flags, current_document, known_version
@@ -438,16 +441,17 @@ def _eligible_document_base(analysis: QueryAnalysis):
     return base, clock, historical_year
 
 
-def _vector_document_ids(
+def _vector_passages(
     db: Session,
     analysis: QueryAnalysis,
     query_embedding: list[float] | None,
     *,
     limit: int,
-) -> list[uuid.UUID]:
-    """Best-passage cosine ranking, limited to otherwise-eligible documents."""
+) -> list[tuple[uuid.UUID, str]]:
+    """Each eligible document's closest chunk, closest document first."""
     if not query_embedding:
         return []
+    settings = get_settings()
     base, _clock, _historical = _eligible_document_base(analysis)
     eligible_ids = base.with_only_columns(Document.id)
     vector = DocumentPassage.embedding
@@ -455,18 +459,37 @@ def _vector_document_ids(
     query_vector = cast(
         literal(query_embedding, type_=Vector(dimensions)), Vector(dimensions)
     )
-    distance = vector.cosine_distance(query_vector)
-    statement = (
-        select(DocumentPassage.document_id, func.min(distance).label("distance"))
+    distance = vector.cosine_distance(query_vector).label("distance")
+    place = func.row_number().over(
+        partition_by=DocumentPassage.document_id, order_by=(distance, DocumentPassage.ordinal),
+    ).label("place")
+    closest = (
+        select(DocumentPassage.document_id, DocumentPassage.text, distance, place)
         .where(
             DocumentPassage.document_id.in_(eligible_ids),
             DocumentPassage.embedding.is_not(None),
+            # Vectors from another model or format cannot be compared.
+            DocumentPassage.embedding_model == settings.embedding_model,
+            DocumentPassage.embedding_version == settings.embedding_version,
         )
-        .group_by(DocumentPassage.document_id)
-        .order_by("distance", DocumentPassage.document_id)
+        .subquery()
+    )
+    statement = (
+        select(closest.c.document_id, closest.c.text)
+        .where(closest.c.place == 1)
+        .order_by(closest.c.distance, closest.c.document_id)
         .limit(max(1, limit))
     )
-    return [row[0] for row in db.execute(statement).all()]
+    return [(row[0], row[1]) for row in db.execute(statement).all()]
+
+
+def _with_chunks(excerpt: str, chunks: list[str]) -> str:
+    """Add the best-matching chunks that the excerpt does not already show."""
+    for chunk in chunks:
+        chunk = re.sub(r"[\x00-\x1f\x7f-\x9f]", " ", chunk).strip()
+        if chunk and chunk not in excerpt:
+            excerpt += _PASSAGE_BREAK + chunk
+    return excerpt
 
 
 def _documents(
@@ -477,6 +500,8 @@ def _documents(
     analysis: QueryAnalysis,
     candidate_limit: int,
     query_embedding: list[float] | None = None,
+    hybrid: bool = False,
+    best_chunks: dict[uuid.UUID, list[str]] | None = None,
 ) -> list[tuple[Document, Source, bool]]:
     clock = analysis.clock
     historical_year = analysis.asks_about_past_year
@@ -524,35 +549,44 @@ def _documents(
 
     ranked = sorted(phrase_rows, key=rank_key)
 
-    vector_ids: list[uuid.UUID] = []
+    vector_rows: list[tuple[uuid.UUID, str]] = []
     if query_embedding and is_pg:
         try:
-            vector_ids = _vector_document_ids(
-                db, analysis, query_embedding,
-                limit=max(candidate_limit * 2, 32),
-            )
-        except Exception as exc:  # noqa: BLE001 - a failed vector query falls back to FTS
+            # A savepoint keeps the transaction usable if the vector query fails.
+            with db.begin_nested():
+                vector_rows = _vector_passages(
+                    db, analysis, query_embedding,
+                    limit=max(candidate_limit * 2, 32),
+                )
+        except Exception as exc:  # noqa: BLE001 - a failed vector query falls back to word search
             logger.warning(
                 "qa.retrieval.vector_failed",
                 extra={"qa": {"error_type": type(exc).__name__}},
             )
-            vector_ids = []
+            vector_rows = []
 
-    if vector_ids:
-        # Pull vector-only candidates through the same eligibility query used by
-        # lexical retrieval, then fuse the two orderings with RRF. The lexical
-        # score remains a tie-breaker and the deterministic gate still decides
-        # what may reach the model.
-        fts_ids = [row[0].id for row in ranked]
-        fused = dict(rrf_fuse([fts_ids, vector_ids]))
+    if hybrid or vector_rows:
+        # Semantic-only candidates come through the same eligibility query as word
+        # search. BM25 and semantic ranks are then fused with RRF. The lexical score
+        # breaks ties, and the deterministic gate still decides what reaches the model.
         by_id = {row[0].id: row for row in ranked}
-        missing = [document_id for document_id in vector_ids if document_id not in by_id]
+        missing = [document_id for document_id, _ in vector_rows if document_id not in by_id]
         if missing:
             for document, source, obsolete in db.execute(
                 base.where(Document.id.in_(missing)).order_by(Document.id)
             ).all():
                 by_id[document.id] = (document, source, obsolete, 0.0)
+        settings = get_settings()
+        bm25_rows = rank_documents(
+            [(row[0].id, row[0].content_hash, row[0].text_content, passage_context(row[0]))
+             for row in by_id.values()],
+            terms, max_chars=settings.passage_max_chars, overlap_chars=settings.passage_overlap_chars,
+        )
+        fused = dict(rrf_fuse([[row[0] for row in bm25_rows], [row[0] for row in vector_rows]]))
         ranked = sorted(by_id.values(), key=lambda row: rank_key(row, fused))
+        if best_chunks is not None:
+            for document_id, chunk in [*vector_rows, *((row[0], row[2]) for row in bm25_rows)]:
+                best_chunks.setdefault(document_id, []).append(chunk)
     shortlisted = [(doc, source, bool(old)) for doc, source, old, _ in ranked[:candidate_limit]]
     scopes = {(doc.jurisdiction, doc.election_type, doc.fact_key) for doc, _, _ in shortlisted
               if doc.fact_key and doc.election_type and doc.jurisdiction}
@@ -697,6 +731,7 @@ def retrieve_qa_evidence(
     candidate_limit: int | None = None,
     analysis: QueryAnalysis | None = None,
     query_embedding: list[float] | None = None,
+    hybrid: bool = False,
 ) -> list[QAEvidence]:
     """Retrieve candidates from approved sources and published reports.
 
@@ -719,6 +754,7 @@ def retrieve_qa_evidence(
         is_pg = False
 
     if "official_source" in request.scopes:
+        best_chunks: dict[uuid.UUID, list[str]] = {}
         documents = _documents(
             db,
             is_pg=is_pg,
@@ -726,6 +762,8 @@ def retrieve_qa_evidence(
             analysis=analysis,
             candidate_limit=max_candidates,
             query_embedding=query_embedding,
+            hybrid=hybrid,
+            best_chunks=best_chunks,
         )
         ids = [doc.id for doc, _, _ in documents]
         predecessors = {}
@@ -767,7 +805,8 @@ def retrieve_qa_evidence(
                     review_status="approved_source",
                     publisher=(source.name or doc.publisher or "Official Electoral Registry")[:255],
                     url=_safe_http_url(doc.canonical_url, f"/sources/{doc.id}"),
-                    excerpt=_excerpt(doc.text_content, terms, 1600, entities, doc.title),
+                    excerpt=_with_chunks(_excerpt(doc.text_content, terms, 1600, entities, doc.title),
+                                         best_chunks.get(doc.id, [])),
                     language=lang,
                     published_at=_ensure_aware(doc.published_at),
                     retrieved_at=_ensure_aware(doc.retrieved_at)
@@ -987,6 +1026,7 @@ def retrieve_qa_evidence_resilient(
     candidate_limit: int | None = None,
     analysis: QueryAnalysis | None = None,
     query_embedding: list[float] | None = None,
+    hybrid: bool = False,
 ) -> list[QAEvidence]:
     """Run retrieval with a PostgreSQL deadline and bounded transient retries.
 
@@ -1001,7 +1041,7 @@ def retrieve_qa_evidence_resilient(
             stage = "retrieval"
             return retrieve_qa_evidence(
                 db, request, candidate_limit=candidate_limit, analysis=analysis,
-                query_embedding=query_embedding,
+                query_embedding=query_embedding, hybrid=hybrid,
             )
         except TimeoutError as error:
             _mark_stage(error, stage)
