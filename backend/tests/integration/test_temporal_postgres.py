@@ -16,6 +16,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.security import Principal, Role
 from app.db.models import Document, DocumentSupersession, Source, User
 from app.modules.ai.qa_schemas import RetrievalQuery, RetrievalRequest
@@ -196,15 +197,16 @@ def test_hybrid_vector_retrieval_uses_version_passage(disposable):
         document_id = doc.id
 
     vector = "[" + ",".join(["1"] + ["0"] * 1023) + "]"
+    settings = get_settings()
     with engine.begin() as conn:
         conn.execute(text("""
             INSERT INTO document_passages
               (id, document_id, ordinal, char_start, char_end, text, text_hash, language,
                embedding, embedding_model, embedding_version, embedded_at, created_at)
             VALUES (gen_random_uuid(), :doc, 0, 0, 55, :text, md5(:text), 'en',
-                    CAST(:vector AS vector), 'BAAI/bge-m3', 'test-v1', now(), now())
+                    CAST(:vector AS vector), 'gemini-embedding-2', :version, now(), now())
         """), {"doc": document_id, "text": "Alpha evidence is only reachable through the passage vector.",
-               "vector": vector})
+               "vector": vector, "version": settings.embedding_version})
 
     asked = datetime.now(timezone.utc)
     question = "zzzz"
@@ -220,6 +222,15 @@ def test_hybrid_vector_retrieval_uses_version_passage(disposable):
             query_embedding=[1.0] + [0.0] * 1023,
         )
     assert document_id in {item.evidence_id for item in candidates}
+
+    # Vectors made by another model or chunk format are never compared.
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE document_passages SET embedding_version = 'older'"))
+    with Session(engine) as db:
+        assert not retrieve_qa_evidence_resilient(
+            db, request, analysis=analysis, candidate_limit=8, hybrid=True,
+            query_embedding=[1.0] + [0.0] * 1023,
+        )
 
 
 def test_historical_filters_and_transaction_rollback(disposable):

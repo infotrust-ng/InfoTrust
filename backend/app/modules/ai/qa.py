@@ -194,6 +194,7 @@ class QuestionAnsweringPipeline:
             language_unclear=unclear,
             voice_unconfirmed=question.entered_by == "voice"
             and not question.transcript_confirmed,
+            language=language,
         )
         if clarifications:
             return plan("needs_clarification", understanding, high_impact=high_impact,

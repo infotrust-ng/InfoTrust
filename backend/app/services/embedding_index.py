@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import threading
 from datetime import datetime, timezone
 
 from sqlalchemy import select
@@ -9,8 +11,11 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.db.models import Document, DocumentPassage
-from app.services.embeddings import EmbeddingProvider, build_embedding_provider, embed_texts, embedding_configured
-from app.services.passages import ensure_document_passages
+from app.services.embeddings import EmbeddingProvider, build_embedding_provider, embed_texts, embedding_configured, passage_input
+from app.services.passages import ensure_document_passages, passage_context
+
+logger = logging.getLogger(__name__)
+_indexing = threading.Lock()  # approvals made close together index one after the other
 
 
 def _needs_embedding(passage: DocumentPassage, model: str, version: str) -> bool:
@@ -38,8 +43,9 @@ def embed_document_passages(
     ]
     if not pending:
         return 0
+    context = passage_context(document)
     vectors = embed_texts(
-        provider, [passage.text for passage in pending],
+        provider, [passage_input(passage.text, context) for passage in pending],
         batch_size=settings.embedding_batch_size,
     )
     if len(vectors) != len(pending):
@@ -83,3 +89,23 @@ def embed_missing_documents(
             passages_done += changed
             db.commit()
     return {"documents_embedded": documents_done, "passages_embedded": passages_done}
+
+
+def index_approved_documents(limit: int = 25) -> None:
+    """Index whatever is approved and not indexed yet. Runs after an approval.
+
+    Word search covers a document at once, so a failure here only delays its
+    semantic search until the next approval or scheduled run.
+    """
+    from app.core.config import get_settings
+    from app.db.session import SessionLocal
+
+    settings = get_settings()
+    if settings.retrieval_mode != "hybrid" or not embedding_configured(settings):
+        return
+    try:
+        with _indexing, SessionLocal() as db:
+            result = embed_missing_documents(db, settings, limit=limit)
+        logger.info("intelligence.embeddings.indexed", extra={"embedding": result})
+    except Exception as exc:  # noqa: BLE001 - the approval already succeeded
+        logger.warning("intelligence.embeddings.failed", extra={"error_type": type(exc).__name__})

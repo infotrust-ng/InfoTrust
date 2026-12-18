@@ -380,3 +380,14 @@ def test_annulled_credential_rule_is_not_in_force():
 def test_invalid_ballot_wording_inside_a_rule_is_not_an_annulment():
     rule = CARD_RULE + " A ballot paper without the official stamp is invalid."
     assert gate(CARD_QUESTION, rule).sufficient
+
+
+def test_inec_calendar_wording_answers_whether_a_pvc_is_needed():
+    rule = ("Accreditation and voting proceed simultaneously from 8:30 AM to 2:30 PM on scheduled election days. "
+            "All voters must present their Permanent Voter Card (PVC) for verification via the Bimodal Voter "
+            "Accreditation System (BVAS).")
+    for question in ("Can I vote without a PVC?", "What do I need to bring to vote?"):
+        assert select_evidence([evidence(rule)], analysis(question)).sufficient, question
+        assert not select_evidence([evidence("Here you can view PVC Statistics across states and wards.")],
+                                   analysis(question)).sufficient
+        assert not select_evidence([evidence("DRAFT. " + rule)], analysis(question)).sufficient

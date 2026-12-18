@@ -22,6 +22,7 @@ class _Provider:
 
     def embed(self, texts):
         self.calls += 1
+        self.texts = list(texts)
         return [[0.1, 0.2, 0.3, 0.4] for _ in texts]
 
 
@@ -65,3 +66,6 @@ def test_embedding_is_idempotent_and_versioned():
     assert all(row.embedding_model == "BAAI/bge-m3" for row in rows)
     assert all(row.embedding_version == "bge-m3-v1" for row in rows)
     assert provider.calls == 1
+    # Each chunk is embedded with the document it came from.
+    assert all(t.startswith("title: Calendar - INEC | text: ") for t in provider.texts)
+    assert all("title:" not in row.text for row in rows)

@@ -130,6 +130,19 @@ def test_schemas_meet_the_strict_mode_rules(model):
     ("Who is the APC presidential candidate for 2027?", "scope", None, False),
     ("Who is the APC candidate?", "scope", None, True),
     ("When is the election on 5 March?", "date", "5 March", True),
+    # Asked live on 2026-12-18 and wrongly sent back to the voter.
+    ("when is the presidential election coming up?", "reference", "presidential election", False),
+    ("when is the presidential election coming up?", "date", "presidential election", False),
+    ("when is the presidential election coming up?", "date", None, False),
+    ("How do I get my downloadable PVC?", "reference", "PVC", False),
+    ("How do I get my downloadable PVC?", "reference", "downloadable PVC", False),
+    ("When is the governorship election?", "scope", "governorship election", False),
+    # Still open: a pointing word, an unnamed election, a partial date, a shared name.
+    ("Is it open in my ward?", "reference", "it", True),
+    ("When will dat thing start?", "reference", "dat thing", True),
+    ("When is the election?", "scope", "election", True),
+    ("Will offices open that Monday?", "date", "that Monday", True),
+    ("Did Musa withdraw?", "name", "Musa", True),
 ])
 def test_a_named_year_and_contest_need_no_clarification(text, kind, span, asks):
     model = understanding(intent="candidates_parties", entities=[], ambiguities=[{"kind": kind, "span": span}])
