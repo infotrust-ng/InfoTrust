@@ -37,7 +37,8 @@ function describeError(err: unknown, fallback: string): string {
 }
 
 export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshKey, onCountChange }) => {
-  const { currentUser, fetchEvidenceReviewQueue, fetchReviewDocument, approveReviewDocumentAction } = useApi();
+  const { currentUser, fetchEvidenceReviewQueue, fetchReviewDocument, approveReviewDocumentAction, rejectReviewDocumentAction } =
+    useApi();
 
   const [pendingIds, setPendingIds] = useState<string[]>([]);
   const [summaries, setSummaries] = useState<Record<string, ReviewDocumentDetail | null>>({});
@@ -52,8 +53,16 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
   const [effectiveFrom, setEffectiveFrom] = useState('');
   const [pendingApproval, setPendingApproval] = useState<DocumentApprovalRequest | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  /** Null until the reviewer opens the rejection form. */
+  const [rejectReason, setRejectReason] = useState<string | null>(null);
 
   const selectedRef = useRef<string | null>(null);
+  const messageRef = useRef<HTMLDivElement | null>(null);
+
+  // The action buttons sit below the fold, so bring their outcome into view.
+  useEffect(() => {
+    if (message) messageRef.current?.scrollIntoView({ block: 'center' });
+  }, [message]);
 
   useEffect(() => {
     onCountChange?.(pendingIds.length);
@@ -65,6 +74,7 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
     setElectionType(rep?.election_type && isElectionType(rep.election_type) ? rep.election_type : '');
     setEffectiveFrom('');
     setPendingApproval(null);
+    setRejectReason(null);
   };
 
   const loadDetail = async (id: string, keepMessage = false) => {
@@ -140,6 +150,42 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
     setPendingApproval(built.body);
   };
 
+  const removeFromQueue = async (id: string) => {
+    const remaining = pendingIds.filter(x => x !== id);
+    setPendingIds(remaining);
+    setSummaries(prev => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+    if (remaining.length > 0) {
+      await loadDetail(remaining[0], true);
+    } else {
+      selectedRef.current = null;
+      setSelectedId(null);
+      setDetail(null);
+    }
+  };
+
+  const handleReject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const reason = rejectReason?.trim() ?? '';
+    if (!detail || !selectedId || reason.length < 3) return;
+    const id = selectedId;
+    setSubmitting(true);
+    setMessage(null);
+    try {
+      await rejectReviewDocumentAction(id, detail.review_digest, reason);
+      setRejectReason(null);
+      setMessage({ type: 'success', text: 'Document rejected. It stays private and will not be used as evidence.' });
+      await removeFromQueue(id);
+    } catch (err) {
+      setMessage({ type: 'error', text: describeError(err, 'Rejection failed.') });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleConfirmApproval = async () => {
     if (!detail || !pendingApproval || !selectedId) return;
     const id = selectedId;
@@ -154,20 +200,7 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
           ? 'This version had already been approved. Removed from the pending list.'
           : 'Document version approved and admitted as evidence.',
       });
-      const remaining = pendingIds.filter(x => x !== id);
-      setPendingIds(remaining);
-      setSummaries(prev => {
-        const next = { ...prev };
-        delete next[id];
-        return next;
-      });
-      if (remaining.length > 0) {
-        await loadDetail(remaining[0], true);
-      } else {
-        selectedRef.current = null;
-        setSelectedId(null);
-        setDetail(null);
-      }
+      await removeFromQueue(id);
     } catch (err) {
       setPendingApproval(null);
       if (err instanceof ApiError && err.statusCode === 409) {
@@ -200,6 +233,7 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
     <div className="space-y-4">
       {message && (
         <div
+          ref={messageRef}
           role={message.type === 'error' ? 'alert' : 'status'}
           className={`p-3 rounded-xl border text-xs flex items-center justify-between gap-2 ${
             message.type === 'success'
@@ -473,6 +507,58 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
                         <button
                           type="button"
                           onClick={() => setPendingApproval(null)}
+                          disabled={submitting}
+                          className="py-1.5 px-3 rounded-lg border border-neutral-300 bg-white text-neutral-800 cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </form>
+              )}
+
+              {!detail.reviewed && (
+                <form onSubmit={handleReject} className="space-y-2">
+                  {rejectReason === null ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPendingApproval(null);
+                        setRejectReason('');
+                      }}
+                      disabled={submitting || loadingDetail}
+                      className="w-full py-2 px-3 rounded-lg border border-red-300 bg-white hover:bg-red-50 disabled:opacity-40 text-red-800 font-semibold text-xs transition-colors cursor-pointer"
+                    >
+                      Reject this document
+                    </button>
+                  ) : (
+                    <div className="p-3 rounded-xl bg-red-50 border border-red-200 space-y-2 text-xs text-red-950">
+                      <label htmlFor="evidence-reject-reason" className="block font-semibold">
+                        Why are you rejecting this document?
+                      </label>
+                      <input
+                        id="evidence-reject-reason"
+                        type="text"
+                        required
+                        minLength={3}
+                        maxLength={500}
+                        autoFocus
+                        value={rejectReason}
+                        onChange={e => setRejectReason(e.target.value)}
+                        className={inputClass}
+                      />
+                      <div className="flex gap-2">
+                        <button
+                          type="submit"
+                          disabled={submitting || rejectReason.trim().length < 3}
+                          className="flex-1 py-1.5 px-3 rounded-lg bg-red-700 hover:bg-red-600 disabled:opacity-40 text-white font-semibold cursor-pointer"
+                        >
+                          {submitting ? 'Rejecting...' : 'Confirm rejection'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setRejectReason(null)}
                           disabled={submitting}
                           className="py-1.5 px-3 rounded-lg border border-neutral-300 bg-white text-neutral-800 cursor-pointer"
                         >

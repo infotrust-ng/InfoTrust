@@ -112,3 +112,15 @@ word of each sentence is not name-checked. `answer_reviewed_by_human` is always
 3. Hausa, Yoruba and Igbo negation is not checked literally; translation relies on the model's self-report plus protected spans.
 4. No live Gemini run has been made for these prompts (no approved key in this checkout), and there is no quality evaluation set.
 5. The unreviewed-verdict API exposure is still open in the backend.
+
+## Backup provider
+
+With `GROQ_API_KEY` set, a transient Gemini failure (rate limit, timeout, outage) on an
+**English** question is retried once on Groq (`providers/groq.py`). The backup gets the same
+prompts and approved evidence, and its output passes the same validation. It is never used
+because Gemini abstained, refused or returned an invalid answer, and not for Hausa, Yoruba,
+Igbo or Pidgin, where it has not been evaluated. Voice and translation have no backup.
+`diagnostics.model_versions` shows `groq/<model>` whenever the backup replied.
+
+Privacy: the question and the public evidence excerpts go to Groq (United States). Turn on
+Zero Data Retention in the Groq console before setting the key.

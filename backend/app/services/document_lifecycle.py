@@ -14,12 +14,14 @@ from sqlalchemy.orm import Session
 
 from app.core.security import Principal, Role
 from app.db.models import AuditEvent, Document, DocumentSupersession, Source
+from app.services.pdf_text import PDF_MEDIA_TYPE, PdfRejected, extract_pdf_text, lists_people, pdf_title
 from app.services.report_publication import PublicationError, _audit, _reviewer
 
 # Extraction metadata identity for crawler-acquired versions. Bump on any change to
 # the bytes -> text_content derivation so reviewers can see which extractor ran.
 ACQUISITION_EXTRACTOR = "acquisition-text-v1"
-SUPPORTED_MEDIA_TYPES = frozenset({"text/plain", "text/html"})
+PDF_ACQUISITION_EXTRACTOR = "acquisition-pdf-v1"
+SUPPORTED_MEDIA_TYPES = frozenset({"text/plain", "text/html", PDF_MEDIA_TYPE})
 
 
 class VersionInput(BaseModel):
@@ -50,11 +52,10 @@ class VersionInput(BaseModel):
         return self
 
 
-def _insert_private_version(db: Session, source: Source, raw: bytes, *, title: str | None,
+def _insert_private_version(db: Session, source: Source, text: str, *, title: str | None,
                             normalisation_version: str, **identity) -> Document:
     """The one constructor for registered versions: private, unreviewed, pending review."""
-    from app.services.source_registry import _plain_text
-    document = Document(**identity, text_content=_plain_text(raw, identity.get("content_type")), title=title,
+    document = Document(**identity, text_content=text, title=title,
                         publisher=source.publisher, normalisation_version=normalisation_version, is_public=False,
                         reviewed_at=None, reviewed_by=None)
     db.add(document)
@@ -81,7 +82,9 @@ def register_version(db: Session, version: VersionInput, raw: bytes, title: str)
                if key != "retrieved_at"):
             raise ValueError("version identity collision")
         return existing
-    return _insert_private_version(db, source, raw, title=title, normalisation_version="verified-ingestion-v1",
+    from app.services.source_registry import _plain_text
+    text = _plain_text(raw, metadata["content_type"])
+    return _insert_private_version(db, source, text, title=title, normalisation_version="verified-ingestion-v1",
                                    **metadata)
 
 
@@ -147,8 +150,17 @@ def register_acquisition(db: Session, *, source_id: uuid.UUID, canonical_url: st
         raise AcquisitionRejected("UNSUPPORTED_MEDIA", "unsupported acquisition media type")
     if retrieved_at.tzinfo is None or retrieved_at > datetime.now(timezone.utc):
         raise AcquisitionRejected("INVALID_METADATA", "invalid acquisition metadata")
-    from app.services.source_registry import _plain_text
-    text = _plain_text(raw, media)
+    if media == PDF_MEDIA_TYPE:
+        try:
+            text = extract_pdf_text(raw)
+        except PdfRejected as exc:
+            raise AcquisitionRejected(exc.code, str(exc)) from exc
+        if lists_people(text):
+            raise AcquisitionRejected("PERSONAL_DATA", "document lists personal details of individuals")
+        title, extractor = pdf_title(canonical_url, text), PDF_ACQUISITION_EXTRACTOR
+    else:
+        from app.services.source_registry import _plain_text
+        text, title, extractor = _plain_text(raw, media), _html_title(raw, media), ACQUISITION_EXTRACTOR
     if not text:
         raise AcquisitionRejected("EMPTY_EXTRACTION", "extraction produced no text")
     digest = hashlib.sha256(raw).hexdigest()
@@ -163,7 +175,7 @@ def register_acquisition(db: Session, *, source_id: uuid.UUID, canonical_url: st
         raise AcquisitionRejected("STALE_ACQUISITION", "acquisition is older than the latest registered version")
     version_number = (predecessor.version_number if predecessor else 0) + 1
     document = _insert_private_version(
-        db, source, raw, title=_html_title(raw, media), normalisation_version=ACQUISITION_EXTRACTOR,
+        db, source, text, title=title, normalisation_version=extractor,
         source_id=source.id, series_key=series_key, version_number=version_number,
         canonical_url=canonical_url, content_hash=digest, retrieved_at=retrieved_at, content_type=media)
     # The staged-version event is the durable review task and the provenance record.
@@ -174,7 +186,7 @@ def register_acquisition(db: Session, *, source_id: uuid.UUID, canonical_url: st
                           "requested_url": requested_url, "final_url": canonical_url, "http_status": http_status,
                           "content_type": content_type, "media_type": media, "raw_sha256": digest,
                           "text_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
-                          "extractor": ACQUISITION_EXTRACTOR, "series_key": series_key,
+                          "extractor": extractor, "series_key": series_key,
                           "version_number": version_number,
                           "predecessor_document_id": str(predecessor.id) if predecessor else None,
                           "predecessor_version": predecessor.version_number if predecessor else None,
@@ -284,6 +296,26 @@ def approve_document(db: Session, doc_id: uuid.UUID, principal: Principal, reque
                {"review_digest": digest, "content_hash": doc.content_hash, "series_key": doc.series_key,
                 "version_number": doc.version_number, "scope_attested": scope is not None,
                 "scope": scope.model_dump(mode="json") if scope else None}, request_id)
+    db.flush()
+    return True
+
+
+def reject_document(db: Session, doc_id: uuid.UUID, principal: Principal, request_id: str,
+                    reason: str, *, expected_review_digest: str) -> bool:
+    """Drop one pending version from the review queue. It stays private and on record."""
+    actor = _actor(db, principal)
+    doc = db.scalar(select(Document).where(Document.id == doc_id).with_for_update()
+                    .execution_options(populate_existing=True))
+    if doc is None or not doc.source_id or doc.submission_id or doc.reviewed_at is not None:
+        raise ValueError("only a pending document can be rejected")
+    if not hmac.compare_digest(review_digest(doc), expected_review_digest):
+        raise ValueError("review digest does not match the current version")
+    if db.scalar(select(AuditEvent.id).where(AuditEvent.entity_id == doc.id,
+                                             AuditEvent.event_type == "document.rejected").limit(1)):
+        return False
+    _audit(db, actor, "document.rejected", "document", doc.id,
+           {"review_digest": expected_review_digest, "content_hash": doc.content_hash,
+            "series_key": doc.series_key, "version_number": doc.version_number, "reason": reason}, request_id)
     db.flush()
     return True
 

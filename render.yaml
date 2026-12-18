@@ -26,6 +26,8 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      - key: GROQ_API_KEY # optional backup for English Q&A
+        sync: false
       - key: S3_ENDPOINT_URL
         sync: false
       - key: S3_ACCESS_KEY

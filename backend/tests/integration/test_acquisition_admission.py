@@ -37,6 +37,7 @@ from app.services.qa_retrieval import retrieve_qa_evidence
 from app.services.report_publication import _approved_evidence
 from app.services.temporal_eligibility import current_document
 from app.services.source_registry import crawl_source, fetch_and_record
+from pdf_fixtures import make_pdf, text_at
 
 BASE = "https://commission.example.invalid/notice"
 ORIGINAL = (b"<html><head><title>Ward timetable</title></head><body><main><p>The fixture commission "
@@ -234,7 +235,9 @@ def test_invalid_source_identity_is_rejected(db):
 # 6
 @pytest.mark.parametrize("body,content_type,code", [
     (b"<html><body><script>var x=1;</script></body></html>", "text/html", "EMPTY_EXTRACTION"),
-    (b"%PDF-1.7 fixture", "application/pdf", "UNSUPPORTED_MEDIA"),
+    (b"%PDF-1.7 fixture", "application/pdf", "PDF_UNREADABLE"),
+    (b"<html>not a PDF</html>", "application/pdf", "PDF_UNREADABLE"),
+    (b"PK fixture", "application/zip", "UNSUPPORTED_MEDIA"),
     (b"untyped fixture", None, "UNSUPPORTED_MEDIA"),
 ])
 def test_missing_extraction_metadata_stages_nothing(db, body, content_type, code):
@@ -480,6 +483,44 @@ def test_feed_seed_is_not_staged_but_still_discovers_pages(db):
     assert summary["status"] == "not_staged" and summary["fetched"] == 2 and summary["changed"] == 1
     [doc] = docs(db, source)
     assert doc.canonical_url == BASE and doc.is_public is False
+
+
+def test_pdfs_linked_from_notices_are_staged_and_unseen_ones_come_first(db, monkeypatch):
+    host = "https://commission.example.invalid"
+    source = make_source(db, base_url=f"{host}/updates")
+    lists = [f"{host}/files/polling-guide-ward-{n}.pdf" for n in "abc"]
+    pages = {f"{host}/updates": f'<body>Updates <a href="{BASE}">Notice</a></body>',
+             BASE: "<body>Notice " + "".join(f'<a href="{u}">Download</a>' for u in [f"{host}/files/Final_List-senate.pdf", *lists]) + "</body>"}
+    calls = []
+
+    def fetch(url, **kwargs):
+        calls.append(url)
+        if url.endswith("/robots.txt"):
+            body, mime = b"User-agent: *\nAllow: /\n", "text/plain"
+        elif url in pages:
+            body, mime = pages[url].encode(), "text/html"
+        else:
+            body, mime = make_pdf([text_at(40, 700, f"Polling guide {url[-5]}")]), "application/pdf"
+        return FetchResult(url, url, 200, mime, None, None, body, hashlib.sha256(body).hexdigest(), 1)
+
+    monkeypatch.setattr(source_registry, "MAX_DISCOVERED_PDFS", 2)
+    crawl_source(db, source.id, fetch=fetch, pace=lambda _: None)
+    assert [u for u in calls if u.endswith(".pdf")] == lists[:2]
+    calls.clear()
+    crawl_source(db, source.id, fetch=fetch, pace=lambda _: None)
+    assert [u for u in calls if u.endswith(".pdf")] == [lists[2], lists[0]]
+    staged = [d for d in docs(db, source) if d.content_type == "application/pdf"]
+    assert sorted(d.title for d in staged) == [f"Polling Guide Ward {n}" for n in "ABC"]
+    assert all(d.is_public is False and d.reviewed_at is None for d in staged)
+    assert {d.normalisation_version for d in staged} == {document_lifecycle.PDF_ACQUISITION_EXTRACTOR}
+
+
+def test_pdf_tables_of_people_are_never_stored(db):
+    source = make_source(db)
+    body = make_pdf([text_at(40, 700, "NAME OF CANDIDATE | PARTY | AGE | GENDER"),
+                     text_at(40, 680, "FIRST PERSON | XYZ | 50 | F")])
+    row, document, _ = fetch_and_record(db, source, BASE, fetch=fetcher(body, content_type="application/pdf"))
+    assert document is None and row.error_code == "PERSONAL_DATA" and docs(db, source) == []
 
 
 def test_stale_acquisition_is_not_ordered_before_latest_version(db):

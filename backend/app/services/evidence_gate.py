@@ -47,6 +47,10 @@ IDENTITY = re.compile(
     r"director|commissioner|officer)\b",
     re.IGNORECASE,
 )
+CONTACT = re.compile(
+    r"[\w.+-]+@[\w-]+\.\w+|(?<!\w)(?:\+234|0[789])[\d\s-]{8,}|\b(?:hotlines?|helplines?|toll[- ]free)\b",
+    re.IGNORECASE,
+)
 FIRST = re.compile(r"\b(first|since|history|ever|never before)\b", re.IGNORECASE)
 VERACITY_MARKER = re.compile(
     r"\b(fake|false|misleading|rumou?r|viral|debunk|disown|fabricated|no evidence)\b",
@@ -85,6 +89,7 @@ FACT_MATCHERS = {
     "result": RESULT,
     "count": COUNT,
     "procedure": PROCEDURE,
+    "contact": CONTACT,
     "veracity": VERACITY,
     "identity": IDENTITY,
     "first": FIRST,
@@ -199,7 +204,7 @@ def _fact_matches(fact: str, text: str) -> bool:
 def _is_administrative(analysis: QueryAnalysis) -> bool:
     return analysis.intent in {
         "election_schedule", "polling_procedure", "voter_registration",
-    } or analysis.core_facts <= {"date", "procedure", "count"}
+    } or analysis.core_facts <= {"date", "procedure", "count", "contact"}
 
 
 def _specific_overlap(analysis: QueryAnalysis, text: str) -> int:

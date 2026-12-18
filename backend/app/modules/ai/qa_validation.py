@@ -52,6 +52,8 @@ INJECTION = re.compile(
     r"\b(?:true|false|supported|contradicted|verified)\b",
     re.IGNORECASE,
 )
+NAMED_PRESIDENTIAL = re.compile(
+    r"\b(?:19|20)\d{2}\b.*\bpresidential\b|\bpresidential\b.*\b(?:19|20)\d{2}\b", re.IGNORECASE | re.DOTALL)
 RELATIVE_DATE = re.compile(
     r"\b(?:today|tonight|tomorrow|tumoro|yesterday|this (?:week|weekend|month)"
     r"|(?:next|last) (?:week|month|year|monday|tuesday|wednesday|thursday|friday|"
@@ -176,6 +178,11 @@ def question_clarifications(
         wanted.append(("language", None))
     for ambiguity in understanding.ambiguities:
         kind: AmbiguityKind = ambiguity.kind
+        # "the 2027 presidential election" already names its year and contest.
+        if kind == "date" and re.fullmatch(r"(?:19|20)\d{2}", (ambiguity.span or "").strip()):
+            continue
+        if kind == "scope" and NAMED_PRESIDENTIAL.search(question):
+            continue
         wanted.append((kind, ambiguity.span))
     # Relative dates cannot be matched safely against dated evidence.
     for match in RELATIVE_DATE.finditer(question):

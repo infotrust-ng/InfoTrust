@@ -305,3 +305,50 @@ def test_conflicting_reviewed_values_abstain_and_reach_reviewer_queue():
     finally:
         _restore(original)
         db.close()
+
+
+def test_groq_backup_is_wired_only_when_configured():
+    from app.modules.ai.providers.groq import BackupLanguageProvider, BackupQAProvider
+
+    plain = qa_api.get_qa_pipeline(_settings())
+    assert not isinstance(plain.provider, BackupQAProvider)
+    backed = qa_api.get_qa_pipeline(_settings().model_copy(update={"groq_api_key": "test-key"}))
+    assert isinstance(backed.provider, BackupQAProvider)
+    assert isinstance(backed.language_pipeline.provider, BackupLanguageProvider)
+
+
+def test_rejected_document_leaves_the_queue_and_stays_private():
+    from app.api.dependencies import current_principal
+    from app.core.security import Principal, Role
+    from app.db.models import AuditEvent
+
+    db = _db_session()
+    approved = db.query(Document).one()
+    pending = Document(source_id=approved.source_id, canonical_url="https://inecnigeria.org/pending", title="Pending",
+                       text_content="Menu", content_hash="e" * 64, normalisation_version="test", is_public=False,
+                       series_key="s", version_number=1, retrieved_at=approved.retrieved_at)
+    db.add(pending)
+    db.commit()
+    app.dependency_overrides[get_db] = lambda: (yield db)
+    url = f"/api/v1/review/documents/{pending.id}"
+    try:
+        with TestClient(app) as client:
+            app.dependency_overrides[current_principal] = lambda: Principal("reader", Role.PUBLIC_USER)
+            body = {"expected_review_digest": "0" * 64, "reason": "Only download links"}
+            assert client.post(url + "/reject", json=body).status_code == 403
+            app.dependency_overrides[current_principal] = lambda: Principal("document-reviewer", Role.REVIEWER)
+            queue = lambda: client.get("/api/v1/review/evidence").json()["data"]["pending_documents"]  # noqa: E731
+            assert queue() == [str(pending.id)]
+            assert client.post(url + "/reject", json=body).status_code == 409
+            body["expected_review_digest"] = client.get(url).json()["data"]["review_digest"]
+            assert client.post(url + "/reject", json={**body, "reason": "  "}).status_code == 422
+            assert client.post(url + "/reject", json=body).json()["data"]["already_rejected"] is False
+            assert client.post(url + "/reject", json=body).json()["data"]["already_rejected"] is True
+            assert queue() == []
+        db.refresh(pending)
+        assert pending.is_public is False and pending.reviewed_at is None
+        events = db.query(AuditEvent).filter_by(event_type="document.rejected").all()
+        assert [e.event_payload_json["reason"] for e in events] == ["Only download links"]
+    finally:
+        app.dependency_overrides.clear()
+        db.close()
