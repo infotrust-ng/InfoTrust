@@ -166,8 +166,8 @@ def test_english_question_without_selected_language_reaches_retrieval(monkeypatc
         db.close()
 
 
-def test_selected_language_gets_translated_answer_through_endpoint():
-    translation = {
+def _yoruba_translation():
+    return {
         "source_language": "en",
         "target_language": "yo",
         "translated_text": "Àwọn ibùdó ìdìbò ní Kano máa ṣí ní 8:30 ní 20 February 2027.",
@@ -180,8 +180,11 @@ def test_selected_language_gets_translated_answer_through_endpoint():
         ),
         "abstained": False,
     }
+
+
+def test_selected_language_gets_translated_answer_through_endpoint():
     translator = TranslationPipeline(
-        MockTranslationProvider({(STATEMENT, "en", "yo"): translation})
+        MockTranslationProvider({(STATEMENT, "en", "yo"): _yoruba_translation()})
     )
     provider = MockQAProvider({Q_TIME: understanding()}, {Q_TIME: model_answer()})
     pipeline = QuestionAnsweringPipeline(
@@ -197,6 +200,37 @@ def test_selected_language_gets_translated_answer_through_endpoint():
         assert response.status_code == 200
         assert body["outcome"] == "answered"
         assert body["original_language"] == "yo"
+        assert body["statements"][0]["translation"]["lang"] == "yo"
+        assert "machine_translation" in [c["key"] for c in body["caveats"]]
+    finally:
+        _restore(original)
+        db.close()
+
+
+def test_detected_language_gets_translated_answer_through_endpoint():
+    detector = LanguagePipeline(MockLanguageProvider({Q_TIME: {
+        "primary": "yo", "languages": ["yo"], "mixed": False,
+        "confidence": 0.95, "uncertain": False,
+    }}))
+    translator = TranslationPipeline(
+        MockTranslationProvider({(STATEMENT, "en", "yo"): _yoruba_translation()})
+    )
+    provider = MockQAProvider({Q_TIME: understanding()}, {Q_TIME: model_answer()})
+    pipeline = QuestionAnsweringPipeline(
+        provider, language_pipeline=detector, translation_pipeline=translator,
+        allow_mock=True,
+    )
+    db = _db_session()
+    original = _client_with(pipeline, db)
+    try:
+        response = TestClient(app, raise_server_exceptions=False).post(
+            "/api/v1/qa/ask", json={"text": Q_TIME},
+        )
+        body = response.json()["data"]
+        assert response.status_code == 200
+        assert body["outcome"] == "answered"
+        assert body["original_language"] == "yo"
+        assert body["language_source"] == "detected"
         assert body["statements"][0]["translation"]["lang"] == "yo"
         assert "machine_translation" in [c["key"] for c in body["caveats"]]
     finally:

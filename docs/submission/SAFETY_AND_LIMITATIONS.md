@@ -35,10 +35,10 @@ Required for submission. Be candid: honest limits score better than hidden ones.
 | Prompt injection in uploads or documents | System integrity | Medium | Medium | Judge sees only gate-selected passages; output schema validation; quotes verified; live run dropped an injected instruction | Not exhaustively red-teamed |
 | Hallucination by the language model | Readers | Medium (model-dependent) | High | Grounding and citation validation reject unsupported output; abstain otherwise | **Never zero**; no accuracy guarantee |
 | Manipulated media | Voters | High | High | Separate provenance report, C2PA presence, investigation steps; no fake/real verdict | **No deepfake detection**; C2PA signatures not verified |
-| Credential compromise | Service, budget | **Occurred** (Gemini/JEV keys treated as compromised) | High | Redaction in URLs, headers, exceptions and Celery; secret scan found 0 hits in git history; `.gitignore` covers env, logs and evidence | **Open: owner must revoke and replace keys** |
+| Credential compromise | Service, budget | **Occurred** (Gemini/JEV keys treated as compromised) | High | Redaction in URLs, headers, exceptions and Celery; secret scan found 0 hits in git history; `.gitignore` covers env, logs and evidence | Production Gemini is configured (verified 2026-12-17); owner must confirm the previously compromised Gemini/JEV credentials were revoked and replaced |
 | Unauthorised publication | Public | Low | High | RBAC, server-verified tokens, 403 for public users (live run), dev auth refused in production | Depends on JWT issuer configuration in production |
 | Rate-limit bypass / abuse | Service | Medium | Medium | Redis rate limits on submissions, QA and voice; 429 envelope with Retry-After | Proxy-header handling behind a load balancer still to configure |
-| Provider failure / quota exhaustion | Users | **Occurred** (budget exhausted) | Medium | Bounded retries, typed errors, `REVIEW_REQUIRED` fallback; production refuses mock mode | Live assessment unavailable until budget is restored |
+| Provider failure / quota exhaustion | Users | **Occurred** (budget exhausted) | Medium | Bounded retries, typed errors, `REVIEW_REQUIRED` fallback; production refuses mock mode | Production Gemini is configured; grounded retrieval returned `RETRIEVAL_UNAVAILABLE` in the latest recorded verification (2026-12-14), and budget/provider quota remains a residual risk |
 | Over-reliance by users | Voters, reviewers | Medium | Medium | "Preliminary — pending human review" labels, reasons and uncertainty shown, priority notice "not a verdict" | Behavioural, not measured |
 
 ### Previous independent benchmark failures and status
@@ -77,22 +77,24 @@ Required for submission. Be candid: honest limits score better than hidden ones.
 - Verifies only against **approved** documents; currently **no genuine document is approved**, so live verdicts on real
   elections are not yet possible. Synthetic evidence is blocked from supporting verdicts by design.
 - Languages: English supported; Pidgin partial; Hausa, Yoruba and Igbo experimental. Matching for ha/yo/ig mostly
-  needs translation: the offline glossary (not reviewed by native speakers) improves ranking of short questions only; held-out recall stays 0. Voice: English only (the voice interface offers no other language; none passed end-to-end voice testing).
+  needs translation: the offline glossary (not reviewed by native speakers) improves ranking of short questions only; held-out recall stays 0. Typed QA auto-detects the five language codes and translates validated answer statements back into the question language with a machine-translation caveat; English frames (headlines, caveats, clarification prompts and source lines) remain English-only until native review. Voice: English supported; Pidgin and Yoruba are experimental; Hausa and Igbo are unsupported; none passed end-to-end live voice testing.
 - The voice waveform is tested only in Chromium with synthetic audio, not with a physical microphone or in Safari/Firefox.
-- Live ElevenLabs voice and live Supabase sign-up/sign-in were not exercised (no provider key or project in the test
-  environment); both are covered by unit tests with mocked HTTP clients only.
+- Live ElevenLabs voice is configured in production (verified 2026-12-17), but end-to-end live voice acceptance and live
+  Supabase sign-up/sign-in were not exercised in the test environment; both are covered by unit tests with mocked HTTP
+  clients only.
 - Triage is rule-based: it misses unfamiliar phrasing, and its scores are a review order, not a probability.
 - Matching is lexical: it misses heavy shorthand and is fooled by predicate changes that keep the same words
   (blind v3: 5 of 77 hard negatives matched — partial overlap 2, antonym 1, speaker 1, modality 1 — unchanged by `match-v2`).
 - The organisers' datasets are fictional and synthetic. They are used only in offline evaluation, never shown as real
   election information or official results, and never admitted to the evidence corpus.
 - Fact-checking abstains often (≈39% of answerable claims even with an ideal judge).
-- No live-provider acceptance after the latest repairs (compromised key, exhausted budget). No load test. No human time
-  study. No WCAG audit.
+- No complete live-provider acceptance run: production Gemini is configured (verified 2026-12-17), but grounded
+  retrieval-reaching QA returned `RETRIEVAL_UNAVAILABLE` in the latest recorded verification (2026-12-14), and genuine
+  evidence documents await human approval. No load test. No human time study. No WCAG audit.
 - Not evaluated on real WhatsApp data, by design.
 
 ## 5. Conditions for further testing
-Before any pilot: (1) revoke and replace the Gemini and JEV keys and set a budget cap; (2) authorised reviewers approve
+Before any pilot: (1) confirm the previously compromised Gemini and JEV keys were revoked and replaced and set a budget cap; (2) authorised reviewers approve
 genuine evidence; (3) confirm with the organisers the boundary on reading public INEC pages; (4) independent security
 review (auth/JWKS configuration, uploads, rate limits behind a proxy, storage); (5) legal and data-protection review
 (NDPA 2023, electoral law); (6) native-speaker labelling and review for Hausa, Yoruba, Igbo and Pidgin, with at least
