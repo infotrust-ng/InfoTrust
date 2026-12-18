@@ -100,6 +100,13 @@ FACT_PATTERNS: dict[str, re.Pattern] = {
     "first": re.compile(r"\b(first|since|history|ever)\b", re.IGNORECASE),
 }
 
+# "How can I contact INEC?" asks for contact details, not a polling procedure.
+CONTACT_ASK = re.compile(
+    r"\b(?:how|where)\s+(?:can|do|could|should|to|may)\s+"
+    r"(?:(?:i|we|you|one|people|citizens|voters)\s+)?"
+    r"(?:contact|reach|call|phone|e-?mail|get in touch with)\b",
+    re.IGNORECASE,
+)
 PREMISE_ACTION = re.compile(
     r"\b(postpon(?:e|ed|ement)|reschedul(?:e|ed|ing)|cancel(?:led|ed)?|"
     r"rig(?:ged|ging)?|delet(?:e|ed|ing)|arrest(?:ed)?|resign(?:ed)?|"
@@ -441,6 +448,10 @@ def analyze_question(
     for name, pattern in FACT_PATTERNS.items():
         if pattern.search(text):
             facts.add(name)
+    if CONTACT_ASK.search(text):
+        facts.add("contact")
+        if not FACT_PATTERNS["procedure"].search(CONTACT_ASK.sub(" ", text)):
+            facts.discard("procedure")
 
     premise_match = PREMISE_ACTION.search(text)
     premise = bool(premise_match and PREMISE_CUE.search(text))

@@ -70,6 +70,10 @@ class Settings(BaseSettings):
     jev_model: str = "jev-1.14.0"
     gemini_api_key: str = ""
     gemini_model: str = Field(default="gemini-3.5-flash-lite", pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+    # Optional backup for English question answering while Gemini is rate limited or
+    # down. Empty key = no backup.
+    groq_api_key: str = ""
+    groq_model: str = Field(default="openai/gpt-oss-120b", pattern=r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$")
     # Online-only voice (no offline/browser speech fallback). Model IDs verified
     # against this project's live models.list; see VOICE_ASSISTANT.md.
     voice_enabled: bool = True

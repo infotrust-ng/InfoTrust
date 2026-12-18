@@ -455,3 +455,19 @@ def test_q05_style_rule_with_stated_alias_supports_the_named_card():
         assert _credential_outcome(text, question=question).sufficient
     assert not _credential_outcome(text.replace("(PVC) ", ""), question="Can I vote without my PVC?").sufficient
     assert not _credential_outcome(text, question="Can I vote without a Staff Card?").sufficient
+
+
+@pytest.mark.parametrize("question", [
+    "How can I contact INEC?", "How do I reach INEC?", "How can citizens email INEC?",
+])
+def test_contact_question_selects_the_page_with_contact_details(question):
+    contact = evidence("INEC Citizens Contact Centre. Call Hotlines +234 800 000 0000. Email info@inec.example.",
+                       title="Contact Us")
+    other = evidence("Contact Us. INEC voter registration and polling unit links.", title="INEC home")
+    selection = select_evidence([contact, other], analysis(question), simple_max_selected=3)
+    assert [item.evidence_id for item in selection.selected] == [contact.evidence_id]
+
+
+def test_contact_wording_keeps_a_real_procedure_question():
+    assert {"procedure", "contact"} <= analysis("How can I contact INEC to register to vote?").core_facts
+    assert "contact" not in analysis("How can I register to vote?").core_facts

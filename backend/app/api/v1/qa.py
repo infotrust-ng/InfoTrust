@@ -22,6 +22,7 @@ from app.core.security import Role
 from app.db.models import RetrievalCandidate, RetrievalRun
 from app.modules.ai.config import GeminiConfig
 from app.modules.ai.language import LanguagePipeline
+from app.modules.ai.providers.groq import BackupLanguageProvider, BackupQAProvider, GroqConfig, GroqProvider
 from app.modules.ai.providers.language import GeminiLanguageProvider
 from app.modules.ai.providers.qa import MockQAProvider, create_gemini_qa_provider
 from app.modules.ai.providers.translation import GeminiTranslationProvider
@@ -67,12 +68,19 @@ def get_qa_pipeline(settings: Settings) -> QuestionAnsweringPipeline:
             api_key=api_key,
             model=settings.gemini_model,
         )
-        provider = create_gemini_qa_provider(cfg)
+        groq_key = settings.groq_api_key.strip()
+        # With a backup, one quick retry is enough before switching provider.
+        provider = create_gemini_qa_provider(cfg, **({"max_attempts": 2} if groq_key else {}))
+        language_provider = GeminiLanguageProvider(cfg)
+        if groq_key:
+            backup = GroqProvider(GroqConfig(api_key=groq_key, model=settings.groq_model))
+            provider = BackupQAProvider(provider, backup)
+            language_provider = BackupLanguageProvider(language_provider, backup)
         # The same bounded Gemini transport powers question understanding,
         # language detection and answer translation. A language/translation
         # provider failure is handled by the QA pipeline as a typed outcome;
         # it must never become evidence sufficiency or a silent English answer.
-        language_pipeline = LanguagePipeline(GeminiLanguageProvider(cfg))
+        language_pipeline = LanguagePipeline(language_provider)
         translation_pipeline = TranslationPipeline(
             GeminiTranslationProvider(cfg),
             language_pipeline,
@@ -111,6 +119,7 @@ def qa_status(request: Request, settings: AppConfig):
             else ("mock" if settings.app_env != "production" and settings.ai_mock_mode else None)
         ),
         "model": settings.gemini_model if settings.gemini_api_key.strip() else None,
+        "backup": "groq" if settings.gemini_api_key.strip() and settings.groq_api_key.strip() else None,
         "code": None,
         "message": None,
         "retrieval": {"available": True, "approved_sources_only": True},
