@@ -185,15 +185,28 @@ def list_sources(db: Session, *, include_disabled: bool = False) -> list[Source]
     return list(db.scalars(statement))
 
 
+_PAGE_FURNITURE = (
+    "nav,body > header,body > footer,footer,aside,dialog,[role=navigation],[role=banner],[role=contentinfo],"
+    "[role=dialog],[aria-label*=ookie],[id*=cookie],[class*=cookie]")
+
+
 def _plain_text(body: bytes, content_type: str | None) -> str:
     text = body.decode("utf-8", errors="replace")
     if "html" in (content_type or "").lower():
         from scrapy.selector import Selector
 
         selector = Selector(text=text)
-        for node in selector.css("script,style,noscript"):
+        for node in selector.css("script,style,noscript,template"):
             node.root.drop_tree()
-        text = " ".join(selector.css("body ::text").getall())
+        full = " ".join(selector.css("body ::text").getall())
+        for node in selector.css(_PAGE_FURNITURE):
+            if node.root.getparent() is not None:
+                node.root.drop_tree()
+        # The page's own <main> when it has one; menus and footers often sit outside it
+        # in plain <div>s. A short <main> may be an empty shell, so keep the rest then.
+        main = " ".join(selector.css("main ::text").getall())
+        body_text = " ".join(selector.css("body ::text").getall())
+        text = next((part for part in (main, body_text) if len(part.split()) >= 30), full)
     return re.sub(r"\s+", " ", text).strip()
 
 
@@ -235,6 +248,22 @@ def _record_not_staged(db: Session, source: Source, requested: str, result: Fetc
     db.add(fetch_row)
     db.commit()
     return fetch_row
+
+
+def _text_needs_refresh(db: Session, source_id: uuid.UUID, previous: SourceFetch) -> bool:
+    """Whether the version in public use was read by an older text extractor.
+
+    Rejected, withdrawn and pending pages are left alone.
+    """
+    from app.services.document_lifecycle import (
+        ACQUISITION_EXTRACTOR, PDF_ACQUISITION_EXTRACTOR, acquisition_series_key,
+    )
+    latest = db.scalar(select(Document).where(
+        Document.source_id == source_id,
+        Document.series_key == acquisition_series_key(canonicalize_url(previous.final_url or previous.requested_url)),
+    ).order_by(Document.version_number.desc()).limit(1))
+    return (latest is not None and latest.is_public
+            and latest.normalisation_version not in (ACQUISITION_EXTRACTOR, PDF_ACQUISITION_EXTRACTOR))
 
 
 def _stage(db: Session, source: Source, requested: str, result: FetchResult, previous: SourceFetch | None,
@@ -280,6 +309,8 @@ def fetch_and_record(db: Session, source: Source, url: str, *, fetch=fetch_sourc
 
     requested = canonicalize_url(url)
     previous = _latest_fetch(db, source.id, requested)
+    if previous is not None and _text_needs_refresh(db, source.id, previous):
+        previous = None  # fetch in full: "nothing changed" is true of the page, not of our text
     now = datetime.now(timezone.utc)
     try:
         if before_fetch is not None:

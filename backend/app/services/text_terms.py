@@ -27,6 +27,16 @@ STOPWORDS = frozenset(
 )
 
 
+# A live countdown ("11 Months 29 Days 23 Hours 59 Mins") is saved as whatever it showed,
+# often a placeholder, and is wrong a minute later. It is never evidence.
+_UNIT = r"\d{1,4}\s*(?:years?|months?|weeks?|days?|hours?|hrs?|minutes?|mins?|seconds?|secs?)"
+COUNTDOWN = re.compile(rf"\b{_UNIT}(?:[\s,:]+(?:and\s+)?{_UNIT}){{2,}}\b", re.IGNORECASE)
+
+
+def without_countdown(text: str) -> str:
+    return COUNTDOWN.sub(" ", text or "")
+
+
 def tokens(text: str) -> list[str]:
     return TERM.findall((text or "").casefold())
 

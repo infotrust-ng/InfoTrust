@@ -3,6 +3,7 @@ import { ExternalLink, FileText, ShieldCheck } from 'lucide-react';
 import { useApi } from '../../context/ApiContext';
 import { ApiError } from '../../services/api';
 import { ELECTION_TYPES, buildApprovalBody, isElectionType } from '../../services/evidenceReview';
+import { ApprovedPagesPanel } from './ApprovedPagesPanel';
 import type { DocumentApprovalRequest, ReviewDocumentDetail } from '../../types/api';
 
 interface Props {
@@ -577,6 +578,9 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
           )}
         </div>
       </div>
+
+      {/* Reloads after an approval, so a page just approved is listed at once. */}
+      <ApprovedPagesPanel refreshKey={refreshKey + pendingIds.length} />
     </div>
   );
 };

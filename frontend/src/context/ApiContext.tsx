@@ -6,6 +6,7 @@ import {
   ClaimDetailResponse,
   DocumentApprovalRequest,
   DocumentApprovalResult,
+  ApprovedPage,
   EvidenceReviewQueue,
   FeedResponse,
   NotificationHistoryItem,
@@ -111,6 +112,10 @@ interface ApiContextType {
   fetchClaimDetail: (claimId: string) => Promise<ClaimDetailResponse>;
   fetchEvidenceReviewQueue: (limit?: number) => Promise<EvidenceReviewQueue>;
   fetchReviewDocument: (documentId: string) => Promise<ReviewDocumentDetail>;
+  fetchApprovedPages: () => Promise<ApprovedPage[]>;
+  changePageUseAction: (
+    documentId: string, action: 'withdraw' | 'restore', reviewDigest: string, reason: string
+  ) => Promise<void>;
   rejectReviewDocumentAction: (documentId: string, reviewDigest: string, reason: string) => Promise<void>;
   approveReviewDocumentAction: (
     documentId: string,
@@ -675,6 +680,15 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     await apiClient.rejectReviewDocument(documentId, { expected_review_digest: reviewDigest, reason }, { token });
   };
 
+  const fetchApprovedPages = async (): Promise<ApprovedPage[]> =>
+    (await apiClient.getApprovedPages({ token })).data.items;
+
+  const changePageUseAction = async (
+    documentId: string, action: 'withdraw' | 'restore', reviewDigest: string, reason: string
+  ) => {
+    await apiClient.changePageUse(documentId, action, { expected_review_digest: reviewDigest, reason }, { token });
+  };
+
   const approveReviewDocumentAction = async (
     documentId: string,
     body: DocumentApprovalRequest
@@ -769,6 +783,8 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         fetchEvidenceReviewQueue,
         fetchReviewDocument,
         rejectReviewDocumentAction,
+        fetchApprovedPages,
+        changePageUseAction,
         approveReviewDocumentAction,
         decideAssessmentAction,
         proposeCorrectionAction,

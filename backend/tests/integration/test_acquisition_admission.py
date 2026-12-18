@@ -574,3 +574,136 @@ def test_legacy_public_row_is_not_auto_approved(db):
     assert legacy.reviewed_by is None and qa_digests(db) == []
     with pytest.raises(ValueError, match="scope required"):
         approve_document(db, legacy.id, REVIEWER, "legacy", expected_review_digest=review_digest(legacy))
+
+
+# --- withdrawing an approved page ---------------------------------------------
+
+
+@pytest.fixture
+def review_client(engine, db):
+    db.add_all([User(external_subject="fixture-reviewer", role="reviewer"),
+                User(external_subject="fixture-citizen", role="public_user")])
+    db.commit()
+
+    def session():
+        with sessionmaker(bind=engine, expire_on_commit=False)() as own:
+            yield own
+
+    app.dependency_overrides[get_db] = session
+    yield TestClient(app)
+    app.dependency_overrides.pop(get_db, None)
+
+
+def _headers(subject, role):
+    return {"Authorization": f"Bearer {create_dev_token(subject, role, get_settings())}"}
+
+
+def test_a_withdrawn_page_leaves_public_use_and_can_be_restored(db, review_client):
+    source = make_source(db)
+    crawl(db, source, ORIGINAL)
+    (doc,) = docs(db, source)
+    body = {"expected_review_digest": review_digest(doc), "reason": "Shows a wrong countdown"}
+    reviewer, url = _headers("fixture-reviewer", Role.REVIEWER), f"/api/v1/review/documents/{doc.id}"
+
+    assert review_client.post(f"{url}/withdraw", json=body, headers=reviewer).status_code == 409  # still pending
+    approve(db, doc)
+    body["expected_review_digest"] = review_digest(doc)
+    assert qa_digests(db)
+    listed = review_client.get("/api/v1/review/approved-documents", headers=reviewer).json()["data"]["items"]
+    assert [(item["id"], item["in_use"]) for item in listed] == [(str(doc.id), True)]
+    assert listed[0]["review_digest"] == body["expected_review_digest"]
+
+    citizen = _headers("fixture-citizen", Role.PUBLIC_USER)
+    assert review_client.post(f"{url}/withdraw", json=body, headers=citizen).status_code == 403
+    assert review_client.get("/api/v1/review/approved-documents", headers=citizen).status_code == 403
+    assert review_client.post(f"{url}/withdraw", json=body).status_code == 401
+    assert review_client.post(f"{url}/withdraw", json={**body, "expected_review_digest": "0" * 64},
+                              headers=reviewer).status_code == 409
+    assert review_client.post(f"{url}/withdraw", json={**body, "reason": " "}, headers=reviewer).status_code == 422
+    assert review_client.post(f"{url}/delete", json=body, headers=reviewer).status_code == 422
+
+    first = review_client.post(f"{url}/withdraw", json=body, headers=reviewer)
+    assert first.status_code == 200 and first.json()["data"] == {"in_use": False, "changed": True}
+    assert review_client.post(f"{url}/withdraw", json=body, headers=reviewer).json()["data"]["changed"] is False
+    db.expire_all()
+    assert not qa_digests(db)
+    kept = db.get(Document, doc.id)
+    assert kept.text_content and kept.reviewed_at and kept.reviewed_by
+    # An old approval request cannot quietly put it back.
+    assert review_client.post(f"{url}/approve", json={"expected_review_digest": body["expected_review_digest"]},
+                              headers=reviewer).status_code in (200, 409)
+    db.expire_all()
+    assert db.get(Document, doc.id).is_public is False
+
+    assert review_client.post(f"{url}/restore", json=body, headers=reviewer).json()["data"]["in_use"] is True
+    db.expire_all()
+    assert qa_digests(db)
+    events = db.scalars(select(AuditEvent).where(AuditEvent.entity_id == doc.id, AuditEvent.event_type.in_(
+        ["document.withdrawn", "document.restored"])).order_by(AuditEvent.created_at)).all()
+    assert [e.event_type for e in events] == ["document.withdrawn", "document.restored"]
+    assert events[0].event_payload_json["reason"] == "Shows a wrong countdown" and events[0].actor_id
+
+
+# --- page text ------------------------------------------------------------------
+
+
+def test_menus_footers_and_cookie_notices_are_not_saved(db):
+    source = make_source(db)
+    words = "Polling units open at 8:30 AM and voting ends at 2:30 PM across the ward on election day. " * 3
+    page = (f"<html><body><nav>Home News Voters</nav><section><h1>Guide</h1></section><main><p>{words}</p></main>"
+            "<div>Quick Links Election Results</div><div role='region' aria-label='Cookie notice'>Accept all</div>"
+            "</body></html>").encode()
+    crawl(db, source, page)
+    (doc,) = docs(db, source)
+    assert doc.text_content == words.strip()
+
+
+def test_a_short_main_does_not_lose_the_page(db):
+    source = make_source(db)
+    crawl(db, source, b"<html><body><main>Loading</main><div>The commission moved the ward poll.</div></body></html>")
+    (doc,) = docs(db, source)
+    assert "moved the ward poll" in doc.text_content
+
+
+@pytest.mark.parametrize("state,versions", [("in use", 2), ("withdrawn", 1), ("pending", 1)])
+def test_a_better_extractor_stages_a_page_in_use_for_a_new_review(db, state, versions):
+    source = make_source(db)
+    db.add(User(external_subject="fixture-reviewer", role="reviewer"))
+    crawl(db, source, ORIGINAL)
+    (doc,) = docs(db, source)
+    crawl(db, source, ORIGINAL)
+    assert len(docs(db, source)) == 1  # unchanged page, same extractor
+    if state != "pending":
+        approve(db, doc)
+    doc.normalisation_version = "acquisition-text-v1"
+    doc.is_public = state == "in use"
+    db.commit()
+    crawl(db, source, ORIGINAL)
+    crawl(db, source, ORIGINAL)
+    found = docs(db, source)
+    assert len(found) == versions
+    if versions == 2:  # the approved text stays in use until a reviewer approves the new one
+        assert found[0].is_public and not found[1].is_public and found[1].reviewed_at is None
+
+
+def test_a_newly_approved_version_replaces_the_old_one_for_current_questions(db):
+    source = make_source(db)
+    db.add(User(external_subject="fixture-reviewer", role="reviewer"))
+    crawl(db, source, ORIGINAL)
+    approve(db, docs(db, source)[0])
+    crawl(db, source, CHANGED)
+
+    def versions():
+        """Approved versions found, and whether each has been replaced (the gate drops those)."""
+        request = RetrievalRequest(
+            question_id=uuid.uuid4(), as_of=datetime.now(timezone.utc), entities=[], topics=[],
+            queries=[RetrievalQuery(text="local election timetable ward", language="en", origin="original_question")])
+        return sorted((item.version_number, item.superseded) for item in retrieve_qa_evidence(db, request))
+
+    assert versions() == [(1, False)]  # the new version is still waiting for a reviewer
+    _, new = docs(db, source)
+    approve(db, new)
+    assert versions() == [(1, True), (2, False)]
+    new.is_public = False  # withdrawn: the older approved version is used again
+    db.commit()
+    assert versions() == [(1, False)]

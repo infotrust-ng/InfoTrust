@@ -12,6 +12,7 @@ import re
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 
+from app.modules.ai.countdown import countdown_event
 from app.services.fact_grounding import FactRequest, requests as fact_requests_of
 from app.services.temporal_query import TemporalQuery, interpret
 from app.services.text_terms import STOPWORDS, content_terms
@@ -54,7 +55,8 @@ ELECTION_TYPES: dict[str, tuple[str, ...]] = {
     "governorship": (r"\bgovernorship\b", r"\bgubernatorial\b", r"\bgovernor\b"),
     "senatorial": (r"\bsenatorial\b", r"\bsenate\b"),
     "house_of_representatives": (r"\bhouse of representatives\b", r"\brepresentatives\b"),
-    "state_house_of_assembly": (r"\bstate house of assembly\b", r"\bstate assembly\b"),
+    "national_assembly": (r"\bnational assembly\b",),
+    "state_house_of_assembly": (r"\bhouses? of assembly\b", r"\bstate assembl(?:y|ies)\b"),
     "local_government": (r"\blocal government\b", r"\blga\b"),
     "bye_election": (r"\bbye[- ]election\b", r"\bby[- ]election\b"),
     "general": (r"\bgeneral election\b", r"\bgeneral elections\b"),
@@ -327,8 +329,9 @@ ANSWER_TYPES = (
 
 def _phrase_terms(phrase: str, *, drop: set[str]) -> list[str]:
     phrase = re.sub(r"['’]s\b", "", phrase)
+    # "What is BVAS used for?" asks about BVAS, not about "used".
     return [term for term in content_terms(phrase)
-            if term not in drop and not YEAR.fullmatch(term)]
+            if term not in drop and term not in {"used", "called", "meant"} and not YEAR.fullmatch(term)]
 
 
 def question_form(text: str, *, organisations: tuple[str, ...] = (),
@@ -444,6 +447,9 @@ def analyze_question(
 ) -> QueryAnalysis:
     asked_at = asked_at or datetime.now(timezone.utc)
     original_text = original_text or text
+    event = countdown_event(text)  # the date is needed; code counts the days
+    if event:
+        text = f"When is the {event}?"
     facts: set[str] = set()
     for name, pattern in FACT_PATTERNS.items():
         if pattern.search(text):

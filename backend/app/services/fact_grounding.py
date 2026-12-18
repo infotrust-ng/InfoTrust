@@ -29,7 +29,9 @@ SCOPED_TYPES = {
     "presidential": r"president(?:ial)?", "governorship": r"govern(?:orship|or)|gubernatorial",
     "senatorial": r"senat(?:orial|e)", "general": r"general",
     "local_government": "local government", "bye_election": "bye?[- ]election",
-    "house_of_representatives": "house of representatives", "state_house_of_assembly": "state (?:houses? of )?assembly",
+    "house_of_representatives": "house of representatives",
+    "state_house_of_assembly": r"houses? of assembly|state assembl(?:y|ies)",
+    "national_assembly": "national assembly",
 }
 
 
@@ -337,6 +339,10 @@ def document_notices_by_kind(text: str) -> dict[str, re.Match]:
 
 # Distinct contests: a row naming two of them is not about one election.
 _ROW_CONTESTS = ("presidential", "governorship", "senatorial", "local_government", "bye_election")
+# Contests INEC prints in one row because they are held on one day, with the contest
+# each is paired with ("Governorship / State House Of Assembly Election").
+_ROW_PARTNER = {"national_assembly": "presidential", "state_house_of_assembly": "governorship"}
+_PAST_ASK = re.compile(r"\b(?:was|were|did|held|took place)\b", re.I)
 
 
 def _schedule_rows(sentence: str, req: FactRequest, a: QueryAnalysis, e: QAEvidence, history: bool):
@@ -346,7 +352,7 @@ def _schedule_rows(sentence: str, req: FactRequest, a: QueryAnalysis, e: QAEvide
     contest and no other contest, and carry an in-force status.
     """
     kinds = set(a.election_types)
-    if history or req.subject or len(kinds) != 1 or not kinds <= set(_ROW_CONTESTS):
+    if history or req.subject or len(kinds) != 1 or not kinds <= {*_ROW_CONTESTS, *_ROW_PARTNER}:
         return []
     (kind,) = kinds
     # Anything that marks the document as draft, superseded or changed, including
@@ -360,11 +366,14 @@ def _schedule_rows(sentence: str, req: FactRequest, a: QueryAnalysis, e: QAEvide
         if len(serials) != 1 or len(CALENDAR_DATE.findall(row)) != 1:
             continue
         row = row[row.find(serials[0], 0):] if serials else row
-        if m[2].casefold() not in ("upcoming", "scheduled"):
+        # A finished bye-election row answers only a question about the past.
+        finished = kind == "bye_election" and _PAST_ASK.search(a.analysis_text)
+        if m[2].casefold() not in (("concluded", "completed", "held") if finished else ("upcoming", "scheduled")):
             continue
         if has(r"postponed|cancell?ed|suspended|deferred|rescheduled|concluded|mock|rehearsal|training|exercise", row[: -len(m[0])]):
             continue
-        if not has(SCOPED_TYPES[kind], row) or any(has(SCOPED_TYPES[k], row) for k in _ROW_CONTESTS if k != kind):
+        others = [k for k in _ROW_CONTESTS if k not in (kind, _ROW_PARTNER.get(kind))]
+        if not has(SCOPED_TYPES[kind], row) or any(has(SCOPED_TYPES[k], row) for k in others):
             continue
         if not _scope(a, e, row, req) or not date_value(m[1]):
             continue

@@ -25,6 +25,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 from pydantic import ValidationError
 
+from .countdown import countdown_event, days_left
 from .handoff import HIGH_IMPACT_TOPICS
 from .language import LanguagePipeline
 from .providers.base import ProviderError
@@ -415,6 +416,11 @@ class QuestionAnsweringPipeline:
             statements.append(AnswerStatement(text=PlainText(text=text, lang="en"),
                                               source_ids=[e.evidence_id for e in cited],
                                               outdated=stale))
+        asked = [plan.question.text, *(query.text for query in plan.retrieval.queries)]
+        if any(countdown_event(text) for text in asked):
+            sentence = days_left(" ".join(s.text.text for s in statements), plan.question.asked_at)
+            if sentence:
+                statements.append(statements[-1].model_copy(update={"text": PlainText(text=sentence, lang="en")}))
         for conflict in model.conflicts:
             for sid in conflict.source_ids:
                 sources[by_local[sid].evidence_id] = by_local[sid]
