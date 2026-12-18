@@ -177,6 +177,8 @@ class QAEvidence(QAContract):
     publisher: str = Field(min_length=1, max_length=255)
     url: str = Field(min_length=1, max_length=2048)
     excerpt: str = Field(min_length=1, max_length=8000, repr=False)
+    # A numbered list from the same document, word for word (see source_steps).
+    steps: tuple[str, ...] = Field(default=(), repr=False)
     language: QALanguage | None = None
     published_at: datetime | None = None
     retrieved_at: datetime

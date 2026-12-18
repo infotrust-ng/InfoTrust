@@ -68,6 +68,10 @@ DATE_WORD = re.compile(
     r"|\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b|(?<!election )\bday\b"
     r"|\b(?:today|tonight|tomorrow|tumoro|yesterday|days|week|weekend|month|year|ago|recently|soon)\b",
     re.IGNORECASE)
+# Cards are collected the same way everywhere, so the general answer comes first.
+CARD_COLLECTION = re.compile(
+    r"\b(?:pick(?:ing)? up|collect(?:ion|ing)?|get|receive|find)\b.{0,40}\b(?:voter'?s? cards?|pvcs?)\b",
+    re.IGNORECASE)
 RELATIVE_DATE = re.compile(
     r"\b(?:today|tonight|tomorrow|tumoro|yesterday|this (?:week|weekend|month)"
     r"|(?:next|last) (?:week|month|year|monday|tuesday|wednesday|thursday|friday|"
@@ -189,6 +193,8 @@ def _is_open(kind: AmbiguityKind, span: str | None, question: str, language: str
         return False
     if kind == "scope" and NAMED_CONTEST.search(question):
         return False
+    if kind == "location" and not words and CARD_COLLECTION.search(question):
+        return False
     if language not in ("en", "pcm"):  # the word lists below cover only these
         return True
     if kind == "reference":
@@ -218,7 +224,7 @@ def question_clarifications(
     # Relative dates cannot be matched safely against dated evidence.
     for match in RELATIVE_DATE.finditer(question):
         wanted.append(("date", match.group(0)))
-    if understanding.intent in LOCATION_INTENTS and not any(
+    if understanding.intent in LOCATION_INTENTS and not CARD_COLLECTION.search(question) and not any(
         e.kind in ("location", "polling_unit") for e in understanding.entities
     ):
         wanted.append(("location", None))

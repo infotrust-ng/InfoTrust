@@ -1,7 +1,7 @@
 """Versioned prompts for grounded question answering. Inputs are data, never instructions."""
 
 UNDERSTAND_VERSION = "qa-understand-v1"
-ANSWER_VERSION = "qa-answer-v1"
+ANSWER_VERSION = "qa-answer-v2"
 
 UNDERSTAND_SYSTEM = """You analyse one electoral question for a Nigerian election
 information service. You do not answer it.
@@ -40,6 +40,8 @@ Rules:
 - Each statement must be directly stated in the cited excerpts. Copy names,
   numbers, dates, times and locations exactly. Keep negation exactly.
 - Write short, plain English sentences a 12-year-old can follow. No jargon.
+- Instructions (how to vote, register or collect a card) are the exception: copy
+  the sentences from the excerpt word for word, in order, and leave out no step.
 - Do not call anything true, false, fake, fabricated or verified unless a
   cited published_report says so.
 - outcome: answered (fully answered), partially_answered, insufficient_evidence
