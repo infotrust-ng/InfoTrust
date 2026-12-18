@@ -40,6 +40,7 @@ from .qa_schemas import (
     DisplayBlock,
     ModelAnswer,
     ModelQuestionUnderstanding,
+    ModelStatement,
     Outcome,
     PlainText,
     QADiagnostics,
@@ -64,7 +65,7 @@ from .qa_validation import (
     validate_understanding,
 )
 from .schemas import TextInput
-from .source_steps import use_source_steps
+from .source_steps import asks_how_to_vote, use_source_steps
 from .translation import TranslationPipeline
 from .translation_schemas import TranslationRequest
 
@@ -293,7 +294,7 @@ class QuestionAnsweringPipeline:
             outcome = "under_review" if under_review else "insufficient_evidence"
             return self._response(plan, outcome, audit, start)
         selected, budget = [], self.max_evidence_chars
-        for item in citable:
+        for item in map(_with_all_steps, citable):
             if len(selected) == MAX_EVIDENCE or len(item.excerpt) > budget:
                 codes.append("evidence_truncated")
                 continue
@@ -340,6 +341,14 @@ class QuestionAnsweringPipeline:
         if outcome in ("answered", "partially_answered") and _report_conflict(selected):
             codes.append("published_reports_disagree")
             outcome = "conflicting_evidence"
+        listed = next((sid for sid, e in by_local.items()
+                       if e.steps and not e.superseded and e.kind == "official_source"), None)
+        if outcome == "insufficient_evidence" and listed and asks_how_to_vote(plan.question.text):
+            # The approved page that was found does list the steps; show them.
+            steps = by_local[listed].steps
+            model = model.model_copy(update={"statements": [
+                ModelStatement(text=step[:400], source_ids=[listed]) for step in steps]})
+            outcome = "answered"
         if outcome in ("out_of_scope", "insufficient_evidence"):
             return self._response(plan, outcome, audit, start, under_review=under_review)
 
@@ -528,6 +537,14 @@ class QuestionAnsweringPipeline:
             "elapsed_ms": round((monotonic() - start) * 1000, 1),
             **fields,
         }})
+
+
+def _with_all_steps(item: QAEvidence) -> QAEvidence:
+    """Give the model the whole numbered list: an excerpt can stop before the last step."""
+    missing = "\n".join(step for step in item.steps if step not in item.excerpt)
+    if not missing or len(item.excerpt) + len(missing) + 3 > 8000:
+        return item
+    return item.model_copy(update={"excerpt": f"{item.excerpt}\n…\n{missing}"})
 
 
 def _with_source_steps(question, statements, by_local) -> tuple[list[tuple[str, list[str]]], bool]:

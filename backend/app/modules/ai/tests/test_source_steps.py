@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.modules.ai.source_steps import numbered_steps, use_source_steps
+from app.modules.ai.source_steps import asks_how_to_vote, numbered_steps, use_source_steps
 from app.services.qa_retrieval import _detected_english
 
 # INEC's voter education page, as crawled (the page text has no line breaks).
@@ -96,3 +96,13 @@ def test_an_english_page_without_a_recorded_language_is_detected():
     assert _detected_english("Hukumar zaɓe ta ƙasa za ta gudanar da zaɓen shugaban ƙasa a watan Janairu.") is None
     assert _detected_english("Wetin you go carry go polling unit na your PVC. Dem go check am with BVAS.") is None
     assert _detected_english(None) is None
+
+
+@pytest.mark.parametrize("question,bare", [
+    ("What are the steps to vote at a polling unit?", True), ("How do I vote on election day?", True),
+    ("how to vote", True), ("What is the voting process?", True), ("How can I cast my ballot in the 2027 election?", True),
+    ("How do I vote if I lost my PVC?", False), ("How do I vote from abroad?", False),
+    ("What are the steps to transfer my voting unit?", False), ("How many people will vote?", False),
+])
+def test_only_the_bare_question_counts_as_asking_how_to_vote(question, bare):
+    assert asks_how_to_vote(question) is bare

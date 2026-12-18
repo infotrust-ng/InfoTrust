@@ -24,6 +24,14 @@ _COMMON = frozenset(
 _ASKS_FOR_STEPS = re.compile(
     r"\b(?:steps?|procedures?|process|guide)\b"
     r"|\bhow (?:do|can|to|does|should|will|i|we|person)\b.{0,40}\bvot(?:e|ing)\b", re.IGNORECASE)
+# The bare question only. "How do I vote without a PVC?" needs more than the list.
+_HOW_TO_VOTE = re.compile(
+    r"(?:please )?(?:(?:what (?:are|is)|tell me|show me|explain) )?(?:the )?"
+    r"(?:(?:steps?|procedures?|process)(?: involved)? (?:to|for|of|in) (?:vote|voting|cast(?:ing)? (?:my|a|your) (?:vote|ballot))"
+    r"|voting (?:steps?|procedures?|process)"
+    r"|how (?:do|can|should|to|does|will)(?: i| we| you| people| voters| someone| a person)? (?:vote|cast (?:my|a|your|their) (?:vote|ballot)))"
+    r"(?: (?:at|in|on|during) (?:the |a |my |your )?(?:polling units?|election day|voting day|(?:2027 )?elections?|nigeria))*",
+    re.IGNORECASE)
 MIN_STEPS, MAX_STEPS, MAX_STEP_CHARS = 3, 20, 600
 
 
@@ -65,6 +73,10 @@ def _without_heading(body: str) -> str:
         if word == "The" or starts:  # titles write "the" in small letters
             return " ".join(words[index:])
     return body
+
+
+def asks_how_to_vote(question: str) -> bool:
+    return _HOW_TO_VOTE.fullmatch(_SPACE.sub(" ", question).strip(" ?.!")) is not None
 
 
 def _key_words(text: str) -> set[str]:
