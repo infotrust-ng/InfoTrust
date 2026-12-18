@@ -345,3 +345,75 @@ def test_voting_steps_are_found_and_shown_with_every_ai_service_down(disposable,
     assert result["outcome"] == "answered", result["diagnostics"]
     assert [item["text"]["text"] for item in result["statements"]] == list(STEPS)
     assert [item["url"] for item in result["sources"]] == ["https://inec.example.invalid/0"]
+
+
+@pytest.mark.parametrize("named", ["", "agrees", "disagree"])
+def test_senate_date_uses_the_national_assembly_entry_only_when_nothing_names_it(disposable, monkeypatch, named):
+    """The whole endpoint: INEC's calendar has one National Assembly date."""
+    import json
+
+    from app.api.v1 import qa
+    from app.modules.ai.providers.qa import ProviderReply
+    from app.modules.ai.qa import QuestionAnsweringPipeline
+    from app.modules.ai.qa_schemas import ModelAnswer, ModelQuestionUnderstanding
+
+    asked = []
+
+    class Model:
+        provider, model, mock = "gemini", "test", False
+
+        def understand(self, request):
+            return ProviderReply(value=ModelQuestionUnderstanding(
+                intent="election_schedule", topics=["election_schedule"], entities=[], ambiguities=[],
+                search_queries_en=["senatorial election date"], instructions_in_question=False, uncertain=False),
+                model_version="test", attempts=1, usage=None)
+
+        def answer(self, request):
+            asked.append(request.question)
+            source = next(e for e in request.evidence if "16" in e.excerpt)
+            text = ("The senatorial election will hold on 16 January 2027." if named
+                    else "The National Assembly election is on January 16, 2027.")
+            return ProviderReply(value=ModelAnswer(
+                outcome="answered", statements=[{"text": text, "source_ids": [source.source_id]}], conflicts=[],
+                instructions_in_evidence=False, uncertain=False), model_version="test", attempts=1, usage=None)
+
+    monkeypatch.setattr(qa, "get_qa_pipeline", lambda settings: QuestionAnsweringPipeline(Model()))
+    calendar = next(page for page in json.loads((
+        BACKEND / "tests/evals/official/data/inec_pages_20261218.json").read_text())["pages"] if "calendar" in page["url"])
+    texts = [(calendar["title"], calendar["text"])]
+    if named:
+        texts.append(("Senatorial timetable", "The senatorial election will hold on 16 January 2027. Voting is nationwide."))
+    if named == "disagree":
+        texts.append(("Senatorial notice", "The senatorial election will hold on 23 January 2027. Voting is nationwide."))
+    engine, migrate = disposable
+    migrate("head")
+    now = datetime.now(timezone.utc) - timedelta(hours=1)
+    with Session(engine, expire_on_commit=False) as db:
+        src = Source(name="INEC", base_url="https://inec.example.invalid", publisher="INEC", source_type="official",
+                     crawl_method="http", is_enabled=True, approved_at=now)
+        db.add(src)
+        db.flush()
+        for number, (title, body) in enumerate(texts):
+            doc = Document(source_id=src.id, title=title, text_content=body, content_hash=str(number) * 64,
+                           jurisdiction="nigeria", election_type="general", series_key=f"dates-{number}",
+                           version_number=1, effective_from=now, published_at=now,
+                           canonical_url=f"{src.base_url}/{number}", normalisation_version="test", retrieved_at=now)
+            db.add(doc)
+            db.flush()
+            approve_document(db, doc.id, Principal("dates-reviewer", Role.REVIEWER), "dates-test",
+                             expected_review_digest=review_digest(doc))
+        db.commit()
+        settings = get_settings().model_copy(update={"retrieval_mode": "hybrid"})
+        result = qa.answer_for_voice(db, settings, "When is the senatorial election?", language="en")["data"]
+        shown = [item["text"]["text"] for item in result["statements"]]
+        if named == "disagree":  # pages that disagree are never papered over with the calendar
+            assert result["outcome"] != "answered" and not asked
+            return
+        assert result["outcome"] == "answered", result["diagnostics"]
+        if named:
+            assert asked == ["When is the senatorial election?"] and len(shown) == 1
+        else:
+            assert asked == ["When is the National Assembly election?"]
+            assert shown[0].endswith("January 16, 2027.") and shown[1].startswith("INEC lists this as the National Assembly")
+        other = qa.answer_for_voice(db, settings, "When is the senatorial election in Lagos?", language="en")["data"]
+        assert named or other["outcome"] != "answered"

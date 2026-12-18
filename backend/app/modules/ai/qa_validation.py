@@ -59,8 +59,8 @@ KNOWN_TERM = re.compile(
     r"(?:the |my |a )?(?:pvcs?|permanent voter'?s? cards?|bvas|irev|cvr|vin|inec|apc|pdp|lp|apga|nnpp|ypp|adc|sdp"
     r"|polling units?|(?:presidential|general|governorship) elections?)", re.IGNORECASE)
 NAMED_CONTEST = re.compile(
-    r"\b(?:presidential|general elections?|governorship|gubernatorial|senatorial|national assembly"
-    r"|house of representatives|houses? of assembly|state assembly|bye?[- ]?elections?|local government|area council)\b",
+    r"\b(?:presidential|general elections?|governorship|gubernatorial|senatorial|senate|national assembly"
+    r"|house of rep(?:resentative)?s|houses? of assembly|state assembly|bye?[- ]?elections?|local government|area council)\b",
     re.IGNORECASE)
 # A state named in the question is a clear place, unless a polling unit is asked for.
 NIGERIAN_PLACE = re.compile(
@@ -79,6 +79,10 @@ DATE_WORD = re.compile(
 CARD_COLLECTION = re.compile(
     r"\b(?:pick(?:ing)? up|collect(?:ion|ing)?|get|receive|find)\b.{0,40}\b(?:voter'?s? cards?|pvcs?)\b",
     re.IGNORECASE)
+# INEC has one headquarters and one set of contact details.
+CONTACT_DETAILS = re.compile(
+    r"\b(?:headquarters|head office|(?:phone|telephone|hotline|contact) (?:numbers?|details)|hotlines?|e-?mail|opening hours"
+    r"|(?:contact|reach|call|phone) inec)\b", re.IGNORECASE)
 RELATIVE_DATE = re.compile(
     r"\b(?:today|tonight|tomorrow|tumoro|yesterday|this (?:week|weekend|month)"
     r"|(?:next|last) (?:week|month|year|monday|tuesday|wednesday|thursday|friday|"
@@ -207,7 +211,7 @@ def _is_open(kind: AmbiguityKind, span: str | None, question: str, language: str
         return False  # "House of Assembly" names a contest, not a place
     if kind == "location" and not place_needed and NIGERIAN_PLACE.fullmatch(words):
         return False
-    if kind == "location" and not words and CARD_COLLECTION.search(question):
+    if kind == "location" and not words and (CARD_COLLECTION.search(question) or CONTACT_DETAILS.search(question)):
         return False
     if language not in ("en", "pcm"):  # the word lists below cover only these
         return True
@@ -232,7 +236,7 @@ def question_clarifications(
     if language_unclear:
         wanted.append(("language", None))
     place_needed = understanding.intent in LOCATION_INTENTS and not (
-        CARD_COLLECTION.search(question) or asks_how_to_vote(question))
+        CARD_COLLECTION.search(question) or CONTACT_DETAILS.search(question) or asks_how_to_vote(question))
     for ambiguity in understanding.ambiguities:
         kind: AmbiguityKind = ambiguity.kind
         if _is_open(kind, ambiguity.span, question, language, place_needed):

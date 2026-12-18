@@ -20,6 +20,7 @@ from app.core.config import Settings, get_settings
 from app.core.rate_limit import RateLimitedRoute, provider_slot, rate_limit
 from app.core.security import Role
 from app.db.models import RetrievalCandidate, RetrievalRun
+from app.modules.ai.chambers import AS_NATIONAL_ASSEMBLY, asks_chamber_date
 from app.modules.ai.config import GeminiConfig
 from app.modules.ai.language import LanguagePipeline
 from app.modules.ai.providers.groq import BackupLanguageProvider, BackupQAProvider, GroqConfig, GroqProvider
@@ -354,18 +355,31 @@ def _answer_question(
             return {"data": data, "request_id": correlation_id}
         try:
             started = perf_counter()
-            candidates = retrieve_qa_evidence_resilient(
-                db,
-                plan.retrieval,
-                timeout_ms=settings.retrieval_timeout_ms,
-                max_attempts=settings.retrieval_max_attempts,
-                candidate_limit=settings.retrieval_candidate_limit,
-                analysis=analysis,
-                query_embedding=query_embedding,
-                hybrid=settings.retrieval_mode == "hybrid",
-            )
-            retrieved = perf_counter()
-            selection = select_evidence(candidates, analysis)
+
+            def search(wanted):
+                found = retrieve_qa_evidence_resilient(
+                    db,
+                    plan.retrieval,
+                    timeout_ms=settings.retrieval_timeout_ms,
+                    max_attempts=settings.retrieval_max_attempts,
+                    candidate_limit=settings.retrieval_candidate_limit,
+                    analysis=wanted,
+                    query_embedding=query_embedding,
+                    hybrid=settings.retrieval_mode == "hybrid",
+                )
+                return found, perf_counter(), select_evidence(found, wanted)
+
+            candidates, retrieved, selection = search(analysis)
+            disagree = {"contradictory_evidence", "conflicting_fact_values"}.intersection(selection.reasons)
+            if not selection.sufficient and not disagree and asks_chamber_date(analysis_text):
+                # No page names the Senate or House election itself; INEC's calendar
+                # gives one date for the National Assembly. The answer says which it used.
+                found, at, chosen = search(analyze_question(
+                    AS_NATIONAL_ASSEMBLY, original_text=plan.question.text, language=plan.language,
+                    intent=analysis.intent, topics=analysis.topics, asked_at=plan.question.asked_at))
+                if chosen.sufficient:
+                    candidates, retrieved, selection = found, at, chosen
+                    plan = plan.model_copy(update={"as_national_assembly": True})
             elapsed = perf_counter()
             retrieval_ms = round((retrieved - started) * 1000, 2)
             selection_ms = round((elapsed - retrieved) * 1000, 2)

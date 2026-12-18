@@ -25,6 +25,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 from pydantic import ValidationError
 
+from .chambers import AS_NATIONAL_ASSEMBLY, NOTE as CHAMBER_NOTE
 from .countdown import countdown_event, days_left
 from .handoff import HIGH_IMPACT_TOPICS
 from .language import LanguagePipeline
@@ -332,7 +333,7 @@ class QuestionAnsweringPipeline:
         by_local = {f"S{i}": e for i, e in enumerate(selected, start=1)}
         audit["sent"] = [e.evidence_id for e in selected]
         request = AnswerRequest(
-            question=plan.question.text,
+            question=AS_NATIONAL_ASSEMBLY if plan.as_national_assembly else plan.question.text,
             language=plan.language,
             intent=plan.understanding.intent,
             asked_at=plan.question.asked_at,
@@ -416,6 +417,8 @@ class QuestionAnsweringPipeline:
             statements.append(AnswerStatement(text=PlainText(text=text, lang="en"),
                                               source_ids=[e.evidence_id for e in cited],
                                               outdated=stale))
+        if plan.as_national_assembly and statements:
+            statements.append(statements[-1].model_copy(update={"text": PlainText(text=CHAMBER_NOTE, lang="en")}))
         asked = [plan.question.text, *(query.text for query in plan.retrieval.queries)]
         if any(countdown_event(text) for text in asked):
             sentence = days_left(" ".join(s.text.text for s in statements), plan.question.asked_at)

@@ -199,7 +199,10 @@ def _detected_english(text: str | None) -> str | None:
     """
     words = re.findall(r"[a-z]+", (text or "")[:20_000].casefold())
     common = [word for word in words if word in _ENGLISH]
-    return "en" if len(set(common)) >= 4 and len(common) >= len(words) * 0.06 else None
+    # Tables and lists hold few such words. "the" and "of" do not occur in Hausa,
+    # Yoruba or Igbo text.
+    plain = len(set(common)) >= 3 and {"the", "of"}.intersection(common)
+    return "en" if plain and len(common) >= len(words) * 0.04 else None
 
 
 _PASSAGE_BREAK = "\n…\n"  # a sentence of its own: no reference crosses passages
