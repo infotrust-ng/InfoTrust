@@ -83,7 +83,7 @@ test('slow request keeps one submission in flight and disables the button', asyn
   await page.locator('#search-input').fill('What should a registered voter do before election day?')
   const submit = page.locator('form[role="search"] button[type="submit"]')
   await submit.click()
-  await expect(page.getByRole('button', { name: /checking/i })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /^checking/i })).toBeDisabled()
   await submit.click({ force: true }).catch(() => {})
   await expect(page.getByRole('alert')).toContainText(/could not connect|cannot look through|cannot answer/i, { timeout: 10_000 })
   expect(askRequests).toBe(1)
