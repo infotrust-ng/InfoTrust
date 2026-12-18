@@ -2,6 +2,15 @@
 
 Status: **prepared, not executed.** Every step that touches production requires the owner's explicit authorisation at the time it is run. Nothing in this document has been run against production.
 
+> **2026-12-17 update.** The live API is served from **Render**; **Azure** is the
+> decided target (see [AZURE_MIGRATION.md](AZURE_MIGRATION.md) and
+> [ADR-001-EVIDENCE-INTELLIGENCE.md](ADR-001-EVIDENCE-INTELLIGENCE.md)). The
+> Railway references below describe the historical deployment path and must be
+> mapped to the actual host before execution; the migration/recovery rules are
+> host-independent. The schema path is now
+> `0001 → 0002 → 0003 → 0004 → 0005`; `0005` requires the PostgreSQL `vector`
+> extension (`pgvector`). Readiness checks the exact head revision.
+
 ## 0. Preconditions
 
 - The release commit has passed CI on its pull request. Merging to `main` deploys automatically (Railway backend, Vercel frontend), so **pause automatic deploys first** (section 6) and merge only when the steps below are complete.
@@ -26,8 +35,9 @@ Decide the path from the result:
 | Observed state | Path |
 |---|---|
 | No `alembic_version` table and no application tables | Fresh database: rehearse `alembic upgrade head` on an empty copy, then apply |
-| `alembic_version` = `0001_initial` | Standard path: rehearse `0001 → 0002 → 0003` on a restored copy (sections 2–4) |
-| `alembic_version` = `0002_document_supersession` | Rehearse `0002 → 0003`. 0003 checks the 0002 table shape first and aborts on a mismatch |
+| `alembic_version` = `0001_initial` | Standard path: rehearse `0001 → 0002 → 0003 → 0004 → 0005` on a restored copy (sections 2–4) |
+| `alembic_version` = `0002_document_supersession` | Rehearse `0002 → 0003 → 0004 → 0005`. 0003 checks the 0002 table shape first and aborts on a mismatch |
+| `alembic_version` = `0003_temporal_evidence` or `0004_evidence_intelligence` | Rehearse the remaining additive migrations; `0005` requires pgvector |
 | Application tables exist but `alembic_version` is absent | **Stop.** Dump the schema and diff it against `backend/migrations/0001_initial.sql`. Run `alembic stamp` only if the diff shows the schemas are identical, and only with approval |
 | Any other revision, or a revision unknown to this repository | **Stop.** Production was migrated from another branch. Investigate before any change |
 
@@ -67,13 +77,15 @@ A backup that has not been restored successfully is not a backup.
 cd backend
 DATABASE_URL=<rehearsal URL> alembic upgrade head --sql > rehearsal-upgrade.sql   # review the exact DDL
 DATABASE_URL=<rehearsal URL> alembic upgrade head
-DATABASE_URL=<rehearsal URL> alembic current     # expect 0003_temporal_evidence (head)
+DATABASE_URL=<rehearsal URL> alembic current     # expect 0005_retrieval_v2 (head)
 ```
 
 Schema and data integrity checks on the rehearsal database:
 
 - Row counts per table are unchanged from section 3.
 - New columns exist with the expected defaults: `documents.replacement_only = false` and `document_supersessions.legacy_hold = true` for pre-existing rows.
+- 0004 checks: `sources.publisher_owner`, `sources.independence_group` and related fields exist; `documents.original_document_id`/`is_syndicated` exist; `retrieval_runs` and `retrieval_candidates` tables exist.
+- 0005 checks: the `vector` extension is enabled; `document_passages` exists with `embedding vector(1024)` and the HNSW index; `alembic_version` is `0005_retrieval_v2`.
 - Constraints validated without error. Triggers `guard_document_edge`, `retain_document_edge` and `protect_reviewed_version` exist.
 - `pg_dump --schema-only` of the rehearsal database matches a fresh `alembic upgrade head` on an empty database, apart from data-dependent objects.
 - Lock impact: 0003 builds a GIN full-text index on `documents` without `CONCURRENTLY`, so writes to `documents` block during the build. Measure the duration on the rehearsal copy and schedule the window accordingly.

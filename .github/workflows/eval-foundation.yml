@@ -1,4 +1,4 @@
-name: Evaluation foundation (Phase 1)
+﻿name: Evaluation foundation (Phase 1)
 
 on:
   pull_request:
@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:16-alpine
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_DB: election_eval
           POSTGRES_USER: election
@@ -42,7 +42,7 @@ jobs:
           pip install -e ./blockchain
           pip install -e "./backend[dev]"
 
-      - name: Unit tests — schema, metrics, quality checks, runner safety
+      - name: Unit tests â€” schema, metrics, quality checks, runner safety
         working-directory: backend
         run: pytest -q tests/unit/test_retrieval_v2_eval.py
 

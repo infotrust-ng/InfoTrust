@@ -9,14 +9,17 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import get_db
+from app.api.dependencies import get_db, require_roles
 from app.core.config import Settings, get_settings
 from app.core.rate_limit import RateLimitedRoute, provider_slot, rate_limit
+from app.core.security import Role
+from app.db.models import RetrievalCandidate, RetrievalRun
 from app.modules.ai.config import GeminiConfig
 from app.modules.ai.language import LanguagePipeline
 from app.modules.ai.providers.language import GeminiLanguageProvider
@@ -27,12 +30,14 @@ from app.modules.ai.qa_schemas import DisplayBlock, ClarificationPrompt, PlainTe
 from app.modules.ai.translation import TranslationPipeline
 from app.schemas.common import DataEnvelope
 from app.services.document_lifecycle import record_conflict
+from app.services.embeddings import embed_query, embedding_configured
 from app.services.evidence_gate import select_evidence
 from app.services.qa_retrieval import (
     RetrievalTimeout,
     RetrievalUnavailable,
     retrieve_qa_evidence_resilient,
 )
+from app.services.qa_observability import record_retrieval_run
 from app.services.query_analysis import analyze_question
 from app.services.temporal_query import LAGOS
 from app.services.voice import speech_binding
@@ -119,6 +124,81 @@ def qa_status(request: Request, settings: AppConfig):
     return {"data": data, "request_id": getattr(request.state, "request_id", None) or str(uuid.uuid4())}
 
 
+def _run_summary(run: RetrievalRun) -> dict:
+    return {
+        "id": str(run.id),
+        "created_at": run.created_at.isoformat() if run.created_at else None,
+        "correlation_id": run.correlation_id,
+        "question_id": str(run.question_id) if run.question_id else None,
+        "question_hash": run.question_hash,
+        "question_text": run.question_text,
+        "language": run.language,
+        "outcome": run.outcome,
+        "retriever": run.retriever,
+        "candidate_count": run.candidate_count,
+        "selected_count": run.selected_count,
+        "retrieval_ms": run.retrieval_ms,
+        "selection_ms": run.selection_ms,
+        "error_code": run.error_code,
+    }
+
+
+@router.get("/runs")
+def list_qa_runs(
+    request: Request,
+    db: Database,
+    _principal=Depends(require_roles(Role.REVIEWER, Role.ADMIN)),
+    limit: int = Query(default=20, ge=1, le=100),
+):
+    """Reviewer/admin view of recent retrieval runs (no evidence excerpts)."""
+    runs = db.scalars(
+        select(RetrievalRun).order_by(RetrievalRun.created_at.desc()).limit(limit)
+    ).all()
+    return {
+        "data": {"items": [_run_summary(run) for run in runs]},
+        "request_id": getattr(request.state, "request_id", None) or str(uuid.uuid4()),
+    }
+
+
+@router.get("/runs/{run_id}")
+def get_qa_run(
+    run_id: uuid.UUID,
+    request: Request,
+    db: Database,
+    _principal=Depends(require_roles(Role.REVIEWER, Role.ADMIN)),
+):
+    """Return the ranking/gate decision trail for one QA answer."""
+    run = db.get(RetrievalRun, run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail="Retrieval run not found")
+    candidates = db.scalars(
+        select(RetrievalCandidate)
+        .where(RetrievalCandidate.run_id == run.id)
+        .order_by(RetrievalCandidate.rank)
+    ).all()
+    data = _run_summary(run)
+    data["diagnostics"] = run.diagnostics_json
+    data["config"] = run.config_json
+    data["candidates"] = [
+        {
+            "rank": item.rank,
+            "evidence_id": str(item.evidence_id),
+            "kind": item.kind,
+            "eligible": item.eligible,
+            "selected": item.selected,
+            "score": item.score,
+            "scores": item.scores_json,
+            "reasons": item.reasons_json,
+            "metadata": item.metadata_json,
+        }
+        for item in candidates
+    ]
+    return {
+        "data": data,
+        "request_id": getattr(request.state, "request_id", None) or str(uuid.uuid4()),
+    }
+
+
 @router.post("/ask", response_model=DataEnvelope[dict], dependencies=[Depends(rate_limit("qa"))])
 def ask_question(
     body: AskQuestionInput,
@@ -194,6 +274,31 @@ def _answer_question(
 
     evidence = []
     selection = None
+    candidates = []
+    retrieval_ms = None
+    selection_ms = None
+    retriever = "fts"
+    query_embedding: list[float] | None = None
+
+    def persist_trace(*, outcome: str, error_code: str | None = None,
+                      response_diagnostics=None) -> None:
+        record_retrieval_run(
+            db,
+            settings=settings,
+            correlation_id=correlation_id,
+            question_id=question.question_id,
+            question_text=body.text,
+            language=plan.language,
+            outcome=outcome,
+            candidates=candidates,
+            selection=selection,
+            retrieval_ms=retrieval_ms,
+            selection_ms=selection_ms,
+            error_code=error_code,
+            response_diagnostics=response_diagnostics,
+            retriever=retriever,
+        )
+
     if plan.status == "ready" and plan.retrieval is not None:
         english_query = next(
             (query for query in plan.retrieval.queries if query.language == "en"),
@@ -202,6 +307,16 @@ def _answer_question(
         analysis_text = (
             plan.question.text if plan.language == "en" else english_query.text
         )
+        if settings.retrieval_mode == "hybrid":
+            if embedding_configured(settings):
+                query_embedding = embed_query(settings, analysis_text)
+                if query_embedding is not None:
+                    retriever = "hybrid"
+            else:
+                logger.warning(
+                    "qa.retrieval.hybrid_unconfigured",
+                    extra={"qa": {"correlation_id": correlation_id}},
+                )
         analysis = analyze_question(
             analysis_text,
             original_text=plan.question.text,
@@ -222,6 +337,7 @@ def _answer_question(
             })
             response = pipeline.answer(plan, [])
             data = response.model_dump(mode="json")
+            persist_trace(outcome=response.outcome, response_diagnostics=response.diagnostics)
             data["speech"] = speech_binding(response, settings)
             return {"data": data, "request_id": correlation_id}
         try:
@@ -233,10 +349,13 @@ def _answer_question(
                 max_attempts=settings.retrieval_max_attempts,
                 candidate_limit=settings.retrieval_candidate_limit,
                 analysis=analysis,
+                query_embedding=query_embedding,
             )
             retrieved = perf_counter()
             selection = select_evidence(candidates, analysis)
             elapsed = perf_counter()
+            retrieval_ms = round((retrieved - started) * 1000, 2)
+            selection_ms = round((elapsed - retrieved) * 1000, 2)
             conflict = "contradictory_evidence" in selection.reasons
             if conflict:
                 record_conflict(db, selection.decisions)
@@ -260,6 +379,7 @@ def _answer_question(
                 extra={"qa": {"correlation_id": correlation_id},
                        "retrieval": error.safe_metadata()},
             )
+            persist_trace(outcome="unavailable", error_code="RETRIEVAL_TIMEOUT")
             return JSONResponse(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 content={
@@ -277,6 +397,7 @@ def _answer_question(
                 extra={"qa": {"correlation_id": correlation_id},
                        "retrieval": error.safe_metadata()},
             )
+            persist_trace(outcome="unavailable", error_code="RETRIEVAL_UNAVAILABLE")
             return JSONResponse(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 content={
@@ -296,6 +417,7 @@ def _answer_question(
                     "error_type": type(error).__name__,
                 }, "retrieval": {"error_type": type(error).__name__}},
             )
+            persist_trace(outcome="unavailable", error_code="RETRIEVAL_UNAVAILABLE")
             return JSONResponse(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 content={
@@ -336,6 +458,7 @@ def _answer_question(
             }),
         })
     data = response.model_dump(mode="json")
+    persist_trace(outcome=response.outcome, response_diagnostics=response.diagnostics)
     # Binds online speech to this exact validated answer text (see services/voice.py).
     data["speech"] = speech_binding(response, settings)
     return {"data": data, "request_id": correlation_id}

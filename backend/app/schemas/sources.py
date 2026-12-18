@@ -38,6 +38,10 @@ class SourceCreate(BaseModel):
     is_enabled: bool = False
     robots_policy_checked_at: datetime | None = None
     terms_reviewed_at: datetime | None = None
+    publisher_owner: str | None = Field(default=None, max_length=255)
+    ownership_type: str | None = Field(default=None, max_length=32)
+    independence_group: str | None = Field(default=None, max_length=160)
+    independence_notes: str | None = Field(default=None, max_length=4000)
 
     @field_validator("base_url")
     @classmethod
@@ -87,6 +91,10 @@ class SourcePatch(BaseModel):
     is_enabled: bool | None = None
     robots_policy_checked_at: datetime | None = None
     terms_reviewed_at: datetime | None = None
+    publisher_owner: str | None = Field(default=None, max_length=255)
+    ownership_type: str | None = Field(default=None, max_length=32)
+    independence_group: str | None = Field(default=None, max_length=160)
+    independence_notes: str | None = Field(default=None, max_length=4000)
 
 
 class SourceRead(BaseModel):
@@ -108,3 +116,8 @@ class SourceRead(BaseModel):
     last_crawled_at: datetime | None
     last_success_at: datetime | None
     last_error_code: str | None
+    publisher_owner: str | None = None
+    ownership_type: str | None = None
+    independence_group: str | None = None
+    independence_notes: str | None = None
+    independence_reviewed_at: datetime | None = None

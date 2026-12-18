@@ -73,3 +73,23 @@ def ready(request: Request, db: Session = Depends(get_db)):
             detail=f"Database schema is behind: revision {current}, expected {head}. Run alembic upgrade head.",
         )
     return {"data": {"status": "ready"}, "request_id": request.state.request_id}
+
+
+@router.get("/corpus", response_model=DataEnvelope[dict[str, int]])
+def corpus_readiness(request: Request, db: Session = Depends(get_db)):
+    """Operator-facing corpus state; an empty corpus is valid but not answerable."""
+    try:
+        data = {
+            "approved_sources": int(db.execute(text(
+                "SELECT count(*) FROM sources WHERE is_enabled = true AND approved_at IS NOT NULL"
+            )).scalar_one()),
+            "approved_documents": int(db.execute(text(
+                "SELECT count(*) FROM documents WHERE is_public = true AND reviewed_at IS NOT NULL"
+            )).scalar_one()),
+            "published_reports": int(db.execute(text(
+                "SELECT count(*) FROM reports WHERE publication_status = 'published'"
+            )).scalar_one()),
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Corpus readiness unavailable") from exc
+    return {"data": data, "request_id": request.state.request_id}

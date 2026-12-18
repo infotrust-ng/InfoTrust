@@ -106,6 +106,9 @@ def build_session(database_url: str, corpus: dict[str, Any]):
     engine = create_engine(database_url)
     # PostgreSQL enforces the full foreign-key graph (Document->submissions, ...), so the
     # disposable database gets the complete schema; it is dropped/recreated per run.
+    if engine.dialect.name == "postgresql":
+        with engine.begin() as connection:
+            connection.exec_driver_sql("CREATE EXTENSION IF NOT EXISTS vector")
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     session = Session(engine)
@@ -165,7 +168,8 @@ def _outcome(selection) -> tuple[bool, bool, str]:
 
 
 def score_case(case: schema.EvalCase, session, doc_map: dict[uuid.UUID, str], k: int,
-               answers: dict[str, Any]) -> dict[str, Any]:
+               answers: dict[str, Any], *, retrieval_mode: str = "fts",
+               query_embedding: list[float] | None = None) -> dict[str, Any]:
     from app.modules.ai.qa_schemas import RetrievalQuery, RetrievalRequest
     from app.services.evidence_gate import select_evidence
     from app.services.qa_retrieval import retrieve_qa_evidence
@@ -180,7 +184,9 @@ def score_case(case: schema.EvalCase, session, doc_map: dict[uuid.UUID, str], k:
     analysis = analyze_question(case.question, original_text=case.question,
                                 language=case.language, asked_at=as_of)
     started = time.perf_counter()
-    candidates = retrieve_qa_evidence(session, request, analysis=analysis)
+    candidates = retrieve_qa_evidence(
+        session, request, analysis=analysis, query_embedding=query_embedding
+    )
     selection = select_evidence(candidates, analysis)
     latency_ms = (time.perf_counter() - started) * 1000
 
@@ -230,6 +236,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="required before dropping/recreating tables in the target database")
     parser.add_argument("--smoke-test", action="store_true",
                         help="run plumbing checks with test_fixture data; output is never a benchmark")
+    parser.add_argument("--retrieval-mode", choices=("fts", "hybrid"), default="fts",
+                        help="evaluate the FTS baseline or the passage/embedding hybrid path")
     args = parser.parse_args(argv)
 
     cases = schema.load_cases(args.dataset)
@@ -271,13 +279,38 @@ def main(argv: list[str] | None = None) -> int:
     elif corpus_provenance == "test_fixture":
         raise SystemExit("refusing to score a test_fixture corpus as genuine evidence")
     answers = json.loads(Path(args.answers).read_text(encoding="utf-8")) if args.answers else {}
+    query_embeddings: dict[str, list[float]] = {}
+    if args.retrieval_mode == "hybrid":
+        from app.core.config import get_settings
+        from app.services.embeddings import embed_query, embedding_configured
+
+        settings = get_settings()
+        if not embedding_configured(settings):
+            raise SystemExit(
+                "--retrieval-mode hybrid requires configured hosted embeddings "
+                "(EMBEDDING_ENABLED, URL, key and model)"
+            )
+        for case in cases:
+            vector = embed_query(settings, case.question)
+            if vector is None:
+                raise SystemExit(
+                    f"embedding failed for case {case.case_id}; refusing to fall back silently"
+                )
+            query_embeddings[case.case_id] = vector
     session, doc_map = build_session(args.database_url, corpus)
     try:
         available = set(doc_map.values())
         missing = {evidence for case in cases for evidence in case.expected_evidence} - available
         if missing:
             raise SystemExit(f"dataset references evidence not present in the corpus export: {sorted(missing)}")
-        rows = [score_case(case, session, doc_map, args.k, answers) for case in cases]
+        rows = [
+            score_case(
+                case, session, doc_map, args.k, answers,
+                retrieval_mode=args.retrieval_mode,
+                query_embedding=query_embeddings.get(case.case_id),
+            )
+            for case in cases
+        ]
     finally:
         session.close()
 
@@ -292,7 +325,10 @@ def main(argv: list[str] | None = None) -> int:
         "benchmark_valid": not args.smoke_test,
         "smoke_test": bool(args.smoke_test),
         "method": {
-            "retrieval": "app.services.qa_retrieval.retrieve_qa_evidence (PostgreSQL FTS path)",
+            "retrieval": (
+                "app.services.qa_retrieval.retrieve_qa_evidence "
+                f"({args.retrieval_mode} retrieval path)"
+            ),
             "gate": "app.services.evidence_gate.select_evidence (unchanged)",
             "database": "disposable PostgreSQL (explicitly confirmed)",
             "live_provider_used": bool(args.answers),

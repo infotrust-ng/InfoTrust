@@ -1,4 +1,4 @@
-name: RAG retrieval on PostgreSQL
+﻿name: RAG retrieval on PostgreSQL
 
 # Measures the retrieval path the application actually runs in production
 # (PostgreSQL full-text search), not the SQLite fallback. The database is
@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 12
     services:
       postgres:
-        image: postgres:16-alpine
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_DB: election_test
           POSTGRES_USER: election

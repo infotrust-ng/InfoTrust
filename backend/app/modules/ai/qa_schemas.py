@@ -197,6 +197,10 @@ class QAEvidence(QAContract):
     source_type: str | None = None
     source_name: str | None = None
     source_authority: SourceAuthority | None = None
+    independence_group: str | None = None
+    publisher_owner: str | None = None
+    is_syndicated: bool = False
+    original_document_id: UUID | None = None
     title: str | None = None
     content_hash: str | None = None
 
@@ -342,6 +346,9 @@ class AnswerSource(QAContract):
     temporal_status: Literal["record", "previous", "future", "withdrawn"] = "record"
     effective_from: datetime | None = None
     effective_until: datetime | None = None
+    series_key: str | None = None
+    version_number: int | None = None
+    content_hash: str | None = None
     report_finding: PlainText | None = None  # plain wording of a published label
 
 

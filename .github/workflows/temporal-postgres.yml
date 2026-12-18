@@ -1,4 +1,4 @@
-name: Temporal evidence on PostgreSQL
+﻿name: Temporal evidence on PostgreSQL
 on: [pull_request, workflow_dispatch]
 permissions:
   contents: read
@@ -8,7 +8,7 @@ jobs:
     timeout-minutes: 12
     services:
       postgres:
-        image: postgres:16-alpine
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_DB: election_test
           POSTGRES_USER: election

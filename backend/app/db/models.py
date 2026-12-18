@@ -9,6 +9,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, CreatedAt, UUIDPrimaryKey, UpdatedAt
+from app.db.types import EmbeddingVector
 
 
 def fk(table: str, *, nullable: bool = False, ondelete: str = "RESTRICT"):
@@ -45,6 +46,16 @@ class Source(UUIDPrimaryKey, UpdatedAt, Base):
     last_crawled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_error_code: Mapped[str | None] = mapped_column(String(64))
+    # Editorial/ownership metadata. These fields are curated and audited; they are
+    # not inferred from page content. `independence_group` identifies sources
+    # under the same control; sources without one are not counted as independent
+    # corroboration.
+    publisher_owner: Mapped[str | None] = mapped_column(String(255))
+    ownership_type: Mapped[str | None] = mapped_column(String(32))
+    independence_group: Mapped[str | None] = mapped_column(String(160), index=True)
+    independence_notes: Mapped[str | None] = mapped_column(Text)
+    independence_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    independence_reviewed_by: Mapped[uuid.UUID | None] = fk("users", nullable=True)
 
 
 class SourceFetch(UUIDPrimaryKey, Base):
@@ -111,6 +122,39 @@ class Document(UUIDPrimaryKey, CreatedAt, Base):
     content_hash: Mapped[str] = mapped_column(String(64), index=True)
     normalisation_version: Mapped[str] = mapped_column(String(32))
     is_public: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    # Syndication provenance. A republished article keeps its own Document row
+    # for the source that fetched it, but points at the original work so
+    # independence-aware selection does not count copies as corroboration.
+    original_publisher: Mapped[str | None] = mapped_column(String(255))
+    original_url: Mapped[str | None] = mapped_column(Text)
+    original_document_id: Mapped[uuid.UUID | None] = fk("documents", nullable=True, ondelete="SET NULL")
+    is_syndicated: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+
+
+class DocumentPassage(UUIDPrimaryKey, CreatedAt, Base):
+    """An immutable, offset-addressed chunk of one Document version.
+
+    Passages are derived data: deleting/recreating the derived row must never
+    mutate the source text. The embedding columns belong to a specific model
+    version so a change of embedding model can be backfilled safely.
+    """
+
+    __tablename__ = "document_passages"
+    __table_args__ = (
+        UniqueConstraint("document_id", "ordinal", name="uq_document_passage_ordinal"),
+    )
+    document_id: Mapped[uuid.UUID] = fk("documents", ondelete="CASCADE")
+    ordinal: Mapped[int] = mapped_column(Integer)
+    char_start: Mapped[int] = mapped_column(Integer)
+    char_end: Mapped[int] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text)
+    text_hash: Mapped[str] = mapped_column(String(64), index=True)
+    language: Mapped[str | None] = mapped_column(String(16))
+    section_title: Mapped[str | None] = mapped_column(String(255))
+    embedding: Mapped[list[float] | None] = mapped_column(EmbeddingVector(1024), nullable=True)
+    embedding_model: Mapped[str | None] = mapped_column(String(128))
+    embedding_version: Mapped[str | None] = mapped_column(String(64))
+    embedded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class DocumentSupersession(UUIDPrimaryKey, CreatedAt, Base):
@@ -256,6 +300,47 @@ class OutboxEvent(UUIDPrimaryKey, CreatedAt, Base):
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     attempt_count: Mapped[int] = mapped_column(Integer, default=0)
     last_error: Mapped[str | None] = mapped_column(Text)
+
+
+class RetrievalRun(UUIDPrimaryKey, CreatedAt, Base):
+    """One QA retrieval attempt, persisted for observability and replay.
+
+    Raw question text is opt-in (`QA_TRACE_STORE_TEXT`); the hash is always
+    present. Diagnostics contain IDs, scores and gate decisions, never excerpts.
+    """
+
+    __tablename__ = "retrieval_runs"
+    correlation_id: Mapped[str | None] = mapped_column(String(128), index=True)
+    question_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), index=True)
+    question_hash: Mapped[str] = mapped_column(String(64), index=True)
+    question_text: Mapped[str | None] = mapped_column(Text)
+    language: Mapped[str | None] = mapped_column(String(16))
+    outcome: Mapped[str | None] = mapped_column(String(32))
+    retriever: Mapped[str] = mapped_column(String(64), default="fts")
+    candidate_count: Mapped[int] = mapped_column(Integer, default=0)
+    selected_count: Mapped[int] = mapped_column(Integer, default=0)
+    retrieval_ms: Mapped[float | None] = mapped_column(Float)
+    selection_ms: Mapped[float | None] = mapped_column(Float)
+    error_code: Mapped[str | None] = mapped_column(String(64))
+    diagnostics_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    config_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+
+
+class RetrievalCandidate(UUIDPrimaryKey, CreatedAt, Base):
+    """A candidate considered by one retrieval run, with its gate decision."""
+
+    __tablename__ = "retrieval_candidates"
+    __table_args__ = (UniqueConstraint("run_id", "rank", name="uq_retrieval_candidate_rank"),)
+    run_id: Mapped[uuid.UUID] = fk("retrieval_runs", ondelete="CASCADE")
+    evidence_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
+    rank: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str | None] = mapped_column(String(32))
+    eligible: Mapped[bool] = mapped_column(Boolean, default=False)
+    selected: Mapped[bool] = mapped_column(Boolean, default=False)
+    score: Mapped[float | None] = mapped_column(Float)
+    scores_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    reasons_json: Mapped[list[str] | None] = mapped_column(JSONB)
+    metadata_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
 
 Index("ix_document_claim_scope", Document.jurisdiction, Document.election_type, Document.fact_key)

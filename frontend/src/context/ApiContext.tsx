@@ -12,6 +12,8 @@ import {
   NotificationPreference,
   NotificationPreferenceInput,
   QAResponse,
+  QARetrievalRunDetail,
+  QARetrievalRunSummary,
   QaStatus,
   ReportPayload,
   ReviewDecision,
@@ -101,6 +103,8 @@ interface ApiContextType {
   deleteSourceAction: (id: string) => Promise<void>;
   crawlSourceAction: (id: string) => Promise<{ id: string; status: string; status_url: string }>;
   fetchReviewQueue: (limit?: number) => Promise<ReviewQueueItem[]>;
+  fetchQaRuns: (limit?: number) => Promise<QARetrievalRunSummary[]>;
+  fetchQaRun: (runId: string) => Promise<QARetrievalRunDetail>;
   fetchUnextractedQueue: (limit?: number) => Promise<UnextractedSubmissionItem[]>;
   fetchClaimDetail: (claimId: string) => Promise<ClaimDetailResponse>;
   fetchEvidenceReviewQueue: (limit?: number) => Promise<EvidenceReviewQueue>;
@@ -637,6 +641,16 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return res.data;
   };
 
+  const fetchQaRuns = async (limit: number = 20): Promise<QARetrievalRunSummary[]> => {
+    const res = await apiClient.getQaRuns(limit, { token });
+    return res.data.items;
+  };
+
+  const fetchQaRun = async (runId: string): Promise<QARetrievalRunDetail> => {
+    const res = await apiClient.getQaRun(runId, { token });
+    return res.data;
+  };
+
   const fetchClaimDetail = async (claimId: string): Promise<ClaimDetailResponse> => {
     const res = await apiClient.getClaimDetail(claimId, { token });
     return res.data;
@@ -738,6 +752,8 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         deleteSourceAction,
         crawlSourceAction,
         fetchReviewQueue,
+        fetchQaRuns,
+        fetchQaRun,
         fetchUnextractedQueue,
         fetchClaimDetail,
         fetchEvidenceReviewQueue,

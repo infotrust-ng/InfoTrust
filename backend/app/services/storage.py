@@ -417,6 +417,13 @@ def build_storage_from_settings(settings: Settings | None = None) -> ObjectStora
         from app.core.config import get_settings
 
         settings = get_settings()
+    if settings.storage_backend == "azure":
+        from app.services.azure_storage import AzureBlobStorage
+
+        return AzureBlobStorage(
+            connection_string=settings.azure_storage_connection_string,
+            container=settings.azure_storage_container,
+        )
     if settings.storage_backend == "local":
         if not settings.local_storage_dir.strip():
             raise StorageError("LOCAL_STORAGE_DIR is required when STORAGE_BACKEND=local")

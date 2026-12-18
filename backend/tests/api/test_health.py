@@ -45,6 +45,23 @@ def test_readiness_requires_migrated_schema():
         app.dependency_overrides.clear()
 
 
+def test_readiness_requires_the_expected_schema_revision():
+    class OldRevisionDB:
+        def execute(self, statement):
+            if "alembic_version" in str(statement):
+                return SimpleNamespace(fetchone=lambda: ("0001_initial",))
+            return None
+
+    app.dependency_overrides[get_db] = lambda: OldRevisionDB()
+    try:
+        with TestClient(app) as client:
+            response = client.get("/api/v1/health/ready")
+            assert response.status_code == 503
+            assert "expected" in response.json()["error"]["message"]
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_readiness_failure_uses_error_envelope():
     class BrokenDB:
         def execute(self, statement):
@@ -182,4 +199,4 @@ def test_readiness_rejects_schema_behind_head():
 
 
 def test_expected_schema_head_is_the_latest_migration():
-    assert expected_schema_head() == "0003_temporal_evidence"
+    assert expected_schema_head() == "0005_retrieval_v2"

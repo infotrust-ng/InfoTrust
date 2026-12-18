@@ -10,13 +10,15 @@ import uuid
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
-from sqlalchemy import func, literal_column, or_, select, text, tuple_
+from sqlalchemy import cast, func, literal, literal_column, or_, select, text, tuple_
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
+from pgvector.sqlalchemy import Vector
 
 from app.db.models import (
-    Assessment, Claim, Document, DocumentSupersession, EvidenceItem, Report, ReportVersion, Source,
+    Assessment, Claim, Document, DocumentPassage, DocumentSupersession, EvidenceItem, Report, ReportVersion, Source,
 )
+from app.services.retrieval_fusion import rrf_fuse
 from app.modules.ai.qa_schemas import QAEvidence, RetrievalQuery, RetrievalRequest
 from app.services.temporal_eligibility import correction_flags, current_document, known_version
 from app.services.fact_grounding import (
@@ -404,14 +406,8 @@ def _document_score(
     return 2.0 * title_score + body_score + authority_score + 3.0 * pg_rank
 
 
-def _documents(
-    db: Session,
-    *,
-    is_pg: bool,
-    terms: list[str],
-    analysis: QueryAnalysis,
-    candidate_limit: int,
-) -> list[tuple[Document, Source, bool]]:
+def _eligible_document_base(analysis: QueryAnalysis):
+    """Build the shared eligibility query for lexical and vector retrieval."""
     clock = analysis.clock
     historical_year = analysis.asks_about_past_year
     obsolete, withdrawn, future, hold = correction_flags(clock.known_at, clock.valid_at)
@@ -439,6 +435,52 @@ def _documents(
         base = base.where(Document.replacement_only.is_(True), ~obsolete)
     if clock.mode == "previous":
         base = base.where(obsolete)
+    return base, clock, historical_year
+
+
+def _vector_document_ids(
+    db: Session,
+    analysis: QueryAnalysis,
+    query_embedding: list[float] | None,
+    *,
+    limit: int,
+) -> list[uuid.UUID]:
+    """Best-passage cosine ranking, limited to otherwise-eligible documents."""
+    if not query_embedding:
+        return []
+    base, _clock, _historical = _eligible_document_base(analysis)
+    eligible_ids = base.with_only_columns(Document.id)
+    vector = DocumentPassage.embedding
+    dimensions = getattr(vector.type, "dimensions", 1024)
+    query_vector = cast(
+        literal(query_embedding, type_=Vector(dimensions)), Vector(dimensions)
+    )
+    distance = vector.cosine_distance(query_vector)
+    statement = (
+        select(DocumentPassage.document_id, func.min(distance).label("distance"))
+        .where(
+            DocumentPassage.document_id.in_(eligible_ids),
+            DocumentPassage.embedding.is_not(None),
+        )
+        .group_by(DocumentPassage.document_id)
+        .order_by("distance", DocumentPassage.document_id)
+        .limit(max(1, limit))
+    )
+    return [row[0] for row in db.execute(statement).all()]
+
+
+def _documents(
+    db: Session,
+    *,
+    is_pg: bool,
+    terms: list[str],
+    analysis: QueryAnalysis,
+    candidate_limit: int,
+    query_embedding: list[float] | None = None,
+) -> list[tuple[Document, Source, bool]]:
+    clock = analysis.clock
+    historical_year = analysis.asks_about_past_year
+    base, _clock, _historical = _eligible_document_base(analysis)
     if not terms:
         return db.execute(base.order_by(Document.retrieved_at.desc(), Document.id).limit(candidate_limit)).all()
 
@@ -468,15 +510,49 @@ def _documents(
         ).all()
         phrase_rows = [(document, source, obsolete, 0.0) for document, source, obsolete in rows]
     allow_historical = analysis.requires_history or historical_year or clock.mode in ("previous", "withdrawn")
-    ranked = sorted(
-        phrase_rows,
-        key=lambda row: (
+
+    def rank_key(row, fused: dict[uuid.UUID, float] | None = None):
+        base_key = (
             row[2] and not allow_historical,
             -_document_score(row[0], row[1], terms, analysis, pg_rank=row[3]),
             -_timestamp(row[0].retrieved_at),
             str(row[0].id),
-        ),
-    )
+        )
+        if fused is None:
+            return base_key
+        return (row[2] and not allow_historical, -fused.get(row[0].id, 0.0), *base_key[1:])
+
+    ranked = sorted(phrase_rows, key=rank_key)
+
+    vector_ids: list[uuid.UUID] = []
+    if query_embedding and is_pg:
+        try:
+            vector_ids = _vector_document_ids(
+                db, analysis, query_embedding,
+                limit=max(candidate_limit * 2, 32),
+            )
+        except Exception as exc:  # noqa: BLE001 - a failed vector query falls back to FTS
+            logger.warning(
+                "qa.retrieval.vector_failed",
+                extra={"qa": {"error_type": type(exc).__name__}},
+            )
+            vector_ids = []
+
+    if vector_ids:
+        # Pull vector-only candidates through the same eligibility query used by
+        # lexical retrieval, then fuse the two orderings with RRF. The lexical
+        # score remains a tie-breaker and the deterministic gate still decides
+        # what may reach the model.
+        fts_ids = [row[0].id for row in ranked]
+        fused = dict(rrf_fuse([fts_ids, vector_ids]))
+        by_id = {row[0].id: row for row in ranked}
+        missing = [document_id for document_id in vector_ids if document_id not in by_id]
+        if missing:
+            for document, source, obsolete in db.execute(
+                base.where(Document.id.in_(missing)).order_by(Document.id)
+            ).all():
+                by_id[document.id] = (document, source, obsolete, 0.0)
+        ranked = sorted(by_id.values(), key=lambda row: rank_key(row, fused))
     shortlisted = [(doc, source, bool(old)) for doc, source, old, _ in ranked[:candidate_limit]]
     scopes = {(doc.jurisdiction, doc.election_type, doc.fact_key) for doc, _, _ in shortlisted
               if doc.fact_key and doc.election_type and doc.jurisdiction}
@@ -620,6 +696,7 @@ def retrieve_qa_evidence(
     *,
     candidate_limit: int | None = None,
     analysis: QueryAnalysis | None = None,
+    query_embedding: list[float] | None = None,
 ) -> list[QAEvidence]:
     """Retrieve candidates from approved sources and published reports.
 
@@ -648,6 +725,7 @@ def retrieve_qa_evidence(
             terms=terms,
             analysis=analysis,
             candidate_limit=max_candidates,
+            query_embedding=query_embedding,
         )
         ids = [doc.id for doc, _, _ in documents]
         predecessors = {}
@@ -700,6 +778,12 @@ def retrieve_qa_evidence(
                     source_type=source.source_type,
                     source_name=source.name,
                     source_authority=authority,
+                    independence_group=source.independence_group or (
+                        doc.original_publisher if doc.is_syndicated else None
+                    ),
+                    publisher_owner=source.publisher_owner,
+                    is_syndicated=bool(doc.is_syndicated),
+                    original_document_id=doc.original_document_id,
                     predecessors=tuple(predecessors.get(doc.id, [])),
                     temporal_status=("withdrawn" if analysis.clock.mode == "withdrawn" else
                                      "previous" if superseded else
@@ -902,6 +986,7 @@ def retrieve_qa_evidence_resilient(
     max_attempts: int = 2,
     candidate_limit: int | None = None,
     analysis: QueryAnalysis | None = None,
+    query_embedding: list[float] | None = None,
 ) -> list[QAEvidence]:
     """Run retrieval with a PostgreSQL deadline and bounded transient retries.
 
@@ -916,6 +1001,7 @@ def retrieve_qa_evidence_resilient(
             stage = "retrieval"
             return retrieve_qa_evidence(
                 db, request, candidate_limit=candidate_limit, analysis=analysis,
+                query_embedding=query_embedding,
             )
         except TimeoutError as error:
             _mark_stage(error, stage)

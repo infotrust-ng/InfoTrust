@@ -1564,6 +1564,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                           </div>
                           <div className="text-[10px] text-neutral-500 font-mono truncate">
                             {src.kind === 'official_source' ? 'Official Source' : 'Published Reviewed Report'}
+                            {src.version_number ? ` · version ${src.version_number}` : ''}
                             {src.published_at ? ` · ${src.published_at}` : ''}
                           </div>
                           {src.superseded && (
