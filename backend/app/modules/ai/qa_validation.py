@@ -22,6 +22,7 @@ from .grounding import (  # noqa: F401 - re-exported for QA callers
     statement_issues,
 )
 from .providers.base import ProviderError
+from .source_steps import asks_how_to_vote
 from .qa_schemas import (
     AmbiguityKind,
     CaveatKey,
@@ -193,6 +194,8 @@ def _is_open(kind: AmbiguityKind, span: str | None, question: str, language: str
         return False
     if kind == "scope" and NAMED_CONTEST.search(question):
         return False
+    if kind in ("scope", "date", "location") and asks_how_to_vote(question):
+        return False  # the steps are the same wherever and whenever the vote is
     if kind == "location" and not words and CARD_COLLECTION.search(question):
         return False
     if language not in ("en", "pcm"):  # the word lists below cover only these
@@ -224,9 +227,9 @@ def question_clarifications(
     # Relative dates cannot be matched safely against dated evidence.
     for match in RELATIVE_DATE.finditer(question):
         wanted.append(("date", match.group(0)))
-    if understanding.intent in LOCATION_INTENTS and not CARD_COLLECTION.search(question) and not any(
-        e.kind in ("location", "polling_unit") for e in understanding.entities
-    ):
+    place_needed = understanding.intent in LOCATION_INTENTS and not (
+        CARD_COLLECTION.search(question) or asks_how_to_vote(question))
+    if place_needed and not any(e.kind in ("location", "polling_unit") for e in understanding.entities):
         wanted.append(("location", None))
     seen_kinds_with_span = {k for k, s in wanted if s}
     prompts, seen = [], set()

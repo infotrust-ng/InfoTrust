@@ -351,7 +351,7 @@ def test_diagnostics_record_full_provenance():
     assert d.model_versions == ["resolved-model-v1"]
     assert d.total_tokens == 70 and d.provider_attempts == 2
     assert d.understand_prompt_version == "qa-understand-v1"
-    assert d.answer_prompt_version == "qa-answer-v4"
+    assert d.answer_prompt_version == "qa-answer-v5"
     assert d.evidence_supplied == [unreviewed().evidence_id, INEC]
     assert d.evidence_sent_to_model == [INEC]
     assert d.evidence_withheld_unreviewed == [unreviewed().evidence_id]
@@ -481,3 +481,16 @@ def test_a_link_printed_only_by_another_source_is_still_rejected():
         statements=[{"text": "Visit https://cvr.inecnigeria.org.", "source_ids": ["S1"]}]))
     other = official(eid=UUID(int=99), excerpt="Portal: https://cvr.inecnigeria.org")
     assert ask(gemini(script)[0], [official(), other]).outcome == "unavailable"
+
+
+@pytest.mark.parametrize("text,kind,asks", [
+    ("How do I vote on election day?", "scope", False),
+    ("How do I vote on election day?", "date", False),
+    ("What are the steps to vote at a polling unit?", "location", False),
+    ("Who won the election?", "scope", True),
+])
+def test_asking_how_to_vote_needs_no_clarification(text, kind, asks):
+    span = "election" if kind == "scope" else "election day" if kind == "date" else None
+    script = Script(understanding(entities=[], search_queries_en=["vote"], ambiguities=[{"kind": kind, "span": span}]))
+    plan = gemini(script)[0].prepare(question(text=text))
+    assert (plan.status == "needs_clarification") is asks
