@@ -44,6 +44,9 @@ _ORDINAL = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)\b", re.IGNORECASE)
 _CLOCK = re.compile(r"\b(\d{1,2})(?:[.:](\d{2}))?\s*([ap])\.?m\b", re.IGNORECASE)
 
 
+_ROUNDED = re.compile(r"(?<![\w.,])(\d{1,3})([KM])(?![A-Za-z0-9])")
+
+
 def _clock(match: re.Match) -> str:
     hour = int(match[1])
     if not 1 <= hour <= 12:
@@ -52,10 +55,11 @@ def _clock(match: re.Match) -> str:
 
 
 def same_form(text: str) -> str:
-    """Write days and clock times one way: "14th" as "14", "3.00pm" as "15:00".
+    """Write days, times and round numbers one way: "14th" as "14", "177K" as "177,000".
 
-    Only the writing changes. Another day or time, or AM for PM, does not match.
+    Only the writing changes. Another day, time or amount, or AM for PM, does not match.
     """
+    text = _ROUNDED.sub(lambda m: m[1] + (",000" if m[2] == "K" else ",000,000"), text)
     return _CLOCK.sub(_clock, _ORDINAL.sub(r"\1", text))
 
 

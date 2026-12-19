@@ -178,7 +178,7 @@ def test_waiting_callers_are_released_if_the_first_one_fails():
     cache, started, results = AnswerCache(60, 5), threading.Event(), []
 
     def lead():
-        with pytest.raises(RuntimeError), cache.first("k") as first:
+        with pytest.raises(RuntimeError), cache.first("k") as (first, _):
             assert first
             started.set()
             time.sleep(0.1)
@@ -187,10 +187,10 @@ def test_waiting_callers_are_released_if_the_first_one_fails():
     leader = threading.Thread(target=lead)
     leader.start()
     started.wait()
-    with cache.first("k", wait=5) as first:
-        results.append(first)
+    with cache.first("k", wait=5) as (first, flight):
+        results.append((first, flight.response))
     leader.join()
-    assert results == [False]
+    assert results == [(False, None)]  # nothing to share, so this caller answers for itself
 
 
 def test_a_failed_check_never_costs_the_answer(site, monkeypatch):
@@ -223,3 +223,12 @@ def test_the_live_pipeline_detects_plain_english_without_a_model():
     question = QuestionInput(question_id=uuid.uuid4(), text="What is the INEC phone number?",
                              entered_by="keyboard", asked_at=NOW, correlation_id="c")
     assert live._language(question, []) == ("en", "detected", None, False)
+
+
+def test_a_failure_is_shared_with_those_waiting_but_not_kept(site):
+    site.model.delay, site.model.fail = 0.3, True
+    with ThreadPoolExecutor(8) as pool:
+        answers = list(pool.map(lambda _: site.ask(), range(8)))
+    assert {a["outcome"] for a in answers} == {"unavailable"} and site.model.calls == 1
+    site.model.delay, site.model.fail = 0, False
+    assert site.ask()["outcome"] == "answered"  # the next person gets a fresh try

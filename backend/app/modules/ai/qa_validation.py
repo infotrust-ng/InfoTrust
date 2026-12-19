@@ -63,6 +63,13 @@ NAMED_CONTEST = re.compile(
     r"\b(?:presidential|general elections?|governorship|gubernatorial|senatorial|senate|national assembly"
     r"|house of rep(?:resentative)?s|houses? of assembly|state assembly|bye?[- ]?elections?|local government|area council)\b",
     re.IGNORECASE)
+# "When is the governorship election?" has one answer in INEC's national calendar. Local
+# government and bye-elections differ by place, so those are still asked about.
+NATIONAL_CONTEST_DATE = re.compile(
+    r"^\W*(?:when|what (?:date|day)|which (?:date|day)|how (?:long|many (?:days|weeks|months)))\b(?!.*\b(?:local government"
+    r"|area council|council|bye?[- ]?elections?|re-?runs?|supplementary)\b).*\b(?:presidential|general|governorship"
+    r"|gubernatorial|senatorial|senate|national assembly|house of rep(?:resentative)?s|houses? of assembly|state assembly)"
+    r"\b.*\belections?\b", re.IGNORECASE)
 # A state named in the question is a clear place, unless a polling unit is asked for.
 NIGERIAN_PLACE = re.compile(
     r"(?:the )?(?:abia|adamawa|akwa ibom|anambra|bauchi|bayelsa|benue|borno|cross river|delta|ebonyi|edo|ekiti|enugu"
@@ -206,6 +213,10 @@ def _is_open(kind: AmbiguityKind, span: str | None, question: str, language: str
         return False
     if kind == "scope" and NAMED_CONTEST.search(question):
         return False
+    if kind in ("scope", "date", "location") and not words and NATIONAL_CONTEST_DATE.search(question):
+        return False
+    if kind in ("scope", "date", "location") and NATIONAL_CONTEST_DATE.search(question) and NAMED_CONTEST.search(words):
+        return False  # the doubt is about the contest's own name
     if kind in ("scope", "date", "location") and asks_how_to_vote(question):
         return False  # the steps are the same wherever and whenever the vote is
     if kind == "location" and NAMED_CONTEST.fullmatch(words):
