@@ -9,6 +9,7 @@ import { Footer } from './components/layout/Footer';
 import { FeedView } from './components/endpoints/FeedView';
 import { ReportView } from './components/endpoints/ReportView';
 import { SubmissionsView } from './components/endpoints/SubmissionsView';
+import { SUBMISSIONS_OPEN } from './lib/features';
 import { ReviewView } from './components/endpoints/ReviewView';
 import { SourcesView } from './components/endpoints/SourcesView';
 import { NotificationsView } from './components/endpoints/NotificationsView';
@@ -134,6 +135,7 @@ const AppContent: React.FC = () => {
 
     // Protected Route: submissions requires authentication
     if (tab === 'submissions') {
+      if (!SUBMISSIONS_OPEN) return;
       if (currentUser.subject === 'anonymous') {
         setAuthIntent('submit');
         setPendingActionAfterAuth(() => () => setViewMode('submissions'));
@@ -393,9 +395,7 @@ const AppContent: React.FC = () => {
           activeTab={activeTab}
           onSelectTab={(tab) => handleSelectTab(tab)}
           onOpenMoreMenu={() => setMobileMenuOpen(true)}
-          onAddContent={() => {
-            setViewMode('submissions');
-          }}
+          onAddContent={SUBMISSIONS_OPEN ? () => setViewMode('submissions') : undefined}
           onQuickVerify={canReview ? () => handleSelectTab('review') : undefined}
         />
       )}

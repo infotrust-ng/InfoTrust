@@ -39,7 +39,7 @@ services:
       - key: CORS_ORIGINS
         value: https://infotrust.ng,https://www.infotrust.ng,http://localhost:5173
       - key: CORS_ORIGIN_REGEX
-        value: ^https://([a-zA-Z0-9-]+\.)?vercel\.app$
+        value: ^https://infotrust[a-z0-9-]*\.vercel\.app$
       # Voice-first orb. Leave empty to keep voice unavailable (typed flows are
       # unaffected); set ELEVENLABS_AGENT_ID and VOICE_AGENT_TOOL_SECRET only for
       # Conversational AI mode. Never commit these values.

@@ -136,8 +136,7 @@ manifest and hash-checked quote references (full text withheld while the licence
   false-match rate. Fact-checking: verdict macro-F1, per-class P/R, false acceptance, false abstention, citation
   correctness, contradiction detection, and gate acceptance measured separately from verdicts.
 - **Providers:** routine tests use mocks and recorded responses. No complete live-provider acceptance result is
-  claimed: production Gemini is configured (verified 2026-12-17), but grounded retrieval-reaching QA returned
-  `RETRIEVAL_UNAVAILABLE` in the latest recorded verification (2026-12-14), and the previously compromised credential
+  claimed: production Gemini is configured and live questions were answered from approved INEC documents on 2026-12-19, but claim checking has not run in production, and the previously compromised credential
   and exhausted budget remain risk factors until replacement is confirmed.
 - **Reproduce:** `cd backend && python tests/evals/track1/run_track1_eval.py heldout_v2`; `python tests/evals/factcheck/run.py --claims-mode verifier --provider offline|label-oracle`.
 

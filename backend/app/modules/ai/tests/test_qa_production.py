@@ -652,3 +652,51 @@ def test_a_national_election_date_needs_no_place(text, kind, span, asks):
                                   ambiguities=[{"kind": kind, "span": span}]))
     plan = gemini(script)[0].prepare(question(text=text))
     assert (plan.status == "needs_clarification") is asks
+
+
+@pytest.mark.parametrize("text,asks", [
+    ("Who won the 2027 presidential election?", False),
+    ("What are the presidential election results?", False),
+    ("Who won the presidential election in my state?", True),
+    ("What was the presidential result at the polling unit?", True),
+    ("Who won the governorship election?", True),
+])
+def test_a_presidential_result_needs_no_place(text, asks):
+    script = Script(understanding(intent="results", topics=["results"], entities=[], search_queries_en=["result"],
+                                  ambiguities=[{"kind": "location", "span": None}]))
+    plan = gemini(script)[0].prepare(question(text=text))
+    assert (plan.status == "needs_clarification") is asks
+
+
+PRESENT = "All voters must be physically present and verified through the BVAS device."
+
+
+@pytest.mark.parametrize("statement,outcome", [
+    (PRESENT, "partially_answered"),
+    ("You must be physically present and verified through the BVAS device.", "partially_answered"),
+    ("The rumour is verified.", "unavailable"),
+    ("This claim was verified through INEC records.", "unavailable"),
+    ("It is true that voters are verified through the BVAS device.", "unavailable"),
+])
+def test_verified_is_allowed_only_as_the_source_uses_it(statement, outcome):
+    from app.modules.ai.tests.test_source_steps import PAGE
+
+    script = Script(understanding(entities=[], search_queries_en=["voter verification"]),
+                    model_answer(outcome="partially_answered",
+                                 statements=[{"text": statement, "source_ids": ["S1"]}]))
+    response = ask(gemini(script)[0], [official(excerpt=PAGE)], text="Must I be present to vote?")
+    assert response.outcome == outcome
+    assert [s.text.text for s in response.statements] == ([statement] if outcome != "unavailable" else [])
+
+
+@pytest.mark.parametrize("reply", [
+    model_answer(outcome="insufficient_evidence", statements=[]),
+    model_answer(statements=[{"text": "It is false that you can vote online.", "source_ids": ["S1"]}]),
+])
+def test_online_voting_falls_back_to_where_the_source_says_to_vote(reply):
+    from app.modules.ai.tests.test_source_steps import PAGE, STEPS
+
+    script = Script(understanding(entities=[], search_queries_en=["online voting"]), reply)
+    response = ask(gemini(script)[0], [official(excerpt=PAGE, steps=STEPS)], text="Can I vote online?")
+    assert response.outcome == "partially_answered"
+    assert [s.text.text for s in response.statements] == [STEPS[0]]

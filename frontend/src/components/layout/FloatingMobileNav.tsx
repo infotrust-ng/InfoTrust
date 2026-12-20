@@ -14,7 +14,8 @@ interface FloatingBottomNavProps {
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
   onOpenMoreMenu?: () => void;
-  onAddContent: () => void;
+  /** Absent while claim submission is closed: the button is hidden. */
+  onAddContent?: () => void;
   /** Reviewer/admin only: when absent, the review shortcuts are hidden. */
   onQuickVerify?: () => void;
 }
@@ -107,6 +108,7 @@ export const FloatingBottomNav: React.FC<FloatingBottomNavProps> = ({
       {/* Right Actions: Floating + and Quick Verify Action Buttons */}
       <div className="pointer-events-auto flex items-center gap-2.5">
         {/* + Add Content / Submit Claim Button */}
+        {onAddContent && (
         <button
           type="button"
           onClick={onAddContent}
@@ -116,6 +118,7 @@ export const FloatingBottomNav: React.FC<FloatingBottomNavProps> = ({
         >
           <Plus className="w-6 h-6 stroke-[2.2px] text-neutral-800" />
         </button>
+        )}
 
         {/* Primary Action Button (Verify FAB) */}
         {onQuickVerify && (

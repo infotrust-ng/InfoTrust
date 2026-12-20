@@ -4,6 +4,7 @@ import { externalAuthConfigured } from '../../services/supabaseAuth';
 import { InfoTrustLogo } from './InfoTrustLogo';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { ArrowRight, KeyRound, LogIn, Mail, ShieldCheck, UserPlus, X } from 'lucide-react';
+import { SUBMISSIONS_OPEN } from '../../lib/features';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -117,7 +118,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
   const subtitle = externalAuthEnabled
     ? intent === 'submit'
       ? 'Create a verified account to submit claims and follow their review.'
-      : 'Sign in to submit claims, follow reviews and use the workspace.'
+      : SUBMISSIONS_OPEN
+        ? 'Sign in to submit claims, follow reviews and use the workspace.'
+        : 'Sign in to follow topics and use the workspace.'
     : devAuthEnabled
       ? 'This deployment allows demo accounts. Reviewer and admin access still needs an operator token.'
       : authConfig?.message ||

@@ -33,6 +33,17 @@ _HOW_TO_VOTE = re.compile(
     r"|how (?:do|can|should|to|does|will)(?: i| we| you| people| voters| someone| a person)? (?:vote|cast (?:my|a|your|their) (?:vote|ballot)))"
     r"(?: (?:at|in|on|during) (?:the |a |my |your )?(?:polling units?|election day|voting day|(?:2027 )?elections?|nigeria))*",
     re.IGNORECASE)
+# "Can I vote online?": the first approved step says where voting happens.
+_REMOTE_VOTING = re.compile(
+    r"(?:(?:can|may|could|will|do|are) (?:i|we|you|people|voters|nigerians|citizens)(?: be)?(?: able to| allowed to)? "
+    r"(?:vote|cast (?:my|a|our|your|their) (?:vote|ballot)) {how}"
+    r"|is (?:it possible to vote {how}|(?:online|internet|electronic|remote|postal) voting (?:allowed|possible|available))"
+    r"|is there (?:any )?(?:online|internet|remote|postal) voting)"
+    r"(?: (?:in|for|during|at) (?:the |nigeria'?s? )?(?:2027 )?(?:presidential |general )?(?:elections?|nigeria|2027))*"
+    .replace("{how}", r"(?:online|remotely|from home|from abroad|by (?:phone|post|mail|email|sms|text)"
+             r"|(?:on|with|using|through|from) (?:my|a|the|your) (?:phone|computer|laptop|internet)"
+             r"|(?:on|over|via|through) the internet)"),
+    re.IGNORECASE)
 MIN_STEPS, MAX_STEPS, MAX_STEP_CHARS = 3, 20, 600
 
 
@@ -78,6 +89,10 @@ def _without_heading(body: str) -> str:
 
 def asks_how_to_vote(question: str) -> bool:
     return _HOW_TO_VOTE.fullmatch(_SPACE.sub(" ", question).strip(" ?.!")) is not None
+
+
+def asks_remote_voting(question: str) -> bool:
+    return _REMOTE_VOTING.fullmatch(_SPACE.sub(" ", question).strip(" ?.!")) is not None
 
 
 def are_voting_steps(steps: Sequence[str]) -> bool:

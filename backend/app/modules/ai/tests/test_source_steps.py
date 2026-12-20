@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.modules.ai.source_steps import asks_how_to_vote, numbered_steps, use_source_steps
+from app.modules.ai.source_steps import asks_how_to_vote, asks_remote_voting, numbered_steps, use_source_steps
 from app.services.qa_retrieval import _detected_english
 
 # INEC's voter education page, as crawled (the page text has no line breaks).
@@ -119,3 +119,13 @@ def test_steps_copied_with_their_number_and_heading_are_not_shown_twice():
         "into the designated ballot box.",
     ]
     assert use_source_steps("What are the steps to vote at a polling unit?", copied, STEPS) == list(range(6))
+
+
+@pytest.mark.parametrize("question,remote", [
+    ("Can I vote online?", True), ("Can we vote from home in the 2027 elections?", True),
+    ("Is online voting allowed in Nigeria?", True), ("Is it possible to vote on my phone?", True),
+    ("Can I register online?", False), ("Can I vote online and what did INEC say about it?", False),
+    ("Can I vote without a PVC?", False), ("How do I vote?", False),
+])
+def test_remote_voting_is_recognised_only_in_a_plain_question(question, remote):
+    assert asks_remote_voting(question) is remote

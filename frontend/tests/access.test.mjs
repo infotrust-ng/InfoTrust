@@ -7,7 +7,8 @@ const citizen = { subject: 'c1', role: 'public_user' };
 const reviewer = { subject: 'r1', role: 'reviewer' };
 const admin = { subject: 'a1', role: 'admin' };
 const ALL = ['portal', 'feed', 'report', 'sources', 'submissions', 'notifications', 'review', 'auth', 'health', 'demo', 'api-explorer'];
-const PUBLIC = ['portal', 'feed', 'report', 'sources', 'submissions', 'notifications'];
+// Claim submission is closed unless the build sets VITE_SUBMISSIONS_OPEN=true.
+const PUBLIC = ['portal', 'feed', 'report', 'sources', 'notifications'];
 const menu = (account) => ALL.filter((tab) => showsInMenu(tab, account));
 
 test('each role sees only its own menu entries', () => {

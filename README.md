@@ -147,10 +147,12 @@ loaded into the evidence corpus or shown in the application as real election inf
 - Triage under-ranks some urgent claims written in unfamiliar phrasing (10 of 25 urgent test items below "high").
 - Fact-checking often abstains: some claims that approved evidence supports still receive "insufficient evidence".
 - C2PA content credentials are detected but their signatures are not verified; there is no deepfake detection.
-- Live Gemini QA and ElevenLabs voice are configured on the production deployment (verified 2026-12-17), but
-  grounded retrieval-reaching questions returned `RETRIEVAL_UNAVAILABLE` in the latest recorded verification
-  (2026-12-14); genuine evidence documents still await human approval, and there has been no reviewer time study,
-  load test or independent accessibility audit.
+- Live Gemini QA and ElevenLabs voice are configured on the production deployment and
+  live questions were answered from approved INEC documents on 2026-12-19. The evidence is still small: 14 approved
+  documents, all from INEC. There has been no reviewer time study, multi-client load test or independent accessibility audit.
+- **Claim submission is not open on the public site.** It needs a queue and workers that are not
+  running there, so the buttons are hidden (`VITE_SUBMISSIONS_OPEN`). It works in the local setup above. No report has
+  been published on the live site yet, so nothing from it is anchored on Arbitrum One.
 
 ## Safety, privacy and limitations
 [`docs/submission/SAFETY_AND_LIMITATIONS.md`](docs/submission/SAFETY_AND_LIMITATIONS.md). Human oversight points:

@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { InfoTrustLogo } from './InfoTrustLogo';
+import { SUBMISSIONS_OPEN } from '../../lib/features';
 import {
   X,
   ShieldCheck,
@@ -174,9 +175,9 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({
                 </p>
               </div>
 
-              <h3 className="font-bold text-neutral-950 text-sm">1. Anonymous Submissions</h3>
+              <h3 className="font-bold text-neutral-950 text-sm">1. Submissions</h3>
               <p>
-                Citizens can submit rumors and viral clips without registering personal details. Uploaded media is stripped of personal EXIF location data prior to forensic analysis to protect submitter safety.
+                {SUBMISSIONS_OPEN ? 'Sending a claim needs an account.' : 'Sending claims is not open yet. When it opens, it will need an account.'} Uploaded media is stripped of personal EXIF location data prior to forensic analysis to protect submitter safety.
               </p>
 
               <h3 className="font-bold text-neutral-950 text-sm">2. Data Retention</h3>

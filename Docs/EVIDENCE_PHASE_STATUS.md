@@ -1,6 +1,6 @@
 # Evidence Intelligence phase status
 
-Last updated: 2026-12-17. This is an engineering status, not a claim that the
+Last updated: 2026-12-20. This is an engineering status, not a claim that the
 production migration or Azure cutover has been executed.
 
 ## Completed in the feature branch
@@ -33,7 +33,7 @@ production migration or Azure cutover has been executed.
 
 These are **external or production actions**, not hidden code failures:
 
-1. **Apply production migrations 0001→0005.** Back up, restore, rehearse, then
+1. **Apply production migrations 0001→0005 (done 2026-12-18).** Back up, restore, rehearse, then
    migrate once in a window. `0005` needs pgvector and `0003` has no ordinary
    downgrade. The live database is not changed by this branch.
 2. **Create and validate the Azure environment.** No Azure resources were
@@ -43,7 +43,8 @@ These are **external or production actions**, not hidden code failures:
 3. **Configure the hosted embedding endpoint.** BGE-M3 is the primary candidate;
    the provider, region, no-training terms and API key still need owner
    approval. Keep `RETRIEVAL_MODE=fts` until the benchmark passes.
-4. **Populate and review the evidence corpus.** The production corpus is empty.
+4. **Populate and review the evidence corpus.** Done in part by 2026-12-19: 14 INEC
+   documents are approved and indexed; the other six sources have not been crawled.
    Seed the starter sources, crawl, review and approve documents before expecting
    factual answers.
 5. **Human-review the retrieval evaluation set.** `retrieval_v2` refuses to

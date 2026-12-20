@@ -245,8 +245,9 @@ CI job (`.github/workflows/rag-postgres.yml`) that exercises the same `to_tsvect
 Retrieval-only abstention on the unanswerable cases was 0/2 (dev) and 0/5 (held-out): retrieval returns candidates, and
 abstention is decided later by the deterministic evidence gate. Precision@8 is low by construction (K = 8 over a small
 fixture corpus; a perfect ranking scores ≈1/relevant-count). These are fixture-corpus retrieval metrics, not live answer
-correctness. Answer generation, citation support and latency remain unverified in production; the latest recorded
-verification (2026-12-14) returned `RETRIEVAL_UNAVAILABLE` for retrieval-reaching questions.
+correctness. Answer generation, citation support and latency remain unverified in production; four
+live questions on 2026-12-19 were a spot check, not a measurement (two answered with INEC citations, one asked for a
+place it did not need, one gave no answer).
 
 ## 5. Human-in-the-loop impact
 No consenting reviewers were available, so **no human time study was done** and no time-saving percentage is claimed.
@@ -267,7 +268,7 @@ The simulation in §4a counts items read. Reviewer agreement with human labels: 
 - **Low bandwidth:** PWA with a cached feed (frontend tests); not field-tested.
 
 ## 7. Usability and accessibility testing
-No user study with participants. Automated checks: 110 frontend unit/bundle tests, including voice-session, sign-in and
+No user study with participants. Automated checks: 120 frontend unit/bundle tests, including voice-session, sign-in and
 accessibility helpers, and source guards (no browser speech, no provider branding or language choice in voice).
 Voice (the voice-first orb and the homepage claim-input microphone, each driven by the recording's own microphone
 stream): browser tests in Chromium only, using its fake capture device fed with synthetic speech-like audio and mocked
