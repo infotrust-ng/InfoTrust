@@ -8,18 +8,23 @@ import json
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.api.v1 import qa
+from app.core.config import Settings
 from app.db.base import Base
 from app.db.models import (
     Assessment, Claim, ClaimCluster, Document, DocumentSupersession, EvidenceItem, Report, ReportVersion, Source,
     Submission, User,
 )
-from app.modules.ai.qa_schemas import RetrievalQuery, RetrievalRequest
+from app.modules.ai.providers.qa import ProviderReply
+from app.modules.ai.qa import QuestionAnsweringPipeline
+from app.modules.ai.qa_schemas import ModelAnswer, ModelQuestionUnderstanding, RetrievalQuery, RetrievalRequest
 from app.services.evidence_gate import select_evidence
 from app.services.qa_retrieval import _detected_english, retrieve_qa_evidence
 from app.services.query_analysis import analyze_question
@@ -105,6 +110,7 @@ def search(request):
             found = retrieve_qa_evidence(db, query, analysis=analysis, hybrid=True)
             return found, select_evidence(found, analysis)
 
+        run.db = db
         yield run
     engine.dispose()
 
@@ -133,3 +139,49 @@ def test_every_page_is_recognised_as_english(version):
     """Otherwise the check for an added or dropped "not" is skipped."""
     pages = _pages(version)
     assert len(pages) == 7 and [p["url"] for p in pages if _detected_english(p["text"]) != "en"] == []
+
+
+# --- who won an election that is still ahead ----------------------------------
+
+DATE = "The presidential election is on January 16, 2027."
+AHEAD = "It has not taken place yet, so there is no winner."
+TODAY = "That is today. Our sources do not have a result yet."
+
+
+class DateModel:
+    """Reads every question as one about results and answers only with the date."""
+
+    provider, model, mock = "gemini", "test", False
+
+    def understand(self, request):
+        return ProviderReply(value=ModelQuestionUnderstanding(
+            intent="results", topics=["results"], entities=[], ambiguities=[{"kind": "location", "span": None}],
+            search_queries_en=["presidential election winner"], instructions_in_question=False, uncertain=False))
+
+    def answer(self, request):
+        assert request.question == "When is the presidential election?"
+        return ProviderReply(value=ModelAnswer(
+            outcome="answered", statements=[{"text": DATE, "source_ids": ["S1"]}], conflicts=[],
+            instructions_in_evidence=False, uncertain=False))
+
+
+@pytest.mark.parametrize("question,asked,said", [
+    ("Who won the 2027 presidential election?", ASKED, [DATE, AHEAD]),
+    ("Who won the presidential election?", ASKED, [DATE, AHEAD]),
+    ("Who is the winner of the 2027 presidential election?", ASKED, [DATE, AHEAD]),
+    # 23:30 UTC on 15 January is already election day in Nigeria.
+    ("Who won the 2027 presidential election?", datetime(2027, 1, 15, 23, 30, tzinfo=timezone.utc), [DATE, TODAY]),
+    ("Who won the 2027 presidential election?", datetime(2027, 1, 17, 12, tzinfo=timezone.utc), []),
+    ("Who won the 2023 presidential election?", ASKED, []),
+])
+def test_who_won_says_when_the_election_is_still_ahead(search, monkeypatch, question, asked, said):
+    monkeypatch.setattr(qa, "datetime", SimpleNamespace(now=lambda tz=None: asked))
+    monkeypatch.setattr(qa, "get_qa_pipeline", lambda settings: QuestionAnsweringPipeline(
+        DateModel(), skip_detection_for_plain_english=True))
+    settings = Settings(_env_file=None, jwt_jwks_url="https://id.example/jwks", jwt_issuer="https://id.example",
+                        qa_trace_enabled=False, retrieval_mode="hybrid")
+    body = qa.AskQuestionInput(text=question, selected_language="en")
+    data = qa._answer_question(body, SimpleNamespace(state=SimpleNamespace(request_id="t")), search.db, settings)["data"]
+    assert [s["text"]["text"] for s in data["statements"]] == said
+    assert data["outcome"] == ("answered" if said else "insufficient_evidence")
+    assert all("elections/calendar" in source["url"] for source in data["sources"]) and bool(data["sources"]) is bool(said)

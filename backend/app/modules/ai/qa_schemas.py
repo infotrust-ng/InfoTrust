@@ -455,6 +455,9 @@ class QuestionPlan(QAContract):
     # The question asks about the Senate or the House of Representatives, and only
     # INEC's National Assembly entry gives the date (see chambers).
     as_national_assembly: bool = False
+    # The question asks who won, no page says, and INEC's date may show that the
+    # election is still ahead (see awaited_result).
+    result_awaited: bool = False
 
     @model_validator(mode="after")
     def _consistent(self):
