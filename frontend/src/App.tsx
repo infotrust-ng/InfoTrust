@@ -20,6 +20,7 @@ import { PublicPortalView } from './components/endpoints/PublicPortalView';
 import { AuthModal } from './components/common/AuthModal';
 import { AppErrorBoundary } from './components/common/AppErrorBoundary';
 import { OfflineNotice } from './components/common/OfflineNotice';
+import { NewVersionNotice } from './components/common/NewVersionNotice';
 import { canAccessTab, isAnonymous } from './lib/access';
 import { VoiceMode } from './components/voice/VoiceMode';
 import { X, ArrowLeft } from 'lucide-react';
@@ -193,6 +194,7 @@ const AppContent: React.FC = () => {
   return (
     <div className={`min-h-screen bg-[#fafafa] flex flex-col text-neutral-900 font-sans relative overflow-x-hidden ${showBottomNav ? 'has-bottom-nav' : ''} ${canReview ? 'can-review' : ''}`}>
       <OfflineNotice />
+      <NewVersionNotice />
       {!voiceOpen && (
         <button
           type="button"

@@ -72,6 +72,39 @@ test.describe('service worker and application shell', () => {
     expect(watch.mimeErrors()).toEqual([])
   })
 
+  test('an open page is told about a new deployment, and a page that loaded it is not', async ({ page, request }) => {
+    const watch = watchErrors(page)
+    await page.goto('/')
+    await waitForActiveWorker(page, 'infotrust-shell-')
+    await expectAppRendered(page)
+    await expect(page.getByTestId('new-version-notice')).toHaveCount(0)
+
+    await setHost(request, { build: 'B' })
+    // The deploy is noticed when the new service worker takes over this open page.
+    await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update())
+    const notice = page.getByTestId('new-version-notice')
+    await expect(notice).toContainText('A new version of InfoTrust is available', { timeout: 30_000 })
+    await notice.getByRole('button', { name: 'Refresh' }).click()
+    await expectAppRendered(page)
+    expect((await loadedScriptSrc(page))[0]).toContain('-next')
+    await page.waitForTimeout(1500)
+    await expect(notice).toHaveCount(0)
+    expect(watch.mimeErrors()).toEqual([])
+    expect(watch.uncaught()).toEqual([])
+  })
+
+  test('the new version notice can be dismissed', async ({ page, request }) => {
+    await page.goto('/')
+    await waitForActiveWorker(page, 'infotrust-shell-')
+    await setHost(request, { build: 'B' })
+    await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update())
+    const notice = page.getByTestId('new-version-notice')
+    await expect(notice).toBeVisible({ timeout: 30_000 })
+    await notice.getByRole('button', { name: 'Dismiss the new version notice' }).click()
+    await expect(notice).toHaveCount(0)
+    expect((await loadedScriptSrc(page))[0]).not.toContain('-next') // nothing reloaded behind the user's back
+  })
+
   test('offline returning visitor gets the cached shell paired with its own assets after a deploy', async ({ page, request }) => {
     const watch = watchErrors(page)
     await page.goto('/')
