@@ -340,7 +340,7 @@ async function say(h, transcript) {
   await h.clock.advance(700);
 }
 
-function conversation(answers = {}) {
+function conversation(answers = {}, deps = {}) {
   const says = { next: '' };
   const asked = [];
   const spoken = [];
@@ -364,6 +364,7 @@ function conversation(answers = {}) {
         spoken.push(binding.text);
         return new Blob(['wav']);
       },
+      ...deps,
     },
   });
   return { ...h, says, asked, spoken };
@@ -433,6 +434,50 @@ test('repeat, thanks and stop are handled without asking again', async () => {
   await h.clock.advance(20000);
   assert.equal(h.session.getSnapshot().phase, 'idle');
   assert.equal(h.asked.length, 1);
+  h.session.dispose();
+});
+
+const THANKS = { text: WELCOME, language: 'en', speech_token: 'v1.9999999999.thanks' };
+
+test('thank you is answered aloud, then listening continues and the answer can still be repeated', async () => {
+  const h = conversation({}, { checkStatus: async () => ({ available: true, replies: { thanks: THANKS } }) });
+  await h.session.init();
+  await say(h, 'When do polls open?');
+  await say(h, 'Thank you!');
+  assert.equal(h.spoken.at(-1), WELCOME);
+  await h.clock.advance(1000);
+  assert.equal(h.session.getSnapshot().phase, 'listening');
+  await say(h, 'Repeat that');
+  assert.deepEqual(h.spoken, ['According to INEC, When do polls open?', WELCOME, 'According to INEC, When do polls open?']);
+  assert.equal(h.asked.length, 1);
+  h.session.dispose();
+});
+
+test('if the reply to thank you cannot be spoken it is shown, not reported as an error', async () => {
+  const h = conversation({}, {
+    checkStatus: async () => ({ available: true, replies: { thanks: THANKS } }),
+    synthesize: async () => { throw Object.assign(new Error('busy'), { code: 'VOICE_RATE_LIMITED' }); },
+  });
+  await h.session.init();
+  await say(h, 'Thanks');
+  assert.deepEqual([h.session.getSnapshot().phase, h.session.getSnapshot().message], ['idle', WELCOME]);
+  await h.clock.advance(2000);
+  assert.equal(h.session.getSnapshot().phase, 'listening');
+  h.session.dispose();
+});
+
+test('closing voice while the reply to thank you is being fetched says nothing', async () => {
+  let release;
+  let calls = 0;
+  const h = conversation({}, {
+    checkStatus: () => (calls++ ? new Promise((resolve) => { release = resolve; }) : Promise.resolve({ available: true })),
+  });
+  await h.session.init();
+  await say(h, 'Thank you');
+  h.session.endConversation();
+  release({ available: true, replies: { thanks: THANKS } });
+  await h.clock.advance(3000);
+  assert.deepEqual([h.spoken.length, h.session.getSnapshot().phase], [0, 'idle']);
   h.session.dispose();
 });
 

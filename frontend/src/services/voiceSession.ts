@@ -50,6 +50,7 @@ export interface VoiceSessionStatus {
   message?: string | null;
   wake_phrase?: string;
   agent?: { available: boolean } | null;
+  replies?: { thanks?: SpeechBinding | null };
 }
 
 export interface VoiceSessionDeps {
@@ -550,19 +551,29 @@ export class VoiceSession {
       this.set({ phase: 'idle', transcript: text, understoodAs: '', message: STOPPED });
       return;
     }
-    this.set({
-      phase: 'idle',
-      transcript: text,
-      understoodAs: '',
-      message: command === 'thanks' ? WELCOME : NOTHING_TO_REPEAT,
-    });
+    if (command === 'thanks') {
+      this.set({ transcript: text, understoodAs: '', message: WELCOME });
+      // Asked for each time, because the signature on the wording expires.
+      const status = await this.deps.checkStatus().catch(() => null);
+      if (seq !== this.seq) return;
+      const reply = status?.replies?.thanks;
+      if (reply) await this.speak(reply, seq, WELCOME);
+      else this.showThenListen(text, WELCOME);
+      return;
+    }
+    this.showThenListen(text, NOTHING_TO_REPEAT);
+  }
+
+  private showThenListen(text: string, message: string) {
+    this.set({ phase: 'idle', transcript: text, understoodAs: '', level: 0, message });
     // Long enough to read the reply before the caption changes to "Listening".
     this.resumeTimer = this.deps.setTimer(() => void this.listen(), this.deps.resumeDelayMs + 1500);
   }
 
-  private async speak(binding: SpeechBinding, seq: number) {
+  /** `courtesy` is the caption of a reply that is not an answer: if it cannot be spoken, it is only shown. */
+  private async speak(binding: SpeechBinding, seq: number, courtesy?: string) {
     if (seq !== this.seq) return;
-    this.set({ phase: 'speaking', message: 'Speaking…', level: 0 });
+    this.set({ phase: 'speaking', message: courtesy ?? 'Speaking…', level: 0 });
     try {
       const audio = await this.deps.synthesize(binding);
       if (seq !== this.seq) return;
@@ -574,6 +585,11 @@ export class VoiceSession {
       await playback.done;
     } catch (error) {
       if (seq !== this.seq) return;
+      if (courtesy) {
+        this.stopPlayback();
+        this.showThenListen(this.snap.transcript, courtesy);
+        return;
+      }
       const code = (error as { code?: string } | null)?.code;
       const isVoiceCode = typeof code === 'string' && code.startsWith('VOICE_');
       this.fail(

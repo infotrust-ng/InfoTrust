@@ -33,6 +33,8 @@ from app.modules.ai.voice_policy import clarification_reasons
 from app.modules.ai.voice_schemas import SpeechSynthesisRequest, SpeechTranscription
 
 UNAVAILABLE_MESSAGE = "Voice is unavailable — online service required."
+# The one thing the voice says that is not an answer: the reply to "thank you".
+THANKS_REPLY = "You're welcome. Ask another question any time."
 VOICE_LANGUAGES = ("en", "pcm", "ha", "yo", "ig")
 TOKEN_VERSION = "v1"
 
@@ -157,6 +159,8 @@ def voice_status(settings: Settings) -> dict:
             "wake_phrase": settings.voice_wake_phrase,
             "session_endpoint": "/api/v1/voice/agent-session" if agent_available else None,
         },
+        # Fixed wording, signed here like any answer, so /speak still refuses free text.
+        "replies": {"thanks": _binding(THANKS_REPLY, "en", settings)},
         "tts": {"available": available, "provider": provider, "model": tts_model},
         "stt": {"available": available, "provider": provider, "model": stt_model},
     }
@@ -208,6 +212,15 @@ def verify_speech_token(
     return hmac.compare_digest(signature, _signature(key, text, language, expires))
 
 
+def _binding(text: str, language: str, settings: Settings) -> dict | None:
+    if not voice_configured(settings) or language not in settings.voice_speech_languages:
+        return None
+    if not text.strip() or len(text) > settings.voice_max_speech_chars:
+        return None
+    token = mint_speech_token(text, language, settings)
+    return {"text": text, "language": language, "speech_token": token} if token else None
+
+
 def speech_binding(response: QAResponse, settings: Settings, *, conversation: bool = False) -> dict | None:
     """The validated text to speak, with its token; None if not speakable.
 
@@ -217,15 +230,7 @@ def speech_binding(response: QAResponse, settings: Settings, *, conversation: bo
     if not voice_configured(settings):
         return None
     text = spoken_answer(response) if conversation else response.display_text
-    language = response.display[0].text.lang
-    if language not in settings.voice_speech_languages:
-        return None
-    if not text.strip() or len(text) > settings.voice_max_speech_chars:
-        return None
-    token = mint_speech_token(text, language, settings)
-    if token is None:
-        return None
-    return {"text": text, "language": language, "speech_token": token}
+    return _binding(text, response.display[0].text.lang, settings)
 
 
 # --- audio validation --------------------------------------------------------

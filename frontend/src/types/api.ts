@@ -539,6 +539,8 @@ export interface VoiceStatus {
   /** Voice-first additions; absent on older deployments (the UI treats them as unavailable). */
   provider?: 'elevenlabs' | 'gemini' | null;
   wake_phrase?: string;
+  /** Fixed replies that are not answers, signed for /voice/speak. Absent on older deployments. */
+  replies?: { thanks?: { text: string; language: QALanguage; speech_token: string } | null };
   agent?: {
     available: boolean;
     id: string | null;

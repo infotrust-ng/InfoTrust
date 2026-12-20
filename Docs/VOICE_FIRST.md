@@ -155,6 +155,9 @@ store or log them. When trace text is enabled, the completed question is recorde
 any other question. This works in English only, like voice itself.
 
 “Repeat that”, “thank you” and “stop” are handled in the browser without a search.
+“Thank you” is answered aloud. That wording is fixed and signed by the API
+(`replies.thanks` in `/voice/status`), so `/voice/speak` still refuses any other text. If
+it cannot be spoken, it is shown and listening continues.
 
 ## 5. Configuration
 

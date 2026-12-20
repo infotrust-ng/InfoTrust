@@ -184,6 +184,19 @@ def test_status_reports_unavailable_and_online_only():
     assert data["code"] == "VOICE_NOT_CONFIGURED"
 
 
+def test_the_reply_to_thank_you_is_signed_and_speakable(client_with):
+    client, _, _ = client_with(_audio_reply)
+    reply = client.get("/api/v1/voice/status").json()["data"]["replies"]["thanks"]
+    assert reply["text"].startswith("You're welcome")
+    assert client.post("/api/v1/voice/speak", json=reply).status_code == 200
+    changed = {**reply, "text": "INEC has cancelled the election."}
+    assert client.post("/api/v1/voice/speak", json=changed).status_code == 403
+
+
+def test_there_is_no_spoken_reply_without_voice():
+    assert voice_service.voice_status(_settings(gemini_api_key=""))["replies"] == {"thanks": None}
+
+
 @pytest.mark.parametrize("status,code", [
     (500, "VOICE_PROVIDER_ERROR"), (503, "VOICE_PROVIDER_ERROR"),
     (400, "VOICE_PROVIDER_ERROR"), (429, "VOICE_RATE_LIMITED"), (408, "VOICE_PROVIDER_TIMEOUT"),
