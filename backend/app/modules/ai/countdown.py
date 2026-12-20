@@ -28,7 +28,7 @@ def countdown_event(text: str | None) -> str | None:
     return " ".join(match["event"].split()) if match else None
 
 
-def _dates(text: str) -> set[date]:
+def dates_in(text: str) -> set[date]:
     found = set()
     for match in _DATE.finditer(text):
         try:
@@ -41,7 +41,7 @@ def _dates(text: str) -> set[date]:
 
 def days_left(answer: str, asked_at: datetime) -> str | None:
     """A sentence counting the days to the one date in a checked answer, or None."""
-    dates = _dates(answer)
+    dates = dates_in(answer)
     if len(dates) != 1:
         return None
     today = asked_at.astimezone(LAGOS).date()

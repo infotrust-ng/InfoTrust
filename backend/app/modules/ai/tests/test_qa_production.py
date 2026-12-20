@@ -700,3 +700,18 @@ def test_online_voting_falls_back_to_where_the_source_says_to_vote(reply):
     response = ask(gemini(script)[0], [official(excerpt=PAGE, steps=STEPS)], text="Can I vote online?")
     assert response.outcome == "partially_answered"
     assert [s.text.text for s in response.statements] == [STEPS[0]]
+
+
+@pytest.mark.parametrize("text,plain", [
+    ("Who won the 2027 presidential election?", True), ("who won the presidential election in 2027", True),
+    ("Who is the winner of the 2027 presidential election?", True),
+    ("Did Musa Bello win the 2027 presidential election?", False),
+    ("What was the result of the presidential election?", False),
+    ("Who will win the 2027 presidential election?", False),
+    ("Who won the presidential election in Kano?", False), ("Who won the APC presidential primary?", False),
+    ("Who won the 2027 governorship election?", False), ("How are presidential election results collated?", False),
+])
+def test_only_the_plain_who_won_question_gets_the_date(text, plain):
+    from app.modules.ai.awaited_result import asks_who_won
+
+    assert asks_who_won(text) is plain

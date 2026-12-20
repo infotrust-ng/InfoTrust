@@ -21,6 +21,7 @@ from app.core.config import Settings, get_settings
 from app.core.rate_limit import RateLimitedRoute, provider_slot, rate_limit
 from app.core.security import Role
 from app.db.models import RetrievalCandidate, RetrievalRun
+from app.modules.ai.awaited_result import WHEN_IS_IT, asks_who_won
 from app.modules.ai.chambers import AS_NATIONAL_ASSEMBLY, asks_chamber_date
 from app.modules.ai.config import GeminiConfig
 from app.modules.ai.language import LanguagePipeline
@@ -428,6 +429,14 @@ def _answer_question(
                 if chosen.sufficient:
                     candidates, retrieved, selection = found, at, chosen
                     plan = plan.model_copy(update={"as_national_assembly": True})
+            elif not selection.sufficient and not disagree and asks_who_won(analysis_text):
+                # Before the vote no page names a winner; the date shows it is still ahead.
+                found, at, chosen = search(analyze_question(
+                    WHEN_IS_IT, original_text=plan.question.text, language=plan.language,
+                    intent="election_schedule", topics=analysis.topics, asked_at=plan.question.asked_at))
+                if chosen.sufficient:
+                    candidates, retrieved, selection = found, at, chosen
+                    plan = plan.model_copy(update={"result_awaited": True})
             elapsed = perf_counter()
             retrieval_ms = round((retrieved - started) * 1000, 2)
             selection_ms = round((elapsed - retrieved) * 1000, 2)

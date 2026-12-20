@@ -25,6 +25,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 from pydantic import ValidationError
 
+from .awaited_result import WHEN_IS_IT, still_ahead
 from .chambers import AS_NATIONAL_ASSEMBLY, NOTE as CHAMBER_NOTE
 from .contact_details import garbled_number, number_list, phone_numbers, with_exception
 from .countdown import countdown_event, days_left
@@ -338,9 +339,10 @@ class QuestionAnsweringPipeline:
         by_local = {f"S{i}": e for i, e in enumerate(selected, start=1)}
         audit["sent"] = [e.evidence_id for e in selected]
         request = AnswerRequest(
-            question=AS_NATIONAL_ASSEMBLY if plan.as_national_assembly else plan.question.text,
+            question=(AS_NATIONAL_ASSEMBLY if plan.as_national_assembly
+                      else WHEN_IS_IT if plan.result_awaited else plan.question.text),
             language=plan.language,
-            intent=plan.understanding.intent,
+            intent="election_schedule" if plan.result_awaited else plan.understanding.intent,
             asked_at=plan.question.asked_at,
             evidence=[
                 AnswerEvidence(source_id=sid, kind=e.kind, publisher=e.publisher,
@@ -428,6 +430,13 @@ class QuestionAnsweringPipeline:
             statements.append(AnswerStatement(text=PlainText(text=text, lang="en"),
                                               source_ids=[e.evidence_id for e in cited],
                                               outdated=stale))
+        if plan.result_awaited:
+            # A date alone does not say who won: without this sentence there is no answer.
+            asked_for = " ".join([plan.question.text, *(q.text for q in plan.retrieval.queries)])
+            ahead = still_ahead(asked_for, [s.text.text for s in statements], plan.question.asked_at)
+            if ahead is None:
+                return self._response(plan, "insufficient_evidence", audit, start, under_review=under_review)
+            statements.append(statements[-1].model_copy(update={"text": PlainText(text=ahead, lang="en")}))
         if plan.as_national_assembly and statements:
             statements.append(statements[-1].model_copy(update={"text": PlainText(text=CHAMBER_NOTE, lang="en")}))
         asked = [plan.question.text, *(query.text for query in plan.retrieval.queries)]
