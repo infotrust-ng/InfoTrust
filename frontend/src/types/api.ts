@@ -461,6 +461,15 @@ export interface AskQaInput {
   selected_language?: QALanguage | null;
   entered_by?: 'keyboard' | 'voice';
   transcript_confirmed?: boolean | null;
+  /** Earlier questions in this voice conversation, oldest first. Only used to complete a follow-up. */
+  earlier_questions?: EarlierQuestion[];
+}
+
+export type AskedBack = 'name' | 'date' | 'location' | 'scope' | 'reference';
+
+export interface EarlierQuestion {
+  question: string;
+  asked_back?: AskedBack | null;
 }
 
 export interface QAAnswerSource {
@@ -502,7 +511,9 @@ export interface QAResponse {
   language_source: 'user_selected' | 'detected' | 'unknown';
   outcome: QAOutcome;
   headline: StringOrPlainText;
-  clarifications?: Array<{ prompt: StringOrPlainText; options?: string[] }>;
+  /** The whole question a follow-up was completed to; absent when it was answered as heard. */
+  understood_as?: string;
+  clarifications?: Array<{ kind?: string; prompt: StringOrPlainText; options?: string[] }>;
   statements: QAAnswerStatement[];
   sources: QAAnswerSource[];
   caveats: QACaveat[];

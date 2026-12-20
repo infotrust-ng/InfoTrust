@@ -100,6 +100,37 @@ test('quiet speech: the orb moves with varying heights and the turn works end to
   expect(errors).toEqual([])
 }))
 
+test('a follow-up carries the earlier question and shows how it was understood', () => withMic(FILES.quiet, {}, async (page, context) => {
+  await stubVoiceApi(context)
+  const bodies: Array<{ text: string; earlier_questions?: unknown }> = []
+  const heard = ['When is the presidential election?', 'What about governorship?', 'When do polls open?']
+  let turn = 0
+  await context.route('**/api/v1/voice/transcribe**', (route) => route.fulfill({ json: { data: { transcript: heard[Math.min(turn++, 2)], language: 'en' } } }))
+  await context.route('**/api/v1/qa/ask', (route) => {
+    const body = route.request().postDataJSON()
+    bodies.push(body)
+    const follow = body.text.startsWith('What about')
+    return route.fulfill({ json: { data: {
+      outcome: 'answered',
+      ...(follow ? { understood_as: 'When is the governorship election?' } : {}),
+      display: [
+        { role: 'statement', text: { text: follow ? 'The governorship election is on 6 February 2027.' : 'The presidential election is on 16 January 2027.' } },
+        { role: 'source', text: { text: 'Source: INEC, retrieved 18 December 2026.' } },
+      ],
+      speech: { text: 'According to INEC, the election date.', language: 'en', speech_token: 'v1.9999999999.sig' },
+      sources: [],
+    } } })
+  })
+  await openVoice(page)
+  await page.waitForTimeout(1500)
+  await sendNow(page)
+  await expect(page.getByText(/16 January 2027.*retrieved 18 December 2026/)).toBeVisible({ timeout: 15_000 })
+  // The microphone reopens by itself; the fake one keeps talking.
+  await expect(page.getByTestId('voice-understood')).toHaveText(/When is the governorship election\?/, { timeout: 45_000 })
+  expect(bodies[0].earlier_questions).toBeUndefined()
+  expect(bodies[1].earlier_questions).toEqual([{ question: 'When is the presidential election?', asked_back: null }])
+}))
+
 test('loud speech: louder input, one stream, mic released when the overlay closes', () => withMic(FILES.loud, {}, async (page, context) => {
   const errors = watchConsole(page)
   await stubVoiceApi(context)

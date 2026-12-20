@@ -47,7 +47,7 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose }) => {
         createRecorder: createMicRecorder,
         transcribe: async (recording, language) =>
           (await defaultApiClient.transcribeVoice(recording.audio, recording.mimeType, recording.durationMs, language)).data,
-        ask: (text, language) =>
+        ask: (text, language, earlier) =>
           live.current.askQaAction({
             text,
             selected_language: language,
@@ -55,6 +55,7 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose }) => {
             // The transcript is displayed live in this screen; the citizen hears
             // the answer spoken before it is applied to anything.
             transcript_confirmed: true,
+            ...(earlier.length ? { earlier_questions: earlier } : {}),
           }) as unknown as Promise<VoiceAnswer>,
         synthesize: (binding) => defaultApiClient.speakAnswer(binding),
         play: playAudio,
@@ -71,12 +72,12 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose }) => {
   const unavailable = snap.phase === 'unavailable';
 
   useEffect(() => {
-    if (!open) engine.stop();
+    if (!open) engine.endConversation();
     // The capability check and microphone request both happen in start(), i.e.
     // after an explicit Start/click. Checking here would put an await before
     // getUserMedia and break Safari's gesture requirement.
     return () => {
-      engine.stop();
+      engine.endConversation();
     };
   }, [open, engine]);
 
@@ -161,6 +162,11 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose }) => {
               “{snap.transcript}”
             </p>
           )}
+          {snap.understoodAs && (
+            <p className="text-center text-xs text-emerald-200/80" data-testid="voice-understood">
+              Understood as: “{snap.understoodAs}”
+            </p>
+          )}
 
           {snap.answer && (
             <div className="voice-answer" aria-live="polite">
@@ -227,6 +233,8 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose }) => {
 
         <p className="max-w-lg text-center text-[11px] leading-relaxed text-emerald-200/60">
           Say “{snap.wakePhrase}” and your question in English, or just speak — the turn ends when you pause.
+          You can ask follow-up questions, or say “repeat that” or “stop”. Your last three questions are remembered
+          only until you close this screen.
           Your recording is sent to InfoTrust’s online speech service to be transcribed. InfoTrust does not store
           it; the speech service may keep it under its own terms.
         </p>

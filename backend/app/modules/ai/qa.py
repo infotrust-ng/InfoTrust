@@ -29,6 +29,7 @@ from .awaited_result import WHEN_IS_IT, still_ahead
 from .chambers import AS_NATIONAL_ASSEMBLY, NOTE as CHAMBER_NOTE
 from .contact_details import garbled_number, number_list, phone_numbers, with_exception
 from .countdown import countdown_event, days_left
+from .follow_up import completed_question, needs_earlier
 from .handoff import HIGH_IMPACT_TOPICS
 from .language import LanguagePipeline
 from .plain_english import is_plain_english
@@ -43,7 +44,10 @@ from .qa_schemas import (
     Caveat,
     CaveatKey,
     DisplayBlock,
+    EarlierQuestion,
+    FollowUpRequest,
     ModelAnswer,
+    ModelFollowUp,
     ModelQuestionUnderstanding,
     ModelStatement,
     Outcome,
@@ -138,6 +142,27 @@ class QuestionAnsweringPipeline:
         self.translation_pipeline = translation_pipeline
         self.stale_after_days = stale_after_days
         self.max_evidence_chars = max_evidence_chars
+
+    # --- step 0: complete a follow-up -------------------------------------
+
+    def complete_follow_up(self, text: str, earlier: list[EarlierQuestion], language: str = "en") -> str | None:
+        """The whole question behind a follow-up, or None to take the words as they are."""
+        if language != "en" or not needs_earlier(text, earlier):
+            return None  # the word checks only know English
+        start, full, code = monotonic(), None, None
+        try:
+            reply = self.provider.complete(FollowUpRequest(
+                question=text, earlier_questions=earlier, language=language))
+            full = completed_question(text, earlier, ModelFollowUp.model_validate(
+                reply.value.model_dump(), strict=True))
+        except ProviderError as error:
+            code = error.code
+        except Exception as error:  # noqa: BLE001 - memory is a help and must never cost an answer
+            code = type(error).__name__
+        logger.info("qa.follow_up", extra={"qa": {
+            "completed": full is not None, "code": code, "earlier": len(earlier),
+            "elapsed_ms": round((monotonic() - start) * 1000, 1)}})
+        return full
 
     # --- step 1: understand the question --------------------------------
 

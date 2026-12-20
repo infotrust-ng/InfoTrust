@@ -2,7 +2,7 @@
 
 Architecture (owner decision): microphone -> online transcription -> the
 existing grounded QA endpoint -> validated answer -> online speech of that
-exact answer text -> browser playback. There is no offline or browser speech
+answer, worded for listening -> browser playback. There is no offline or browser speech
 fallback: when the online provider is missing or fails, callers get
 ``VoiceUnavailable`` and the UI shows "Voice is unavailable".
 
@@ -28,6 +28,7 @@ from app.core.config import Settings
 from app.modules.ai.providers.elevenlabs_voice import ElevenLabsVoiceProvider
 from app.modules.ai.providers.voice import GeminiVoiceProvider, VoiceProviderError
 from app.modules.ai.qa_schemas import QAResponse
+from app.modules.ai.spoken_answer import spoken_answer
 from app.modules.ai.voice_policy import clarification_reasons
 from app.modules.ai.voice_schemas import SpeechSynthesisRequest, SpeechTranscription
 
@@ -207,11 +208,15 @@ def verify_speech_token(
     return hmac.compare_digest(signature, _signature(key, text, language, expires))
 
 
-def speech_binding(response: QAResponse, settings: Settings) -> dict | None:
-    """The exact validated answer text to speak, with its token; None if not speakable."""
+def speech_binding(response: QAResponse, settings: Settings, *, conversation: bool = False) -> dict | None:
+    """The validated text to speak, with its token; None if not speakable.
+
+    A spoken question gets the short script. "Listen" on a typed answer reads everything
+    that is shown, for people who cannot see it.
+    """
     if not voice_configured(settings):
         return None
-    text = response.display_text
+    text = spoken_answer(response) if conversation else response.display_text
     language = response.display[0].text.lang
     if language not in settings.voice_speech_languages:
         return None

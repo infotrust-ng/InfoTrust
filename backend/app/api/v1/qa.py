@@ -30,7 +30,11 @@ from app.modules.ai.providers.language import GeminiLanguageProvider
 from app.modules.ai.providers.qa import MockQAProvider, create_gemini_qa_provider
 from app.modules.ai.providers.translation import GeminiTranslationProvider
 from app.modules.ai.qa import QuestionAnsweringPipeline
-from app.modules.ai.qa_schemas import DisplayBlock, ClarificationPrompt, PlainText, QuestionInput, QAResponse
+from app.modules.ai.follow_up import MAX_EARLIER
+from app.modules.ai.qa_schemas import (
+    ClarificationPrompt, DisplayBlock, EarlierQuestion, PlainText, QAResponse, QuestionInput,
+)
+from app.modules.ai.spoken_answer import UNDATED_GUIDANCE
 from app.modules.ai.translation import TranslationPipeline
 from app.schemas.common import DataEnvelope
 from app.services.answer_cache import answer_cache, answer_key
@@ -59,6 +63,9 @@ class AskQuestionInput(BaseModel):
     selected_language: Literal["en", "pcm", "ha", "yo", "ig"] | None = None
     entered_by: Literal["keyboard", "voice"] = "keyboard"
     transcript_confirmed: bool | None = True
+    # Earlier questions in this conversation, oldest first. Kept by the browser, used
+    # only to complete a follow-up, and never stored or logged here.
+    earlier_questions: list[EarlierQuestion] = Field(default_factory=list, max_length=MAX_EARLIER)
 
 
 class QAProviderNotConfigured(Exception):
@@ -224,7 +231,7 @@ def ask_question(
     try:
         # Per-client limit runs first (dependency); then a bounded, process-wide
         # provider slot covers the Gemini-backed understanding/answer path.
-        return _answer(body, request, db, settings, lambda: provider_slot(settings))
+        return _answer_in_conversation(body, request, db, settings, lambda: provider_slot(settings))
     except QAProviderNotConfigured:
         return JSONResponse(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -262,6 +269,18 @@ def answer_for_voice(
         state=SimpleNamespace(request_id=correlation_id or str(uuid.uuid4()))
     )
     return _answer(body, request, db, settings, nullcontext)
+
+
+def _answer_in_conversation(body: AskQuestionInput, request: Request, db: Session, settings: Settings, slot):
+    """Complete a follow-up first, so search, checks and reuse all see the whole question."""
+    full = None
+    if body.earlier_questions and body.selected_language in (None, "en"):
+        with slot():
+            full = get_qa_pipeline(settings).complete_follow_up(body.text, body.earlier_questions)
+    result = _answer(body.model_copy(update={"text": full}) if full else body, request, db, settings, slot)
+    if full and isinstance(result, dict):
+        result["data"].update(original_question=body.text, understood_as=full)
+    return result
 
 
 def _answer(body: AskQuestionInput, request: Request, db: Session, settings: Settings, slot):
@@ -305,7 +324,7 @@ def _reused(ready: QAResponse, body: AskQuestionInput, request: Request, db: Ses
         question_text=body.text, language=response.original_language, outcome=response.outcome,
         candidates=[], selection=None, retriever="reused", response_diagnostics=response.diagnostics)
     data = response.model_dump(mode="json")
-    data["speech"] = speech_binding(response, settings)
+    data["speech"] = speech_binding(response, settings, conversation=body.entered_by == "voice")
     return {"data": data, "request_id": correlation_id}
 
 
@@ -400,7 +419,7 @@ def _answer_question(
             response = pipeline.answer(plan, [])
             data = response.model_dump(mode="json")
             persist_trace(outcome=response.outcome, response_diagnostics=response.diagnostics)
-            data["speech"] = speech_binding(response, settings)
+            data["speech"] = speech_binding(response, settings, conversation=body.entered_by == "voice")
             return {"data": data, "request_id": correlation_id}
         try:
             started = perf_counter()
@@ -532,7 +551,7 @@ def _answer_question(
         elif clock.mode == "withdrawn":
             qualifier = "These records describe withdrawn guidance."
         elif any(i.series_key and i.effective_from is None for i in selection.selected):
-            qualifier = "The source does not specify when this guidance took effect."
+            qualifier = UNDATED_GUIDANCE
         if qualifier:
             response = response.model_copy(update={"display": [response.display[0],
                 DisplayBlock(role="caveat", text=PlainText(lang="en", text=qualifier)), *response.display[1:]]})
@@ -546,5 +565,5 @@ def _answer_question(
     if remember is not None:
         remember(response)
     # Binds online speech to this exact validated answer text (see services/voice.py).
-    data["speech"] = speech_binding(response, settings)
+    data["speech"] = speech_binding(response, settings, conversation=body.entered_by == "voice")
     return {"data": data, "request_id": correlation_id}

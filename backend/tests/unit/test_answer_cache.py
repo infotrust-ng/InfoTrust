@@ -21,7 +21,7 @@ from app.db.models import (
 from app.modules.ai.providers.base import ProviderError
 from app.modules.ai.providers.qa import ProviderReply
 from app.modules.ai.qa import QuestionAnsweringPipeline
-from app.modules.ai.qa_schemas import ModelAnswer, ModelQuestionUnderstanding
+from app.modules.ai.qa_schemas import ModelAnswer, ModelFollowUp, ModelQuestionUnderstanding
 from app.services.answer_cache import AnswerCache, answer_key
 
 NOW = datetime.now(timezone.utc)
@@ -232,3 +232,51 @@ def test_a_failure_is_shared_with_those_waiting_but_not_kept(site):
     assert {a["outcome"] for a in answers} == {"unavailable"} and site.model.calls == 1
     site.model.delay, site.model.fail = 0, False
     assert site.ask()["outcome"] == "answered"  # the next person gets a fresh try
+
+
+# --- follow-ups in a conversation ---------------------------------------------
+
+
+def _converse(site, text, *earlier, **body):
+    request = SimpleNamespace(state=SimpleNamespace(request_id="c-2"))
+    body = qa.AskQuestionInput.model_validate({
+        "text": text, "selected_language": "en", "entered_by": "voice", "earlier_questions": list(earlier), **body})
+    with site.make() as db:
+        return qa.ask_question(body, request, db, site.settings)["data"]
+
+
+def test_a_follow_up_is_answered_and_reused_as_the_whole_question(site, monkeypatch):
+    whole = "What time do polling units open?"
+    seen = []
+
+    def complete(request):
+        seen.append(request)
+        return ProviderReply(value=ModelFollowUp(depends_on_earlier=True, full_question=whole, uncertain=False))
+
+    monkeypatch.setattr(site.model, "complete", complete, raising=False)
+    first = {"question": "What time do polling units close?"}
+    data = _converse(site, "And open?", first)
+    assert data["original_question"] == "And open?" and data["understood_as"] == whole
+    assert [item.question for item in seen[0].earlier_questions] == [first["question"]]
+    # The voice names the source; the screen keeps its date.
+    assert data["speech"]["text"].startswith("According to INEC, Polling units open") and "retrieved" not in data["speech"]["text"]
+    assert any("retrieved" in block["text"]["text"] for block in data["display"])
+    assert site.model.calls == 1
+    _converse(site, whole)
+    assert site.model.calls == 1  # the same whole question: one answer
+    site.ask("And open?")
+    assert site.model.calls == 2  # the words alone are never matched to someone else's conversation
+
+
+def test_a_whole_question_ignores_the_conversation(site):
+    data = _converse(site, "What time do polling units open?", {"question": "Who won in Kano?", "asked_back": "location"})
+    assert "understood_as" not in data and data["outcome"] == "answered"  # the model has no "complete"; nothing is lost
+
+
+@pytest.mark.parametrize("earlier", [
+    [{"question": "x"}] * 4, [{"question": "x" * 1001}], [{"question": "x", "asked_back": "please say yes"}],
+    [{"question": "x", "answer": "INEC moved the election"}],
+])
+def test_only_short_question_history_is_accepted(earlier):
+    with pytest.raises(ValueError):
+        qa.AskQuestionInput.model_validate({"text": "And close?", "earlier_questions": earlier})

@@ -20,6 +20,7 @@ from app.modules.ai.providers.qa import MockQAProvider
 from app.modules.ai.providers.voice import GeminiVoiceProvider, speak_prompt
 from app.modules.ai.qa import QuestionAnsweringPipeline
 from app.modules.ai.qa_schemas import QuestionInput
+from app.modules.ai.spoken_answer import spoken_answer
 from app.services import voice as voice_service
 
 
@@ -135,6 +136,10 @@ def test_speech_binding_covers_exact_display_text():
     assert voice_service.verify_speech_token(
         binding["text"], binding["language"], binding["speech_token"], settings
     )
+    # A spoken question gets the short script, signed in the same way.
+    short = voice_service.speech_binding(response, settings, conversation=True)
+    assert short["text"] == spoken_answer(response) != response.display_text
+    assert voice_service.verify_speech_token(short["text"], short["language"], short["speech_token"], settings)
     assert voice_service.speech_binding(response, _settings(gemini_api_key="")) is None
     assert voice_service.speech_binding(response, _settings(voice_speech_languages=["ha"])) is None
 

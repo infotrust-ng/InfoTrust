@@ -20,8 +20,10 @@ from pydantic import BaseModel, Field, SecretStr, ValidationError
 
 from ..language_prompts import SYSTEM as LANGUAGE_SYSTEM
 from ..language_schemas import LanguageIdentification, LanguageProviderResponse
-from ..qa_prompts import ANSWER_SYSTEM, UNDERSTAND_SYSTEM
-from ..qa_schemas import AnswerRequest, ModelAnswer, ModelQuestionUnderstanding, UnderstandingRequest
+from ..qa_prompts import ANSWER_SYSTEM, FOLLOW_UP_SYSTEM, UNDERSTAND_SYSTEM
+from ..qa_schemas import (
+    AnswerRequest, FollowUpRequest, ModelAnswer, ModelFollowUp, ModelQuestionUnderstanding, UnderstandingRequest,
+)
 from ..schemas import Contract, TextInput
 from .base import ProviderError
 from .gemini import GeminiProviderError, GeminiUsage, _load_json
@@ -77,6 +79,9 @@ class GroqProvider:
 
     def answer(self, request: AnswerRequest) -> ProviderReply:
         return self._call(request, ANSWER_SYSTEM, ModelAnswer)
+
+    def complete(self, request: FollowUpRequest) -> ProviderReply:
+        return self._call(request, FOLLOW_UP_SYSTEM, ModelFollowUp)
 
     def identify(self, request: TextInput) -> LanguageProviderResponse:
         reply = self._call(request, LANGUAGE_SYSTEM, LanguageIdentification)
@@ -188,6 +193,9 @@ class BackupQAProvider:
 
     def answer(self, request: AnswerRequest) -> ProviderReply:
         return self._run("answer", request)
+
+    def complete(self, request: FollowUpRequest) -> ProviderReply:
+        return self._run("complete", request)
 
 
 class BackupLanguageProvider:
