@@ -123,8 +123,7 @@ test('loud speech: taller bars, one microphone stream, stop transcribes and rest
   expect(r.peak).toBeGreaterThan(0.5)
   expect(r.mean).toBeGreaterThan(0.2)
   await expect(wave(page)).toHaveAttribute('data-voice', 'heard')
-  // Attachment, microphone (as stop) and CHECK CLAIM stay available while recording.
-  await expect(page.getByRole('button', { name: 'Upload any media (image, video, audio, document)' })).toBeVisible()
+  // Microphone (as stop) and CHECK CLAIM stay available while recording.
   await expect(micStop(page)).toBeEnabled()
   await expect(page.getByRole('button', { name: /CHECK CLAIM/ })).toBeVisible()
   // The waveform reads the recording's own stream: exactly one getUserMedia capture.

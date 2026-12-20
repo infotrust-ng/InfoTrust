@@ -38,7 +38,7 @@ Required for submission. Be candid: honest limits score better than hidden ones.
 | Credential compromise | Service, budget | **Occurred** (Gemini/JEV keys treated as compromised) | High | Redaction in URLs, headers, exceptions and Celery; secret scan found 0 hits in git history; `.gitignore` covers env, logs and evidence | Production Gemini is configured (verified 2026-12-17); owner must confirm the previously compromised Gemini/JEV credentials were revoked and replaced |
 | Unauthorised publication | Public | Low | High | RBAC, server-verified tokens, 403 for public users (live run), dev auth refused in production | Depends on JWT issuer configuration in production |
 | Rate-limit bypass / abuse | Service | Medium | Medium | Redis rate limits on submissions, QA and voice; 429 envelope with Retry-After | Proxy-header handling behind a load balancer still to configure |
-| Provider failure / quota exhaustion | Users | **Occurred** (budget exhausted) | Medium | Bounded retries, typed errors, `REVIEW_REQUIRED` fallback; production refuses mock mode | Production Gemini is configured; grounded retrieval returned `RETRIEVAL_UNAVAILABLE` in the latest recorded verification (2026-12-14), and budget/provider quota remains a residual risk |
+| Provider failure / quota exhaustion | Users | **Occurred** (budget exhausted) | Medium | Bounded retries, typed errors, `REVIEW_REQUIRED` fallback; production refuses mock mode | Production Gemini is configured and live questions were answered from approved INEC documents on 2026-12-19; budget/provider quota remains a residual risk |
 | Over-reliance by users | Voters, reviewers | Medium | Medium | "Preliminary — pending human review" labels, reasons and uncertainty shown, priority notice "not a verdict" | Behavioural, not measured |
 
 ### Previous independent benchmark failures and status
@@ -88,9 +88,8 @@ Required for submission. Be candid: honest limits score better than hidden ones.
 - The organisers' datasets are fictional and synthetic. They are used only in offline evaluation, never shown as real
   election information or official results, and never admitted to the evidence corpus.
 - Fact-checking abstains often (≈39% of answerable claims even with an ideal judge).
-- No complete live-provider acceptance run: production Gemini is configured (verified 2026-12-17), but grounded
-  retrieval-reaching QA returned `RETRIEVAL_UNAVAILABLE` in the latest recorded verification (2026-12-14), and genuine
-  evidence documents await human approval. No load test. No human time study. No WCAG audit.
+- No complete live-provider acceptance run: production Gemini is configured and live questions were answered from approved INEC documents on 2026-12-19 (14 approved documents, INEC only), but claim checking has not run there. Claim
+  submission is hidden on the public site because its queue and workers are not running. No multi-client load test. No human time study. No WCAG audit.
 - Not evaluated on real WhatsApp data, by design.
 
 ## 5. Conditions for further testing

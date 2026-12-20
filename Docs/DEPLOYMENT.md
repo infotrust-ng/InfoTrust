@@ -62,6 +62,13 @@ block the exit code. Treat any `FAIL` as a stop signal for the release window.
                                                      └─────────────────────────────┘
 ```
 
+### What runs in production (2026-12-20)
+
+Only the API is deployed on Render (one web service). Redis, the Celery workers and the scheduler
+above are **not** running, so claim submission, crawling on a schedule and blockchain anchoring do not work there.
+The site hides claim submission while `VITE_SUBMISSIONS_OPEN` is unset. Set it to `true` on Vercel only after a test
+submission completes end to end.
+
 ---
 
 ## 2. Pre-Deployment Checklist
@@ -70,7 +77,7 @@ Before deploying to production, ensure the following checks pass:
 
 1. **CORS & Custom Domain**:
    - Backend `CORS_ORIGINS` includes `https://infotrust.ng` and `https://www.infotrust.ng`.
-   - `CORS_ORIGIN_REGEX` allows Vercel preview URLs (`^https://([a-zA-Z0-9-]+\.)?vercel\.app$`).
+   - `CORS_ORIGIN_REGEX` allows only this project's Vercel preview URLs (`^https://infotrust[a-z0-9-]*\.vercel\.app$`).
 2. **PostgreSQL Driver Compatibility**:
    - `Settings.normalize_database_url` automatically converts `postgres://` and `postgresql://` connection strings injected by Render into `postgresql+psycopg://` for SQLAlchemy + `psycopg` v3.
 3. **Production Safety Guards (`APP_ENV=production`)**:

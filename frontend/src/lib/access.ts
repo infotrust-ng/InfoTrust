@@ -4,6 +4,7 @@
  */
 import type { UserRole } from '../types/api';
 import type { NavTab } from '../components/layout/Sidebar';
+import { SUBMISSIONS_OPEN } from './features.ts';
 
 type Account = { subject: string; role: UserRole };
 
@@ -19,6 +20,7 @@ export function isAnonymous(account: Account): boolean {
 }
 
 export function canAccessTab(tab: NavTab, account: Account): boolean {
+  if (tab === 'submissions' && !SUBMISSIONS_OPEN) return false;
   const roles = RESTRICTED_TABS[tab];
   if (!roles) return true;
   return !isAnonymous(account) && roles.includes(account.role);

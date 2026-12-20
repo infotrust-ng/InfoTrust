@@ -22,6 +22,8 @@ export const PLAIN: Record<string, string> = {
   'You can still search published reports below, or submit a claim for human review. No answer will be guessed.':
     'You can still look through our reports below, or send us something to check. We will never guess an answer.',
 
+  'You can still search published reports below. No answer will be guessed.':
+    'You can still look through our reports below. We will never guess an answer.',
   'Get evidence-backed answers with sources.': 'We show you where every answer came from.',
   'Or paste a claim to verify.': 'Or paste something you heard, and we will look into it.',
   'Universal Ingestion & Verification Across All Media Channels': 'Heard it on any of these? Check it here',
@@ -52,6 +54,8 @@ export const PLAIN: Record<string, string> = {
     'We cannot check this automatically right now. You can still send it to us, and a person will look at it.',
   'This claim has not yet been processed. Submit it to our multi-agent pipeline for immediate analysis.':
     'Nobody has checked this yet. Send it to us. A person must approve the result before we publish it.',
+  'Sending claims for human review is not open yet.':
+    'You cannot send us things to check yet. We are working on it.',
   'Submit for Verification': 'Send it to be checked',
   'Audit Trail & Proofs': 'See the full report',
 
@@ -59,6 +63,8 @@ export const PLAIN: Record<string, string> = {
   'Published-report search remains available.': 'You can still look through our reports.',
   'Grounded answers are not configured on this deployment. You can still search published reports or submit a claim for human review.':
     'We cannot answer questions right now. You can still send us something to check.',
+  'Grounded answers are not configured on this deployment. You can still search published reports.':
+    'We cannot answer questions right now. You can still look through our reports.',
   'The evidence search took too long. No answer was guessed; please try again.':
     'This took too long. We did not guess an answer. Please try again.',
   'Evidence retrieval is temporarily unavailable. No answer was guessed; please try again.':
@@ -67,6 +73,8 @@ export const PLAIN: Record<string, string> = {
     'We could not connect. Check your internet and try again. We did not guess an answer.',
   'The grounded-answer service is temporarily unavailable. No answer was guessed; you can still search published reports or submit a claim for human review.':
     'We cannot answer right now. We did not guess an answer. You can still send us something to check.',
+  'The grounded-answer service is temporarily unavailable. No answer was guessed; you can still search published reports.':
+    'We cannot answer right now. We did not guess an answer. You can still look through our reports.',
   'The grounded-answer service did not respond within 45 seconds. No answer was guessed; please try again.':
     'This took too long. We did not guess an answer. Please try again.',
 
@@ -132,6 +140,8 @@ export const PLAIN: Record<string, string> = {
   'Citizens, Web & API Submissions': 'Anyone can send something',
   'Citizens, newsrooms, and civil observers submit statements, links, voice notes, screenshots, PDFs, or video clips through the web app or the API.':
     'Send a message, link, voice note, picture, document or video.',
+  'Citizens, newsrooms, and civil observers will be able to submit statements, links, voice notes, screenshots, PDFs, or video clips. This is not open yet.':
+    'Soon you can send a message, link, voice note, picture, document or video. This is not open yet.',
   'Private, validated uploads': 'Your files stay private',
   TRIAGE: 'SORT',
   'Atomic Claim Extraction': 'We pick out the facts',

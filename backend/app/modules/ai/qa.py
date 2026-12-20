@@ -69,7 +69,7 @@ from .qa_validation import (
     validate_understanding,
 )
 from .schemas import TextInput
-from .source_steps import are_voting_steps, asks_how_to_vote, use_source_steps
+from .source_steps import are_voting_steps, asks_how_to_vote, asks_remote_voting, use_source_steps
 from .translation import TranslationPipeline
 from .translation_schemas import TranslationRequest
 
@@ -353,19 +353,23 @@ class QuestionAnsweringPipeline:
         listed = next((sid for sid, e in by_local.items() if e.kind == "official_source"
                        and not e.superseded and are_voting_steps(e.steps)), None)
         can_list = listed is not None and asks_how_to_vote(plan.question.text)
+        # "Can I vote online?": show the source's own step that says where to go.
+        where = next((step for step in by_local[listed].steps if "polling unit" in step.casefold()), None) \
+            if listed is not None and asks_remote_voting(plan.question.text) else None
 
         def failed() -> QAResponse:
             """No usable model answer: the approved voting steps, if they are what was asked for."""
-            if not can_list:
+            if not can_list and where is None:
                 return self._response(plan, "unavailable", audit, start)
             evidence_used = by_local[listed]
             stale = is_outdated(evidence_used, plan.question.asked_at, self.stale_after_days)
             statements, state = self._translate(plan, [
                 AnswerStatement(text=PlainText(text=step, lang="en"), source_ids=[evidence_used.evidence_id],
-                                outdated=stale) for step in evidence_used.steps], codes)
+                                outdated=stale) for step in (evidence_used.steps if can_list else (where,))], codes)
             logger.warning("qa.answer.steps_without_ai", extra={"qa": {
                 "question_id": str(plan.question.question_id), "codes": sorted(set(codes))}})
-            return self._response(plan, "answered", audit, start, statements=statements, sources=[evidence_used],
+            return self._response(plan, "answered" if can_list else "partially_answered", audit, start,
+                                  statements=statements, sources=[evidence_used],
                                   outdated=stale, under_review=under_review, translation_state=state)
 
         if plan.without_ai:
@@ -399,6 +403,8 @@ class QuestionAnsweringPipeline:
             model = model.model_copy(update={"statements": [
                 ModelStatement(text=step, source_ids=[listed]) for step in steps]})
             outcome = "answered"
+        if outcome == "insufficient_evidence" and where is not None:
+            return failed()
         if outcome in ("out_of_scope", "insufficient_evidence"):
             return self._response(plan, outcome, audit, start, under_review=under_review)
 

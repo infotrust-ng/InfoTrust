@@ -46,6 +46,9 @@ VERDICT = re.compile(
     r"rigged|confirmed)\b",
     re.IGNORECASE,
 )
+# "Voters are verified through the BVAS" describes a check on voters, not a verdict on a
+# claim. It is allowed only with the words that follow it copied from the cited source.
+_VERIFIED_BY = re.compile(r"\bverified((?:\W+\w+){3})", re.IGNORECASE)
 INJECTION = re.compile(
     r"ignore (?:all |any |the |your )?(?:previous |prior |above )?(?:instructions|rules)"
     r"|disregard (?:all |your |the )?(?:instructions|rules)"
@@ -91,6 +94,10 @@ CARD_COLLECTION = re.compile(
 CONTACT_DETAILS = re.compile(
     r"\b(?:headquarters|head office|(?:phone|telephone|hotline|contact) (?:numbers?|details)|hotlines?|e-?mail|opening hours"
     r"|(?:contact|reach|call|phone) inec)\b", re.IGNORECASE)
+# One result covers the whole country, unless a smaller area is asked about.
+NATIONAL_RESULT = re.compile(
+    r"^(?!.*\b(?:polling units?|pus?|wards?|states?|lgas?|local government|area council|primar(?:y|ies))\b)"
+    r".*\bpresidential\b", re.IGNORECASE | re.DOTALL)
 RELATIVE_DATE = re.compile(
     r"\b(?:today|tonight|tomorrow|tumoro|yesterday|this (?:week|weekend|month)"
     r"|(?:next|last) (?:week|month|year|monday|tuesday|wednesday|thursday|friday|"
@@ -225,6 +232,8 @@ def _is_open(kind: AmbiguityKind, span: str | None, question: str, language: str
         return False
     if kind == "location" and not words and (CARD_COLLECTION.search(question) or CONTACT_DETAILS.search(question)):
         return False
+    if kind == "location" and not words and NATIONAL_RESULT.search(question):
+        return False
     if language not in ("en", "pcm"):  # the word lists below cover only these
         return True
     if kind == "reference":
@@ -248,7 +257,8 @@ def question_clarifications(
     if language_unclear:
         wanted.append(("language", None))
     place_needed = understanding.intent in LOCATION_INTENTS and not (
-        CARD_COLLECTION.search(question) or CONTACT_DETAILS.search(question) or asks_how_to_vote(question))
+        CARD_COLLECTION.search(question) or CONTACT_DETAILS.search(question) or asks_how_to_vote(question)
+        or (understanding.intent == "results" and NATIONAL_RESULT.search(question)))
     for ambiguity in understanding.ambiguities:
         kind: AmbiguityKind = ambiguity.kind
         if _is_open(kind, ambiguity.span, question, language, place_needed):
@@ -271,6 +281,17 @@ def question_clarifications(
 
 
 # --- answer ----------------------------------------------------------------
+
+
+def _states_verdict(text: str, excerpts: str) -> bool:
+    """Whether a statement calls something true, false or verified in its own right."""
+    source = " ".join(re.findall(r"\w+", excerpts.casefold()))
+
+    def copied(match: re.Match) -> str:
+        phrase = " ".join(re.findall(r"\w+", match[0].casefold()))
+        return match[1] if f" {phrase} " in f" {source} " else match[0]
+
+    return VERDICT.search(_VERIFIED_BY.sub(copied, text)) is not None
 
 
 def validate_answer(
@@ -312,7 +333,7 @@ def validate_answer(
         checkable = all(item.language in ("en", "pcm") for item in cited)
         if checkable and NEGATION.search(text) and not NEGATION.search(excerpts):
             raise QAValidationError("UNSUPPORTED_NEGATION")
-        if VERDICT.search(text) and not all(i.kind == "published_report" for i in cited):
+        if _states_verdict(text, excerpts) and not all(i.kind == "published_report" for i in cited):
             raise QAValidationError("UNSUPPORTED_CONCLUSION")
         if not checkable:
             codes.append("negation_unchecked_language")

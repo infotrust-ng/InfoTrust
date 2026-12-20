@@ -11,6 +11,7 @@ import { labelMeaning } from '../../lib/plainLanguage';
 import { WordsExplained } from '../common/WordsExplained';
 import { AuditProofModal } from '../common/AuditProofModal';
 import { ClaimSubmissionModal } from '../common/ClaimSubmissionModal';
+import { SUBMISSIONS_OPEN } from '../../lib/features';
 import { ListenToAnswerButton } from '../common/ListenToAnswerButton';
 import { VoiceWave } from '../common/VoiceWave';
 import { calculateReportHash } from '../../services/crypto';
@@ -94,7 +95,9 @@ function describeQaFailure(err: any): string {
   const code = err?.code;
   const status = err?.statusCode;
   if (code === 'QA_NOT_CONFIGURED') {
-    return 'Grounded answers are not configured on this deployment. You can still search published reports or submit a claim for human review.';
+    return SUBMISSIONS_OPEN
+      ? 'Grounded answers are not configured on this deployment. You can still search published reports or submit a claim for human review.'
+      : 'Grounded answers are not configured on this deployment. You can still search published reports.';
   }
   if (code === 'RETRIEVAL_TIMEOUT') {
     return 'The evidence search took too long. No answer was guessed; please try again.';
@@ -105,7 +108,9 @@ function describeQaFailure(err: any): string {
   if (code === 'NETWORK_ERROR' || status === 0) {
     return 'The answer service could not be reached. Check your connection and try again; no answer was guessed.';
   }
-  return 'The grounded-answer service is temporarily unavailable. No answer was guessed; you can still search published reports or submit a claim for human review.';
+  return SUBMISSIONS_OPEN
+    ? 'The grounded-answer service is temporarily unavailable. No answer was guessed; you can still search published reports or submit a claim for human review.'
+    : 'The grounded-answer service is temporarily unavailable. No answer was guessed; you can still search published reports.';
 }
 
 interface PublicPortalViewProps {
@@ -353,7 +358,9 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       title: 'Omnichannel Ingestion',
       subtitle: 'Citizens, Web & API Submissions',
       description:
-        'Citizens, newsrooms, and civil observers submit statements, links, voice notes, screenshots, PDFs, or video clips through the web app or the API.',
+        SUBMISSIONS_OPEN
+          ? 'Citizens, newsrooms, and civil observers submit statements, links, voice notes, screenshots, PDFs, or video clips through the web app or the API.'
+          : 'Citizens, newsrooms, and civil observers will be able to submit statements, links, voice notes, screenshots, PDFs, or video clips. This is not open yet.',
       tag: 'Private, validated uploads',
       icon: Upload,
     },
@@ -768,6 +775,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 )}
 
                 {/* Submit Claim Button */}
+                {SUBMISSIONS_OPEN && (
                 <button
                   onClick={handleActionSubmit}
                   className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-emerald-500/40 hover:bg-emerald-900/60 text-white font-semibold transition-all cursor-pointer"
@@ -775,6 +783,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   <Plus className="w-3.5 h-3.5" />
                   <span>Submit Claim</span>
                 </button>
+                )}
 
                 {/* Sign In / User Profile */}
                 {currentUser.subject === 'anonymous' ? (
@@ -804,6 +813,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                           </div>
                         </div>
                         <div className="py-1">
+                          {SUBMISSIONS_OPEN && (
                           <button
                             onClick={() => {
                               setUserMenuOpen(false);
@@ -814,6 +824,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                             <Plus className="w-4 h-4 text-emerald-700" />
                             <span>Submit Claim</span>
                           </button>
+                          )}
                           <button
                             onClick={() => {
                               setUserMenuOpen(false);
@@ -950,6 +961,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 )}
 
                 {/* Submit Claim Button */}
+                {SUBMISSIONS_OPEN && (
                 <button
                   onClick={handleActionSubmit}
                   className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md border border-white/40 hover:bg-white/10 text-white font-semibold transition-all cursor-pointer"
@@ -957,6 +969,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   <Plus className="w-3.5 h-3.5" />
                   <span>Submit Claim</span>
                 </button>
+                )}
 
                 {/* Login / User Profile Pill Button */}
                 {currentUser.subject === 'anonymous' ? (
@@ -989,6 +1002,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         </div>
 
                         <div className="py-1">
+                          {SUBMISSIONS_OPEN && (
                           <button
                             onClick={() => {
                               setUserMenuOpen(false);
@@ -999,6 +1013,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                             <Plus className="w-4 h-4 text-emerald-700" />
                             <span>Submit Claim</span>
                           </button>
+                          )}
                           <button
                             onClick={() => {
                               setUserMenuOpen(false);
@@ -1115,6 +1130,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 )}
 
                 {/* Submit Claim in Mobile Menu */}
+                {SUBMISSIONS_OPEN && (
                 <button
                   onClick={() => {
                     setMobileMenuOpen(false);
@@ -1125,6 +1141,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   <Plus className="w-4 h-4 text-emerald-700" />
                   <span>Submit Claim</span>
                 </button>
+                )}
 
                 {/* Sign In / Open Workspace in Mobile Menu */}
                 {currentUser.subject === 'anonymous' ? (
@@ -1191,6 +1208,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               />
 
               {/* Upload Multi-Media Button (+ Icon) */}
+              {SUBMISSIONS_OPEN && (
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
@@ -1200,6 +1218,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               >
                 <Plus className="w-5 h-5 group-hover:rotate-90 group-hover:scale-110 transition-transform text-neutral-700" />
               </button>
+              )}
 
               {/* Input Area (Text, Pasted Link, or Media Context) */}
               <div className="flex-1 flex items-center gap-2 min-w-0">
@@ -1349,7 +1368,9 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
               <p>
                 <strong>{say('Grounded answers are not configured on this deployment.')}</strong>{' '}
-                {say('You can still search published reports below, or submit a claim for human review. No answer will be guessed.')}
+                {SUBMISSIONS_OPEN
+                  ? say('You can still search published reports below, or submit a claim for human review. No answer will be guessed.')
+                  : say('You can still search published reports below. No answer will be guessed.')}
               </p>
             </div>
           )}
@@ -1674,10 +1695,13 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     : say('No verified reports matching query')}
               </div>
               <p className="text-xs text-neutral-500 max-w-sm mx-auto">
-                {qaError
+                {!SUBMISSIONS_OPEN
+                  ? say('Sending claims for human review is not open yet.')
+                  : qaError
                   ? say('AI answering is offline on this deployment, so this claim cannot be assessed automatically yet. You can still submit it for human review.')
                   : say('This claim has not yet been processed. Submit it to our multi-agent pipeline for immediate analysis.')}
               </p>
+              {SUBMISSIONS_OPEN && (
               <button
                 onClick={handleActionSubmit}
                 className="mt-2 inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-700 text-white rounded-xl text-xs font-semibold hover:bg-emerald-800 transition-colors cursor-pointer"
@@ -1685,6 +1709,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 <Send className="w-3.5 h-3.5" />
                 <span>{say('Submit for Verification')}</span>
               </button>
+              )}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1996,6 +2021,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                           {say(svc.statLabel)}
                         </div>
                       </div>
+                      {(SUBMISSIONS_OPEN || (svc.actionType !== 'media' && svc.actionType !== 'audio')) && (
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
@@ -2011,6 +2037,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         <span>{say(svc.actionLabel)}</span>
                         <ArrowRight className="w-3.5 h-3.5 text-emerald-900 transform group-hover/btn:translate-x-1 transition-transform duration-300" />
                       </button>
+                      )}
                     </div>
 
                     {/* Inactive Bottom Content: Compact Stat + Explore Link */}

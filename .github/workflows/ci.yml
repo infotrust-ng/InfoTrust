@@ -157,16 +157,28 @@ jobs:
   blockchain-tests:
     name: Blockchain Contracts & Integrity Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
 
+      # A pinned release, because nightly changes daily. The download has hung before,
+      # so each attempt is bounded and it is tried twice.
       - name: Install Foundry
+        id: foundry
         uses: foundry-rs/foundry-toolchain@v1
+        timeout-minutes: 3
+        continue-on-error: true
         with:
-          version: nightly
+          version: v1.11.0
+
+      - name: Install Foundry (second attempt)
+        if: steps.foundry.outcome != 'success'
+        uses: foundry-rs/foundry-toolchain@v1
+        timeout-minutes: 4
+        with:
+          version: v1.11.0
 
       - name: Run Foundry smart contract tests
         working-directory: blockchain/contracts
