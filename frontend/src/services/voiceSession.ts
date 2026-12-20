@@ -27,8 +27,6 @@ export interface VoiceSessionSnapshot {
   phase: VoicePhase;
   /** What the citizen said (final transcript of the current/previous turn). */
   transcript: string;
-  /** The whole question a follow-up was completed to, or '' when it was taken as heard. */
-  understoodAs: string;
   /** The full validated answer, with sources and warnings. The voice says a shorter version. */
   answer: string;
   sources: Array<{ publisher?: string; url?: string }>;
@@ -89,7 +87,6 @@ export const MIC_BLOCKED = 'Microphone access is blocked. Allow the microphone f
 export const MIC_FAILED = 'The microphone could not start recording in this browser.';
 export const NO_SPEECH = "I didn't hear a question. Tap the orb and try again.";
 export const TOO_SHORT = 'That was too short to check. Try a full question.';
-export const THINKING = 'Checking approved sources…';
 
 export const WELCOME = "You're welcome. Ask another question any time.";
 export const NOTHING_TO_REPEAT = 'There is no answer to repeat yet. Ask a question first.';
@@ -222,7 +219,6 @@ export class VoiceSession {
     this.snap = {
       phase: 'idle',
       transcript: '',
-      understoodAs: '',
       answer: '',
       sources: [],
       level: 0,
@@ -390,7 +386,7 @@ export class VoiceSession {
     this.heardSpeech = false;
     this.startedAt = this.deps.now();
     this.lastSpeechAt = this.startedAt;
-    this.set({ phase: 'listening', transcript: '', understoodAs: '', message: null });
+    this.set({ phase: 'listening', transcript: '', message: null });
     this.startVad();
     this.deadlineTimer = this.deps.setTimer(() => {
       if (this.snap.phase === 'listening') void this.finishTurn(this.heardSpeech);
@@ -502,7 +498,7 @@ export class VoiceSession {
       await this.follow(command, text, seq);
       return;
     }
-    this.set({ transcript: text, understoodAs: '', message: THINKING, phase: 'thinking' });
+    this.set({ transcript: text, message: null, phase: 'thinking' });
     let answer: VoiceAnswer;
     try {
       answer = await this.deps.ask(text, VOICE_LANGUAGE, [...this.earlier]);
@@ -520,7 +516,6 @@ export class VoiceSession {
     this.remember(text, answer);
     this.lastSpeech = answer.speech ?? null;
     this.set({
-      understoodAs: answer.understood_as || '',
       answer: shownText(answer) || "I don't have an answer to that yet.",
       sources: (answer.sources || []).map((s) => ({ publisher: s.publisher, url: s.url })),
       transcript: text,
@@ -548,11 +543,11 @@ export class VoiceSession {
       return;
     }
     if (command === 'stop') {
-      this.set({ phase: 'idle', transcript: text, understoodAs: '', message: STOPPED });
+      this.set({ phase: 'idle', transcript: text, message: STOPPED });
       return;
     }
     if (command === 'thanks') {
-      this.set({ transcript: text, understoodAs: '', message: WELCOME });
+      this.set({ transcript: text, message: WELCOME });
       // Asked for each time, because the signature on the wording expires.
       const status = await this.deps.checkStatus().catch(() => null);
       if (seq !== this.seq) return;
@@ -565,7 +560,7 @@ export class VoiceSession {
   }
 
   private showThenListen(text: string, message: string) {
-    this.set({ phase: 'idle', transcript: text, understoodAs: '', level: 0, message });
+    this.set({ phase: 'idle', transcript: text, level: 0, message });
     // Long enough to read the reply before the caption changes to "Listening".
     this.resumeTimer = this.deps.setTimer(() => void this.listen(), this.deps.resumeDelayMs + 1500);
   }
@@ -620,7 +615,7 @@ export class VoiceSession {
     this.stop();
     this.earlier = [];
     this.lastSpeech = null;
-    this.set({ transcript: '', understoodAs: '', answer: '', sources: [], turns: 0 });
+    this.set({ transcript: '', answer: '', sources: [], turns: 0 });
   }
 
   dispose() {

@@ -15,7 +15,7 @@ const CAPTION: Record<VoicePhase, string> = {
   idle: 'Ready when you are.',
   requesting: 'Waiting for microphone permission…',
   listening: 'Listening — ask your question, then pause.',
-  thinking: 'Checking approved sources…',
+  thinking: '',
   speaking: 'Speaking the verified answer…',
   error: 'Something needs your attention.',
   unavailable: 'Voice is unavailable on this deployment.',
@@ -153,18 +153,14 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose }) => {
         />
 
         <p className="voice-caption" aria-live="polite">
-          {caption}
+          {/* The orb shows this phase by itself; only screen readers need the words. */}
+          {caption || <span className="sr-only">Checking</span>}
         </p>
 
         <div className="w-full max-w-2xl space-y-3">
           {snap.transcript && (
             <p className="voice-transcript" aria-label="You said">
               “{snap.transcript}”
-            </p>
-          )}
-          {snap.understoodAs && (
-            <p className="text-center text-xs text-emerald-200/80" data-testid="voice-understood">
-              Understood as: “{snap.understoodAs}”
             </p>
           )}
 
