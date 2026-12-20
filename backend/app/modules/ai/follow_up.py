@@ -18,6 +18,8 @@ _OPENER = re.compile(
     re.IGNORECASE)
 # "And who won it?" completes to "Who won the election?": a whole question needs no link word.
 _LINK = re.compile(r"(?:(?:and|but|so|then|also|okay|ok)\b[\s,]+)+", re.IGNORECASE)
+# Only words that are English in every language InfoTrust reads: "so" is also Hausa.
+_ANY_LANGUAGE_LINK = re.compile(r"(?:(?:and|but|then|also)\b[\s,]+)+", re.IGNORECASE)
 _REFERS = re.compile(
     r"\b(?:it|its|that|those|these|this|they|them|their|he|she|him|her|his|then|there|one|ones|same|else|instead"
     r"|again)\b", re.IGNORECASE)
@@ -45,11 +47,11 @@ def needs_earlier(text: str, earlier: list[EarlierQuestion]) -> bool:
 
 def completed_question(text: str, earlier: list[EarlierQuestion], model: ModelFollowUp) -> str | None:
     """The model's whole question if code can vouch for it, else None."""
-    full = _unlinked(model.full_question)
+    full = without_link(model.full_question)
     full = full[:1].upper() + full[1:]
     if model.uncertain or not model.depends_on_earlier or not 3 <= len(full) <= 1000:
         return None
-    if full.casefold().strip(" ?.!") == _unlinked(text).casefold().strip(" ?.!"):
+    if full.casefold().strip(" ?.!") == without_link(text).casefold().strip(" ?.!"):
         return None
     now, before, wanted = _words(text), _words(" ".join(item.question for item in earlier)), _words(full)
     said = now | before
@@ -62,9 +64,10 @@ def completed_question(text: str, earlier: list[EarlierQuestion], model: ModelFo
     return full
 
 
-def _unlinked(text: str) -> str:
+def without_link(text: str, *, english: bool = True) -> str:
+    """"And who won?" asks what "Who won?" asks: the link word only joins it to what came before."""
     text = " ".join(text.split())
-    link = _LINK.match(text)
+    link = (_LINK if english else _ANY_LANGUAGE_LINK).match(text)
     return text[link.end():] if link else text
 
 

@@ -30,7 +30,7 @@ from app.modules.ai.providers.language import GeminiLanguageProvider
 from app.modules.ai.providers.qa import MockQAProvider, create_gemini_qa_provider
 from app.modules.ai.providers.translation import GeminiTranslationProvider
 from app.modules.ai.qa import QuestionAnsweringPipeline
-from app.modules.ai.follow_up import MAX_EARLIER
+from app.modules.ai.follow_up import MAX_EARLIER, without_link
 from app.modules.ai.qa_schemas import (
     ClarificationPrompt, DisplayBlock, EarlierQuestion, PlainText, QAResponse, QuestionInput,
 )
@@ -274,9 +274,20 @@ def answer_for_voice(
 def _answer_in_conversation(body: AskQuestionInput, request: Request, db: Session, settings: Settings, slot):
     """Complete a follow-up first, so search, checks and reuse all see the whole question."""
     full = None
-    if body.earlier_questions and body.selected_language in (None, "en"):
+    english = body.selected_language in (None, "en")
+    if body.earlier_questions and english:
         with slot():
             full = get_qa_pipeline(settings).complete_follow_up(body.text, body.earlier_questions)
+    if not full and english:
+        # Searching for "And who won the presidential election?" missed what the plain
+        # question finds. Without a chosen language, "so" stays: it is also a Hausa word.
+        plain = without_link(body.text, english=body.selected_language == "en")
+        if plain != " ".join(body.text.split()) and len(plain) >= 3:
+            plain = plain[:1].upper() + plain[1:]
+            result = _answer(body.model_copy(update={"text": plain}), request, db, settings, slot)
+            if isinstance(result, dict):
+                result["data"]["original_question"] = body.text
+            return result
     result = _answer(body.model_copy(update={"text": full}) if full else body, request, db, settings, slot)
     if full and isinstance(result, dict):
         result["data"].update(original_question=body.text, understood_as=full)
