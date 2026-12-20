@@ -2,7 +2,7 @@
 
 Architecture (owner decision): microphone -> online transcription -> the
 existing grounded QA endpoint -> validated answer -> online speech of that
-exact answer text -> browser playback. There is no offline or browser speech
+answer, worded for listening -> browser playback. There is no offline or browser speech
 fallback: when the online provider is missing or fails, callers get
 ``VoiceUnavailable`` and the UI shows "Voice is unavailable".
 
@@ -28,10 +28,13 @@ from app.core.config import Settings
 from app.modules.ai.providers.elevenlabs_voice import ElevenLabsVoiceProvider
 from app.modules.ai.providers.voice import GeminiVoiceProvider, VoiceProviderError
 from app.modules.ai.qa_schemas import QAResponse
+from app.modules.ai.spoken_answer import spoken_answer
 from app.modules.ai.voice_policy import clarification_reasons
 from app.modules.ai.voice_schemas import SpeechSynthesisRequest, SpeechTranscription
 
 UNAVAILABLE_MESSAGE = "Voice is unavailable — online service required."
+# The one thing the voice says that is not an answer: the reply to "thank you".
+THANKS_REPLY = "You're welcome. Ask another question any time."
 VOICE_LANGUAGES = ("en", "pcm", "ha", "yo", "ig")
 TOKEN_VERSION = "v1"
 
@@ -156,6 +159,8 @@ def voice_status(settings: Settings) -> dict:
             "wake_phrase": settings.voice_wake_phrase,
             "session_endpoint": "/api/v1/voice/agent-session" if agent_available else None,
         },
+        # Fixed wording, signed here like any answer, so /speak still refuses free text.
+        "replies": {"thanks": _binding(THANKS_REPLY, "en", settings)},
         "tts": {"available": available, "provider": provider, "model": tts_model},
         "stt": {"available": available, "provider": provider, "model": stt_model},
     }
@@ -207,20 +212,25 @@ def verify_speech_token(
     return hmac.compare_digest(signature, _signature(key, text, language, expires))
 
 
-def speech_binding(response: QAResponse, settings: Settings) -> dict | None:
-    """The exact validated answer text to speak, with its token; None if not speakable."""
-    if not voice_configured(settings):
-        return None
-    text = response.display_text
-    language = response.display[0].text.lang
-    if language not in settings.voice_speech_languages:
+def _binding(text: str, language: str, settings: Settings) -> dict | None:
+    if not voice_configured(settings) or language not in settings.voice_speech_languages:
         return None
     if not text.strip() or len(text) > settings.voice_max_speech_chars:
         return None
     token = mint_speech_token(text, language, settings)
-    if token is None:
+    return {"text": text, "language": language, "speech_token": token} if token else None
+
+
+def speech_binding(response: QAResponse, settings: Settings, *, conversation: bool = False) -> dict | None:
+    """The validated text to speak, with its token; None if not speakable.
+
+    A spoken question gets the short script. "Listen" on a typed answer reads everything
+    that is shown, for people who cannot see it.
+    """
+    if not voice_configured(settings):
         return None
-    return {"text": text, "language": language, "speech_token": token}
+    text = spoken_answer(response) if conversation else response.display_text
+    return _binding(text, response.display[0].text.lang, settings)
 
 
 # --- audio validation --------------------------------------------------------

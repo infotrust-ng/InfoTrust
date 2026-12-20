@@ -133,6 +133,30 @@ class UnderstandingRequest(QAContract):
     asked_at: datetime
 
 
+class EarlierQuestion(QAContract):
+    """One earlier question in the same conversation. Helps to read the next; never evidence."""
+
+    question: str = Field(min_length=1, max_length=1000)
+    # What InfoTrust asked back, so "Kano" can answer "Which state?".
+    asked_back: Literal["name", "date", "location", "scope", "reference"] | None = None
+
+    _clean = field_validator("question")(_no_controls)
+
+
+class FollowUpRequest(QAContract):
+    """Data envelope sent to the model. Everything inside is untrusted."""
+
+    question: str
+    earlier_questions: list[EarlierQuestion] = Field(min_length=1, max_length=3)
+    language: LanguageCode
+
+
+class ModelFollowUp(QAContract):
+    depends_on_earlier: bool
+    full_question: str = Field(min_length=1, max_length=1000)
+    uncertain: bool
+
+
 # --- retrieval -------------------------------------------------------------
 
 SourceScope = Literal["official_source", "published_report"]
@@ -361,7 +385,7 @@ class Caveat(QAContract):
 
 
 class DisplayBlock(QAContract):
-    """Reading order for screen readers; ``display_text`` joins these for speech."""
+    """Reading order for screen readers; ``display_text`` joins these."""
 
     role: Literal["headline", "clarification", "statement", "translation", "caveat", "source"]
     text: PlainText
@@ -426,7 +450,7 @@ class QAResponse(QAContract):
 
     @property
     def display_text(self) -> str:
-        """The exact text to speak; identical to what is shown, in reading order."""
+        """Everything that is shown, in reading order (see spoken_answer for the voice)."""
         return " ".join(block.text.text for block in self.display)
 
 

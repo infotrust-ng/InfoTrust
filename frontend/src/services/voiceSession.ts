@@ -18,6 +18,7 @@
  * - there is no browser speech recognition or synthesis fallback. If the
  *   service is missing, the session says so and points the user at typing.
  */
+import type { AskedBack, EarlierQuestion } from '../types/api';
 import type { LevelSource, Playback, Recording, RecorderLike, SpeechBinding, VoiceAnswer } from './voiceAssistant';
 
 export type VoicePhase = 'idle' | 'checking' | 'requesting' | 'listening' | 'thinking' | 'speaking' | 'error' | 'unavailable';
@@ -26,7 +27,9 @@ export interface VoiceSessionSnapshot {
   phase: VoicePhase;
   /** What the citizen said (final transcript of the current/previous turn). */
   transcript: string;
-  /** The validated answer text that was spoken. */
+  /** The whole question a follow-up was completed to, or '' when it was taken as heard. */
+  understoodAs: string;
+  /** The full validated answer, with sources and warnings. The voice says a shorter version. */
   answer: string;
   sources: Array<{ publisher?: string; url?: string }>;
   /** 0..1 amplitude for the orb, from the microphone or the answer audio. */
@@ -47,13 +50,14 @@ export interface VoiceSessionStatus {
   message?: string | null;
   wake_phrase?: string;
   agent?: { available: boolean } | null;
+  replies?: { thanks?: SpeechBinding | null };
 }
 
 export interface VoiceSessionDeps {
   checkStatus: () => Promise<VoiceSessionStatus>;
   createRecorder: () => RecorderLike | null;
   transcribe: (rec: Recording, language: VoiceLanguageCode) => Promise<{ transcript: string; language?: string | null }>;
-  ask: (text: string, language: VoiceLanguageCode) => Promise<VoiceAnswer>;
+  ask: (text: string, language: VoiceLanguageCode, earlier: EarlierQuestion[]) => Promise<VoiceAnswer>;
   synthesize: (binding: SpeechBinding) => Promise<Blob>;
   play: (audio: Blob) => Playback;
   isOnline: () => boolean;
@@ -86,6 +90,25 @@ export const MIC_FAILED = 'The microphone could not start recording in this brow
 export const NO_SPEECH = "I didn't hear a question. Tap the orb and try again.";
 export const TOO_SHORT = 'That was too short to check. Try a full question.';
 export const THINKING = 'Checking approved sources…';
+
+export const WELCOME = "You're welcome. Ask another question any time.";
+export const NOTHING_TO_REPEAT = 'There is no answer to repeat yet. Ask a question first.';
+export const STOPPED = 'Okay, I have stopped listening. Tap the orb to start again.';
+
+/** How many earlier questions are kept. The API accepts no more than this. */
+export const MAX_EARLIER = 3;
+const ASKED_BACK: readonly string[] = ['name', 'date', 'location', 'scope', 'reference'];
+const COMMANDS: Array<['repeat' | 'stop' | 'thanks', RegExp]> = [
+  ['repeat', /^(?:can you |could you |please )*(?:repeat(?: that| it| the answer)?|say (?:that|it) again|come again)(?: please)?$/],
+  ['stop', /^(?:please )?(?:stop(?: listening)?|that's all|that is all|goodbye|bye|bye bye|i'm done|i am done)(?: thanks| thank you| please)?$/],
+  ['thanks', /^(?:okay |ok |great |alright )?(?:thanks|thank you)(?: a lot| very much| so much)?$/],
+];
+
+/** A short phrase about the conversation itself, which needs no search. */
+export function conversationCommand(text: string): 'repeat' | 'stop' | 'thanks' | null {
+  const said = text.toLowerCase().replace(/’/g, "'").replace(/[^a-z' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return COMMANDS.find(([, pattern]) => pattern.test(said))?.[0] ?? null;
+}
 
 const DEFAULT_WAKE = 'hey infotrust';
 
@@ -148,13 +171,14 @@ const micMessage = (error: unknown): string => {
   return name === 'NotAllowedError' || name === 'SecurityError' ? MIC_BLOCKED : MIC_FAILED;
 };
 
-const levelText = (answer: VoiceAnswer): string => {
-  if (answer.speech?.text) return answer.speech.text;
-  return (answer.display || [])
+/** Everything the answer says, with its sources and dates: more than the voice reads out. */
+const shownText = (answer: VoiceAnswer): string =>
+  (answer.display || [])
     .map((block) => (typeof block.text === 'string' ? block.text : block.text?.text || ''))
     .filter(Boolean)
-    .join(' ');
-};
+    .join(' ') ||
+  answer.speech?.text ||
+  '';
 
 export class VoiceSession {
   private deps: Required<Omit<VoiceSessionDeps, 'cue'>> & Pick<VoiceSessionDeps, 'cue'>;
@@ -176,6 +200,9 @@ export class VoiceSession {
   private startedAt = 0;
   /** True once checkStatus() confirmed the voice service is usable. */
   private statusChecked = false;
+  /** Earlier questions, oldest first. In memory only, and cleared with the conversation. */
+  private earlier: EarlierQuestion[] = [];
+  private lastSpeech: SpeechBinding | null = null;
 
   constructor(deps: VoiceSessionDeps) {
     this.deps = {
@@ -195,6 +222,7 @@ export class VoiceSession {
     this.snap = {
       phase: 'idle',
       transcript: '',
+      understoodAs: '',
       answer: '',
       sources: [],
       level: 0,
@@ -264,6 +292,8 @@ export class VoiceSession {
     if (this.snap.muted) this.set({ muted: false });
     if (this.snap.phase === 'listening' || this.snap.phase === 'requesting') return;
     if (this.snap.phase === 'thinking' || this.snap.phase === 'speaking') return;
+    // The microphone may be about to reopen by itself; two recordings must never overlap.
+    this.clearTimers();
     this.stopPlayback();
     const seq = ++this.seq;
     const recorder = this.deps.createRecorder();
@@ -360,7 +390,7 @@ export class VoiceSession {
     this.heardSpeech = false;
     this.startedAt = this.deps.now();
     this.lastSpeechAt = this.startedAt;
-    this.set({ phase: 'listening', transcript: '', message: null });
+    this.set({ phase: 'listening', transcript: '', understoodAs: '', message: null });
     this.startVad();
     this.deadlineTimer = this.deps.setTimer(() => {
       if (this.snap.phase === 'listening') void this.finishTurn(this.heardSpeech);
@@ -467,10 +497,15 @@ export class VoiceSession {
       this.fail(TOO_SHORT, true);
       return;
     }
-    this.set({ transcript: text, message: THINKING, phase: 'thinking' });
+    const command = conversationCommand(text);
+    if (command) {
+      await this.follow(command, text, seq);
+      return;
+    }
+    this.set({ transcript: text, understoodAs: '', message: THINKING, phase: 'thinking' });
     let answer: VoiceAnswer;
     try {
-      answer = await this.deps.ask(text, VOICE_LANGUAGE);
+      answer = await this.deps.ask(text, VOICE_LANGUAGE, [...this.earlier]);
     } catch (error) {
       if (seq !== this.seq) return;
       const code = (error as { code?: string } | null)?.code;
@@ -482,9 +517,11 @@ export class VoiceSession {
       return;
     }
     if (seq !== this.seq) return;
-    const spoken = levelText(answer);
+    this.remember(text, answer);
+    this.lastSpeech = answer.speech ?? null;
     this.set({
-      answer: spoken || "I don't have an answer to that yet.",
+      understoodAs: answer.understood_as || '',
+      answer: shownText(answer) || "I don't have an answer to that yet.",
       sources: (answer.sources || []).map((s) => ({ publisher: s.publisher, url: s.url })),
       transcript: text,
       turns: this.snap.turns + 1,
@@ -496,9 +533,47 @@ export class VoiceSession {
     await this.speak(answer.speech, seq);
   }
 
-  private async speak(binding: SpeechBinding, seq: number) {
+  private remember(text: string, answer: VoiceAnswer) {
+    if (answer.outcome === 'unavailable' || answer.outcome === 'out_of_scope') return;
+    const kind = answer.clarifications?.find((item) => item.kind && ASKED_BACK.includes(item.kind))?.kind;
+    this.earlier = [
+      ...this.earlier,
+      { question: answer.understood_as || text, asked_back: (kind as AskedBack | undefined) ?? null },
+    ].slice(-MAX_EARLIER);
+  }
+
+  private async follow(command: 'repeat' | 'stop' | 'thanks', text: string, seq: number) {
+    if (command === 'repeat' && this.lastSpeech) {
+      await this.speak(this.lastSpeech, seq);
+      return;
+    }
+    if (command === 'stop') {
+      this.set({ phase: 'idle', transcript: text, understoodAs: '', message: STOPPED });
+      return;
+    }
+    if (command === 'thanks') {
+      this.set({ transcript: text, understoodAs: '', message: WELCOME });
+      // Asked for each time, because the signature on the wording expires.
+      const status = await this.deps.checkStatus().catch(() => null);
+      if (seq !== this.seq) return;
+      const reply = status?.replies?.thanks;
+      if (reply) await this.speak(reply, seq, WELCOME);
+      else this.showThenListen(text, WELCOME);
+      return;
+    }
+    this.showThenListen(text, NOTHING_TO_REPEAT);
+  }
+
+  private showThenListen(text: string, message: string) {
+    this.set({ phase: 'idle', transcript: text, understoodAs: '', level: 0, message });
+    // Long enough to read the reply before the caption changes to "Listening".
+    this.resumeTimer = this.deps.setTimer(() => void this.listen(), this.deps.resumeDelayMs + 1500);
+  }
+
+  /** `courtesy` is the caption of a reply that is not an answer: if it cannot be spoken, it is only shown. */
+  private async speak(binding: SpeechBinding, seq: number, courtesy?: string) {
     if (seq !== this.seq) return;
-    this.set({ phase: 'speaking', message: 'Speaking…', level: 0 });
+    this.set({ phase: 'speaking', message: courtesy ?? 'Speaking…', level: 0 });
     try {
       const audio = await this.deps.synthesize(binding);
       if (seq !== this.seq) return;
@@ -510,6 +585,11 @@ export class VoiceSession {
       await playback.done;
     } catch (error) {
       if (seq !== this.seq) return;
+      if (courtesy) {
+        this.stopPlayback();
+        this.showThenListen(this.snap.transcript, courtesy);
+        return;
+      }
       const code = (error as { code?: string } | null)?.code;
       const isVoiceCode = typeof code === 'string' && code.startsWith('VOICE_');
       this.fail(
@@ -535,9 +615,19 @@ export class VoiceSession {
     this.set({ phase: 'idle', level: 0, message: null });
   }
 
+  /** Stop, and forget everything that was asked and answered. */
+  endConversation() {
+    this.stop();
+    this.earlier = [];
+    this.lastSpeech = null;
+    this.set({ transcript: '', understoodAs: '', answer: '', sources: [], turns: 0 });
+  }
+
   dispose() {
     this.seq += 1;
     this.teardown();
+    this.earlier = [];
+    this.lastSpeech = null;
     this.listeners.clear();
   }
 

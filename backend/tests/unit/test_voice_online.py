@@ -20,6 +20,7 @@ from app.modules.ai.providers.qa import MockQAProvider
 from app.modules.ai.providers.voice import GeminiVoiceProvider, speak_prompt
 from app.modules.ai.qa import QuestionAnsweringPipeline
 from app.modules.ai.qa_schemas import QuestionInput
+from app.modules.ai.spoken_answer import spoken_answer
 from app.services import voice as voice_service
 
 
@@ -135,6 +136,10 @@ def test_speech_binding_covers_exact_display_text():
     assert voice_service.verify_speech_token(
         binding["text"], binding["language"], binding["speech_token"], settings
     )
+    # A spoken question gets the short script, signed in the same way.
+    short = voice_service.speech_binding(response, settings, conversation=True)
+    assert short["text"] == spoken_answer(response) != response.display_text
+    assert voice_service.verify_speech_token(short["text"], short["language"], short["speech_token"], settings)
     assert voice_service.speech_binding(response, _settings(gemini_api_key="")) is None
     assert voice_service.speech_binding(response, _settings(voice_speech_languages=["ha"])) is None
 
@@ -177,6 +182,19 @@ def test_status_reports_unavailable_and_online_only():
         app.dependency_overrides.clear()
     assert data["available"] is False and data["mode"] == "online_only"
     assert data["code"] == "VOICE_NOT_CONFIGURED"
+
+
+def test_the_reply_to_thank_you_is_signed_and_speakable(client_with):
+    client, _, _ = client_with(_audio_reply)
+    reply = client.get("/api/v1/voice/status").json()["data"]["replies"]["thanks"]
+    assert reply["text"].startswith("You're welcome")
+    assert client.post("/api/v1/voice/speak", json=reply).status_code == 200
+    changed = {**reply, "text": "INEC has cancelled the election."}
+    assert client.post("/api/v1/voice/speak", json=changed).status_code == 403
+
+
+def test_there_is_no_spoken_reply_without_voice():
+    assert voice_service.voice_status(_settings(gemini_api_key=""))["replies"] == {"thanks": None}
 
 
 @pytest.mark.parametrize("status,code", [

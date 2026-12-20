@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { VoiceSession, readLevel, stripWakePhrase, VOICE_UNAVAILABLE, NO_SPEECH, voiceFailureMessage, voiceFailureIsRetryable, VOICE_LANGUAGE } from '../src/services/voiceSession.ts';
+import { VoiceSession, readLevel, stripWakePhrase, VOICE_UNAVAILABLE, NO_SPEECH, voiceFailureMessage, voiceFailureIsRetryable, VOICE_LANGUAGE, conversationCommand, NOTHING_TO_REPEAT, STOPPED, WELCOME } from '../src/services/voiceSession.ts';
 import { defaultApiClient } from '../src/services/api.ts';
 
 const flush = async () => {
@@ -323,4 +323,193 @@ test('turns are English and the session never exposes the speech provider', asyn
   assert.deepEqual(calls.transcribe.map((c) => c.language), ['en']);
   assert.deepEqual(calls.ask.map((c) => c.language), ['en']);
   session.dispose();
+});
+
+// --- conversation memory ------------------------------------------------------
+
+async function say(h, transcript) {
+  h.says.next = transcript;
+  if (h.session.getSnapshot().phase !== 'listening') {
+    void h.session.start();
+    await flush();
+  }
+  await h.clock.advance(500);
+  h.mic.state.amplitude = 0.3;
+  await h.clock.advance(400);
+  h.mic.state.amplitude = 0;
+  await h.clock.advance(700);
+}
+
+function conversation(answers = {}, deps = {}) {
+  const says = { next: '' };
+  const asked = [];
+  const spoken = [];
+  const h = harness({
+    deps: {
+      transcribe: async () => ({ transcript: says.next }),
+      ask: async (text, language, earlier) => {
+        asked.push({ text, earlier });
+        return {
+          outcome: 'answered',
+          display: [
+            { role: 'statement', text: { text: `Answer to ${text}` } },
+            { role: 'source', text: { text: 'Source: INEC, retrieved 18 December 2026.' } },
+          ],
+          speech: { text: `According to INEC, ${text}`, language: 'en', speech_token: 'v1.9999999999.sig' },
+          sources: [],
+          ...answers[text],
+        };
+      },
+      synthesize: async (binding) => {
+        spoken.push(binding.text);
+        return new Blob(['wav']);
+      },
+      ...deps,
+    },
+  });
+  return { ...h, says, asked, spoken };
+}
+
+test('a follow-up is sent with the whole earlier questions, and the last three only', async () => {
+  const h = conversation({
+    'What about governorship?': { understood_as: 'When is the governorship election?' },
+  });
+  await h.session.init();
+  await say(h, 'When is the presidential election?');
+  await say(h, 'What about governorship?');
+  assert.equal(h.session.getSnapshot().understoodAs, 'When is the governorship election?');
+  await say(h, 'And in Lagos?');
+  assert.equal(h.session.getSnapshot().understoodAs, '');
+  await say(h, 'Who can vote there?');
+  await say(h, 'And when?');
+  assert.deepEqual(h.asked[0].earlier, []);
+  assert.deepEqual(h.asked[1].earlier, [{ question: 'When is the presidential election?', asked_back: null }]);
+  assert.equal(h.asked[2].earlier[1].question, 'When is the governorship election?');
+  assert.deepEqual(h.asked[4].earlier.map((item) => item.question), [
+    'When is the governorship election?', 'And in Lagos?', 'Who can vote there?',
+  ]);
+  h.session.dispose();
+});
+
+test('a question back is remembered, and unusable turns are not', async () => {
+  const h = conversation({
+    'Who won the governorship election?': { outcome: 'needs_clarification', clarifications: [{ kind: 'location' }] },
+    'What is the weather?': { outcome: 'out_of_scope' },
+    'Is it open?': { outcome: 'unavailable' },
+  });
+  await h.session.init();
+  await say(h, 'What is the weather?');
+  await say(h, 'Is it open?');
+  await say(h, 'Who won the governorship election?');
+  await say(h, 'Kano');
+  assert.deepEqual(h.asked[3].earlier, [{ question: 'Who won the governorship election?', asked_back: 'location' }]);
+  h.session.dispose();
+});
+
+test('the screen keeps the source and date that the voice leaves out', async () => {
+  const h = conversation();
+  await h.session.init();
+  await say(h, 'When do polls open?');
+  assert.match(h.session.getSnapshot().answer, /retrieved 18 December 2026/);
+  assert.deepEqual(h.spoken, ['According to INEC, When do polls open?']);
+  h.session.dispose();
+});
+
+test('repeat, thanks and stop are handled without asking again', async () => {
+  const h = conversation();
+  await h.session.init();
+  await say(h, 'Repeat that.');
+  assert.equal(h.session.getSnapshot().message, NOTHING_TO_REPEAT);
+  await h.clock.advance(2000);
+  await say(h, 'When do polls open?');
+  await say(h, 'Can you repeat that, please?');
+  assert.equal(h.spoken.length, 2);
+  assert.equal(h.spoken[0], h.spoken[1]);
+  await say(h, 'Thank you!');
+  assert.equal(h.session.getSnapshot().message, WELCOME);
+  await h.clock.advance(2000);
+  assert.equal(h.session.getSnapshot().phase, 'listening');
+  await say(h, 'Stop.');
+  assert.equal(h.session.getSnapshot().message, STOPPED);
+  await h.clock.advance(20000);
+  assert.equal(h.session.getSnapshot().phase, 'idle');
+  assert.equal(h.asked.length, 1);
+  h.session.dispose();
+});
+
+const THANKS = { text: WELCOME, language: 'en', speech_token: 'v1.9999999999.thanks' };
+
+test('thank you is answered aloud, then listening continues and the answer can still be repeated', async () => {
+  const h = conversation({}, { checkStatus: async () => ({ available: true, replies: { thanks: THANKS } }) });
+  await h.session.init();
+  await say(h, 'When do polls open?');
+  await say(h, 'Thank you!');
+  assert.equal(h.spoken.at(-1), WELCOME);
+  await h.clock.advance(1000);
+  assert.equal(h.session.getSnapshot().phase, 'listening');
+  await say(h, 'Repeat that');
+  assert.deepEqual(h.spoken, ['According to INEC, When do polls open?', WELCOME, 'According to INEC, When do polls open?']);
+  assert.equal(h.asked.length, 1);
+  h.session.dispose();
+});
+
+test('if the reply to thank you cannot be spoken it is shown, not reported as an error', async () => {
+  const h = conversation({}, {
+    checkStatus: async () => ({ available: true, replies: { thanks: THANKS } }),
+    synthesize: async () => { throw Object.assign(new Error('busy'), { code: 'VOICE_RATE_LIMITED' }); },
+  });
+  await h.session.init();
+  await say(h, 'Thanks');
+  assert.deepEqual([h.session.getSnapshot().phase, h.session.getSnapshot().message], ['idle', WELCOME]);
+  await h.clock.advance(2000);
+  assert.equal(h.session.getSnapshot().phase, 'listening');
+  h.session.dispose();
+});
+
+test('closing voice while the reply to thank you is being fetched says nothing', async () => {
+  let release;
+  let calls = 0;
+  const h = conversation({}, {
+    checkStatus: () => (calls++ ? new Promise((resolve) => { release = resolve; }) : Promise.resolve({ available: true })),
+  });
+  await h.session.init();
+  await say(h, 'Thank you');
+  h.session.endConversation();
+  release({ available: true, replies: { thanks: THANKS } });
+  await h.clock.advance(3000);
+  assert.deepEqual([h.spoken.length, h.session.getSnapshot().phase], [0, 'idle']);
+  h.session.dispose();
+});
+
+test('only a whole short phrase is a command', () => {
+  for (const [text, command] of [
+    ['Say that again', 'repeat'], ['Okay, thank you very much.', 'thanks'], ["That’s all, thanks.", 'stop'],
+    ['When does voting stop?', null], ['Stop and search at polling units', null], ['Can I repeat my vote?', null],
+    ['Thanks, and when is the election?', null],
+  ]) assert.equal(conversationCommand(text), command, text);
+});
+
+test('closing voice forgets the conversation', async () => {
+  const h = conversation();
+  await h.session.init();
+  await say(h, 'When do polls open?');
+  h.session.endConversation();
+  const snap = h.session.getSnapshot();
+  assert.deepEqual([snap.answer, snap.transcript, snap.turns, snap.phase], ['', '', 0, 'idle']);
+  await say(h, 'And when do they close?');
+  assert.deepEqual(h.asked[1].earlier, []);
+  h.session.dispose();
+});
+
+test('tapping the orb just before the microphone reopens starts one recording, not two', async () => {
+  const h = conversation();
+  let started = 0;
+  h.recorder.start = async () => { started += 1; };
+  await h.session.init();
+  await say(h, 'Thank you');
+  assert.equal(h.session.getSnapshot().phase, 'idle');
+  void h.session.start();
+  await h.clock.advance(3000);
+  assert.equal(started, 2); // the first turn and the tap
+  h.session.dispose();
 });

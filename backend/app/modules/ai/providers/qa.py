@@ -23,10 +23,12 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from ..config import GeminiConfig
-from ..qa_prompts import ANSWER_SYSTEM, UNDERSTAND_SYSTEM
+from ..qa_prompts import ANSWER_SYSTEM, FOLLOW_UP_SYSTEM, UNDERSTAND_SYSTEM
 from ..qa_schemas import (
     AnswerRequest,
+    FollowUpRequest,
     ModelAnswer,
+    ModelFollowUp,
     ModelQuestionUnderstanding,
     UnderstandingRequest,
 )
@@ -60,6 +62,8 @@ class QAProvider(Protocol):
 
     def answer(self, request: AnswerRequest) -> ProviderReply[ModelAnswer]: ...
 
+    def complete(self, request: FollowUpRequest) -> ProviderReply[ModelFollowUp]: ...
+
 
 class GeminiQAProvider:
     """One call per step, no retries here. Outputs are re-validated by the pipeline."""
@@ -85,6 +89,9 @@ class GeminiQAProvider:
 
     def answer(self, request: AnswerRequest) -> ProviderReply:
         return self._call(request, ANSWER_SYSTEM, ModelAnswer)
+
+    def complete(self, request: FollowUpRequest) -> ProviderReply:
+        return self._call(request, FOLLOW_UP_SYSTEM, ModelFollowUp)
 
 
 class ResilientQAProvider:
@@ -126,6 +133,9 @@ class ResilientQAProvider:
 
     def answer(self, request: AnswerRequest) -> ProviderReply:
         return self._run("answer", lambda: self.inner.answer(request))
+
+    def complete(self, request: FollowUpRequest) -> ProviderReply:
+        return self._run("complete", lambda: self.inner.complete(request))
 
     def _run(self, stage: str, call: Callable[[], ProviderReply]) -> ProviderReply:
         if not self._slots.acquire(timeout=self.acquire_timeout):
@@ -203,3 +213,6 @@ class MockQAProvider:
         if request.question not in self._answers:
             raise ProviderError("MOCK_FIXTURE_MISSING")
         return ProviderReply(self._answers[request.question], model_version="fixture")
+
+    def complete(self, request: FollowUpRequest) -> ProviderReply:
+        raise ProviderError("MOCK_FIXTURE_MISSING")
