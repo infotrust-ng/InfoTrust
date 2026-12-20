@@ -144,6 +144,33 @@ test('loud speech: taller bars, one microphone stream, stop transcribes and rest
   expect(errors).toEqual([])
 }))
 
+test('CHECK CLAIM while recording transcribes and checks what was said', () => withMic(FILES.loud, {}, async (page, context) => {
+  const errors = watchConsole(page)
+  const calls = await stubVoiceApi(context)
+  const asked: Array<{ text: string; entered_by: string; transcript_confirmed?: boolean }> = []
+  page.on('request', (request) => {
+    if (request.url().endsWith('/qa/ask')) asked.push(request.postDataJSON())
+  })
+  await instrument(page)
+  await openHome(page)
+  await startRecording(page)
+  await page.getByRole('button', { name: /CHECK CLAIM/ }).click()
+  await expect.poll(() => asked.length, { timeout: 15_000 }).toBe(1)
+  expect(asked[0]).toMatchObject({ text: 'When do polls open?', entered_by: 'voice', transcript_confirmed: true })
+  await expect(page.locator('#search-input')).toHaveValue('When do polls open?')
+  await expect(wave(page)).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => (window as any).__tracks.every((t: MediaStreamTrack) => t.readyState === 'ended'))).toBe(true)
+  expect(calls.filter((p) => /voice\/transcribe|qa\/ask/.test(p))).toEqual(['/api/v1/voice/transcribe', '/api/v1/qa/ask'])
+  // Stopping with the microphone still leaves the transcript to check by hand.
+  await micStart(page).click()
+  await expect(wave(page)).toHaveAttribute('data-phase', 'recording', { timeout: 10_000 })
+  await micStop(page).click()
+  await expect(wave(page)).toHaveCount(0, { timeout: 10_000 })
+  await page.waitForTimeout(500)
+  expect(asked).toHaveLength(1)
+  expect(errors).toEqual([])
+}))
+
 test('transcribing state is shown and the microphone cannot restart mid-transcription', () => withMic(FILES.loud, {}, async (page, context) => {
   await stubVoiceApi(context)
   await instrument(page)

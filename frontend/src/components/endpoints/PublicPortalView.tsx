@@ -441,8 +441,20 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
     if (isOnline && usingCachedData) loadFeed();
   }, [isOnline]);
 
-  const handleSearchSubmit = async (e?: React.FormEvent) => {
+  // "Check claim" pressed mid-recording: transcribe, then check what was said.
+  const checkWhenTranscribedRef = useRef(false);
+  const handleSearchSubmit = async (e?: React.FormEvent, spoken?: string) => {
     if (e) e.preventDefault();
+    if (spoken === undefined && (voicePhase === 'recording' || voicePhase === 'transcribing')) {
+      checkWhenTranscribedRef.current = true;
+      if (voicePhase === 'recording') stopListening();
+      setVoiceNotice('Transcribing, then checking what you said…');
+      return;
+    }
+    if (spoken === undefined && voicePhase === 'requesting') {
+      stopListening(); // nothing recorded yet: check what was typed
+      setVoiceNotice(null);
+    }
     setHasSearched(true);
     setTimeout(() => {
       const resultsEl = document.getElementById('search-results-section');
@@ -451,7 +463,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       }
     }, 100);
 
-    const query = searchQuery.trim();
+    const query = (spoken ?? searchQuery).trim();
     if (!query) {
       setSearchValidation('Enter a question or claim before checking. Empty searches are not sent.');
       setQaResponse(null);
@@ -500,8 +512,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         // Let the backend detect en/pcm/ha/yo/ig and translate validated answers
         // back into the question's language. English frames (headlines, caveats,
         // clarifications) remain English-only until native review.
-        entered_by: isListening ? 'voice' : 'keyboard',
-        transcript_confirmed: isListening ? true : undefined,
+        entered_by: spoken !== undefined ? 'voice' : 'keyboard',
+        transcript_confirmed: spoken !== undefined ? true : undefined,
       }, controller.signal);
       setQaResponse(qa);
     } catch (err: any) {
@@ -528,6 +540,9 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       setQaLoading(false);
     }
   };
+
+  const submitRef = useRef(handleSearchSubmit);
+  submitRef.current = handleSearchSubmit;
 
   const handleActionSubmit = () => {
     setClaimModalOpen(true);
@@ -564,15 +579,23 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       stopListening();
       setVoiceNotice('Transcribing online...');
     } else {
+      checkWhenTranscribedRef.current = false; // a cancelled recording never checks the next one
       setVoiceNotice('Recording... Speak your statement or claim, then press the microphone again to finish.');
       startListening(
         (transcript) => {
           setSearchQuery(transcript);
           setHasSearched(true);
+          if (checkWhenTranscribedRef.current) {
+            checkWhenTranscribedRef.current = false;
+            setVoiceNotice(null);
+            void submitRef.current(undefined, transcript);
+            return;
+          }
           setVoiceNotice(`"${transcript}"`);
           setTimeout(() => setVoiceNotice(null), 3000);
         },
         (error) => {
+          checkWhenTranscribedRef.current = false;
           setVoiceNotice(String(error));
           setTimeout(() => setVoiceNotice(null), 3500);
         }
