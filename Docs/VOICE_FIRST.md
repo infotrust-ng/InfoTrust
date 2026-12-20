@@ -149,7 +149,7 @@ question such as “Which place?”. `app/modules/ai/follow_up.py` decides wheth
 words lean on them. If so, the model proposes one whole question, and code accepts it
 only if every meaningful word was said by the person and nothing just said was lost.
 The whole question then goes through normal search, checks and answer reuse, and is
-returned as `understood_as` and shown on screen. If completion fails or is doubtful, the
+returned as `understood_as`, which the browser remembers but does not show. If completion fails or is doubtful, the
 words are taken as heard. Earlier questions are never evidence, and the API does not
 store or log them. When trace text is enabled, the completed question is recorded like
 any other question. This works in English only, like voice itself.

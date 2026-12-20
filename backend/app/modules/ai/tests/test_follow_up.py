@@ -2,6 +2,7 @@
 
 import pytest
 
+from app.modules.ai.awaited_result import asks_who_won
 from app.modules.ai.follow_up import completed_question, needs_earlier
 from app.modules.ai.providers.base import ProviderError
 from app.modules.ai.providers.qa import ProviderReply
@@ -71,6 +72,25 @@ class Model:
         if isinstance(self.result, Exception):
             raise self.result
         return ProviderReply(ModelFollowUp(depends_on_earlier=True, full_question=self.result, uncertain=False))
+
+
+@pytest.mark.parametrize("text,full,expected", [
+    ("And who won it?", "And who won the presidential election?", "Who won the presidential election?"),
+    ("Okay, so who won it?", "okay, so who won the presidential election?", "Who won the presidential election?"),
+    ("And what about Kano?", "What about Kano?", None),  # only echoed, not completed
+    ("And what about Kano?", "And what about Kano?", None),
+])
+def test_a_completed_question_drops_the_link_word(text, full, expected):
+    model = ModelFollowUp(depends_on_earlier=True, full_question=full, uncertain=False)
+    assert completed_question(text, asked(), model) == expected
+
+
+@pytest.mark.parametrize("text,asks", [
+    ("And who won the presidential election?", True), ("Okay, so who won the 2027 presidential election?", True),
+    ("And who won the presidential election in Kano?", False), ("Android who won the presidential election?", False),
+])
+def test_who_won_may_start_with_a_link_word(text, asks):
+    assert asks_who_won(text) is asks
 
 
 def test_the_pipeline_completes_a_follow_up():

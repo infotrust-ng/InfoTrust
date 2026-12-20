@@ -377,9 +377,7 @@ test('a follow-up is sent with the whole earlier questions, and the last three o
   await h.session.init();
   await say(h, 'When is the presidential election?');
   await say(h, 'What about governorship?');
-  assert.equal(h.session.getSnapshot().understoodAs, 'When is the governorship election?');
   await say(h, 'And in Lagos?');
-  assert.equal(h.session.getSnapshot().understoodAs, '');
   await say(h, 'Who can vote there?');
   await say(h, 'And when?');
   assert.deepEqual(h.asked[0].earlier, []);

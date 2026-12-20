@@ -16,6 +16,8 @@ MAX_EARLIER = 3
 _OPENER = re.compile(
     r"\s*(?:and|but|or|so|then|also|what about|how about|what of|same for|the same|for|in|at|on|yes|no|i mean(?:t)?)\b",
     re.IGNORECASE)
+# "And who won it?" completes to "Who won the election?": a whole question needs no link word.
+_LINK = re.compile(r"(?:(?:and|but|so|then|also|okay|ok)\b[\s,]+)+", re.IGNORECASE)
 _REFERS = re.compile(
     r"\b(?:it|its|that|those|these|this|they|them|their|he|she|him|her|his|then|there|one|ones|same|else|instead"
     r"|again)\b", re.IGNORECASE)
@@ -43,10 +45,11 @@ def needs_earlier(text: str, earlier: list[EarlierQuestion]) -> bool:
 
 def completed_question(text: str, earlier: list[EarlierQuestion], model: ModelFollowUp) -> str | None:
     """The model's whole question if code can vouch for it, else None."""
-    full = " ".join(model.full_question.split())
+    full = _unlinked(model.full_question)
+    full = full[:1].upper() + full[1:]
     if model.uncertain or not model.depends_on_earlier or not 3 <= len(full) <= 1000:
         return None
-    if full.casefold().strip(" ?.!") == " ".join(text.casefold().split()).strip(" ?.!"):
+    if full.casefold().strip(" ?.!") == _unlinked(text).casefold().strip(" ?.!"):
         return None
     now, before, wanted = _words(text), _words(" ".join(item.question for item in earlier)), _words(full)
     said = now | before
@@ -57,6 +60,12 @@ def completed_question(text: str, earlier: list[EarlierQuestion], model: ModelFo
     if _negated(earlier[-1].question) and not (_negated(text) or _negated(full)):
         return None  # "who cannot vote?" must not quietly become "who can vote?"
     return full
+
+
+def _unlinked(text: str) -> str:
+    text = " ".join(text.split())
+    link = _LINK.match(text)
+    return text[link.end():] if link else text
 
 
 def _negated(text: str) -> bool:

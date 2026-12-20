@@ -100,13 +100,16 @@ test('quiet speech: the orb moves with varying heights and the turn works end to
   expect(errors).toEqual([])
 }))
 
-test('a follow-up carries the earlier question and shows how it was understood', () => withMic(FILES.quiet, {}, async (page, context) => {
+test('a follow-up carries the earlier question, with no working notes on screen', () => withMic(FILES.quiet, {}, async (page, context) => {
   await stubVoiceApi(context)
   const bodies: Array<{ text: string; earlier_questions?: unknown }> = []
   const heard = ['When is the presidential election?', 'What about governorship?', 'When do polls open?']
   let turn = 0
+  let release = () => {}
+  const checked = new Promise<void>((resolve) => { release = resolve })
   await context.route('**/api/v1/voice/transcribe**', (route) => route.fulfill({ json: { data: { transcript: heard[Math.min(turn++, 2)], language: 'en' } } }))
-  await context.route('**/api/v1/qa/ask', (route) => {
+  await context.route('**/api/v1/qa/ask', async (route) => {
+    await checked // keep the thinking screen up until it has been looked at
     const body = route.request().postDataJSON()
     bodies.push(body)
     const follow = body.text.startsWith('What about')
@@ -124,9 +127,14 @@ test('a follow-up carries the earlier question and shows how it was understood',
   await openVoice(page)
   await page.waitForTimeout(1500)
   await sendNow(page)
+  await expect(page.getByLabel('You said')).toHaveText(/When is the presidential election/, { timeout: 15_000 })
+  await expect(page.locator('.voice-caption > .sr-only')).toHaveText('Checking')
+  await expect(page.getByText('Checking approved sources')).toHaveCount(0)
+  release()
   await expect(page.getByText(/16 January 2027.*retrieved 18 December 2026/)).toBeVisible({ timeout: 15_000 })
   // The microphone reopens by itself; the fake one keeps talking.
-  await expect(page.getByTestId('voice-understood')).toHaveText(/When is the governorship election\?/, { timeout: 45_000 })
+  await expect(page.getByText(/governorship election is on 6 February 2027/)).toBeVisible({ timeout: 45_000 })
+  await expect(page.getByText('Understood as')).toHaveCount(0)
   expect(bodies[0].earlier_questions).toBeUndefined()
   expect(bodies[1].earlier_questions).toEqual([{ question: 'When is the presidential election?', asked_back: null }])
 }))

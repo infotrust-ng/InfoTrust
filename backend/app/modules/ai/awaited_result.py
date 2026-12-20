@@ -18,6 +18,7 @@ from .countdown import LAGOS, dates_in
 WHEN_IS_IT = "When is the presidential election?"
 _CONTEST = r"(?:nigerian?(?:['’]?s)? )?(?:20\d{2} )?(?:nigerian? )?presidential (?:election|poll|race|vote)s?"
 _ASK = re.compile(
+    r"(?:(?:and|but|so|then|okay|ok),? )*"
     r"(?:who (?:has |have )?(?:won|win)(?: in)?"
     r"|who (?:is|was|are|were) the winners? (?:of|in)|who (?:has )?emerged (?:as )?(?:the )?winner (?:of|in))"
     rf" (?:the )?{_CONTEST}"
