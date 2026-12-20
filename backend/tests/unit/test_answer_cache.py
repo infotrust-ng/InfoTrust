@@ -280,3 +280,32 @@ def test_a_whole_question_ignores_the_conversation(site):
 def test_only_short_question_history_is_accepted(earlier):
     with pytest.raises(ValueError):
         qa.AskQuestionInput.model_validate({"text": "And close?", "earlier_questions": earlier})
+
+
+@pytest.mark.parametrize("text,language", [
+    ("And what time do polling units open?", "en"), ("Okay, so what time do polling units open?", "en"),
+])
+def test_a_link_word_at_the_start_asks_the_same_question(site, text, language):
+    _converse(site, "What time do polling units open?")
+    data = _converse(site, text, selected_language=language)
+    assert data["outcome"] == "answered" and data["original_question"] == text and "understood_as" not in data
+    assert site.model.calls == 1  # the same question as the plain one, so its answer is reused
+
+
+@pytest.mark.parametrize("text,language,sent", [
+    ("and  what time do polling units open?", None, "What time do polling units open?"),
+    ("So what time do polling units open?", None, "So what time do polling units open?"),  # "so" is Hausa too
+    ("And yaushe ne zabe?", "ha", "And yaushe ne zabe?"),
+    ("What time do polling units open?", "en", "What time do polling units open?"),
+])
+def test_what_is_searched_for(site, monkeypatch, text, language, sent):
+    seen = []
+    monkeypatch.setattr(qa, "_answer", lambda body, *_args: seen.append(body.text) or {"data": {}})
+    _converse(site, text, selected_language=language, entered_by="keyboard")
+    assert seen == [sent]
+
+
+def test_so_is_kept_when_the_language_is_not_chosen():
+    from app.modules.ai.follow_up import without_link
+    assert without_link("So nawa ne zabe?", english=False) == "So nawa ne zabe?"
+    assert without_link("And so?") == "so?" and without_link("Android voting?") == "Android voting?"
