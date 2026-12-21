@@ -22,6 +22,7 @@ from app.modules.ai.qa import QuestionAnsweringPipeline
 from app.modules.ai.qa_schemas import QuestionInput
 from app.modules.ai.spoken_answer import spoken_answer
 from app.services import voice as voice_service
+from app.services.speech_cache import SpeechCache, speech_key
 
 
 def _settings(**overrides) -> Settings:
@@ -403,3 +404,91 @@ def test_transcription_refuses_unsupported_language_before_calling_provider():
             assert error.code == "VOICE_LANGUAGE_UNSUPPORTED"
         else:  # pragma: no cover
             raise AssertionError(lang)
+
+
+# --- reusing spoken audio ------------------------------------------------------------
+
+
+def _speak(client, settings, text="Polling units open at 8:30 am.", language="en", token=None):
+    token = token or voice_service.mint_speech_token(text, language, settings)
+    return client.post("/api/v1/voice/speak", json={"text": text, "language": language, "speech_token": token})
+
+
+def test_the_same_words_are_spoken_once_and_reused(client_with, monkeypatch):
+    client, settings, recorder = client_with(_audio_reply)
+    first = _speak(client, settings)
+    assert first.status_code == 200 and first.headers["x-speech-reused"] == "false"
+
+    # A reused copy needs no speech service at all, so it never waits for a slot.
+    def no_slot(_settings):
+        raise AssertionError("a reused answer must not take a provider slot")
+
+    monkeypatch.setattr(voice_api, "provider_slot", no_slot)
+    second = _speak(client, settings)
+    assert second.status_code == 200 and second.headers["x-speech-reused"] == "true"
+    assert second.content == first.content
+    assert len(recorder.requests) == 1
+
+
+def test_reused_audio_still_needs_a_valid_token(client_with):
+    client, settings, recorder = client_with(_audio_reply)
+    assert _speak(client, settings).status_code == 200
+    token = voice_service.mint_speech_token("Polling units open at 8:30 am.", "en", settings)
+    res = _speak(client, settings, token=token[:-2] + "AA")
+    assert res.status_code == 403 and res.json()["error"]["code"] == "SPEECH_TOKEN_INVALID"
+    assert len(recorder.requests) == 1
+
+
+def test_different_words_or_language_are_spoken_afresh(client_with):
+    client, settings, recorder = client_with(_audio_reply, voice_speech_languages=["en", "pcm"])
+    assert _speak(client, settings).status_code == 200
+    assert _speak(client, settings, text="Polling units open at 8:30 am!").status_code == 200
+    assert _speak(client, settings, language="pcm").status_code == 200
+    assert len(recorder.requests) == 3
+
+
+def test_audio_that_failed_its_check_is_never_kept(client_with):
+    def padded(_request):
+        pcm = b"\x00\x00" * 24000 * 20
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"inlineData": {
+            "mimeType": "audio/L16;codec=pcm;rate=24000", "data": base64.b64encode(pcm).decode(),
+        }}]}}]})
+
+    client, settings, recorder = client_with(padded)
+    assert _speak(client, settings).status_code == 503
+    assert _speak(client, settings).status_code == 503
+    assert len(recorder.requests) == 2
+
+
+def test_reuse_can_be_turned_off(client_with):
+    client, settings, recorder = client_with(_audio_reply, voice_audio_cache_mb=0)
+    assert _speak(client, settings).headers["x-speech-reused"] == "false"
+    assert _speak(client, settings).headers["x-speech-reused"] == "false"
+    assert len(recorder.requests) == 2
+
+
+def test_a_new_voice_or_model_never_reuses_old_audio():
+    base = speech_key("elevenlabs", "eleven_multilingual_v2", "voice-a", "en", "Hello.")
+    assert base == speech_key("elevenlabs", "eleven_multilingual_v2", "voice-a", "en", "Hello.")
+    assert base != speech_key("elevenlabs", "eleven_multilingual_v2", "voice-b", "en", "Hello.")
+    assert base != speech_key("elevenlabs", "eleven_flash_v2_5", "voice-a", "en", "Hello.")
+    assert base != speech_key("gemini", "eleven_multilingual_v2", "voice-a", "en", "Hello.")
+    assert base != speech_key("elevenlabs", "eleven_multilingual_v2", "voice-a", "pcm", "Hello.")
+
+
+def test_the_cache_keeps_to_its_size_and_age():
+    now = [0.0]
+    cache = SpeechCache(max_bytes=100, max_age_seconds=60, clock=lambda: now[0])
+    cache.put("a", b"x" * 20)
+    cache.put("b", b"x" * 20)
+    cache.get("a")  # used recently, so "b" goes first
+    for key in "cdef":
+        cache.put(key, b"x" * 20)
+    assert cache.get("b") is None and cache.get("a") is not None
+    assert len(cache) == 5
+
+    cache.put("huge", b"x" * 26)  # over a quarter of the cache: not kept
+    assert cache.get("huge") is None
+
+    now[0] = 61
+    assert cache.get("a") is None

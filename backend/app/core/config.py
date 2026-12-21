@@ -117,6 +117,10 @@ class Settings(BaseSettings):
     voice_max_duration_ms: int = Field(default=60_000, ge=1000, le=120_000)
     voice_max_transcript_chars: int = Field(default=1000, ge=10, le=4000)
     voice_max_speech_chars: int = Field(default=3000, ge=100, le=4000)
+    # Spoken audio kept in memory and reused for the same words (app/services/speech_cache.py).
+    # 0 turns it off. About 1 MB holds 20 seconds of speech.
+    voice_audio_cache_mb: int = Field(default=32, ge=0, le=512)
+    voice_audio_cache_seconds: int = Field(default=86400, ge=60, le=7 * 86400)
     # Owner decision 2026-12-11: Hausa and Igbo voice failed round-trip checks and stay
     # unsupported until verified; Pidgin and Yoruba are offered as experimental.
     voice_speech_languages: list[str] = Field(default_factory=lambda: ["en", "pcm", "yo"])

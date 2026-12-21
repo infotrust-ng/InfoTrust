@@ -94,6 +94,8 @@ export const STOPPED = 'Okay, I have stopped listening. Tap the orb to start aga
 
 /** How many earlier questions are kept. The API accepts no more than this. */
 export const MAX_EARLIER = 3;
+/** Spoken replies kept in this conversation, so "repeat that" and "thank you" need no new audio. */
+export const MAX_KEPT_AUDIO = 4;
 const ASKED_BACK: readonly string[] = ['name', 'date', 'location', 'scope', 'reference'];
 const COMMANDS: Array<['repeat' | 'stop' | 'thanks', RegExp]> = [
   ['repeat', /^(?:can you |could you |please )*(?:repeat(?: that| it| the answer)?|say (?:that|it) again|come again)(?: please)?$/],
@@ -200,6 +202,7 @@ export class VoiceSession {
   /** Earlier questions, oldest first. In memory only, and cleared with the conversation. */
   private earlier: EarlierQuestion[] = [];
   private lastSpeech: SpeechBinding | null = null;
+  private keptAudio = new Map<string, Blob>();
 
   constructor(deps: VoiceSessionDeps) {
     this.deps = {
@@ -570,7 +573,7 @@ export class VoiceSession {
     if (seq !== this.seq) return;
     this.set({ phase: 'speaking', message: courtesy ?? 'Speaking…', level: 0 });
     try {
-      const audio = await this.deps.synthesize(binding);
+      const audio = await this.audioFor(binding);
       if (seq !== this.seq) return;
       const playback = this.deps.play(audio);
       this.playback = playback;
@@ -603,6 +606,21 @@ export class VoiceSession {
     this.resumeTimer = this.deps.setTimer(() => void this.listen(), this.deps.resumeDelayMs);
   }
 
+  /** Audio already fetched for exactly these words, or new audio, kept for next time. */
+  private async audioFor(binding: SpeechBinding): Promise<Blob> {
+    const key = `${binding.language}\n${binding.text}`;
+    const kept = this.keptAudio.get(key);
+    if (kept) {
+      this.keptAudio.delete(key);
+      this.keptAudio.set(key, kept);
+      return kept;
+    }
+    const audio = await this.deps.synthesize(binding);
+    this.keptAudio.set(key, audio);
+    while (this.keptAudio.size > MAX_KEPT_AUDIO) this.keptAudio.delete(this.keptAudio.keys().next().value as string);
+    return audio;
+  }
+
   /** Stop everything and close the microphone. */
   stop() {
     this.seq += 1;
@@ -615,6 +633,7 @@ export class VoiceSession {
     this.stop();
     this.earlier = [];
     this.lastSpeech = null;
+    this.keptAudio.clear();
     this.set({ transcript: '', answer: '', sources: [], turns: 0 });
   }
 
@@ -623,6 +642,7 @@ export class VoiceSession {
     this.teardown();
     this.earlier = [];
     this.lastSpeech = null;
+    this.keptAudio.clear();
     this.listeners.clear();
   }
 

@@ -31,6 +31,7 @@ from app.modules.ai.qa_schemas import QAResponse
 from app.modules.ai.spoken_answer import spoken_answer
 from app.modules.ai.voice_policy import clarification_reasons
 from app.modules.ai.voice_schemas import SpeechSynthesisRequest, SpeechTranscription
+from app.services.speech_cache import speech_cache, speech_key
 
 UNAVAILABLE_MESSAGE = "Voice is unavailable — online service required."
 # The one thing the voice says that is not an answer: the reply to "thank you".
@@ -367,16 +368,9 @@ def synthesize(
     settings: Settings,
 ) -> bytes:
     """Speak exactly ``text`` if it carries a valid token from the QA endpoint."""
-    if len(text) > settings.voice_max_speech_chars:
-        raise VoiceRequestRejected("SPEECH_TEXT_TOO_LONG", 413, "The answer is too long to speak.")
-    if not verify_speech_token(text, language, speech_token, settings):
-        raise VoiceRequestRejected(
-            "SPEECH_TOKEN_INVALID", 403, "Only validated InfoTrust answers can be spoken."
-        )
-    if language not in settings.voice_speech_languages:
-        raise VoiceRequestRejected(
-            "SPEECH_LANGUAGE_UNSUPPORTED", 422, "Speech is not available in this language."
-        )
+    cached = cached_speech(provider, text, language, speech_token, settings)  # checks the token too
+    if cached is not None:
+        return cached
     # Audit contract: the synthesis request is for exactly the validated text.
     SpeechSynthesisRequest(
         request_id=uuid.uuid4(),
@@ -397,7 +391,41 @@ def synthesize(
         # Much longer than the text warrants: the model likely spoke extra words
         # (e.g. its own instruction). Never play unverified speech.
         raise VoiceUnavailable("VOICE_OUTPUT_UNVERIFIED")
-    return pcm_to_wav(audio.pcm, audio.sample_rate_hz)
+    wav = pcm_to_wav(audio.pcm, audio.sample_rate_hz)
+    cache = speech_cache(settings)
+    if cache is not None:
+        cache.put(_speech_key(provider, text, language), wav)
+    return wav
+
+
+def _check_speech_request(text: str, language: str, speech_token: str, settings: Settings) -> None:
+    if len(text) > settings.voice_max_speech_chars:
+        raise VoiceRequestRejected("SPEECH_TEXT_TOO_LONG", 413, "The answer is too long to speak.")
+    if not verify_speech_token(text, language, speech_token, settings):
+        raise VoiceRequestRejected(
+            "SPEECH_TOKEN_INVALID", 403, "Only validated InfoTrust answers can be spoken."
+        )
+    if language not in settings.voice_speech_languages:
+        raise VoiceRequestRejected(
+            "SPEECH_LANGUAGE_UNSUPPORTED", 422, "Speech is not available in this language."
+        )
+
+
+def _speech_key(provider: GeminiVoiceProvider | ElevenLabsVoiceProvider, text: str, language: str) -> str:
+    return speech_key(provider.provider, provider.tts_model, provider.tts_voice, language, text)
+
+
+def cached_speech(
+    provider: GeminiVoiceProvider | ElevenLabsVoiceProvider,
+    text: str,
+    language: str,
+    speech_token: str,
+    settings: Settings,
+) -> bytes | None:
+    """Audio already made for exactly this text, after the same checks as ``synthesize``."""
+    _check_speech_request(text, language, speech_token, settings)
+    cache = speech_cache(settings)
+    return cache.get(_speech_key(provider, text, language)) if cache is not None else None
 
 
 def plausible_speech_duration(text: str, seconds: float) -> bool:

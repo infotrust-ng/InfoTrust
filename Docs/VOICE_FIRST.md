@@ -159,6 +159,23 @@ any other question. This works in English only, like voice itself.
 (`replies.thanks` in `/voice/status`), so `/voice/speak` still refuses any other text. If
 it cannot be spoken, it is shown and listening continues.
 
+### Reusing spoken audio
+
+Speech costs voice credits on every call, so words that were already spoken are reused.
+
+- **On the server**, `/voice/speak` keeps the audio it made in memory
+  (`app/services/speech_cache.py`). The same words in the same language and voice are
+  then played without calling ElevenLabs again, and without waiting for a provider slot.
+  The cache covers the reply to “thank you” and popular answers. A copy is still served
+  only for a request with a valid speech token for exactly that text, and audio that
+  failed the length check is never kept. When the evidence changes an answer, its words
+  change, so old audio is never reused for it. The cache is per process, emptied on each
+  deploy or restart, and bounded by `VOICE_AUDIO_CACHE_MB` and
+  `VOICE_AUDIO_CACHE_SECONDS`. The response header `X-Speech-Reused: true` shows a reuse.
+- **In the browser**, the voice keeps the audio of its last four replies, so “repeat
+  that” and a second “thank you” play without fetching anything. Closing voice forgets
+  them.
+
 ## 5. Configuration
 
 | Variable | Purpose |
@@ -171,6 +188,8 @@ it cannot be spoken, it is shown and listening continues.
 | `ELEVENLABS_AGENT_ID` | Optional ConvAI agent; empty = pipeline mode. |
 | `VOICE_AGENT_TOOL_SECRET` | Required for the agent RAG tool; empty closes it. |
 | `VOICE_WAKE_PHRASE` | Default `hey infotrust`. |
+| `VOICE_AUDIO_CACHE_MB` | Memory for reused spoken audio, per process. Default `32`; `0` turns reuse off. |
+| `VOICE_AUDIO_CACHE_SECONDS` | How long spoken audio is reused. Default `86400` (one day). |
 
 ### Provider data retention
 
