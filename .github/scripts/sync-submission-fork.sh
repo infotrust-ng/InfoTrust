@@ -34,6 +34,7 @@ EXCLUDE=(
   ':(exclude)Docs/AZURE_MIGRATION.md'
   ':(exclude,glob)Docs/*.pdf'
   ':(exclude)README.md'
+  ':(exclude)Docs/DEPLOYMENT.md'
   ':(exclude)render.yaml'
   ':(exclude)render.yml'
   ':(exclude)railway.json'
@@ -42,7 +43,7 @@ EXCLUDE=(
   ':(exclude).github/workflows/sync-submission-fork.yml'
   ':(exclude).github/scripts/sync-submission-fork.sh'
 )
-FORK_SPECIFIC=(README.md render.yaml render.yml railway.json railway.toml .gitignore)
+FORK_SPECIFIC=(README.md Docs/DEPLOYMENT.md render.yaml render.yml railway.json railway.toml .gitignore)
 
 git -C "$PRODUCT" cat-file -e "$BEFORE^{commit}"
 git -C "$PRODUCT" cat-file -e "$AFTER^{commit}"
@@ -92,7 +93,7 @@ short=$(git -C "$PRODUCT" rev-parse --short=7 "$AFTER")
   echo "Sync InfoTrust application from the development repository ($short)"
   echo
   echo "Automatic sync of infotrust-ng/InfoTrust main $(git -C "$PRODUCT" rev-parse --short=7 "$BEFORE")..$short."
-  echo "Fork-specific files (README.md, render.yaml, .gitignore) and internal material are not copied."
+  echo "Fork-specific files (README.md, Docs/DEPLOYMENT.md, render.yaml, .gitignore) and internal material are not copied."
   echo
   git -C "$PRODUCT" log --first-parent --format='- %h %s' "$BEFORE..$AFTER"
 } > "$patch.msg"
