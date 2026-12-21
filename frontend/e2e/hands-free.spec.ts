@@ -41,8 +41,9 @@ async function turnOnHandsFree(page: Page) {
   await expect(toggle).toHaveAttribute('aria-checked', 'false')
   await toggle.click()
   await expect(toggle).toHaveAttribute('aria-checked', 'true')
-  // Voice is open, so the wake listener waits for it to close.
-  await expect(page.getByText('resumes when you close voice')).toBeVisible()
+  // Voice is open, so the wake listener waits for it to close, and says nothing about it.
+  await expect(page.locator('.voice-hands-free')).toHaveAttribute('data-state', 'paused')
+  await expect(page.locator('#hands-free-status')).toHaveCount(0)
   await page.getByRole('button', { name: 'Close voice mode' }).click()
   await expect(dialog(page)).toBeHidden()
 }
@@ -96,5 +97,20 @@ test('a blocked microphone switches hands-free off and says why', () => withMic(
   await expect(launcher(page)).toContainText('Talk to InfoTrust')
   await launcher(page).click()
   await expect(page.getByRole('switch', { name: 'Hands-free' })).toHaveAttribute('aria-checked', 'false')
-  await expect(page.getByText(/microphone is blocked/)).toBeVisible()
+  await expect(page.getByText(/Microphone blocked/)).toBeVisible()
+}))
+
+test('the voice screen shows no explanatory text; privacy is one tap away', () => withMic(FILES.silence, {}, async (page, context) => {
+  await stubVoiceApi(context)
+  await page.goto('/')
+  await launcher(page).click()
+  await expect(dialog(page)).toBeVisible()
+  await expect(page.getByText(/turn ends when you pause/)).toHaveCount(0)
+  await expect(page.getByText(/misses about 1 in 4/)).toHaveCount(0)
+  await expect(page.locator('#hands-free-status')).toHaveCount(0)
+  const note = page.getByText(/sent to InfoTrust’s online speech service/)
+  await expect(note).toBeHidden()
+  await page.getByText('Privacy', { exact: true }).click()
+  await expect(note).toBeVisible()
+  await expect(page.getByText(/checked on this device only/)).toBeVisible()
 }))

@@ -213,7 +213,7 @@ must be private. Keep the S3 variables unused. See
 interface. Opening the orb (or pressing `V`) is what requests microphone permission;
 browsers do not allow a page to open the microphone silently on load. Listening for
 “InfoTrust” while voice is closed is the separate, opt-in **Hands-free** switch: a
-local wake-word model, off by default, with consent text beside the switch (see
+local wake-word model, off by default, with its privacy note under “Privacy” in the voice screen (see
 `Docs/VOICE_FIRST.md`, *Hands-free*). Vercel must serve `.wasm` files as
 `application/wasm` (its default).
 
