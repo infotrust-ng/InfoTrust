@@ -93,6 +93,7 @@ _PRESERVED = ("names", "locations", "dates", "numbers", "negation")
 QA_PIPELINE_CODES: tuple[str, ...] = (
     "INTERNAL_ERROR",
     "SCHEMA_VALIDATION_ERROR",
+    "answer_out_of_scope_overruled",
     "evidence_over_budget",
     "evidence_truncated",
     "language_INTERNAL_ERROR",
@@ -421,6 +422,12 @@ class QuestionAnsweringPipeline:
             return failed()
 
         outcome = model.outcome
+        if outcome == "out_of_scope":
+            # The question step already judged this an election question. Calling it
+            # off-topic here would tell a voter a fair question is not allowed, when
+            # the truth is that our sources do not cover it yet.
+            codes.append("answer_out_of_scope_overruled")
+            outcome = "insufficient_evidence"
         if outcome in ("answered", "partially_answered") and _report_conflict(selected):
             codes.append("published_reports_disagree")
             outcome = "conflicting_evidence"

@@ -350,8 +350,8 @@ def test_diagnostics_record_full_provenance():
     d = response.diagnostics
     assert d.model_versions == ["resolved-model-v1"]
     assert d.total_tokens == 70 and d.provider_attempts == 2
-    assert d.understand_prompt_version == "qa-understand-v1"
-    assert d.answer_prompt_version == "qa-answer-v7"
+    assert d.understand_prompt_version == "qa-understand-v2"
+    assert d.answer_prompt_version == "qa-answer-v8"
     assert d.evidence_supplied == [unreviewed().evidence_id, INEC]
     assert d.evidence_sent_to_model == [INEC]
     assert d.evidence_withheld_unreviewed == [unreviewed().evidence_id]

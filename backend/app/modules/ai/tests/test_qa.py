@@ -14,6 +14,7 @@ from app.modules.ai.providers.qa import MockQAProvider
 from app.modules.ai.providers.translation import MockTranslationProvider
 from app.modules.ai.qa import QuestionAnsweringPipeline
 from app.modules.ai.qa_schemas import QAEvidence, QAResponse
+from app.modules.ai.spoken_answer import spoken_answer
 from app.modules.ai.tests.qa_fixtures import (
     BLOG,
     EXCERPT,
@@ -101,6 +102,24 @@ def test_not_electoral_question_is_out_of_scope_without_retrieval():
     )
     assert plan.status == "out_of_scope" and plan.retrieval is None
     assert response.outcome == "out_of_scope"
+
+
+def test_election_question_is_never_called_out_of_scope_after_search():
+    # Live case: "What is an election?" passed the question step, the search found
+    # pages that do not explain it, and the answer step called it off-topic.
+    text = "What is an election?"
+    plan, response, _ = run(
+        text,
+        und=understanding(intent="other_electoral", topics=[], entities=[],
+                          search_queries_en=["what is an election"]),
+        ans=model_answer(outcome="out_of_scope", statements=[]),
+    )
+    assert plan.status == "ready"
+    assert response.outcome == "insufficient_evidence"
+    assert response.statements == [] and response.sources == []
+    assert "answer_out_of_scope_overruled" in response.diagnostics.codes
+    assert "only answer questions about the election" not in response.display_text
+    assert spoken_answer(response).startswith("I couldn't find that in our approved sources.")
 
 
 @pytest.mark.parametrize(

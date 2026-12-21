@@ -9,7 +9,7 @@ backend contract was changed.
 | `qa_schemas.py` | Request, retrieval, evidence and response contracts (strict, frozen, `extra="forbid"`) |
 | `qa.py` | `QuestionAnsweringPipeline`: `prepare()` then `answer()` |
 | `qa_validation.py` | Deterministic checks, clarification prompts and plain-language text |
-| `qa_prompts.py` | Versioned prompts `qa-understand-v1` and `qa-answer-v7` |
+| `qa_prompts.py` | Versioned prompts `qa-understand-v2` and `qa-answer-v8` |
 | `providers/qa.py` | `GeminiQAProvider` (existing bounded Gemini transport) and `MockQAProvider` (fixture replay) |
 | `tests/test_qa.py` | 59 behaviour tests |
 | `tests/test_qa_production.py` | 39 failure-injection and production tests |
@@ -42,6 +42,7 @@ response = pipeline.answer(plan, evidence)       # QAResponse; never raises for 
 3. **Answer.**
    - Unreviewed assessments are removed before the model call.
    - Evidence is shown to the model under local IDs (`S1`…`S12`); backend UUIDs never reach it.
+   - If the model calls a question that step 1 accepted `out_of_scope`, the outcome becomes `insufficient_evidence` (code `answer_out_of_scope_overruled`): the voter hears that our sources do not cover it yet, not that the question is off-topic.
    - The output is validated, then translated through the existing `TranslationPipeline`. English is always kept.
    - The result is assembled into accessible blocks.
 
