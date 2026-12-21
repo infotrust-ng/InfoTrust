@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { VoiceSession, readLevel, stripWakePhrase, VOICE_UNAVAILABLE, NO_SPEECH, voiceFailureMessage, voiceFailureIsRetryable, VOICE_LANGUAGE, conversationCommand, NOTHING_TO_REPEAT, STOPPED, WELCOME } from '../src/services/voiceSession.ts';
+import { VoiceSession, readLevel, stripWakePhrase, VOICE_UNAVAILABLE, NO_SPEECH, voiceFailureMessage, voiceFailureIsRetryable, VOICE_LANGUAGE, conversationCommand, NOTHING_TO_REPEAT, STOPPED, WELCOME, MAX_KEPT_AUDIO } from '../src/services/voiceSession.ts';
 import { defaultApiClient } from '../src/services/api.ts';
 
 const flush = async () => {
@@ -343,7 +343,8 @@ async function say(h, transcript) {
 function conversation(answers = {}, deps = {}) {
   const says = { next: '' };
   const asked = [];
-  const spoken = [];
+  const spoken = []; // words sent to the speech service
+  const played = []; // words heard, fetched or kept
   const h = harness({
     deps: {
       transcribe: async () => ({ transcript: says.next }),
@@ -362,12 +363,16 @@ function conversation(answers = {}, deps = {}) {
       },
       synthesize: async (binding) => {
         spoken.push(binding.text);
-        return new Blob(['wav']);
+        return Object.assign(new Blob(['wav']), { said: binding.text });
+      },
+      play: (audio) => {
+        played.push(audio.said);
+        return { done: Promise.resolve(), stop() {}, level: null };
       },
       ...deps,
     },
   });
-  return { ...h, says, asked, spoken };
+  return { ...h, says, asked, spoken, played };
 }
 
 test('a follow-up is sent with the whole earlier questions, and the last three only', async () => {
@@ -421,8 +426,9 @@ test('repeat, thanks and stop are handled without asking again', async () => {
   await h.clock.advance(2000);
   await say(h, 'When do polls open?');
   await say(h, 'Can you repeat that, please?');
-  assert.equal(h.spoken.length, 2);
-  assert.equal(h.spoken[0], h.spoken[1]);
+  // Heard twice, but fetched once: the audio is kept for the repeat.
+  assert.deepEqual(h.played, ['According to INEC, When do polls open?', 'According to INEC, When do polls open?']);
+  assert.equal(h.spoken.length, 1);
   await say(h, 'Thank you!');
   assert.equal(h.session.getSnapshot().message, WELCOME);
   await h.clock.advance(2000);
@@ -446,7 +452,8 @@ test('thank you is answered aloud, then listening continues and the answer can s
   await h.clock.advance(1000);
   assert.equal(h.session.getSnapshot().phase, 'listening');
   await say(h, 'Repeat that');
-  assert.deepEqual(h.spoken, ['According to INEC, When do polls open?', WELCOME, 'According to INEC, When do polls open?']);
+  assert.deepEqual(h.played, ['According to INEC, When do polls open?', WELCOME, 'According to INEC, When do polls open?']);
+  assert.deepEqual(h.spoken, ['According to INEC, When do polls open?', WELCOME]);
   assert.equal(h.asked.length, 1);
   h.session.dispose();
 });
@@ -509,5 +516,47 @@ test('tapping the orb just before the microphone reopens starts one recording, n
   void h.session.start();
   await h.clock.advance(3000);
   assert.equal(started, 2); // the first turn and the tap
+  h.session.dispose();
+});
+
+test('the reply to thank you is fetched once, although its signature changes each time', async () => {
+  let n = 0;
+  const h = conversation({}, {
+    checkStatus: async () => ({ available: true, replies: { thanks: { ...THANKS, speech_token: `v1.9999999999.t${n++}` } } }),
+  });
+  await h.session.init();
+  await say(h, 'Thank you');
+  await h.clock.advance(2000);
+  await say(h, 'Thanks');
+  assert.deepEqual([h.played, h.spoken], [[WELCOME, WELCOME], [WELCOME]]);
+  h.session.dispose();
+});
+
+test('only the last few replies are kept, and closing voice forgets them', async () => {
+  const h = conversation();
+  await h.session.init();
+  for (const question of ['One?', 'Two?', 'Three?', 'Four?', 'Five?']) await say(h, question);
+  assert.equal(h.spoken.length, MAX_KEPT_AUDIO + 1);
+  await say(h, 'Repeat that');
+  assert.equal(h.spoken.length, MAX_KEPT_AUDIO + 1);
+  h.session.endConversation();
+  await say(h, 'Five?');
+  assert.equal(h.spoken.length, MAX_KEPT_AUDIO + 2);
+  h.session.dispose();
+});
+
+test('audio that could not be fetched is not kept', async () => {
+  let fail = true;
+  const h = conversation({}, {
+    synthesize: async (binding) => {
+      if (fail) throw Object.assign(new Error('busy'), { code: 'VOICE_RATE_LIMITED' });
+      return Object.assign(new Blob(['wav']), { said: binding.text });
+    },
+  });
+  await h.session.init();
+  await say(h, 'When do polls open?');
+  fail = false;
+  await say(h, 'Repeat that');
+  assert.deepEqual(h.played, ['According to INEC, When do polls open?']);
   h.session.dispose();
 });

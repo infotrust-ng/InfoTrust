@@ -303,12 +303,22 @@ def speak(body: SpeakInput, request: Request, settings: AppConfig):
         return _unavailable(request, "VOICE_NOT_CONFIGURED")
     try:
         provider = get_voice_provider(settings)
-        with provider_slot(settings):
-            wav = voice_service.synthesize(
-                provider, body.text, body.language, body.speech_token, settings
-            )
+        # Words already spoken are reused without waiting for the speech service.
+        wav = voice_service.cached_speech(
+            provider, body.text, body.language, body.speech_token, settings
+        )
+        reused = wav is not None
+        if wav is None:
+            with provider_slot(settings):
+                wav = voice_service.synthesize(
+                    provider, body.text, body.language, body.speech_token, settings
+                )
     except voice_service.VoiceRequestRejected as error:
         return _rejected(request, error)
     except voice_service.VoiceUnavailable as error:
         return _unavailable(request, error.code)
-    return Response(content=wav, media_type="audio/wav", headers={"Cache-Control": "no-store"})
+    return Response(
+        content=wav,
+        media_type="audio/wav",
+        headers={"Cache-Control": "no-store", "X-Speech-Reused": "true" if reused else "false"},
+    )
