@@ -210,10 +210,12 @@ must be private. Keep the S3 variables unused. See
 [AZURE_MIGRATION.md](AZURE_MIGRATION.md) for the full target architecture.
 
 **Wake phrase.** “Hey InfoTrust” is a spoken opener **inside** the voice
-interface, not an always-on wake word. Opening the orb (or pressing `V`) is what
-requests microphone permission; browsers do not allow a page to open the
-microphone silently on load. An always-on “Hey InfoTrust” listener would be a
-separate, opt-in feature (local wake-word model + explicit consent).
+interface. Opening the orb (or pressing `V`) is what requests microphone permission;
+browsers do not allow a page to open the microphone silently on load. Listening for
+“InfoTrust” while voice is closed is the separate, opt-in **Hands-free** switch: a
+local wake-word model, off by default, with consent text beside the switch (see
+`Docs/VOICE_FIRST.md`, *Hands-free*). Vercel must serve `.wasm` files as
+`application/wasm` (its default).
 
 ---
 

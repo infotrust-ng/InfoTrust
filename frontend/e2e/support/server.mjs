@@ -11,7 +11,7 @@ const buildsDir = path.resolve(here, '../.builds');
 const vercel = JSON.parse(fs.readFileSync(path.resolve(here, '../../vercel.json'), 'utf8'));
 const port = Number(process.env.E2E_PORT || 4317);
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.png': 'image/png' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.png': 'image/png', '.wasm': 'application/wasm' };
 
 const state = { build: 'A', rewrite: 'fixed', navigationStatus: 200 };
 

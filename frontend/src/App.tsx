@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ApiProvider, useApi } from './context/ApiContext';
 import { AccessibilityProvider } from './context/AccessibilityContext';
 import { AccessibilityToolbar } from './components/common/AccessibilityToolbar';
@@ -23,6 +23,7 @@ import { OfflineNotice } from './components/common/OfflineNotice';
 import { NewVersionNotice } from './components/common/NewVersionNotice';
 import { canAccessTab, isAnonymous } from './lib/access';
 import { VoiceMode } from './components/voice/VoiceMode';
+import { handsFree } from './services/wake/handsFreeInstance';
 import { X, ArrowLeft } from 'lucide-react';
 
 const REPORT_PATH = /^\/reports\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\/?$/;
@@ -51,6 +52,37 @@ const AppContent: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [a11yOpen, setA11yOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
+  // True when "InfoTrust" opened voice: it starts listening without a tap.
+  const [voiceWoken, setVoiceWoken] = useState(false);
+  const wake = useMemo(() => handsFree(), []);
+  const wakeState = useSyncExternalStore(wake.subscribe, wake.getState);
+
+  useEffect(() => {
+    const stop = wake.onWake(() => {
+      setVoiceWoken(true);
+      setVoiceOpen(true);
+    });
+    return () => {
+      stop();
+    };
+  }, [wake]);
+  useEffect(() => {
+    if (voiceOpen) wake.pause('voice');
+    else wake.resume('voice');
+  }, [voiceOpen, wake]);
+  useEffect(() => {
+    const onVisibility = () => (document.hidden ? wake.pause('hidden') : wake.resume('hidden'));
+    const onActivate = () => wake.activate();
+    onVisibility();
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pointerdown', onActivate, true);
+    window.addEventListener('keydown', onActivate, true);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pointerdown', onActivate, true);
+      window.removeEventListener('keydown', onActivate, true);
+    };
+  }, [wake]);
 
   // "V" enters the voice-first interface from anywhere except a text field.
   useEffect(() => {
@@ -201,15 +233,30 @@ const AppContent: React.FC = () => {
           className="voice-launcher"
           onClick={() => setVoiceOpen(true)}
           title="Talk to InfoTrust (V)"
+          data-hands-free={wakeState}
         >
           <span className="voice-launcher__dot" aria-hidden="true" />
-          <span>Talk to InfoTrust</span>
+          <span>{wakeState === 'listening' ? 'Say “InfoTrust”' : 'Talk to InfoTrust'}</span>
+          {wakeState === 'listening' && <span className="sr-only">, or tap to talk. Listening for InfoTrust on this device.</span>}
           <kbd className="hidden rounded border border-emerald-200/40 px-1.5 py-0.5 text-[10px] font-mono text-emerald-100/80 sm:inline">
             V
           </kbd>
         </button>
       )}
-      <VoiceMode open={voiceOpen} onClose={() => setVoiceOpen(false)} />
+      {wakeState === 'waiting-for-tap' && !voiceOpen && (
+        <p className="voice-wake-hint" role="status">
+          Tap anywhere to start listening for “InfoTrust”.
+        </p>
+      )}
+      <VoiceMode
+        open={voiceOpen}
+        autoStart={voiceWoken}
+        handsFree={wake}
+        onClose={() => {
+          setVoiceOpen(false);
+          setVoiceWoken(false);
+        }}
+      />
       {/* View Mode Router */}
       <AppErrorBoundary scope="section" resetKey={`${viewMode}:${publicReportId ?? ''}`}>
       {viewMode === 'portal' && (

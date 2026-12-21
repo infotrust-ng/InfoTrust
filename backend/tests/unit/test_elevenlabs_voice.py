@@ -469,3 +469,27 @@ def test_zero_retention_setting_is_read_from_the_environment(monkeypatch):
 
     monkeypatch.setenv("ELEVENLABS_ZERO_RETENTION", "true")
     assert build_voice_provider(_settings()).zero_retention is True
+
+
+# Kept identical to WAKE_CASES in frontend/tests/voice_session.test.mjs.
+WAKE_CASES = [
+    ("Hey InfoTrust, when do polls open?", "when do polls open?", True),
+    ("Hey, InfoTrust. When do polls open?", "When do polls open?", True),
+    ("hey infotrust", "", True),
+    ("Hey, InfoTrust.", "", True),
+    ("InfoTrust", "", True),
+    ("InfoTrust, who won?", "who won?", True),
+    ("Info Trust, who won?", "who won?", True),
+    ("Okay InfoTrust what is a PVC?", "what is a PVC?", True),
+    ("Hi, Info-Trust!", "", True),
+    ("did InfoTrust say the date?", "did InfoTrust say the date?", False),
+    ("Hey, when do polls open?", "Hey, when do polls open?", False),
+    ("Information about voting", "Information about voting", False),
+    ("InfoTrustworthy sources", "InfoTrustworthy sources", False),
+]
+
+
+@pytest.mark.parametrize(("said", "rest", "present"), WAKE_CASES)
+def test_the_wake_phrase_is_recognised_however_it_is_said(said, rest, present):
+    settings = Settings(app_env="test", voice_wake_phrase="hey infotrust")
+    assert voice_service.strip_wake_phrase(said, settings) == (rest, present)

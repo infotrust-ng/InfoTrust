@@ -29,9 +29,21 @@ function files(dir) {
 const source = (dir) => files(join(root, dir)).filter((f) => /\.(tsx?|jsx?|mjs|json|html)$/.test(f));
 
 test('no browser speech synthesis/recognition or offline speech packs in src/ or public/', () => {
-  const banned = /speechSynthesis|SpeechSynthesisUtterance|SpeechRecognition|webkitSpeechRecognition|processLocally|speech ?pack|installLanguagePack|vosk|whisper|sherpa|piper|wake ?word/i;
+  const banned = /speechSynthesis|SpeechSynthesisUtterance|SpeechRecognition|webkitSpeechRecognition|processLocally|speech ?pack|installLanguagePack|vosk|whisper|sherpa|piper/i;
   const offenders = [...source('src'), ...source('public')].filter((f) => banned.test(readFileSync(f, 'utf8')));
   assert.deepStrictEqual(offenders, []);
+});
+
+test('on-device listening is only the opt-in hands-free wake word, kept in its own folder', () => {
+  // Owner decision 2026-12-21: an opt-in switch may listen on the device for "InfoTrust".
+  // Speech itself is still recognised only by the online service.
+  const allowed = (f) => f.includes(join('src', 'services', 'wake')) || f.endsWith(join('voice', 'HandsFreeSwitch.tsx'));
+  const offenders = [...source('src'), ...source('public')].filter(
+    (f) => !allowed(f) && /wake ?word|onnxruntime|\.onnx\b|getUserMedia\([^)]*\)[^;]*wake/i.test(readFileSync(f, 'utf8'))
+  );
+  assert.deepStrictEqual(offenders, []);
+  const instance = readFileSync(join(root, 'src/services/wake/handsFreeInstance.ts'), 'utf8');
+  assert.match(instance, /import\('\.\/wakeMicrophone'\)/, 'the model loads only when the switch is on');
 });
 
 test('the voice interface is InfoTrust Voice: no speech-provider names or provider badge', () => {

@@ -31,7 +31,11 @@ typo.
 
 - **“Talk to InfoTrust”** orb button (bottom-right, every view).
 - Keyboard **`V`** (ignored while typing in an input, textarea or select).
-- The **wake phrase** below, spoken as the first words of a turn.
+- **Hands-free** (off by default): say “InfoTrust” while the page is on screen. See
+  *Hands-free* below.
+
+Inside voice, a turn may start with the wake phrase (“Hey InfoTrust, …”); it is removed
+before the question is checked.
 
 ### Choosing the trigger phrase
 
@@ -44,7 +48,42 @@ typo.
 
 The phrase is stripped **only when it leads** the transcript; “did InfoTrust say
 the date?” is left intact. A transcript that is *only* the phrase re-opens the
-microphone instead of asking the RAG.
+microphone instead of asking the RAG. Matching accepts the phrase as transcription
+writes it: any greeting or none (“Hey, InfoTrust.”, “Okay InfoTrust”, “InfoTrust”), the
+name with or without a space (“Info Trust”), and any punctuation. The browser
+(`wakePattern` in `voiceSession.ts`) and the API (`wake_pattern` in
+`app/services/voice.py`) share one list of test phrases.
+
+### Hands-free
+
+A switch in the voice screen, off by default and remembered on that device. While it
+is on, the page listens for “InfoTrust” **on the device** and opens voice when it hears
+it; voice then starts listening at once.
+
+```
+microphone → AudioWorklet (16 kHz, 80 ms frames) → Web Worker
+   → melspectrogram.onnx → embedding_model.onnx → infotrust.onnx → score 0–1
+   → gate: 3 scores in a row above 0.8, then 2 s cool-down
+   → release the microphone → open voice → voice records the question
+```
+
+- Code: `frontend/src/services/wake/` (`handsFree.ts` decides when to listen;
+  `wakeMicrophone.ts`, `wakeWorker.ts` and `wakeModel.ts` run the model). The models and
+  the onnxruntime WebAssembly runtime (about 3 MB of models plus 12 MB, 3 MB compressed)
+  load only when the switch is on.
+- It listens only while the page is visible and voice is closed. No audio leaves the
+  device until voice opens and records the question.
+- After a reload, browsers need a tap before audio can start, so the page shows “Tap
+  anywhere to start listening for ‘InfoTrust’”.
+- A blocked microphone or an unsupported browser (Firefox cannot run a 16 kHz audio
+  context) switches it off with a reason. Other failures stop it until it is switched
+  off and on.
+- Accuracy is demo-grade: about 3 in 4 wakes detected and about 1 false wake per hour
+  (`src/services/wake/models/README.md`). The Talk button stays the main way in.
+- Phones pause the microphone for background tabs, so it cannot wake from the lock
+  screen.
+- The two openWakeWord feature models' licence is not stated separately from a
+  non-commercial clause; confirm it before a public launch.
 
 ### States
 
@@ -85,8 +124,9 @@ path.
 - If the site was previously **denied**, the browser will not prompt again. The
   dialog checks the Permissions API and tells the citizen to allow the microphone
   in the browser's site settings, then reload.
-- “Hey InfoTrust” is a wake phrase *inside* the open voice interface; it is not an
-  always-on listener. There is no background microphone use when the orb is closed.
+- “Hey InfoTrust” is a wake phrase *inside* the open voice interface. The microphone
+  is used while voice is closed only if the person turns on *Hands-free*, and then only
+  on the device, while the page is visible.
 
 ## 3. ElevenLabs integration
 
@@ -246,9 +286,10 @@ suites were also run and are reported in the pull request.
 
 ## 7. Known limitations
 
-- **No always-on wake-word listener.** Continuous room listening would require an
-  open microphone (privacy) and a paid always-on STT stream (cost). The phrase is
-  honoured at the start of a turn; the orb/`V` opens the turn.
+- **Hands-free is opt-in and demo-grade.** It listens on the device only (no paid
+  speech stream), misses about 1 in 4 wakes, works only while the page is on screen, and
+  the licence of the two openWakeWord feature models must be confirmed before a public
+  launch. The orb, the Talk button and `V` remain the main way in.
 - **No automatic barge-in yet.** Speaking over the answer does not stop it; use
   “Microphone off”, “End voice” or Escape. The controller exposes a single
   `stop()` path so barge-in can be added without changing the UI contract.

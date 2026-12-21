@@ -560,3 +560,37 @@ test('audio that could not be fetched is not kept', async () => {
   assert.deepEqual(h.played, ['According to INEC, When do polls open?']);
   h.session.dispose();
 });
+
+// Kept identical to WAKE_CASES in backend/tests/unit/test_elevenlabs_voice.py.
+const WAKE_CASES = [
+  ['Hey InfoTrust, when do polls open?', 'when do polls open?', true],
+  ['Hey, InfoTrust. When do polls open?', 'When do polls open?', true],
+  ['hey infotrust', '', true],
+  ['Hey, InfoTrust.', '', true],
+  ['InfoTrust', '', true],
+  ['InfoTrust, who won?', 'who won?', true],
+  ['Info Trust, who won?', 'who won?', true],
+  ['Okay InfoTrust what is a PVC?', 'what is a PVC?', true],
+  ['Hi, Info-Trust!', '', true],
+  ['did InfoTrust say the date?', 'did InfoTrust say the date?', false],
+  ['Hey, when do polls open?', 'Hey, when do polls open?', false],
+  ['Information about voting', 'Information about voting', false],
+  ['InfoTrustworthy sources', 'InfoTrustworthy sources', false],
+];
+
+test('the wake phrase is recognised however it is said or punctuated', () => {
+  for (const [said, rest, present] of WAKE_CASES) {
+    assert.deepEqual(stripWakePhrase(said, 'hey infotrust'), { text: rest, present }, said);
+  }
+});
+
+test('a turn that is only the wake phrase listens again instead of asking', async () => {
+  const h = conversation();
+  await h.session.init();
+  await say(h, 'Hey, InfoTrust.');
+  assert.equal(h.asked.length, 0);
+  assert.equal(h.session.getSnapshot().phase, 'listening');
+  await say(h, 'InfoTrust, when do polls open?');
+  assert.equal(h.asked[0].text, 'when do polls open?');
+  h.session.dispose();
+});
