@@ -140,12 +140,27 @@ export function voiceFailureIsRetryable(code?: string | null): boolean {
   return code === 'VOICE_RATE_LIMITED' || code === 'VOICE_PROVIDER_TIMEOUT' || code === 'VOICE_PROVIDER_ERROR';
 }
 
+const GREETINGS = new Set(['hey', 'hi', 'hello', 'ok', 'okay']);
+
+/**
+ * The wake phrase as people say it and transcription writes it: any greeting or none
+ * ("Hey, InfoTrust", "Okay InfoTrust", "InfoTrust"), the name with or without a space
+ * ("Info Trust"), and any punctuation around it.
+ */
+export function wakePattern(phrase: string = DEFAULT_WAKE): RegExp | null {
+  const words = phrase.toLowerCase().split(/\s+/).filter(Boolean);
+  const name = words.filter((word) => !GREETINGS.has(word)).join('');
+  if (!/^[a-z0-9]+$/.test(name)) return null;
+  const spelled = [...name].join('[\\s.-]?');
+  return new RegExp(`^(?:(?:hey|hi|hello|ok|okay)\\b[\\s,.!-]*)?${spelled}(?![a-z0-9])[\\s,.:;!?—–-]*`, 'i');
+}
+
 /** Remove a leading wake phrase. Returns the remaining text and whether it was present. */
 export function stripWakePhrase(text: string, phrase: string = DEFAULT_WAKE): { text: string; present: boolean } {
   const normalized = text.replace(/\s+/g, ' ').trim();
-  const clean = phrase.replace(/\s+/g, ' ').trim().toLowerCase();
-  if (!clean || !normalized.toLowerCase().startsWith(clean)) return { text: normalized, present: false };
-  return { text: normalized.slice(clean.length).replace(/^[\s,.:;!?—–-]+/, ''), present: true };
+  const match = wakePattern(phrase)?.exec(normalized);
+  if (!match) return { text: normalized, present: false };
+  return { text: normalized.slice(match[0].length).trim(), present: true };
 }
 
 /** RMS of the analyser's time-domain data, or a coarse fallback from frequency bins. */

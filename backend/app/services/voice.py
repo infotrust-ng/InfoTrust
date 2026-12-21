@@ -17,6 +17,7 @@ import base64
 import hashlib
 import hmac
 import io
+import re
 import struct
 import time
 import uuid
@@ -336,6 +337,26 @@ def transcribe(
     )
 
 
+_GREETINGS = frozenset({"hey", "hi", "hello", "ok", "okay"})
+
+
+def wake_pattern(phrase: str) -> re.Pattern[str] | None:
+    """The wake phrase as people say it and transcription writes it.
+
+    Any greeting or none ("Hey, InfoTrust", "Okay InfoTrust", "InfoTrust"), the name
+    with or without a space ("Info Trust"), and any punctuation around it. Kept in
+    step with ``wakePattern`` in ``frontend/src/services/voiceSession.ts``.
+    """
+    name = "".join(word for word in phrase.lower().split() if word not in _GREETINGS)
+    if not re.fullmatch(r"[a-z0-9]+", name):
+        return None
+    spelled = r"[\s.-]?".join(re.escape(char) for char in name)
+    return re.compile(
+        rf"^(?:(?:hey|hi|hello|ok|okay)\b[\s,.!-]*)?{spelled}(?![a-z0-9])[\s,.:;!?—–-]*",
+        re.IGNORECASE,
+    )
+
+
 def strip_wake_phrase(text: str, settings: Settings) -> tuple[str, bool]:
     """Remove a leading wake phrase ("Hey InfoTrust, …") from a spoken turn.
 
@@ -343,11 +364,12 @@ def strip_wake_phrase(text: str, settings: Settings) -> tuple[str, bool]:
     removed; an occurrence later in the sentence is left alone because it is
     part of the question ("did InfoTrust say …").
     """
-    phrase = " ".join(settings.voice_wake_phrase.split()).lower()
     normalized = " ".join(text.split())
-    if not phrase or not normalized.lower().startswith(phrase):
+    pattern = wake_pattern(settings.voice_wake_phrase)
+    match = pattern.match(normalized) if pattern else None
+    if not match:
         return normalized, False
-    return normalized[len(phrase):].lstrip(" ,.:;!?—–-"), True
+    return normalized[match.end():].strip(), True
 
 
 def pcm_to_wav(pcm: bytes, sample_rate_hz: int) -> bytes:

@@ -9,6 +9,8 @@ import { VoiceSession, VoicePhase } from '../../services/voiceSession';
 import type { VoiceAnswer } from '../../services/voiceAssistant';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { VoiceOrb } from './VoiceOrb';
+import { HandsFreeSwitch } from './HandsFreeSwitch';
+import type { HandsFree } from '../../services/wake/handsFree';
 
 const CAPTION: Record<VoicePhase, string> = {
   checking: 'Checking the voice service…',
@@ -24,6 +26,9 @@ const CAPTION: Record<VoicePhase, string> = {
 interface VoiceModeProps {
   open: boolean;
   onClose: () => void;
+  /** Opened by saying "InfoTrust": start listening at once, the microphone is already allowed. */
+  autoStart?: boolean;
+  handsFree?: HandsFree;
 }
 
 /**
@@ -31,7 +36,7 @@ interface VoiceModeProps {
  * grounded answer. The normal text UI is hidden while this is open; closing it
  * (Escape, the End button, or "Type instead") restores it.
  */
-export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose }) => {
+export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart = false, handsFree }) => {
   const { askQaAction, isOnline, qaAvailable, qaMessage } = useApi();
   const live = useRef({ askQaAction, isOnline });
   useEffect(() => {
@@ -64,6 +69,10 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose }) => {
       }),
     []
   );
+
+  useEffect(() => {
+    if (open && autoStart) void engine.start();
+  }, [open, autoStart, engine]);
 
   const [micPermission, setMicPermission] = useState<'granted' | 'denied' | 'prompt' | 'unknown'>('unknown');
 
@@ -228,12 +237,14 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose }) => {
         </div>
 
         <p className="max-w-lg text-center text-[11px] leading-relaxed text-emerald-200/60">
-          Say “{snap.wakePhrase}” and your question in English, or just speak — the turn ends when you pause.
+          Ask your question in English — the turn ends when you pause. You can start with “InfoTrust” or not.
           You can ask follow-up questions, or say “repeat that” or “stop”. Your last three questions are remembered
           only until you close this screen.
           Your recording is sent to InfoTrust’s online speech service to be transcribed. InfoTrust does not store
           it; the speech service may keep it under its own terms.
         </p>
+
+        {handsFree && <HandsFreeSwitch handsFree={handsFree} />}
 
         {micPermission === 'denied' && (
           <p className="max-w-lg text-center text-[11px] leading-relaxed text-amber-200/90" role="status">

@@ -579,6 +579,70 @@ html.reduced-motion ::after {
   box-shadow: 0 0 0 0 rgba(110, 231, 183, 0.7);
   animation: voice-dot 2.4s ease-out infinite;
 }
+/* Hands-free: the launcher shows that the page is listening for "InfoTrust". */
+.voice-launcher[data-hands-free='listening'] .voice-launcher__dot { background: #fde68a; }
+.voice-wake-hint {
+  position: fixed;
+  right: 1.1rem;
+  bottom: 4.6rem;
+  z-index: 50;
+  max-width: 16rem;
+  margin: 0;
+  padding: 0.5rem 0.8rem;
+  border-radius: 0.75rem;
+  background: rgba(6, 78, 59, 0.94);
+  color: #ecfdf5;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  box-shadow: 0 8px 24px rgba(6, 78, 59, 0.25);
+}
+.has-bottom-nav .voice-wake-hint { bottom: calc(max(1rem, env(safe-area-inset-bottom, 1rem)) + 7.75rem); }
+.voice-hands-free {
+  width: 100%;
+  max-width: 32rem;
+  display: grid;
+  gap: 0.35rem;
+  justify-items: center;
+  text-align: center;
+}
+.voice-hands-free__switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(167, 243, 208, 0.25);
+  color: #ecfdf5;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.voice-hands-free__switch:focus-visible { outline: 3px solid #6ee7b7; outline-offset: 3px; }
+.voice-hands-free__track {
+  position: relative;
+  width: 2.25rem;
+  height: 1.25rem;
+  border-radius: 9999px;
+  background: rgba(167, 243, 208, 0.25);
+  transition: background 150ms ease;
+}
+.voice-hands-free__thumb {
+  position: absolute;
+  top: 0.125rem;
+  left: 0.125rem;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 9999px;
+  background: #ecfdf5;
+  transition: transform 150ms ease;
+}
+.voice-hands-free__switch[aria-checked='true'] .voice-hands-free__track { background: #10b981; }
+.voice-hands-free__switch[aria-checked='true'] .voice-hands-free__thumb { transform: translateX(1rem); }
+.voice-hands-free__status { margin: 0; font-size: 0.75rem; color: rgba(209, 250, 229, 0.9); }
+.voice-hands-free[data-state='denied'] .voice-hands-free__status,
+.voice-hands-free[data-state='unsupported'] .voice-hands-free__status,
+.voice-hands-free[data-state='failed'] .voice-hands-free__status { color: #fde68a; }
+.voice-hands-free__privacy { margin: 0; font-size: 0.68rem; line-height: 1.5; color: rgba(167, 243, 208, 0.6); }
+
 @keyframes voice-dot {
   0% { box-shadow: 0 0 0 0 rgba(110, 231, 183, 0.65); }
   70% { box-shadow: 0 0 0 10px rgba(110, 231, 183, 0); }
@@ -589,7 +653,9 @@ html.reduced-motion ::after {
   .voice-orb,
   .voice-orb::before,
   .voice-ring,
-  .voice-launcher__dot {
+  .voice-launcher__dot,
+  .voice-hands-free__track,
+  .voice-hands-free__thumb {
     animation: none !important;
     transition: none !important;
   }
