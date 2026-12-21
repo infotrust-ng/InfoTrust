@@ -83,7 +83,7 @@ test.describe('service worker and application shell', () => {
     // The deploy is noticed when the new service worker takes over this open page.
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update())
     const notice = page.getByTestId('new-version-notice')
-    await expect(notice).toContainText('A new version of InfoTrust is available', { timeout: 30_000 })
+    await expect(notice).toContainText('New version available', { timeout: 30_000 })
     await notice.getByRole('button', { name: 'Refresh' }).click()
     await expectAppRendered(page)
     expect((await loadedScriptSrc(page))[0]).toContain('-next')

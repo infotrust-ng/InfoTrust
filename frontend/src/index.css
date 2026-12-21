@@ -579,6 +579,13 @@ html.reduced-motion ::after {
   box-shadow: 0 0 0 0 rgba(110, 231, 183, 0.7);
   animation: voice-dot 2.4s ease-out infinite;
 }
+/* "New version available": bottom on phones, above the Talk button (and the bottom nav). */
+.new-version-notice { bottom: calc(max(1rem, env(safe-area-inset-bottom, 1rem)) + 4.25rem); }
+.has-bottom-nav .new-version-notice { bottom: calc(max(1rem, env(safe-area-inset-bottom, 1rem)) + 8.5rem); }
+@media (min-width: 768px) {
+  .new-version-notice,
+  .has-bottom-nav .new-version-notice { top: calc(0.75rem + env(safe-area-inset-top, 0px)); bottom: auto; }
+}
 /* Hands-free: the launcher shows that the page is listening for "InfoTrust". */
 .voice-launcher[data-hands-free='listening'] .voice-launcher__dot { background: #fde68a; }
 .voice-wake-hint {
@@ -641,7 +648,10 @@ html.reduced-motion ::after {
 .voice-hands-free[data-state='denied'] .voice-hands-free__status,
 .voice-hands-free[data-state='unsupported'] .voice-hands-free__status,
 .voice-hands-free[data-state='failed'] .voice-hands-free__status { color: #fde68a; }
-.voice-hands-free__privacy { margin: 0; font-size: 0.68rem; line-height: 1.5; color: rgba(167, 243, 208, 0.6); }
+.voice-privacy { max-width: 32rem; text-align: center; font-size: 0.72rem; color: rgba(167, 243, 208, 0.7); }
+.voice-privacy summary { cursor: pointer; display: inline-block; padding: 0.25rem 0.5rem; border-radius: 0.375rem; }
+.voice-privacy summary:focus-visible { outline: 3px solid #6ee7b7; outline-offset: 2px; }
+.voice-privacy p { margin: 0.5rem 0 0; line-height: 1.5; text-align: left; }
 
 @keyframes voice-dot {
   0% { box-shadow: 0 0 0 0 rgba(110, 231, 183, 0.65); }

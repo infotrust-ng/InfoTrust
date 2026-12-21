@@ -236,15 +236,23 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
           </button>
         </div>
 
-        <p className="max-w-lg text-center text-[11px] leading-relaxed text-emerald-200/60">
-          Ask your question in English — the turn ends when you pause. You can start with “InfoTrust” or not.
-          You can ask follow-up questions, or say “repeat that” or “stop”. Your last three questions are remembered
-          only until you close this screen.
-          Your recording is sent to InfoTrust’s online speech service to be transcribed. InfoTrust does not store
-          it; the speech service may keep it under its own terms.
-        </p>
 
         {handsFree && <HandsFreeSwitch handsFree={handsFree} />}
+
+        {/* Kept one tap away instead of on screen: the voice screen shows only the orb, the
+            conversation and the controls. */}
+        <details className="voice-privacy">
+          <summary>Privacy</summary>
+          <p>
+            Your recording is sent to InfoTrust’s online speech service to be transcribed. InfoTrust does not
+            store it; the speech service may keep it under its own terms. Your last three questions are
+            remembered only until you close this screen.
+          </p>
+          <p>
+            With Hands-free on, the microphone stays open while InfoTrust is on screen. The sound is checked on
+            this device only, and nothing is sent until voice opens.
+          </p>
+        </details>
 
         {micPermission === 'denied' && (
           <p className="max-w-lg text-center text-[11px] leading-relaxed text-amber-200/90" role="status">

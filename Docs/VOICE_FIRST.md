@@ -56,7 +56,10 @@ name with or without a space (“Info Trust”), and any punctuation. The browse
 
 ### Hands-free
 
-A switch in the voice screen, off by default and remembered on that device. While it
+A switch in the voice screen, off by default and remembered on that device. The screen
+shows no explanatory text: the switch shows on or off, a status line appears only when
+action is needed (blocked microphone, unsupported browser, failure, tap to start), and
+the privacy note for voice and hands-free sits under a collapsed “Privacy” link. While it
 is on, the page listens for “InfoTrust” **on the device** and opens voice when it hears
 it; voice then starts listening at once.
 
