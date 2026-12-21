@@ -373,6 +373,7 @@
         "UNSAFE_TEXT": "answer_unavailable",
         "UNSUPPORTED_CONCLUSION": "answer_unavailable",
         "UNSUPPORTED_NEGATION": "answer_unavailable",
+        "answer_out_of_scope_overruled": "answer_limited",
         "evidence_over_budget": "answer_unavailable",
         "evidence_truncated": "answer_limited",
         "instructions_in_evidence": "answer_limited",

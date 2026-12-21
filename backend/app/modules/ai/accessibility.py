@@ -335,6 +335,7 @@ _QA_CODES: dict[str, str] = {
         (
             "evidence_truncated",
             "no_citable_evidence",
+            "answer_out_of_scope_overruled",
             "published_reports_disagree",
             "instructions_in_evidence",
             "instructions_in_question",
