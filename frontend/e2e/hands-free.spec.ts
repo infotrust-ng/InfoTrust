@@ -53,14 +53,17 @@ test.beforeEach(async ({ request }, info) => {
   await setHost(request, { build: 'A', rewrite: 'fixed', navigationStatus: 200 })
 })
 
-test('saying “InfoTrust” opens voice, which starts listening without a tap', () => withMic(WAKE, {}, async (page, context) => {
+test('saying “InfoTrust” opens voice, which says hello and then listens without a tap', () => withMic(WAKE, {}, async (page, context) => {
   test.setTimeout(90_000)
   const errors = watchConsole(page)
-  await stubVoiceApi(context)
+  const calls = await stubVoiceApi(context)
   await turnOnHandsFree(page)
   await expect(launcher(page)).toHaveAttribute('data-hands-free', /loading|listening/)
   await expect(dialog(page)).toBeVisible({ timeout: 45_000 })
   await expect(page.getByTestId('voice-orb')).toHaveAttribute('data-phase', /requesting|listening/, { timeout: 15_000 })
+  // The greeting was fetched as speech before the first question was recorded.
+  expect(calls.filter((p) => p.endsWith('/voice/speak'))).toHaveLength(1)
+  expect(calls.filter((p) => p.endsWith('/voice/transcribe'))).toHaveLength(0)
   expect(errors).toEqual([])
 }))
 

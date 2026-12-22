@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { VoiceSession, readLevel, stripWakePhrase, VOICE_UNAVAILABLE, NO_SPEECH, voiceFailureMessage, voiceFailureIsRetryable, VOICE_LANGUAGE, conversationCommand, NOTHING_TO_REPEAT, STOPPED, WELCOME, MAX_KEPT_AUDIO } from '../src/services/voiceSession.ts';
+import { VoiceSession, readLevel, stripWakePhrase, VOICE_UNAVAILABLE, NO_SPEECH, voiceFailureMessage, voiceFailureIsRetryable, VOICE_LANGUAGE, conversationCommand, NOTHING_TO_REPEAT, STOPPED, WELCOME, GREETING, MAX_KEPT_AUDIO } from '../src/services/voiceSession.ts';
 import { defaultApiClient } from '../src/services/api.ts';
 
 const flush = async () => {
@@ -484,6 +484,73 @@ test('closing voice while the reply to thank you is being fetched says nothing',
   await h.clock.advance(3000);
   assert.deepEqual([h.spoken.length, h.session.getSnapshot().phase], [0, 'idle']);
   h.session.dispose();
+});
+
+const HELLO = { text: GREETING, language: 'en', speech_token: 'v1.9999999999.hello' };
+
+test('waking InfoTrust says hello first, and the microphone opens only after it has played', async () => {
+  let started = 0;
+  const heardWhileRecording = [];
+  const h = conversation({}, {
+    checkStatus: async () => ({ available: true, replies: { greeting: HELLO, thanks: THANKS } }),
+    play: () => {
+      heardWhileRecording.push(started);
+      return { done: Promise.resolve(), stop() {}, level: null };
+    },
+  });
+  h.recorder.start = async () => { started += 1; };
+  await h.session.greet();
+  assert.deepEqual(h.spoken, [GREETING]);
+  assert.deepEqual(heardWhileRecording, [0]);
+  await h.clock.advance(1000);
+  assert.deepEqual([h.session.getSnapshot().phase, started], ['listening', 1]);
+  assert.equal(h.asked.length, 0);
+  h.session.dispose();
+});
+
+test('if the greeting cannot be spoken its words are shown and InfoTrust still listens', async () => {
+  for (const deps of [
+    { checkStatus: async () => ({ available: true }) },
+    {
+      checkStatus: async () => ({ available: true, replies: { greeting: HELLO } }),
+      synthesize: async () => { throw Object.assign(new Error('busy'), { code: 'VOICE_RATE_LIMITED' }); },
+    },
+  ]) {
+    const h = conversation({}, deps);
+    await h.session.greet();
+    assert.deepEqual([h.session.getSnapshot().phase, h.session.getSnapshot().message], ['idle', GREETING]);
+    await h.clock.advance(3000);
+    assert.equal(h.session.getSnapshot().phase, 'listening');
+    h.session.dispose();
+  }
+});
+
+test('closing voice while the greeting is being fetched says nothing and opens no microphone', async () => {
+  let release;
+  let started = 0;
+  const h = conversation({}, { checkStatus: () => new Promise((resolve) => { release = resolve; }) });
+  h.recorder.start = async () => { started += 1; };
+  const greeting = h.session.greet();
+  h.session.endConversation();
+  release({ available: true, replies: { greeting: HELLO } });
+  await greeting;
+  await h.clock.advance(3000);
+  assert.deepEqual([h.spoken.length, started, h.session.getSnapshot().phase], [0, 0, 'idle']);
+  h.session.dispose();
+});
+
+test('no greeting is spoken when voice is unavailable', async () => {
+  const h = conversation({}, { checkStatus: async () => ({ available: false, code: 'VOICE_NOT_CONFIGURED' }) });
+  await h.session.greet();
+  await h.clock.advance(3000);
+  assert.deepEqual([h.spoken.length, h.session.getSnapshot().phase], [0, 'unavailable']);
+  h.session.dispose();
+});
+
+test('the greeting shown on screen is the one the API signs to be spoken', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../../backend/app/services/voice.py', import.meta.url), 'utf8');
+  assert.equal(source.match(/^GREETING_REPLY = "(.*)"$/m)?.[1], GREETING);
 });
 
 test('only a whole short phrase is a command', () => {

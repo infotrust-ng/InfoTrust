@@ -540,7 +540,11 @@ export interface VoiceStatus {
   provider?: 'elevenlabs' | 'gemini' | null;
   wake_phrase?: string;
   /** Fixed replies that are not answers, signed for /voice/speak. Absent on older deployments. */
-  replies?: { thanks?: { text: string; language: QALanguage; speech_token: string } | null };
+  replies?: {
+    /** Spoken when "InfoTrust" opens voice, before it listens. */
+    greeting?: { text: string; language: QALanguage; speech_token: string } | null;
+    thanks?: { text: string; language: QALanguage; speech_token: string } | null;
+  };
   agent?: {
     available: boolean;
     id: string | null;
