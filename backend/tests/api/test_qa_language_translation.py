@@ -385,7 +385,7 @@ def test_ranking_scores_the_review_queue_for_reviewers_only():
         assert items[0]["score"] > items[1]["score"]
         assert {"question": "Who can vote?", "new": True} in items[0]["covers"]
         assert "Answers none of the common voter questions." in items[1]["flags"]
-        assert data["version"] == "review-rank-v1" and data["questions_total"] > 20
+        assert data["version"] == "review-rank-v2" and data["questions_total"] > 20
         # Advice only: the ranking never changes what a reviewer attests to.
         db.refresh(useful)
         assert useful.reviewed_at is None and useful.is_public is False
