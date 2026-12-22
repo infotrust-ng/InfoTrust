@@ -43,3 +43,19 @@ def test_chosen_pages_are_the_only_ones_fetched_and_people_lists_are_refused(mon
     assert result == {"fetched": 2, "changed": 1, "status": "succeeded"}
     with pytest.raises(SystemExit):
         crawl_local.fetch_pages(None, source, ["https://inec.example/final-list.pdf"])
+
+
+def test_only_the_named_governorship_notice_is_excepted_from_the_people_list_rule():
+    may = crawl_local.source_registry._may_list_people
+    notice = "https://www.inecnigeria.org/press/updated-final-list-of-candidates-for-2027-governorship-election"
+    assert not may(notice) and not may(notice + "/") and not may(notice + "?ref=home")
+    for url in (
+        # The per-state candidate PDFs the notice links to stay refused.
+        "https://www.inecnigeria.org/documents/uploads/2026/10/6ee29a2b-final-list-abia-governorship.pdf",
+        # Same path on another host, a lookalike path, and the other candidate notices.
+        "https://inecnigeria.example/press/updated-final-list-of-candidates-for-2027-governorship-election",
+        "https://www.inecnigeria.org/press/updated-final-list-of-candidates-for-2027-governorship-election-2",
+        "https://www.inecnigeria.org/press/final-list-of-candidates-for-2027-state-houses-of-assembly-elections",
+        "https://www.inecnigeria.org/press/updated-list-of-candidates-for-2027-presidential-election",
+    ):
+        assert may(url), url
