@@ -7,6 +7,7 @@ import {
   DocumentApprovalRequest,
   DocumentApprovalResult,
   ApprovedPage,
+  EvidenceRanking,
   EvidenceReviewQueue,
   FeedResponse,
   NotificationHistoryItem,
@@ -111,6 +112,7 @@ interface ApiContextType {
   fetchUnextractedQueue: (limit?: number) => Promise<UnextractedSubmissionItem[]>;
   fetchClaimDetail: (claimId: string) => Promise<ClaimDetailResponse>;
   fetchEvidenceReviewQueue: (limit?: number) => Promise<EvidenceReviewQueue>;
+  fetchEvidenceRanking: (limit?: number) => Promise<EvidenceRanking>;
   fetchReviewDocument: (documentId: string) => Promise<ReviewDocumentDetail>;
   fetchApprovedPages: () => Promise<ApprovedPage[]>;
   changePageUseAction: (
@@ -671,6 +673,11 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return res.data;
   };
 
+  const fetchEvidenceRanking = async (limit: number = 50): Promise<EvidenceRanking> => {
+    const res = await apiClient.getEvidenceRanking(limit, { token });
+    return res.data;
+  };
+
   const fetchReviewDocument = async (documentId: string): Promise<ReviewDocumentDetail> => {
     const res = await apiClient.getReviewDocument(documentId, { token });
     return res.data;
@@ -781,6 +788,7 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         fetchUnextractedQueue,
         fetchClaimDetail,
         fetchEvidenceReviewQueue,
+        fetchEvidenceRanking,
         fetchReviewDocument,
         rejectReviewDocumentAction,
         fetchApprovedPages,

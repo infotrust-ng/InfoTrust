@@ -634,6 +634,26 @@ export type ElectionType =
   | 'bye_election'
   | 'general';
 
+/** Advice on which pending page to read first. Never part of what a reviewer approves. */
+export interface EvidenceRankingItem {
+  document_id: string;
+  rank: number;
+  /** 0–100: coverage_points (max 60) + quality_points (max 40). */
+  score: number;
+  coverage_points: number;
+  quality_points: number;
+  /** Common voter questions the page answers; `new` when no page in use answers it yet. */
+  covers: { question: string; new: boolean }[];
+  checks: { label: string; points: number; max: number }[];
+  flags: string[];
+}
+
+export interface EvidenceRanking {
+  version: string;
+  questions_total: number;
+  items: EvidenceRankingItem[];
+}
+
 export interface EvidenceReviewQueue {
   pending_documents: string[];
   pending_corrections: string[];
