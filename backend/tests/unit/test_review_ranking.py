@@ -23,6 +23,17 @@ def test_a_question_needs_every_group_inside_one_passage():
     assert "Who can vote?" not in asks(far)
 
 
+def test_contact_inec_needs_inec_named_beside_the_details():
+    assert "How do I contact INEC?" in asks(
+        "INEC Citizens Contact Centre (ICCC). Call 0700-2255-4632 or e-mail support@inecnigeria.org.")
+    assert "How do I contact INEC?" in asks(
+        "Contact the Independent National Electoral Commission on +234 9 461 9000.")
+    # Live case: the Lagos commission's FAQ lists its own numbers.
+    assert "How do I contact INEC?" not in asks(
+        "Contact Us: Lagos State Independent Electoral Commission, Yaba. Phone: +234 802 000 0000. "
+        "E-mail: info@lasiec.gov.ng")
+
+
 def test_questions_in_the_text_answer_nothing():
     faq = ("Can I vote with an expired or temporary voter card? + What is the penalty for vote buying "
            "or selling? + Who is eligible to register and vote in Nigerian elections? − Registration & PVC "

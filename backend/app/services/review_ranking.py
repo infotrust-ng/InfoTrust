@@ -31,7 +31,7 @@ from typing import Iterable, Sequence
 from app.services.passages import extract_passages
 from app.services.text_terms import COUNTDOWN
 
-RANKING_VERSION = "review-rank-v1"
+RANKING_VERSION = "review-rank-v2"
 NEW_POINTS, KNOWN_POINTS, KNOWN_MAX, COVERAGE_MAX = 20, 5, 15, 60
 SHINGLE, SHARED_PAGES = 8, 3
 PUBLISHER_POINTS = {"official": 20, "civil_society": 10, "media": 8}
@@ -91,7 +91,10 @@ QUESTIONS: tuple[Question, ...] = (
     _q("Is my vote secret?", r"\bsecret|\bsecrecy\b", r"\bvot(?:e|ing)\b|\bballot"),
     _q("What is the penalty for vote buying?", r"\bvote[\s-]buying\b|\bbuy(?:ing)? votes?\b|\bsell(?:ing)? (?:your |their )?votes?\b",
        r"\bpenalt|\boffen[cs]e|\bfine\b|\bimprison"),
-    _q("How do I contact INEC?", r"\bcontact|\bcall\b|\bphone|\be-?mail",
+    # INEC must be named beside the details: a state commission's own phone numbers
+    # do not tell anyone how to reach INEC.
+    _q("How do I contact INEC?", r"\binec\b|\bindependent national electoral commission\b|\biccc\b",
+       r"\bcontact|\bcall\b|\bphone|\be-?mail",
        r"\b0\d{3}[\s-]?\d{3}[\s-]?\d{4}\b|\b[\w.+-]+@[\w-]+\.[\w.]+\b|\+234"),
     _q("Can I vote with a temporary voter card?", r"\btemporary voter|\btvcs?\b", r"\bvot(?:e|ing)\b|\bvalid"),
     _q("How do I transfer my voter registration?", r"\btransfer", r"\bregistration\b|\bpolling units?\b|\bvoters?\b"),
