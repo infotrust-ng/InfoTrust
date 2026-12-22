@@ -35,7 +35,9 @@ from app.modules.ai.voice_schemas import SpeechSynthesisRequest, SpeechTranscrip
 from app.services.speech_cache import speech_cache, speech_key
 
 UNAVAILABLE_MESSAGE = "Voice is unavailable — online service required."
-# The one thing the voice says that is not an answer: the reply to "thank you".
+# The only things the voice says that are not answers: the greeting when
+# "InfoTrust" wakes it, and the reply to "thank you".
+GREETING_REPLY = "Hi, I'm InfoTrust. What would you like to know about the elections?"
 THANKS_REPLY = "You're welcome. Ask another question any time."
 VOICE_LANGUAGES = ("en", "pcm", "ha", "yo", "ig")
 TOKEN_VERSION = "v1"
@@ -162,7 +164,10 @@ def voice_status(settings: Settings) -> dict:
             "session_endpoint": "/api/v1/voice/agent-session" if agent_available else None,
         },
         # Fixed wording, signed here like any answer, so /speak still refuses free text.
-        "replies": {"thanks": _binding(THANKS_REPLY, "en", settings)},
+        "replies": {
+            "greeting": _binding(GREETING_REPLY, "en", settings),
+            "thanks": _binding(THANKS_REPLY, "en", settings),
+        },
         "tts": {"available": available, "provider": provider, "model": tts_model},
         "stt": {"available": available, "provider": provider, "model": stt_model},
     }

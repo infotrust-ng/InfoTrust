@@ -26,7 +26,7 @@ const CAPTION: Record<VoicePhase, string> = {
 interface VoiceModeProps {
   open: boolean;
   onClose: () => void;
-  /** Opened by saying "InfoTrust": start listening at once, the microphone is already allowed. */
+  /** Opened by saying "InfoTrust": greet, then listen; the microphone is already allowed. */
   autoStart?: boolean;
   handsFree?: HandsFree;
 }
@@ -71,7 +71,7 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
   );
 
   useEffect(() => {
-    if (open && autoStart) void engine.start();
+    if (open && autoStart) void engine.greet();
   }, [open, autoStart, engine]);
 
   const [micPermission, setMicPermission] = useState<'granted' | 'denied' | 'prompt' | 'unknown'>('unknown');

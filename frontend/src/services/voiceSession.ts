@@ -48,7 +48,7 @@ export interface VoiceSessionStatus {
   message?: string | null;
   wake_phrase?: string;
   agent?: { available: boolean } | null;
-  replies?: { thanks?: SpeechBinding | null };
+  replies?: { greeting?: SpeechBinding | null; thanks?: SpeechBinding | null };
 }
 
 export interface VoiceSessionDeps {
@@ -89,6 +89,8 @@ export const NO_SPEECH = "I didn't hear a question. Tap the orb and try again.";
 export const TOO_SHORT = 'That was too short to check. Try a full question.';
 
 export const WELCOME = "You're welcome. Ask another question any time.";
+/** Shown while the wake greeting plays, or instead of it when it cannot be spoken. */
+export const GREETING = "Hi, I'm InfoTrust. What would you like to know about the elections?";
 export const NOTHING_TO_REPEAT = 'There is no answer to repeat yet. Ask a question first.';
 export const STOPPED = 'Okay, I have stopped listening. Tap the orb to start again.';
 
@@ -267,18 +269,18 @@ export class VoiceSession {
   }
 
   /** Check the service and leave the session ready (idle) when voice is configured. */
-  async init(): Promise<void> {
+  async init(): Promise<VoiceSessionStatus | null> {
     this.statusChecked = false;
     this.set({ phase: 'checking', message: null, level: 0 });
     if (!this.deps.isOnline() || !this.deps.createRecorder()) {
       this.fail(VOICE_UNAVAILABLE);
-      return;
+      return null;
     }
     try {
       const status = await this.deps.checkStatus();
       if (!status.available) {
         this.fail(status.message || voiceFailureMessage(status.code) || VOICE_UNAVAILABLE);
-        return;
+        return null;
       }
       this.set({
         phase: 'idle',
@@ -286,9 +288,33 @@ export class VoiceSession {
         message: null,
       });
       this.statusChecked = true;
+      return status;
     } catch {
       this.fail(VOICE_UNAVAILABLE);
+      return null;
     }
+  }
+
+  /**
+   * Opened by saying "InfoTrust": say hello, then listen.
+   *
+   * No click is involved, so the microphone (already allowed for the wake
+   * word) is opened only after the greeting has played: the greeting is never
+   * recorded as the question. The status is fetched fresh each time because
+   * the signature on the greeting's wording expires. If it cannot be spoken,
+   * its words are shown and listening starts anyway.
+   */
+  async greet(): Promise<void> {
+    if (this.snap.muted) this.set({ muted: false });
+    if (this.snap.phase !== 'idle' && this.snap.phase !== 'error' && this.snap.phase !== 'checking') return;
+    this.clearTimers();
+    this.stopPlayback();
+    const seq = ++this.seq;
+    const status = await this.init();
+    if (seq !== this.seq || !status) return;
+    const greeting = status.replies?.greeting;
+    if (greeting) await this.speak(greeting, seq, GREETING);
+    else this.showThenListen('', GREETING);
   }
 
   /**

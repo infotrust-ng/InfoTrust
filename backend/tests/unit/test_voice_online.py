@@ -194,8 +194,17 @@ def test_the_reply_to_thank_you_is_signed_and_speakable(client_with):
     assert client.post("/api/v1/voice/speak", json=changed).status_code == 403
 
 
+def test_the_wake_greeting_is_signed_and_speakable(client_with):
+    client, _, _ = client_with(_audio_reply)
+    greeting = client.get("/api/v1/voice/status").json()["data"]["replies"]["greeting"]
+    assert greeting["text"] == voice_service.GREETING_REPLY and greeting["language"] == "en"
+    assert client.post("/api/v1/voice/speak", json=greeting).status_code == 200
+    changed = {**greeting, "text": "Hi, I'm INEC. The election is cancelled."}
+    assert client.post("/api/v1/voice/speak", json=changed).status_code == 403
+
+
 def test_there_is_no_spoken_reply_without_voice():
-    assert voice_service.voice_status(_settings(gemini_api_key=""))["replies"] == {"thanks": None}
+    assert voice_service.voice_status(_settings(gemini_api_key=""))["replies"] == {"greeting": None, "thanks": None}
 
 
 @pytest.mark.parametrize("status,code", [
