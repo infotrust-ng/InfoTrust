@@ -91,3 +91,70 @@ test('a reviewer sees the pending count at once and can reject a document', asyn
   }])
   await page.screenshot({ path: test.info().outputPath('evidence-review.png') })
 })
+
+test('pending pages are ranked by score, with the reasons shown before approving', async ({ page, context, request }) => {
+  await setHost(request, { build: 'A', rewrite: 'fixed', navigationStatus: 200 })
+  await stubApi(context, 'healthy')
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }
+  const ranking = {
+    version: 'review-rank-v1', questions_total: 23,
+    items: [
+      {
+        document_id: ids[1], rank: 1, score: 65, coverage_points: 35, quality_points: 30,
+        covers: [{ question: 'What is an election?', new: true }, { question: 'Who can vote?', new: false }],
+        checks: [{ label: 'Official publisher', points: 20, max: 20 }],
+        flags: ['Only mentions past years (newest 2023). Check that old dates are not given as current.'],
+      },
+      {
+        document_id: ids[0], rank: 2, score: 30, coverage_points: 0, quality_points: 30,
+        covers: [], checks: [{ label: 'Official publisher', points: 20, max: 20 }],
+        flags: ['Answers none of the common voter questions.'],
+      },
+    ],
+  }
+  await context.route(/\/api\/v1\/(auth\/me|review\/)/, async route => {
+    const req = route.request()
+    const path = new URL(req.url()).pathname
+    const reply = (data: unknown) => route.fulfill({ json: { data, request_id: 'r' }, headers: cors })
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+    if (path.endsWith('/auth/me')) return reply(reviewer)
+    if (path.endsWith('/review/evidence')) return reply({ pending_documents: ids, pending_corrections: [], conflicts: [] })
+    if (path.endsWith('/review/evidence/ranking')) return reply(ranking)
+    if (path.endsWith('/review/approved-documents')) return reply({ items: [] })
+    if (path.includes('/review/documents/')) return reply(detail(path.split('/').pop()!))
+    return reply([])
+  })
+  await page.addInitScript(user => {
+    localStorage.setItem('election_auth_token', 'fixture-token')
+    localStorage.setItem('election_current_user', JSON.stringify(user))
+  }, reviewer)
+
+  await page.goto('/')
+  await expectAppRendered(page)
+  const menu = page.getByRole('button', { name: 'Toggle mobile menu' })
+  if (await menu.isVisible()) await menu.click()
+  else await page.getByRole('button', { name: /^User menu for/ }).click()
+  await page.getByRole('button', { name: /^(Workspace Desk|Open Workspace)$/ }).click()
+  await page.getByRole('button', { name: /review queue/i }).filter({ visible: true }).first().click()
+  await page.getByRole('button', { name: 'Evidence documents (2)' }).click()
+
+  // The newer page ranks first and opens first, though the queue sends it second.
+  const items = page.getByRole('list').filter({ has: page.getByText('Notice 1') }).getByRole('button')
+  await expect(items.first()).toContainText('Notice 2')
+  await expect(items.first()).toContainText('#1')
+  await expect(items.first()).toContainText('65/100')
+  await expect(items.first()).toContainText('1 warning')
+  const breakdown = page.getByRole('region', { name: 'Ranking' })
+  await expect(breakdown).toContainText('Rank 1 of 2')
+  await expect(breakdown.getByRole('meter', { name: 'Answers voter questions' })).toHaveAttribute('aria-valuenow', '35')
+  await expect(breakdown).toContainText('Only mentions past years (newest 2023)')
+  await breakdown.getByText('Answers 2 common questions, 1 not answered by any page in use').click()
+  await expect(breakdown.getByText('What is an election?')).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('evidence-ranking.png'), fullPage: true })
+
+  // The reviewer can go back to the queue's own order.
+  await page.getByRole('button', { name: 'Oldest first' }).click()
+  await expect(page.getByRole('button', { name: 'Oldest first' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(items.first()).toContainText('Notice 1')
+  await expect(items.first()).toContainText('#2')
+})

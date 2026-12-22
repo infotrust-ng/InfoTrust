@@ -352,3 +352,43 @@ def test_rejected_document_leaves_the_queue_and_stays_private():
     finally:
         app.dependency_overrides.clear()
         db.close()
+
+
+def test_ranking_scores_the_review_queue_for_reviewers_only():
+    from app.api.dependencies import current_principal
+    from app.core.security import Principal, Role
+
+    db = _db_session()
+    approved = db.query(Document).one()
+    page = lambda url, text, h: Document(  # noqa: E731
+        source_id=approved.source_id, canonical_url=url, title=url, text_content=text, content_hash=h * 64,
+        normalisation_version="test", is_public=False, series_key=url, version_number=1,
+        retrieved_at=approved.retrieved_at)
+    useful = page("https://inecnigeria.org/faqs",
+                  "Who is eligible to vote? Any Nigerian citizen who is 18 years of age or older and is "
+                  "registered as a voter can vote in the 2027 elections.", "a")
+    thin = page("https://inecnigeria.org/menu", "Home Menu Download", "b")
+    db.add_all([thin, useful])
+    db.commit()
+    app.dependency_overrides[get_db] = lambda: (yield db)
+    try:
+        with TestClient(app) as client:
+            app.dependency_overrides[current_principal] = lambda: Principal("reader", Role.PUBLIC_USER)
+            assert client.get("/api/v1/review/evidence/ranking").status_code == 403
+            app.dependency_overrides[current_principal] = lambda: Principal("document-reviewer", Role.REVIEWER)
+            data = client.get("/api/v1/review/evidence/ranking").json()["data"]
+            queue = client.get("/api/v1/review/evidence").json()["data"]["pending_documents"]
+        items = data["items"]
+        assert sorted(i["document_id"] for i in items) == sorted(queue)
+        assert [i["document_id"] for i in items] == [str(useful.id), str(thin.id)]
+        assert [i["rank"] for i in items] == [1, 2]
+        assert items[0]["score"] > items[1]["score"]
+        assert {"question": "Who can vote?", "new": True} in items[0]["covers"]
+        assert "Answers none of the common voter questions." in items[1]["flags"]
+        assert data["version"] == "review-rank-v1" and data["questions_total"] > 20
+        # Advice only: the ranking never changes what a reviewer attests to.
+        db.refresh(useful)
+        assert useful.reviewed_at is None and useful.is_public is False
+    finally:
+        app.dependency_overrides.clear()
+        db.close()

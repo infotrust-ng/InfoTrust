@@ -6,6 +6,7 @@ import type {
   DocumentApprovalRequest,
   DocumentApprovalResult,
   ApprovedPage,
+  EvidenceRanking,
   EvidenceReviewQueue,
   FeedResponse,
   NotificationHistoryItem,
@@ -416,6 +417,13 @@ export class ApiClient {
 
   async getEvidenceReviewQueue(limit: number = 50, options?: RequestOptions) {
     return this.request<EvidenceReviewQueue>(`/api/v1/review/evidence?limit=${limit}`, {
+      method: 'GET',
+      ...options,
+    });
+  }
+
+  async getEvidenceRanking(limit: number = 50, options?: RequestOptions) {
+    return this.request<EvidenceRanking>(`/api/v1/review/evidence/ranking?limit=${limit}`, {
       method: 'GET',
       ...options,
     });

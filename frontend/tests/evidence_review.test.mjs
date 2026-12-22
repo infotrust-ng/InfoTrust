@@ -7,6 +7,8 @@ import {
   ELECTION_TYPES,
   buildApprovalBody,
   localDateTimeToIso,
+  orderQueue,
+  rankingById,
 } from '../src/services/evidenceReview.ts';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -80,4 +82,25 @@ test('ApiClient exposes evidence document review endpoints', () => {
   const panel = fs.readFileSync(path.join(rootDir, 'src/components/endpoints/EvidenceDocumentsPanel.tsx'), 'utf-8');
   assert.ok(panel.includes('rel="noopener noreferrer"'));
   assert.ok(panel.includes('role={message.type === \'error\' ? \'alert\' : \'status\'}'));
+});
+
+
+const item = (document_id, score) => ({
+  document_id, score, rank: 0, coverage_points: 0, quality_points: score, covers: [], checks: [], flags: [],
+});
+
+test('ranked queue: highest score first, ties and unranked pages keep the oldest-first order', () => {
+  const ids = ['old', 'mid', 'new', 'unranked'];
+  const byId = rankingById({ version: 'v', questions_total: 1, items: [item('old', 30), item('mid', 80), item('new', 30)] });
+  assert.deepStrictEqual(orderQueue(ids, byId, 'rank'), ['mid', 'old', 'new', 'unranked']);
+  assert.deepStrictEqual(orderQueue(ids, byId, 'oldest'), ids);
+  assert.deepStrictEqual(ids, ['old', 'mid', 'new', 'unranked'], 'the input is not reordered in place');
+});
+
+test('a missing or malformed ranking falls back to the queue order', () => {
+  for (const bad of [null, undefined, [], { items: 'x' }, { items: [{ document_id: 'a' }, null] }]) {
+    const byId = rankingById(bad);
+    assert.deepStrictEqual(byId, {});
+    assert.deepStrictEqual(orderQueue(['a', 'b'], byId, 'rank'), ['a', 'b']);
+  }
 });

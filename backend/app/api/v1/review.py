@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import get_db, require_roles
 from app.core.security import Principal, Role
 from app.schemas.reports import CorrectionInput, DecisionInput
-from app.db.models import AuditEvent, Document, DocumentSupersession, User
+from app.db.models import AuditEvent, Document, DocumentSupersession, Source, User
 from app.services.accounts import AccountInactive, ensure_active
 from app.services.document_lifecycle import (
     ReviewedScope,
@@ -24,6 +24,8 @@ from app.services.document_lifecycle import (
     review_representation,
 )
 from app.services.embedding_index import index_approved_documents
+from app.services.review_ranking import RANKING_VERSION, QUESTIONS, RankInput, rank_pending
+from app.services.source_registry import _may_list_people
 from app.services.report_publication import (
     PublicationError,
     claim_detail,
@@ -102,18 +104,44 @@ def decision(assessment_id: uuid.UUID, body: DecisionInput, request: Request,
     return {"data": result, "request_id": request.state.request_id}
 
 
+def _pending_documents(limit: int):
+    """Fetched pages not yet approved or rejected, oldest first: the review queue."""
+    return (select(Document).where(Document.source_id.is_not(None),
+                                   Document.submission_id.is_(None), Document.reviewed_at.is_(None),
+                                   ~select(AuditEvent.id).where(AuditEvent.entity_id == Document.id,
+                                                                AuditEvent.event_type == "document.rejected").exists())
+            .order_by(Document.created_at, Document.id).limit(limit))
+
+
 @router.get("/evidence")
 def evidence_queue(request: Request, principal: Reviewer, db: Database, limit: int = Query(20, ge=1, le=100)):
-    documents = db.scalars(select(Document.id).where(Document.source_id.is_not(None),
-                           Document.submission_id.is_(None), Document.reviewed_at.is_(None),
-                           ~select(AuditEvent.id).where(AuditEvent.entity_id == Document.id,
-                                                        AuditEvent.event_type == "document.rejected").exists())
-                           .order_by(Document.created_at, Document.id).limit(limit)).all()
+    documents = db.scalars(_pending_documents(limit).with_only_columns(Document.id)).all()
     edges = db.scalars(select(DocumentSupersession.id).where(DocumentSupersession.approved_at.is_(None), DocumentSupersession.dismissed_at.is_(None))
                        .order_by(DocumentSupersession.created_at, DocumentSupersession.id).limit(limit)).all()
     conflicts = db.scalars(select(AuditEvent.event_payload_json).where(
         AuditEvent.event_type == "evidence.conflict.opened").order_by(AuditEvent.created_at.desc()).limit(limit)).all()
     return {"data": {"pending_documents": documents, "pending_corrections": edges, "conflicts": conflicts},
+            "request_id": request.state.request_id}
+
+
+def _rank_input(doc: Document, source_type: str | None) -> RankInput:
+    return RankInput(id=str(doc.id), text=doc.text_content, source_type=source_type,
+                     source_id=str(doc.source_id) if doc.source_id else None, url=doc.canonical_url,
+                     series_key=doc.series_key, version_number=doc.version_number, created_at=doc.created_at,
+                     may_list_people=bool(doc.canonical_url and _may_list_people(doc.canonical_url)))
+
+
+@router.get("/evidence/ranking")
+def evidence_ranking(request: Request, principal: Reviewer, db: Database, limit: int = Query(50, ge=1, le=100)):
+    """Advice on which pending page to read first. Never part of what a reviewer attests to."""
+    pending = db.execute(_pending_documents(limit).add_columns(Source.source_type)
+                         .outerjoin(Source, Source.id == Document.source_id)).all()
+    approved = db.execute(select(Document, Source.source_type).outerjoin(Source, Source.id == Document.source_id)
+                          .where(Document.source_id.is_not(None), Document.submission_id.is_(None),
+                                 Document.reviewed_at.is_not(None), Document.is_public.is_(True))).all()
+    ranked = rank_pending([_rank_input(d, t) for d, t in pending], [_rank_input(d, t) for d, t in approved])
+    return {"data": {"version": RANKING_VERSION, "questions_total": len(QUESTIONS),
+                     "items": [r.as_dict() for r in ranked]},
             "request_id": request.state.request_id}
 
 

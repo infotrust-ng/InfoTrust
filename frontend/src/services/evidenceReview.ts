@@ -3,6 +3,8 @@
 import type {
   DocumentApprovalRequest,
   ElectionType,
+  EvidenceRanking,
+  EvidenceRankingItem,
   ReviewDocumentDetail,
 } from '../types/api';
 
@@ -88,4 +90,33 @@ export function buildApprovalBody(
       },
     },
   };
+}
+
+
+export type QueueOrder = 'rank' | 'oldest';
+
+/** Ranking items by document id. A malformed or missing reply gives none, so the
+ * queue falls back to its own oldest-first order instead of breaking. */
+export function rankingById(ranking: EvidenceRanking | null | undefined): Record<string, EvidenceRankingItem> {
+  const items = Array.isArray(ranking?.items) ? ranking.items : [];
+  const byId: Record<string, EvidenceRankingItem> = {};
+  for (const item of items) {
+    if (item && typeof item.document_id === 'string' && Number.isFinite(item.score)) byId[item.document_id] = item;
+  }
+  return byId;
+}
+
+/** The queue in display order. By rank: highest score first, ties and unranked
+ * pages keep the queue's oldest-first order. Never adds or drops an id. */
+export function orderQueue(ids: string[], byId: Record<string, EvidenceRankingItem>, order: QueueOrder): string[] {
+  if (order === 'oldest') return [...ids];
+  const position = new Map(ids.map((id, i) => [id, i]));
+  return [...ids].sort((a, b) => {
+    const ra = byId[a];
+    const rb = byId[b];
+    if (ra && rb && ra.score !== rb.score) return rb.score - ra.score;
+    if (ra && !rb) return -1;
+    if (rb && !ra) return 1;
+    return (position.get(a) ?? 0) - (position.get(b) ?? 0);
+  });
 }

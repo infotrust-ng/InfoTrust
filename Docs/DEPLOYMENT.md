@@ -152,6 +152,10 @@ curl -s -X POST https://api.infotrust.ng/api/v1/admin/sources/<source-id>/crawl 
   -H "Authorization: Bearer $TOKEN"
 # 3. Review the fetched documents and approve the exact version you read
 curl -s https://api.infotrust.ng/api/v1/review/evidence -H "Authorization: Bearer $TOKEN"
+# Optional: which to read first. Score 0-100 = common voter questions answered (max 60,
+# 20 each for a question no page in use answers) + source quality (max 40), with warnings.
+# Advice only; it is not part of what you approve. The Review screen sorts by it.
+curl -s https://api.infotrust.ng/api/v1/review/evidence/ranking -H "Authorization: Bearer $TOKEN"
 curl -s https://api.infotrust.ng/api/v1/review/documents/<document-id> -H "Authorization: Bearer $TOKEN"
 curl -s -X POST https://api.infotrust.ng/api/v1/review/documents/<document-id>/approve \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \

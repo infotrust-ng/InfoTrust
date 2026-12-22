@@ -2,9 +2,17 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ExternalLink, FileText, ShieldCheck } from 'lucide-react';
 import { useApi } from '../../context/ApiContext';
 import { ApiError } from '../../services/api';
-import { ELECTION_TYPES, buildApprovalBody, isElectionType } from '../../services/evidenceReview';
+import {
+  ELECTION_TYPES,
+  buildApprovalBody,
+  isElectionType,
+  orderQueue,
+  rankingById,
+  type QueueOrder,
+} from '../../services/evidenceReview';
 import { ApprovedPagesPanel } from './ApprovedPagesPanel';
-import type { DocumentApprovalRequest, ReviewDocumentDetail } from '../../types/api';
+import type { DocumentApprovalRequest, EvidenceRankingItem, ReviewDocumentDetail } from '../../types/api';
+import { RankingBreakdown } from './RankingBreakdown';
 
 interface Props {
   isAuthorized: boolean;
@@ -38,12 +46,21 @@ function describeError(err: unknown, fallback: string): string {
 }
 
 export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshKey, onCountChange }) => {
-  const { currentUser, fetchEvidenceReviewQueue, fetchReviewDocument, approveReviewDocumentAction, rejectReviewDocumentAction } =
-    useApi();
+  const {
+    currentUser,
+    fetchEvidenceReviewQueue,
+    fetchEvidenceRanking,
+    fetchReviewDocument,
+    approveReviewDocumentAction,
+    rejectReviewDocumentAction,
+  } = useApi();
 
   const [pendingIds, setPendingIds] = useState<string[]>([]);
   const [summaries, setSummaries] = useState<Record<string, ReviewDocumentDetail | null>>({});
   const [loadingList, setLoadingList] = useState(false);
+  const [ranking, setRanking] = useState<Record<string, EvidenceRankingItem>>({});
+  const [rankingFailed, setRankingFailed] = useState(false);
+  const [order, setOrder] = useState<QueueOrder>('rank');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ReviewDocumentDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
@@ -108,9 +125,20 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
     setLoadingList(true);
     setMessage(null);
     try {
-      const queue = await fetchEvidenceReviewQueue(50);
+      const [queue, ranked] = await Promise.all([
+        fetchEvidenceReviewQueue(50),
+        fetchEvidenceRanking(50).then(
+          r => ({ ok: true as const, r }),
+          () => ({ ok: false as const, r: null }),
+        ),
+      ]);
+      const byId = rankingById(ranked.r);
+      setRanking(byId);
+      setRankingFailed(!ranked.ok);
+      // Kept oldest first, as the server sends it; the display order is derived.
       const ids = queue.pending_documents ?? [];
       setPendingIds(ids);
+      const first = orderQueue(ids, byId, order)[0];
       const results = await Promise.allSettled(ids.map(id => fetchReviewDocument(id)));
       const next: Record<string, ReviewDocumentDetail | null> = {};
       ids.forEach((id, i) => {
@@ -122,7 +150,7 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
       if (current && ids.includes(current)) {
         await loadDetail(current, true);
       } else if (ids.length > 0) {
-        await loadDetail(ids[0], true);
+        await loadDetail(first, true);
       } else {
         selectedRef.current = null;
         setSelectedId(null);
@@ -151,7 +179,18 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
     setPendingApproval(built.body);
   };
 
+  const refreshRanking = () => {
+    fetchEvidenceRanking(50).then(
+      r => {
+        setRanking(rankingById(r));
+        setRankingFailed(false);
+      },
+      () => setRankingFailed(true),
+    );
+  };
+
   const removeFromQueue = async (id: string) => {
+    refreshRanking();
     const remaining = pendingIds.filter(x => x !== id);
     setPendingIds(remaining);
     setSummaries(prev => {
@@ -160,7 +199,7 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
       return next;
     });
     if (remaining.length > 0) {
-      await loadDetail(remaining[0], true);
+      await loadDetail(orderQueue(remaining, ranking, order)[0], true);
     } else {
       selectedRef.current = null;
       setSelectedId(null);
@@ -228,6 +267,13 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
   }
 
   const rep = detail?.representation;
+  const shownIds = orderQueue(pendingIds, ranking, order);
+  const rankOf = new Map(
+    orderQueue(pendingIds, ranking, 'rank')
+      .filter(id => ranking[id])
+      .map((id, i) => [id, i + 1]),
+  );
+  const ranked = Object.keys(ranking).length > 0;
   const canApprove = !!rep && !detail?.reviewed && !!rep.series_key && rep.version_number != null;
 
   return (
@@ -257,9 +303,31 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
       <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
         {/* Left: pending documents */}
         <div className="md:col-span-5 bg-white rounded-2xl border border-neutral-200 shadow-xs p-4 space-y-3">
-          <h2 className="text-xs font-semibold text-neutral-900 border-b border-neutral-100 pb-2">
-            Pending Evidence Documents ({pendingIds.length})
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 pb-2">
+            <h2 className="text-xs font-semibold text-neutral-900">
+              Pending Evidence Documents ({pendingIds.length})
+            </h2>
+            {ranked && pendingIds.length > 1 && (
+              <div role="group" aria-label="Sort pending documents" className="inline-flex rounded-lg border border-neutral-200 p-0.5">
+                {(['rank', 'oldest'] as const).map(value => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={order === value}
+                    onClick={() => setOrder(value)}
+                    className={`min-h-8 px-2.5 rounded-md text-[11px] font-semibold cursor-pointer ${
+                      order === value ? 'bg-neutral-900 text-white' : 'text-neutral-600 hover:text-neutral-900'
+                    }`}
+                  >
+                    {value === 'rank' ? 'By rank' : 'Oldest first'}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          {rankingFailed && (
+            <p className="text-[11px] text-neutral-500">Ranking is unavailable right now. Showing oldest first.</p>
+          )}
 
           {loadingList ? (
             <div className="py-8 text-center text-xs text-neutral-500">Loading documents...</div>
@@ -267,9 +335,11 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
             <div className="py-8 text-center text-xs text-neutral-500">No documents awaiting review.</div>
           ) : (
             <ul className="space-y-2 max-h-[500px] overflow-y-auto">
-              {pendingIds.map(id => {
+              {shownIds.map(id => {
                 const s = summaries[id]?.representation;
                 const isSelected = selectedId === id;
+                const score = ranking[id];
+                const rank = rankOf.get(id);
                 return (
                   <li key={id}>
                     <button
@@ -282,8 +352,22 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
                           : 'border-neutral-200 hover:border-neutral-300 bg-white'
                       }`}
                     >
-                      <div className="text-xs font-semibold text-neutral-900 line-clamp-2">
-                        {s?.title || `Document ${id.slice(0, 8)}...`}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="text-xs font-semibold text-neutral-900 line-clamp-2">
+                          {s?.title || `Document ${id.slice(0, 8)}...`}
+                        </div>
+                        {score && rank !== undefined && (
+                          <span className="flex-shrink-0 text-right leading-tight">
+                            <span className="block text-[11px] font-semibold text-neutral-900 tabular-nums">
+                              <span className="sr-only">Rank </span>#{rank}
+                            </span>
+                            <span className="block text-[10px] text-neutral-500 tabular-nums">
+                              {score.score}
+                              <span aria-hidden="true">/100</span>
+                              <span className="sr-only"> out of 100</span>
+                            </span>
+                          </span>
+                        )}
                       </div>
                       <div className="text-[11px] text-neutral-500 truncate font-mono">
                         {s?.canonical_url || 'URL unavailable'}
@@ -291,6 +375,11 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
                       <div className="text-[10px] text-neutral-500 font-mono">
                         {s ? `${s.series_key ?? 'no series'} · v${s.version_number ?? '?'}` : 'Details unavailable'}
                       </div>
+                      {score && score.flags.length > 0 && (
+                        <div className="text-[10px] font-semibold text-amber-800">
+                          {score.flags.length === 1 ? '1 warning' : `${score.flags.length} warnings`}
+                        </div>
+                      )}
                     </button>
                   </li>
                 );
@@ -329,6 +418,14 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
                   <div className="text-[11px] text-neutral-500">No source URL recorded.</div>
                 )}
               </div>
+
+              {selectedId && ranking[selectedId] && (
+                <RankingBreakdown
+                  item={ranking[selectedId]}
+                  rank={rankOf.get(selectedId) ?? ranking[selectedId].rank}
+                  total={rankOf.size}
+                />
+              )}
 
               <dl className="grid grid-cols-2 gap-3 text-xs">
                 <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-100">
