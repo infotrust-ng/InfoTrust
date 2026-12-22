@@ -384,8 +384,20 @@ def _is_pdf_url(url: str) -> bool:
     return urlsplit(url).path.lower().endswith(".pdf")
 
 
+# Pages whose address matches _PEOPLE_LIST but which list no people. Each was read
+# by hand: the page names states and links to per-state PDFs, and those PDFs stay
+# refused. Exact host and path only; add one only after reading the page.
+_NOT_PEOPLE_LISTS = frozenset({
+    # 2027 governorship candidates notice: the 28 state names and download links.
+    ("www.inecnigeria.org", "/press/updated-final-list-of-candidates-for-2027-governorship-election"),
+})
+
+
 def _may_list_people(url: str) -> bool:
-    return bool(_PEOPLE_LIST.search(re.sub(r"[\s_]+|%20", "-", urlsplit(url).path)))
+    parts = urlsplit(url)
+    if (parts.hostname, parts.path.rstrip("/")) in _NOT_PEOPLE_LISTS:
+        return False
+    return bool(_PEOPLE_LIST.search(re.sub(r"[\s_]+|%20", "-", parts.path)))
 
 
 def _pdfs_to_fetch(db: Session, source_id: uuid.UUID, links: list[str]) -> list[str]:
