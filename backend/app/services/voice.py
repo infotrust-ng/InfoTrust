@@ -30,6 +30,7 @@ from app.modules.ai.providers.elevenlabs_voice import ElevenLabsVoiceProvider
 from app.modules.ai.providers.voice import GeminiVoiceProvider, VoiceProviderError
 from app.modules.ai.qa_schemas import QAResponse
 from app.modules.ai.spoken_answer import spoken_answer
+from app.modules.ai.turns import without_repeats
 from app.modules.ai.voice_policy import clarification_reasons
 from app.modules.ai.voice_schemas import SpeechSynthesisRequest, SpeechTranscription
 from app.services.speech_cache import speech_cache, speech_key
@@ -228,6 +229,11 @@ def _binding(text: str, language: str, settings: Settings) -> dict | None:
     return {"text": text, "language": language, "speech_token": token} if token else None
 
 
+def bind_speech(text: str, language: str, settings: Settings) -> dict | None:
+    """Sign wording built by code from an answer that was already checked."""
+    return _binding(text, language, settings)
+
+
 def speech_binding(response: QAResponse, settings: Settings, *, conversation: bool = False) -> dict | None:
     """The validated text to speak, with its token; None if not speakable.
 
@@ -322,7 +328,7 @@ def transcribe(
         result = provider.transcribe(audio, mime, language)
     except VoiceProviderError as error:
         raise _unavailable(error) from None
-    text = " ".join(result.text.split())[: settings.voice_max_transcript_chars]
+    text = without_repeats(" ".join(result.text.split()))[: settings.voice_max_transcript_chars]
     resolved_language = language or result.language or "und"
     record = SpeechTranscription(
         request_id=uuid.uuid4(),

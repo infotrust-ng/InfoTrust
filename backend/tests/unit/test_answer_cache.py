@@ -329,3 +329,83 @@ def test_the_voters_own_words_are_kept_beside_the_reading(site, monkeypatch):
     data = _converse(site, "When is the governmental election?", {"question": "What about the presidental one?"})
     assert data["original_question"] == "When is the governmental election?"
     assert data["understood_as"] == "When is the governorship election?"
+
+
+# --- the kind of turn --------------------------------------------------------
+
+GOVERNORSHIP = "The Governorship / State House Of Assembly Election is on February 6, 2027."
+
+
+def _checked(text, statements=(GOVERNORSHIP,), outcome="answered"):
+    return {"data": {
+        "outcome": outcome, "original_question": text,
+        "headline": {"text": "Here is what our sources say.", "lang": "en"},
+        "statements": [{"text": {"text": s, "lang": "en"}, "source_ids": ["S1"]} for s in statements],
+        "display": [{"role": "headline", "text": {"text": "Here is what our sources say.", "lang": "en"}}]
+                   + [{"role": "statement", "text": {"text": s, "lang": "en"}} for s in statements]
+                   + [{"role": "source", "text": {"text": "Source: INEC, retrieved 18 December 2026.", "lang": "en"}}],
+        "speech": {"text": "According to INEC, " + (statements[0] if statements else "nothing."), "language": "en",
+                   "speech_token": "v1.1.old"},
+    }}
+
+
+@pytest.fixture
+def turns(site, monkeypatch):
+    asked = []
+
+    def answer(body, *_args):
+        asked.append(body.text)
+        return _checked(body.text, **turns.next) if turns.next else _checked(body.text)
+
+    turns.next = {}
+    monkeypatch.setattr(qa, "_answer_follow_up", answer)
+    monkeypatch.setattr(qa, "bind_speech", lambda text, language, _settings: {
+        "text": text, "language": language, "speech_token": "v1.1.new"})
+    return SimpleNamespace(asked=asked, say=lambda text, *earlier: _converse(site, text, *earlier), set=turns)
+
+
+def test_a_check_that_agrees_with_the_source_starts_with_yes(turns):
+    data = turns.say("You sure it's February 6th, 2027?", {"question": "When is the governorship election?"})
+    assert data["turn"] == {"type": "check", "verdict": "same"}
+    assert data["headline"]["text"] == data["display"][0]["text"]["text"] == "Yes, that's right."
+    assert data["speech"]["text"] == f"Yes, that's right. According to INEC, {GOVERNORSHIP}"
+    assert data["speech"]["speech_token"] == "v1.1.new"
+    assert any(GOVERNORSHIP == block["text"]["text"] for block in data["display"])  # the fact itself is unchanged
+
+
+def test_a_check_that_differs_says_no_and_gives_the_sources_date(turns):
+    data = turns.say("Isn't it February 13th?", {"question": "When is the governorship election?"})
+    assert data["turn"] == {"type": "check", "verdict": "differs"}
+    assert data["speech"]["text"].startswith("No, not 13 February. According to INEC")
+
+
+@pytest.mark.parametrize("statements,outcome", [
+    ((GOVERNORSHIP, "The Presidential Election is on January 16, 2027."), "answered"),  # two dates: which one?
+    (("Polling units open at 8:30 AM.",), "answered"),  # no date to compare
+    ((), "insufficient_evidence"),
+])
+def test_no_yes_or_no_without_exactly_one_checked_date(turns, statements, outcome):
+    turns.set.next = {"statements": statements, "outcome": outcome}
+    data = turns.say("Is the election on 6 February 2027?")
+    assert "turn" not in data and data["headline"]["text"] == "Here is what our sources say."
+    assert data["speech"]["speech_token"] == "v1.1.old"
+
+
+def test_a_question_that_asks_for_a_date_is_not_a_check(turns):
+    data = turns.say("When is it, February 6th?")
+    assert "turn" not in data
+
+
+def test_tell_me_more_answers_the_last_question_and_reads_all_of_it(turns):
+    data = turns.say("Tell me more", {"question": "What time do polling units open?"},
+                     {"question": "When is the governorship election?"})
+    assert turns.asked == ["When is the governorship election?"]
+    assert data["turn"] == {"type": "more"} and data["original_question"] == "Tell me more"
+    assert data["understood_as"] == "When is the governorship election?"
+    assert data["speech"]["text"].startswith("Here is what our sources say. The Governorship")
+    assert data["speech"]["text"].endswith("retrieved 18 December 2026.")
+
+
+def test_tell_me_more_with_nothing_before_is_an_ordinary_question(turns):
+    data = turns.say("Tell me more")
+    assert turns.asked == ["Tell me more"] and "turn" not in data
