@@ -25,6 +25,28 @@ export function isElectionType(value: string): value is ElectionType {
   return (ELECTION_TYPES as readonly string[]).includes(value);
 }
 
+export interface InitialScope {
+  jurisdiction: string;
+  electionType: ElectionType | '';
+  /** Why the form was filled in for the reviewer; null when it was not. */
+  suggestedBecause: string | null;
+}
+
+/**
+ * What the approval form starts with: a scope already on the document wins, then the
+ * server's suggestion, then the national default with no election type chosen.
+ */
+export function initialScope(detail: Pick<ReviewDocumentDetail, 'representation' | 'suggested_scope'> | null): InitialScope {
+  const rep = detail?.representation;
+  const hint = detail?.suggested_scope;
+  const repType = rep?.election_type && isElectionType(rep.election_type) ? rep.election_type : '';
+  if (rep?.jurisdiction && repType) return { jurisdiction: rep.jurisdiction, electionType: repType, suggestedBecause: null };
+  if (hint && hint.jurisdiction.trim() && isElectionType(hint.election_type)) {
+    return { jurisdiction: hint.jurisdiction, electionType: hint.election_type, suggestedBecause: hint.reason || null };
+  }
+  return { jurisdiction: rep?.jurisdiction || 'nigeria', electionType: repType, suggestedBecause: null };
+}
+
 /** Convert a `<input type="datetime-local">` value (local time, no zone) to an
  * ISO-8601 string with an explicit UTC offset, or null when empty/invalid. */
 export function localDateTimeToIso(value: string): string | null {

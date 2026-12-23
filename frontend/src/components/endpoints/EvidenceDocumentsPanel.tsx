@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ExternalLink, FileText, ShieldCheck } from 'lucide-react';
+import { ExternalLink, FileText, ShieldCheck, Sparkles } from 'lucide-react';
 import { useApi } from '../../context/ApiContext';
 import { ApiError } from '../../services/api';
 import {
   ELECTION_TYPES,
   buildApprovalBody,
-  isElectionType,
+  initialScope,
   orderQueue,
   rankingById,
   type QueueOrder,
@@ -69,6 +69,8 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
   const [jurisdiction, setJurisdiction] = useState('nigeria');
   const [electionType, setElectionType] = useState('');
   const [effectiveFrom, setEffectiveFrom] = useState('');
+  /** The scope the form was filled in with, and why; cleared once the reviewer changes it. */
+  const [suggested, setSuggested] = useState<{ jurisdiction: string; electionType: string; because: string } | null>(null);
   const [pendingApproval, setPendingApproval] = useState<DocumentApprovalRequest | null>(null);
   const [submitting, setSubmitting] = useState(false);
   /** Null until the reviewer opens the rejection form. */
@@ -87,9 +89,14 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
   }, [pendingIds.length]);
 
   const resetScope = (d: ReviewDocumentDetail | null) => {
-    const rep = d?.representation;
-    setJurisdiction(rep?.jurisdiction || 'nigeria');
-    setElectionType(rep?.election_type && isElectionType(rep.election_type) ? rep.election_type : '');
+    const start = initialScope(d);
+    setJurisdiction(start.jurisdiction);
+    setElectionType(start.electionType);
+    setSuggested(
+      start.suggestedBecause
+        ? { jurisdiction: start.jurisdiction, electionType: start.electionType, because: start.suggestedBecause }
+        : null
+    );
     setEffectiveFrom('');
     setPendingApproval(null);
     setRejectReason(null);
@@ -539,7 +546,7 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
                     </div>
                     <div className="sm:col-span-2">
                       <label htmlFor="evidence-effective-from" className={labelClass}>
-                        Effective from (optional, your local time)
+                        Effective from (optional: leave empty if unsure)
                       </label>
                       <input
                         id="evidence-effective-from"
@@ -553,6 +560,15 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
                       />
                     </div>
                   </div>
+
+                  {suggested && suggested.jurisdiction === jurisdiction && suggested.electionType === electionType && (
+                    <p className="flex items-start gap-1.5 text-[11px] leading-snug text-neutral-600">
+                      <Sparkles className="w-3.5 h-3.5 mt-px shrink-0 text-neutral-500" aria-hidden="true" />
+                      <span>
+                        Filled in from the page. {suggested.because} Change it if it is wrong.
+                      </span>
+                    </p>
+                  )}
 
                   {!canApprove && (
                     <p role="alert" className="text-[11px] text-red-800">

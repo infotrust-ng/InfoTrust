@@ -340,7 +340,11 @@ def test_rejected_document_leaves_the_queue_and_stays_private():
             queue = lambda: client.get("/api/v1/review/evidence").json()["data"]["pending_documents"]  # noqa: E731
             assert queue() == [str(pending.id)]
             assert client.post(url + "/reject", json=body).status_code == 409
-            body["expected_review_digest"] = client.get(url).json()["data"]["review_digest"]
+            detail = client.get(url).json()["data"]
+            assert detail["suggested_scope"]["jurisdiction"] == "nigeria"
+            assert detail["suggested_scope"]["election_type"] == "general"
+            assert "suggested_scope" not in detail["representation"]
+            body["expected_review_digest"] = detail["review_digest"]
             assert client.post(url + "/reject", json={**body, "reason": "  "}).status_code == 422
             assert client.post(url + "/reject", json=body).json()["data"]["already_rejected"] is False
             assert client.post(url + "/reject", json=body).json()["data"]["already_rejected"] is True
