@@ -309,3 +309,23 @@ def test_so_is_kept_when_the_language_is_not_chosen():
     from app.modules.ai.follow_up import without_link
     assert without_link("So nawa ne zabe?", english=False) == "So nawa ne zabe?"
     assert without_link("And so?") == "so?" and without_link("Android voting?") == "Android voting?"
+
+
+@pytest.mark.parametrize("text,language,sent", [
+    ("When is the governmental election?", "en", "When is the governorship election?"),  # heard by speech-to-text
+    ("When is the governoship election?", None, "When is the governorship election?"),  # typed
+    ("When is the local government election?", "en", "When is the local government election?"),
+    ("Yaushe ne governmental election?", "ha", "Yaushe ne governmental election?"),  # English names only
+])
+def test_misheard_election_names_are_read_as_the_election(site, monkeypatch, text, language, sent):
+    seen = []
+    monkeypatch.setattr(qa, "_answer", lambda body, *_args: seen.append(body.text) or {"data": {}})
+    _converse(site, text, selected_language=language, entered_by="keyboard")
+    assert seen == [sent]
+
+
+def test_the_voters_own_words_are_kept_beside_the_reading(site, monkeypatch):
+    monkeypatch.setattr(qa, "_answer", lambda body, *_args: {"data": {"original_question": body.text}})
+    data = _converse(site, "When is the governmental election?", {"question": "What about the presidental one?"})
+    assert data["original_question"] == "When is the governmental election?"
+    assert data["understood_as"] == "When is the governorship election?"
