@@ -47,6 +47,7 @@ from app.services.qa_retrieval import (
     retrieve_qa_evidence_resilient,
 )
 from app.services.qa_observability import record_retrieval_run
+from app.services.contest_names import read_contest_names
 from app.services.query_analysis import analyze_question
 from app.services.temporal_query import LAGOS
 from app.services.voice import speech_binding
@@ -272,6 +273,24 @@ def answer_for_voice(
 
 
 def _answer_in_conversation(body: AskQuestionInput, request: Request, db: Session, settings: Settings, slot):
+    """Read misheard or misspelt election names correctly, keeping the voter's own words."""
+    if body.selected_language not in (None, "en"):
+        return _answer_follow_up(body, request, db, settings, slot)
+    read = body.model_copy(update={
+        "text": read_contest_names(body.text),
+        "earlier_questions": [e.model_copy(update={"question": read_contest_names(e.question)})
+                              for e in body.earlier_questions],
+    })
+    result = _answer_follow_up(read, request, db, settings, slot)
+    if read.text != body.text and isinstance(result, dict):
+        # "governmental election" was heard; the answer is for the governorship election.
+        result["data"]["original_question"] = body.text
+        if not result["data"].get("understood_as"):
+            result["data"]["understood_as"] = read.text
+    return result
+
+
+def _answer_follow_up(body: AskQuestionInput, request: Request, db: Session, settings: Settings, slot):
     """Complete a follow-up first, so search, checks and reuse all see the whole question."""
     full = None
     english = body.selected_language in (None, "en")
