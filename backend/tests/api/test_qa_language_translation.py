@@ -346,8 +346,11 @@ def test_rejected_document_leaves_the_queue_and_stays_private():
             assert "suggested_scope" not in detail["representation"]
             body["expected_review_digest"] = detail["review_digest"]
             assert client.post(url + "/reject", json={**body, "reason": "  "}).status_code == 422
-            assert client.post(url + "/reject", json=body).json()["data"]["already_rejected"] is False
-            assert client.post(url + "/reject", json=body).json()["data"]["already_rejected"] is True
+            first = client.post(url + "/reject", json=body).json()["data"]
+            again = client.post(url + "/reject", json=body).json()["data"]
+            assert (first["already_rejected"], again["already_rejected"]) == (False, True)
+            # The rejection time is stamped by the server; repeating it keeps the first time.
+            assert first["rejected_at"] and again["rejected_at"] == first["rejected_at"]
             assert queue() == []
         db.refresh(pending)
         assert pending.is_public is False and pending.reviewed_at is None

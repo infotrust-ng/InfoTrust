@@ -730,6 +730,8 @@ export interface DocumentApprovalRequest {
 export interface DocumentApprovalResult {
   approved: boolean;
   already_approved: boolean;
+  /** Recorded by the server at approval. Absent on older APIs. */
+  approved_at?: string | null;
 }
 
 /** GET /api/v1/review/approved-documents */

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import {
   ELECTION_TYPES,
   buildApprovalBody,
-  localDateTimeToIso,
+  formatRecordedAt,
   orderQueue,
   rankingById,
 } from '../src/services/evidenceReview.ts';
@@ -34,7 +34,6 @@ test('approval body carries exactly the displayed digest and series identity', (
   const res = buildApprovalBody(detail(), {
     jurisdiction: ' Nigeria ',
     electionType: 'presidential',
-    effectiveFrom: '',
   });
   assert.strictEqual(res.ok, true);
   assert.deepStrictEqual(res.body, {
@@ -52,26 +51,29 @@ test('approval body carries exactly the displayed digest and series identity', (
 });
 
 test('approval body requires scope and a valid election type', () => {
-  assert.strictEqual(buildApprovalBody(detail(), { jurisdiction: '', electionType: 'general', effectiveFrom: '' }).ok, false);
-  assert.strictEqual(buildApprovalBody(detail(), { jurisdiction: 'lagos', electionType: 'mayoral', effectiveFrom: '' }).ok, false);
+  assert.strictEqual(buildApprovalBody(detail(), { jurisdiction: '', electionType: 'general' }).ok, false);
+  assert.strictEqual(buildApprovalBody(detail(), { jurisdiction: 'lagos', electionType: 'mayoral' }).ok, false);
   assert.strictEqual(
-    buildApprovalBody(detail({ series_key: null }), { jurisdiction: 'lagos', electionType: 'general', effectiveFrom: '' }).ok,
+    buildApprovalBody(detail({ series_key: null }), { jurisdiction: 'lagos', electionType: 'general' }).ok,
     false
   );
   assert.strictEqual(
-    buildApprovalBody({ ...detail(), review_digest: 'bad' }, { jurisdiction: 'lagos', electionType: 'general', effectiveFrom: '' }).ok,
+    buildApprovalBody({ ...detail(), review_digest: 'bad' }, { jurisdiction: 'lagos', electionType: 'general' }).ok,
     false
   );
   assert.strictEqual(ELECTION_TYPES.length, 8);
 });
 
-test('effective_from is sent as timezone-qualified ISO-8601', () => {
-  const iso = localDateTimeToIso('2027-01-15T08:00');
-  assert.match(iso, /Z$/);
-  assert.strictEqual(localDateTimeToIso(''), null);
+test('the reviewer never types a time: approval is in use from the moment it is recorded', () => {
   const res = buildApprovalBody(detail(), { jurisdiction: 'lagos', electionType: 'governorship', effectiveFrom: '2027-01-15T08:00' });
   assert.strictEqual(res.ok, true);
-  assert.strictEqual(res.body.scope.effective_from, iso);
+  assert.strictEqual(res.body.scope.effective_from, null);
+  assert.strictEqual(res.body.scope.effective_until, null);
+});
+
+test('the recorded time is shown in words, and nothing when it is missing', () => {
+  assert.strictEqual(formatRecordedAt('2026-12-23T10:13:00+00:00', 'en-GB', 'Africa/Lagos'), '23 Dec 2026, 11:13');
+  for (const missing of [null, undefined, '', 'not a time']) assert.strictEqual(formatRecordedAt(missing), null);
 });
 
 test('ApiClient exposes evidence document review endpoints', () => {

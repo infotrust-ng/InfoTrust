@@ -39,7 +39,7 @@ test('a reviewer sees the pending count at once and can reject a document', asyn
     if (path.endsWith('/reject')) {
       rejections.push({ path, body: req.postDataJSON() })
       pending = pending.slice(1)
-      return reply({ rejected: true, already_rejected: false })
+      return reply({ rejected: true, already_rejected: false, rejected_at: '2026-12-23T10:13:00+00:00' })
     }
     if (path.endsWith('/review/approved-documents')) return reply({ items: approved })
     if (path.endsWith('/withdraw')) {
@@ -67,13 +67,16 @@ test('a reviewer sees the pending count at once and can reject a document', asyn
   const tab = page.getByRole('button', { name: 'Evidence documents (2)' })
   await expect(tab).toBeVisible()
   await tab.click()
+  // No time to type: the server stamps approvals and rejections itself.
+  await expect(page.getByLabel('Election type')).toBeVisible()
+  await expect(page.getByLabel(/effective from/i)).toHaveCount(0)
   await page.getByRole('button', { name: 'Reject this document' }).click()
   const confirm = page.getByRole('button', { name: 'Confirm rejection' })
   await expect(confirm).toBeDisabled()
   await page.getByLabel('Why are you rejecting this document?').fill('Only download links')
   await confirm.click()
 
-  await expect(page.getByRole('status').filter({ hasText: 'Document rejected' })).toBeInViewport()
+  await expect(page.getByRole('status').filter({ hasText: /Document rejected on .*2026/ })).toBeInViewport()
   await expect(page.getByRole('button', { name: 'Evidence documents (1)' })).toBeVisible()
   expect(rejections).toEqual([{
     path: `/api/v1/review/documents/${ids[0]}/reject`,
