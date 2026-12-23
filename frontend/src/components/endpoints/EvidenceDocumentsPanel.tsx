@@ -5,6 +5,7 @@ import { ApiError } from '../../services/api';
 import {
   ELECTION_TYPES,
   buildApprovalBody,
+  formatRecordedAt,
   initialScope,
   orderQueue,
   rankingById,
@@ -68,7 +69,6 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
 
   const [jurisdiction, setJurisdiction] = useState('nigeria');
   const [electionType, setElectionType] = useState('');
-  const [effectiveFrom, setEffectiveFrom] = useState('');
   /** The scope the form was filled in with, and why; cleared once the reviewer changes it. */
   const [suggested, setSuggested] = useState<{ jurisdiction: string; electionType: string; because: string } | null>(null);
   const [pendingApproval, setPendingApproval] = useState<DocumentApprovalRequest | null>(null);
@@ -97,7 +97,6 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
         ? { jurisdiction: start.jurisdiction, electionType: start.electionType, because: start.suggestedBecause }
         : null
     );
-    setEffectiveFrom('');
     setPendingApproval(null);
     setRejectReason(null);
   };
@@ -177,7 +176,7 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
   const handleRequestApproval = (e: React.FormEvent) => {
     e.preventDefault();
     if (!detail) return;
-    const built = buildApprovalBody(detail, { jurisdiction, electionType, effectiveFrom });
+    const built = buildApprovalBody(detail, { jurisdiction, electionType });
     if (!built.ok) {
       setMessage({ type: 'error', text: built.error });
       return;
@@ -222,9 +221,13 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
     setSubmitting(true);
     setMessage(null);
     try {
-      await rejectReviewDocumentAction(id, detail.review_digest, reason);
+      const res = await rejectReviewDocumentAction(id, detail.review_digest, reason);
       setRejectReason(null);
-      setMessage({ type: 'success', text: 'Document rejected. It stays private and will not be used as evidence.' });
+      const at = formatRecordedAt(res?.rejected_at);
+      setMessage({
+        type: 'success',
+        text: `Document rejected${at ? ` on ${at}` : ''}. It stays private and will not be used as evidence.`,
+      });
       await removeFromQueue(id);
     } catch (err) {
       setMessage({ type: 'error', text: describeError(err, 'Rejection failed.') });
@@ -243,9 +246,12 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
       setPendingApproval(null);
       setMessage({
         type: 'success',
-        text: res.already_approved
-          ? 'This version had already been approved. Removed from the pending list.'
-          : 'Document version approved and admitted as evidence.',
+        text: (() => {
+          const at = formatRecordedAt(res.approved_at);
+          return res.already_approved
+            ? `This version had already been approved${at ? ` on ${at}` : ''}. Removed from the pending list.`
+            : `Approved${at ? ` on ${at}` : ''} and now in use as evidence.`;
+        })(),
       });
       await removeFromQueue(id);
     } catch (err) {
@@ -544,21 +550,6 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
                         ))}
                       </select>
                     </div>
-                    <div className="sm:col-span-2">
-                      <label htmlFor="evidence-effective-from" className={labelClass}>
-                        Effective from (optional: leave empty if unsure)
-                      </label>
-                      <input
-                        id="evidence-effective-from"
-                        type="datetime-local"
-                        value={effectiveFrom}
-                        onChange={e => {
-                          setEffectiveFrom(e.target.value);
-                          setPendingApproval(null);
-                        }}
-                        className={inputClass}
-                      />
-                    </div>
                   </div>
 
                   {suggested && suggested.jurisdiction === jurisdiction && suggested.electionType === electionType && (
@@ -600,10 +591,7 @@ export const EvidenceDocumentsPanel: React.FC<Props> = ({ isAuthorized, refreshK
                         {pendingApproval.scope.version_number}) and that it is official evidence for{' '}
                         <strong>{pendingApproval.scope.jurisdiction}</strong>,{' '}
                         <strong>{pendingApproval.scope.election_type.replace(/_/g, ' ')}</strong>
-                        {pendingApproval.scope.effective_from
-                          ? `, effective from ${new Date(pendingApproval.scope.effective_from).toLocaleString()}`
-                          : ''}
-                        .
+                        . It is in use from the moment you confirm; the time is recorded for you.
                       </p>
                       <p>
                         Review digest:{' '}

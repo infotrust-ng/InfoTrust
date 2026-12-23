@@ -1,6 +1,7 @@
 """Reviewer-only claim queue, detail and decisions."""
 
 import uuid
+from datetime import datetime, timezone
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
@@ -189,6 +190,13 @@ def document_detail(document_id: uuid.UUID, request: Request, principal: Reviewe
             "request_id": request.state.request_id}
 
 
+def _stamp(value: datetime | None) -> str | None:
+    """A recorded time as ISO-8601 in UTC; databases that drop the zone store UTC."""
+    if value is None:
+        return None
+    return (value if value.tzinfo else value.replace(tzinfo=timezone.utc)).astimezone(timezone.utc).isoformat()
+
+
 @router.post("/documents/{document_id}/approve")
 def review_document(document_id: uuid.UUID, body: DocumentApproval, request: Request, principal: Reviewer,
                     db: Database, background: BackgroundTasks):
@@ -203,7 +211,11 @@ def review_document(document_id: uuid.UUID, body: DocumentApproval, request: Req
         db.rollback()
         raise HTTPException(409, "Incompatible document review") from error
     background.add_task(index_approved_documents)
-    return {"data": {"approved": True, "already_approved": not admitted}, "request_id": request.state.request_id}
+    # Stamped by the server when approved; the reviewer never types it.
+    doc = db.get(Document, document_id)
+    approved_at = _stamp(doc.reviewed_at) if doc is not None else None
+    return {"data": {"approved": True, "already_approved": not admitted, "approved_at": approved_at},
+            "request_id": request.state.request_id}
 
 
 class DocumentRejection(BaseModel):
@@ -225,7 +237,13 @@ def reject_review_document(document_id: uuid.UUID, body: DocumentRejection, requ
     except ValueError as error:
         db.rollback()
         raise HTTPException(409, "This document can no longer be rejected") from error
-    return {"data": {"rejected": True, "already_rejected": not recorded}, "request_id": request.state.request_id}
+    # Stamped by the server when rejected (the first rejection, if it was already rejected).
+    rejected_at = db.scalar(select(AuditEvent.created_at).where(
+        AuditEvent.entity_id == document_id, AuditEvent.event_type == "document.rejected")
+        .order_by(AuditEvent.created_at).limit(1))
+    return {"data": {"rejected": True, "already_rejected": not recorded,
+                     "rejected_at": _stamp(rejected_at)},
+            "request_id": request.state.request_id}
 
 
 @router.post("/documents/{document_id}/{action}")

@@ -118,7 +118,9 @@ interface ApiContextType {
   changePageUseAction: (
     documentId: string, action: 'withdraw' | 'restore', reviewDigest: string, reason: string
   ) => Promise<void>;
-  rejectReviewDocumentAction: (documentId: string, reviewDigest: string, reason: string) => Promise<void>;
+  rejectReviewDocumentAction: (
+    documentId: string, reviewDigest: string, reason: string
+  ) => Promise<{ rejected: boolean; already_rejected: boolean; rejected_at?: string | null }>;
   approveReviewDocumentAction: (
     documentId: string,
     body: DocumentApprovalRequest
@@ -683,9 +685,8 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return res.data;
   };
 
-  const rejectReviewDocumentAction = async (documentId: string, reviewDigest: string, reason: string) => {
-    await apiClient.rejectReviewDocument(documentId, { expected_review_digest: reviewDigest, reason }, { token });
-  };
+  const rejectReviewDocumentAction = async (documentId: string, reviewDigest: string, reason: string) =>
+    (await apiClient.rejectReviewDocument(documentId, { expected_review_digest: reviewDigest, reason }, { token })).data;
 
   const fetchApprovedPages = async (): Promise<ApprovedPage[]> =>
     (await apiClient.getApprovedPages({ token })).data.items;

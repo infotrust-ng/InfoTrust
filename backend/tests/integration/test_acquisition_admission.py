@@ -352,6 +352,10 @@ def test_reviewer_http_flow_is_digest_bound(engine, db):
             assert first.status_code == 200 and first.json()["data"]["already_approved"] is False
             retry = client.post(url + "/approve", json=body, headers=reviewer)
             assert retry.status_code == 200 and retry.json()["data"]["already_approved"] is True
+            # The time is stamped by the server, and a retry reports the first approval's time.
+            stamped = first.json()["data"]["approved_at"]
+            assert stamped and datetime.fromisoformat(stamped).tzinfo is not None
+            assert retry.json()["data"]["approved_at"] == stamped
             assert client.post(url + "/approve", json={**body, "scope": {**scope, "jurisdiction": "Other"}},
                                headers=reviewer).status_code == 409
     finally:
@@ -360,6 +364,8 @@ def test_reviewer_http_flow_is_digest_bound(engine, db):
         approved = check.get(Document, v1.id)
         actor = check.scalar(select(User).where(User.external_subject == "fixture-reviewer"))
         assert approved.is_public and approved.reviewed_by == actor.id and approved.reviewed_at
+        recorded = approved.reviewed_at if approved.reviewed_at.tzinfo else approved.reviewed_at.replace(tzinfo=timezone.utc)
+        assert datetime.fromisoformat(stamped) == recorded and approved.effective_from is None
         assert approved.jurisdiction == "Fixture ward"
         events = check.scalars(select(AuditEvent).where(AuditEvent.event_type == "document.approved")).all()
         assert len(events) == 1 and events[0].actor_id == actor.id

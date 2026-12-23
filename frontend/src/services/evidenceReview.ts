@@ -47,20 +47,20 @@ export function initialScope(detail: Pick<ReviewDocumentDetail, 'representation'
   return { jurisdiction: rep?.jurisdiction || 'nigeria', electionType: repType, suggestedBecause: null };
 }
 
-/** Convert a `<input type="datetime-local">` value (local time, no zone) to an
- * ISO-8601 string with an explicit UTC offset, or null when empty/invalid. */
-export function localDateTimeToIso(value: string): string | null {
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  const date = new Date(trimmed);
+/**
+ * When the server recorded an approval or rejection, in the reviewer's own words of
+ * date and time ("23 Dec 2026, 11:13"). Null when the time is missing or unreadable.
+ */
+export function formatRecordedAt(iso: string | null | undefined, locale?: string, timeZone?: string): string | null {
+  if (!iso) return null;
+  const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return null;
-  return date.toISOString();
+  return date.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short', ...(timeZone ? { timeZone } : {}) });
 }
 
 export interface ApprovalInput {
   jurisdiction: string;
   electionType: string;
-  effectiveFrom: string;
 }
 
 export type ApprovalBuildResult =
@@ -90,13 +90,6 @@ export function buildApprovalBody(
   if (!isElectionType(input.electionType)) {
     return { ok: false, error: 'Select an election type.' };
   }
-  let effectiveFrom: string | null = null;
-  if (input.effectiveFrom.trim()) {
-    effectiveFrom = localDateTimeToIso(input.effectiveFrom);
-    if (!effectiveFrom) {
-      return { ok: false, error: 'Effective from is not a valid date and time.' };
-    }
-  }
   return {
     ok: true,
     body: {
@@ -106,7 +99,8 @@ export function buildApprovalBody(
         version_number: representation.version_number,
         jurisdiction,
         election_type: input.electionType,
-        effective_from: effectiveFrom,
+        // In use from the moment of approval, which the server records itself.
+        effective_from: null,
         effective_until: null,
         replacement_only: false,
       },

@@ -444,7 +444,7 @@ export class ApiClient {
     body: { expected_review_digest: string; reason: string },
     options?: RequestOptions
   ) {
-    return this.request<{ rejected: boolean; already_rejected: boolean }>(
+    return this.request<{ rejected: boolean; already_rejected: boolean; rejected_at?: string | null }>(
       `/api/v1/review/documents/${encodeURIComponent(documentId)}/reject`,
       { method: 'POST', body: JSON.stringify(body), ...options }
     );
