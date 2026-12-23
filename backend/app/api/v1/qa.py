@@ -47,10 +47,11 @@ from app.services.qa_retrieval import (
     retrieve_qa_evidence_resilient,
 )
 from app.services.qa_observability import record_retrieval_run
+from app.modules.ai.turns import check_reply, turn_type
 from app.services.contest_names import read_contest_names
 from app.services.query_analysis import analyze_question
 from app.services.temporal_query import LAGOS
-from app.services.voice import speech_binding
+from app.services.voice import bind_speech, speech_binding
 
 logger = logging.getLogger(__name__)
 
@@ -281,12 +282,54 @@ def _answer_in_conversation(body: AskQuestionInput, request: Request, db: Sessio
         "earlier_questions": [e.model_copy(update={"question": read_contest_names(e.question)})
                               for e in body.earlier_questions],
     })
-    result = _answer_follow_up(read, request, db, settings, slot)
+    result = _answer_turn(read, request, db, settings, slot)
     if read.text != body.text and isinstance(result, dict):
         # "governmental election" was heard; the answer is for the governorship election.
         result["data"]["original_question"] = body.text
         if not result["data"].get("understood_as"):
             result["data"]["understood_as"] = read.text
+    return result
+
+
+def _answer_turn(body: AskQuestionInput, request: Request, db: Session, settings: Settings, slot):
+    """Fit the first words to the kind of turn. The facts still come from the checked answer.
+
+    "Tell me more" answers the last question again and reads all of it. "You sure it's
+    February 6th?" is answered as asked, then code compares the person's date with the
+    one date in the checked answer: "Yes, that's right." or "No, not 13 February."
+    """
+    kind = turn_type(body.text)
+    if kind == "more" and body.earlier_questions:
+        last = body.earlier_questions[-1].question
+        result = _answer_follow_up(
+            body.model_copy(update={"text": last, "earlier_questions": body.earlier_questions[:-1]}),
+            request, db, settings, slot)
+        if isinstance(result, dict):
+            data = result["data"]
+            data.update(original_question=body.text, understood_as=last, turn={"type": "more"})
+            if data.get("speech") and body.entered_by == "voice":
+                whole = " ".join(block["text"]["text"] for block in data.get("display", []))
+                data["speech"] = bind_speech(whole, data["speech"]["language"], settings) or data["speech"]
+        return result
+    result = _answer_follow_up(body, request, db, settings, slot)
+    if kind != "check" or not isinstance(result, dict):
+        return result
+    data = result["data"]
+    if data.get("outcome") not in ("answered", "partially_answered"):
+        return result
+    reply = check_reply(body.text, [item["text"]["text"] for item in data.get("statements", [])])
+    if reply is None:
+        return result
+    verdict, lead = reply
+    data["turn"] = {"type": "check", "verdict": verdict}
+    data["headline"] = {**data["headline"], "text": lead}
+    for block in data.get("display", []):
+        if block["role"] == "headline":
+            block["text"] = {**block["text"], "text": lead}
+            break
+    if data.get("speech"):
+        spoken = f"{lead} {data['speech']['text']}"
+        data["speech"] = bind_speech(spoken, data["speech"]["language"], settings) or data["speech"]
     return result
 
 

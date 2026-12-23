@@ -298,6 +298,12 @@ def test_transcribe_returns_transcript_only_and_never_answers(client_with, monke
     assert len(recorder.requests) == 1
 
 
+def test_words_heard_twice_in_a_row_are_kept_once(client_with):
+    client, _, _ = client_with(_text_reply("You sure it's February 6th, 2027? 6th, 2027."))
+    res = client.post("/api/v1/voice/transcribe", content=_wav(1), headers={"content-type": "audio/wav"})
+    assert res.json()["data"]["transcript"] == "You sure it's February 6th, 2027?"
+
+
 def test_transcript_is_length_capped(client_with):
     client, _, _ = client_with(_text_reply("word " * 2000), voice_max_transcript_chars=100)
     res = client.post("/api/v1/voice/transcribe", content=_wav(1), headers={"content-type": "audio/wav"})
