@@ -701,6 +701,15 @@ export interface ReviewDocumentDetail {
   reviewed: boolean;
   series_versions: ReviewDocumentSeriesVersion[];
   acquisition: Record<string, unknown> | null;
+  /** Advice that pre-fills the approval form; not part of the review digest. Absent on older APIs. */
+  suggested_scope?: ReviewScopeSuggestion | null;
+}
+
+export interface ReviewScopeSuggestion {
+  jurisdiction: string;
+  election_type: string;
+  reason: string;
+  version: string;
 }
 
 export interface DocumentApprovalScope {

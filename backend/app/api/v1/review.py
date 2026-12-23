@@ -25,6 +25,7 @@ from app.services.document_lifecycle import (
 )
 from app.services.embedding_index import index_approved_documents
 from app.services.review_ranking import RANKING_VERSION, QUESTIONS, RankInput, rank_pending
+from app.services.review_scope import suggest_scope
 from app.services.source_registry import _may_list_people
 from app.services.report_publication import (
     PublicationError,
@@ -178,9 +179,13 @@ def document_detail(document_id: uuid.UUID, request: Request, principal: Reviewe
                                       Document.series_key == doc.series_key).order_by(Document.version_number))]
     staged = db.scalars(select(AuditEvent.event_payload_json).where(
         AuditEvent.entity_id == doc.id, AuditEvent.event_type == "document.version.staged")).all()
+    source = db.get(Source, doc.source_id)
+    # Advice that pre-fills the form; outside the representation, so never attested to.
+    suggestion = suggest_scope(title=doc.title, publisher=doc.publisher, source_name=source.name if source else None)
     return {"data": {"representation": review_representation(doc), "review_digest": review_digest(doc),
                      "text_content": doc.text_content, "reviewed": doc.reviewed_at is not None,
-                     "series_versions": series, "acquisition": staged[0] if staged else None},
+                     "series_versions": series, "acquisition": staged[0] if staged else None,
+                     "suggested_scope": suggestion.as_dict()},
             "request_id": request.state.request_id}
 
 

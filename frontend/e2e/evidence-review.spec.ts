@@ -12,6 +12,9 @@ function detail(id: string) {
       content_hash: 'a'.repeat(64), retrieved_at: '2026-12-18T11:00:00Z',
     },
     review_digest: id[0].repeat(64), text_content: 'Download', reviewed: false, series_versions: [], acquisition: null,
+    suggested_scope: id[0] === '2'
+      ? { jurisdiction: 'nigeria', election_type: 'governorship', reason: 'The title is about the governorship election only.', version: 'review-scope-v1' }
+      : null,
   }
 }
 
@@ -150,7 +153,15 @@ test('pending pages are ranked by score, with the reasons shown before approving
   await expect(breakdown).toContainText('Only mentions past years (newest 2023)')
   await breakdown.getByText('Answers 2 common questions, 1 not answered by any page in use').click()
   await expect(breakdown.getByText('What is an election?')).toBeVisible()
+  // The scope is filled in for the reviewer, who can still change it.
+  await expect(page.getByLabel('Jurisdiction')).toHaveValue('nigeria')
+  await expect(page.getByLabel('Election type')).toHaveValue('governorship')
+  const why = page.getByText('Filled in from the page. The title is about the governorship election only.')
+  await expect(why).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('evidence-ranking.png'), fullPage: true })
+  await page.getByLabel('Election type').selectOption('general')
+  await expect(why).toHaveCount(0)
+
 
   // The reviewer can go back to the queue's own order.
   await page.getByRole('button', { name: 'Oldest first' }).click()

@@ -104,3 +104,23 @@ test('a missing or malformed ranking falls back to the queue order', () => {
     assert.deepStrictEqual(orderQueue(['a', 'b'], byId, 'rank'), ['a', 'b']);
   }
 });
+
+test('the approval form starts from the server suggestion, and says why', async () => {
+  const { initialScope } = await import('../src/services/evidenceReview.ts');
+  const rep = { jurisdiction: null, election_type: null };
+  const hint = { jurisdiction: 'lagos', election_type: 'local_government', reason: 'Published by the Lagos commission.', version: 'v1' };
+  assert.deepEqual(initialScope({ representation: rep, suggested_scope: hint }), {
+    jurisdiction: 'lagos', electionType: 'local_government', suggestedBecause: 'Published by the Lagos commission.',
+  });
+  // A scope already on the document wins over the suggestion.
+  assert.deepEqual(initialScope({ representation: { jurisdiction: 'nigeria', election_type: 'general' }, suggested_scope: hint }), {
+    jurisdiction: 'nigeria', electionType: 'general', suggestedBecause: null,
+  });
+  // An unknown suggested type, or none (older API), leaves the choice to the reviewer.
+  for (const suggested_scope of [{ ...hint, election_type: 'mayoral' }, undefined, null]) {
+    assert.deepEqual(initialScope({ representation: rep, suggested_scope }), {
+      jurisdiction: 'nigeria', electionType: '', suggestedBecause: null,
+    });
+  }
+  assert.deepEqual(initialScope(null), { jurisdiction: 'nigeria', electionType: '', suggestedBecause: null });
+});
