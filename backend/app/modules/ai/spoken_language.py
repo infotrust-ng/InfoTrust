@@ -51,11 +51,19 @@ _MARKERS: dict[str, frozenset[str]] = {
         "votuo biko ndi ebe obodo ozo ochichi ndorondoro govano onyeisi emepe mechie iji tupu emume nhoputa bu aga "
         "enwe enweta debanye aha di mmadu afo ihe ozugbo".split()),
 }
+# After "go" these are English: "how do we go about it", "elections go on".
+_NOT_A_VERB = (r"(?!(?:to|about|on|ahead|back|through|in|into|for|from|there|home|and|or|if|when|after|before|every)\b)")
 # Pidgin grammar built from English words: "I no get PVC", "we go vote", "make I check".
 _PIDGIN_GRAMMAR = re.compile(
     r"\b(?:i|we|you|una|dem|e|he|she|they|person|people|who|inec) (?:no (?:get|dey|go|fit|be|wan|sabi|see|gree|reach|hear)"
-    r"|fit|don)\b|\b(?:we|una|dem|e|person|inec) go (?!to\b)\w|\b(?:na|no be) (?:who|which|wetin|when|lie|true|so)\b"
-    r"|\bgo (?:fit|dey|don|be)\b|\belections? go (?!to\b)\w|\bwho (?:go )?win\b|\bno be\b|\bmake (?:i|we|una|dem|e|you)\b")
+    r"|fit|don)\b|\b(?:we|una|dem|e|person|inec) go " + _NOT_A_VERB + r"\w|\b(?:na|no be) (?:who|which|wetin|when|lie|true|so)\b"
+    r"|\bgo (?:fit|dey|don|be)\b|\belections? go (?:hold|happen|start|begin|end|finish|take)\b"
+    # "How I go do am?", but not "tell me where I go to vote" or "how we go about it".
+    r"|\b(?:where|how|when|which \w+) (?:i|we|you|he|she|e|person) go "
+    + _NOT_A_VERB + r"\w|\b(?:how much|who|where|which \w+) be\b"
+    r"|\bfit (?!(?:in|into|inside|for|to|and|with|the|a|an|on|my|your|our|this|that|all)\b)\w"
+    r"|\bdon (?:finish|start|end|close|open|spoil|change|register|vote|win|reach|lose|loss)\b"
+    r"|\bwho (?:go )?win\b|\bno be\b|\bmake (?:i|we|una|dem|e|you)\b")
 # Letters only one of the languages writes. Yoruba and Igbo share "ọ" and tone marks.
 _LETTERS = {"ha": re.compile("[ɓɗƙƴ]", re.IGNORECASE), "ig": re.compile("[ịụṅ]", re.IGNORECASE),
             "yo": re.compile("[ẹṣ]", re.IGNORECASE)}

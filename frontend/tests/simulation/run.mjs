@@ -53,7 +53,7 @@ export function summarise(results) {
     ['explicit language requests followed', requests.filter((item) => item.right).length / requests.length, (value) => value === 1],
     ['correct automatic switches on clear sentences', switches.filter((item) => item.right).length / switches.length, (value) => value >= 0.95],
     ['interruptions that stop playback within 300 ms of confirmed speech', inTime.length / byVoice.length, (value) => value >= 0.95],
-  ].map(([name, value, passes]) => ({ name, value, pass: passes(value) }));
+  ].map(([name, value, passes], i) => ({ name, value, share: i >= 4, pass: passes(value) }));
   const faults = {};
   for (const item of ok) for (const [name, times] of Object.entries(item.faults)) faults[name] = (faults[name] ?? 0) + times;
   const pairs = new Set([...all('switches'), ...all('requests').map((item) => ({ from: '*', to: item.lang }))].map((item) => `${item.from}>${item.to}`));
@@ -94,8 +94,8 @@ export function summarise(results) {
 function print(summary, seconds) {
   const s = summary;
   console.log(`\n${s.conversations} conversations (${s.minutes.toFixed(0)} simulated minutes, ${s.turns} questions) in ${seconds.toFixed(0)} s`);
-  for (const { name, value, pass } of s.marks) {
-    console.log(`  ${pass ? 'pass' : 'FAIL'}  ${name}: ${Number.isInteger(value) && value !== 1 ? value : percent(value, 1)}`);
+  for (const { name, value, share, pass } of s.marks) {
+    console.log(`  ${pass ? 'pass' : 'FAIL'}  ${name}: ${share ? percent(value, 1) : value}`);
   }
   console.log(`\n  answers ${s.answers}, "no approved answer" replies ${s.refusals}, courtesies ${s.courtesies}, wrong topic ${s.wrongTopic}`);
   console.log(`  language requests ${s.requests}, switches ${s.switches} over ${s.switchPairs} of 25 pairs, unclear words kept the language ${s.unclear.stayed}/${s.unclear.total}`);

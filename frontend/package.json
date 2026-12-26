@@ -10,6 +10,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test:e2e": "playwright test",
+    "test:voice-simulation": "node tests/simulation/run.mjs",
     "test:soak": "SOAK=1 playwright test e2e/soak.spec.ts"
   },
   "dependencies": {
