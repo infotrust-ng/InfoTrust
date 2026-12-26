@@ -28,21 +28,22 @@ from time import perf_counter
 from app.core.config import Settings
 from app.modules.ai.local_answer import local_spoken_answer
 from app.modules.ai.local_phrases import PHRASES, phrase
-from app.modules.ai.plain_english import is_clear_pidgin, is_plain_english
 from app.modules.ai.providers.elevenlabs_voice import ElevenLabsVoiceProvider
 from app.modules.ai.providers.voice import GeminiVoiceProvider, VoiceProviderError
 from app.modules.ai.qa_schemas import QAResponse
 from app.modules.ai.spoken_answer import spoken_answer
+from app.modules.ai.spoken_language import read_language
 from app.modules.ai.turns import without_repeats
 from app.modules.ai.voice_policy import clarification_reasons
 from app.modules.ai.voice_schemas import SpeechSynthesisRequest, SpeechTranscription
 from app.services.speech_cache import speech_cache, speech_key
 
 UNAVAILABLE_MESSAGE = "Voice is unavailable — online service required."
-# The only things the voice says that are not answers: the greeting when
-# "InfoTrust" wakes it, and the reply to "thank you".
+# The only things the voice says that are not answers: the greeting that opens a
+# conversation, the reply to "thank you", and "okay" to a language the person asked for.
 GREETING_REPLY = "Hi, I'm InfoTrust. Which language would you like: English, Pidgin, Hausa, Yoruba or Igbo? Or just ask me about the elections."
 THANKS_REPLY = "You're welcome. Ask another question any time."
+SWITCHED_REPLY = "Okay, English. Go ahead."
 VOICE_LANGUAGES = ("en", "pcm", "ha", "yo", "ig")
 TOKEN_VERSION = "v1"
 
@@ -194,8 +195,9 @@ def voice_status(settings: Settings) -> dict:
         "replies": {
             "greeting": _binding(GREETING_REPLY, "en", settings),
             "thanks": _binding(THANKS_REPLY, "en", settings),
+            "switched": _binding(SWITCHED_REPLY, "en", settings),
             "by_language": {
-                code: {key: _binding(phrase(code, key), code, settings) for key in ("greeting", "thanks")}
+                code: {key: _binding(phrase(code, key), code, settings) for key in ("greeting", "thanks", "switched")}
                 for code in PHRASES
             },
         },
@@ -333,6 +335,8 @@ def validate_audio(
 class TranscriptionResult:
     transcript: str
     language: str | None
+    # Whether the words are clear enough to move a conversation to that language.
+    language_clear: bool
     clarification_reasons: list[str]
     model: str
 
@@ -342,6 +346,7 @@ class TranscriptionResult:
         return {
             "transcript": self.transcript,
             "language": self.language,
+            "language_clear": self.language_clear,
             "clarification_reasons": self.clarification_reasons,
             "requires_confirmation": True,
             "model": self.model,
@@ -367,7 +372,8 @@ def transcribe(
     except VoiceProviderError as error:
         raise _unavailable(error) from None
     text = without_repeats(" ".join(result.text.split()))[: settings.voice_max_transcript_chars]
-    resolved_language = language or heard_language(text, result.language) or "und"
+    heard, clear = (language, True) if language else read_language(text, result.language)
+    resolved_language = heard or "und"
     record = SpeechTranscription(
         request_id=uuid.uuid4(),
         text=text,
@@ -381,20 +387,10 @@ def transcribe(
     return TranscriptionResult(
         transcript=record.text,
         language=record.language if record.language != "und" else None,
+        language_clear=clear,
         clarification_reasons=list(clarification_reasons(record, selected_language=language)),
         model=result.model,
     )
-
-
-def heard_language(text: str, detected: str | None) -> str | None:
-    """The provider's language, corrected where the words themselves are plain.
-
-    Speech services report Pidgin as English, and can report accented English as a
-    Nigerian language, which would send an English speaker a translated answer.
-    """
-    if detected in (None, "en", "pcm") and is_clear_pidgin(text):
-        return "pcm"
-    return "en" if is_plain_english(text) else detected
 
 
 _GREETINGS = frozenset({"hey", "hi", "hello", "ok", "okay"})

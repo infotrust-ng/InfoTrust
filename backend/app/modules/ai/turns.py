@@ -16,6 +16,8 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
+from .spoken_language import words_of
+
 TurnType = Literal["question", "check", "more"]
 Verdict = Literal["same", "differs"]
 
@@ -43,6 +45,13 @@ _MORE = re.compile(
     r"|(?:give me |i want )?more (?:details|detail|information|info)|explain(?: (?:it|that|this|more|further))?"
     r"|go on|say more|what else)(?:\W+please)?\W*$",
     re.IGNORECASE)
+
+# "Tell me more" in Pidgin, Hausa, Yoruba and Igbo, without tone marks. Not native-reviewed.
+_MORE_LOCAL = re.compile(
+    r"(?:(?:abeg|don allah|e jowo|jowo|biko) )?(?:tell me more|talk more|yarn me more|wetin else|explain am well"
+    r"|(?:ka |ki |a )?(?:kara|yi) (?:min |mini )?(?:karin )?bayani|fada min kari|me kuma"
+    r"|(?:e )?so (?:die )?si i(?: fun mi)?|(?:e )?salaye si i|kini mii"
+    r"|gwakwuo m|kwukwuo|kowakwuo|kowaa ozo|gini ozo)(?: abeg| biko| don allah| jowo)?")
 
 
 @dataclass(frozen=True)
@@ -79,7 +88,7 @@ def dates_in(text: str) -> list[SaidDate]:
 
 def turn_type(text: str) -> TurnType:
     """The kind of turn, from the person's own words."""
-    if _MORE.match(text):
+    if _MORE.match(text) or _MORE_LOCAL.fullmatch(" ".join(words_of(text))):
         return "more"
     if len(dates_in(text)) == 1 and not _ASKS_FOR.match(text) and _CHECKS.search(text):
         return "check"

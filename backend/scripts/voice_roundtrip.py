@@ -22,9 +22,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.core.config import get_settings  # noqa: E402
 from app.modules.ai.local_phrases import PHRASES  # noqa: E402
 from app.modules.ai.providers.voice import VoiceProviderError  # noqa: E402
-from app.services.voice import build_voice_provider, heard_language, pcm_to_wav  # noqa: E402
+from app.modules.ai.spoken_language import read_language  # noqa: E402
+from app.services.voice import build_voice_provider, pcm_to_wav  # noqa: E402
 
-KEYS = ("greeting", "headline.insufficient_evidence", "headline.under_review", "ask.location", "caveat.high_impact")
+KEYS = ("greeting", "switched", "headline.insufficient_evidence", "headline.under_review", "ask.location", "caveat.high_impact")
 
 
 def words(text: str) -> list[str]:
@@ -61,7 +62,7 @@ def main() -> int:
                 (args.keep / f"{language}-{key}.wav").write_bytes(wav)
             score = SequenceMatcher(None, words(text), words(heard.text)).ratio()
             scores.append(score)
-            detected = heard_language(heard.text, heard.language) or "not reported"
+            detected = read_language(heard.text, heard.language)[0] or "not reported"
             print(f"  {score:4.0%}  heard as {detected}\n        said:  {text}\n        heard: {heard.text}")
         if scores:
             print(f"  average {sum(scores) / len(scores):.0%} of words matched, tone marks ignored")

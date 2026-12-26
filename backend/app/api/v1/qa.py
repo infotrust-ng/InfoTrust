@@ -277,7 +277,7 @@ def answer_for_voice(
 def _answer_in_conversation(body: AskQuestionInput, request: Request, db: Session, settings: Settings, slot):
     """Read misheard or misspelt election names correctly, keeping the voter's own words."""
     if body.selected_language not in (None, "en"):
-        return _answer_follow_up(body, request, db, settings, slot)
+        return _answer_turn(body, request, db, settings, slot)  # those names are English mishearings
     read = body.model_copy(update={
         "text": read_contest_names(body.text),
         "earlier_questions": [e.model_copy(update={"question": read_contest_names(e.question)})
@@ -338,9 +338,10 @@ def _answer_follow_up(body: AskQuestionInput, request: Request, db: Session, set
     """Complete a follow-up first, so search, checks and reuse all see the whole question."""
     full = None
     english = body.selected_language in (None, "en")
-    if body.earlier_questions and english:
+    if body.earlier_questions:
         with slot():
-            full = get_qa_pipeline(settings).complete_follow_up(body.text, body.earlier_questions)
+            full = get_qa_pipeline(settings).complete_follow_up(
+                body.text, body.earlier_questions, body.selected_language or "en")
     if not full and english:
         # Searching for "And who won the presidential election?" missed what the plain
         # question finds. Without a chosen language, "so" stays: it is also a Hausa word.

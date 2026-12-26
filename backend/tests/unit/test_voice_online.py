@@ -206,8 +206,8 @@ def test_the_wake_greeting_is_signed_and_speakable(client_with):
 def test_there_is_no_spoken_reply_without_voice():
     replies = voice_service.voice_status(_settings(gemini_api_key=""))["replies"]
     assert replies.pop("by_language") == {
-        code: {"greeting": None, "thanks": None} for code in ("pcm", "ha", "yo", "ig")}
-    assert replies == {"greeting": None, "thanks": None}
+        code: {"greeting": None, "thanks": None, "switched": None} for code in ("pcm", "ha", "yo", "ig")}
+    assert replies == {"greeting": None, "thanks": None, "switched": None}
 
 
 @pytest.mark.parametrize("status,code", [
@@ -292,7 +292,8 @@ def test_transcribe_returns_transcript_only_and_never_answers(client_with, monke
                       headers={"content-type": "audio/wav"}, params={"language": "en"})
     assert res.status_code == 200
     data = res.json()["data"]
-    assert set(data) == {"transcript", "language", "clarification_reasons", "requires_confirmation", "model"}
+    assert set(data) == {
+        "transcript", "language", "language_clear", "clarification_reasons", "requires_confirmation", "model"}
     assert data["transcript"] == "When do polls open in Kano?"
     assert data["requires_confirmation"] is True
     parts = recorder.requests[0]["contents"][0]["parts"]
@@ -433,23 +434,24 @@ def test_each_language_is_spoken_by_a_service_that_lists_it(language, both, gemi
     assert voice_api.get_speech_provider(only, language).provider == eleven_only
 
 
-@pytest.mark.parametrize(("text", "detected", "language"), [
-    ("Wetin be PVC?", "en", "pcm"),
-    ("Where I go fit collect my card? Abeg tell me.", None, "pcm"),
-    ("When is the presidential election in Nigeria?", "yo", "en"),
-    ("Yaushe ne zaɓen shugaban ƙasa?", "ha", "ha"),
-    ("Kedu mgbe a ga-eme ntuli aka?", "ig", "ig"),
-    ("Kedu mgbe a ga-eme ntuli aka?", None, None),
+@pytest.mark.parametrize("words,language,clear", [
+    ("When is the governorship election?", "en", True),
+    ("Lagos", None, False),  # this service reported no language, and a place name says nothing
 ])
-def test_heard_language_is_corrected_only_when_the_words_are_plain(text, detected, language):
-    assert voice_service.heard_language(text, detected) == language
+def test_a_transcript_says_whether_its_language_is_clear(client_with, words, language, clear):
+    client, _, _ = client_with(_text_reply(words))
+    res = client.post("/api/v1/voice/transcribe", content=_wav(1), headers={"content-type": "audio/wav"})
+    assert (res.json()["data"]["language"], res.json()["data"]["language_clear"]) == (language, clear)
 
 
 def test_fixed_replies_are_signed_in_every_language():
     settings = _settings()
-    replies = voice_service.voice_status(settings)["replies"]["by_language"]
+    replies = voice_service.voice_status(settings)["replies"]
+    assert replies["switched"]["text"] == voice_service.SWITCHED_REPLY
+    replies = replies["by_language"]
     assert set(replies) == {"pcm", "ha", "yo", "ig"}
     for code, pair in replies.items():
+        assert set(pair) == {"greeting", "thanks", "switched"}
         for binding in pair.values():
             assert binding["language"] == code
             assert voice_service.verify_speech_token(binding["text"], code, binding["speech_token"], settings)

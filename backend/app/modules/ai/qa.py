@@ -148,20 +148,20 @@ class QuestionAnsweringPipeline:
 
     def complete_follow_up(self, text: str, earlier: list[EarlierQuestion], language: str = "en") -> str | None:
         """The whole question behind a follow-up, or None to take the words as they are."""
-        if language != "en" or not needs_earlier(text, earlier):
-            return None  # the word checks only know English
+        if not needs_earlier(text, earlier, language):
+            return None
         start, full, code = monotonic(), None, None
         try:
             reply = self.provider.complete(FollowUpRequest(
                 question=text, earlier_questions=earlier, language=language))
             full = completed_question(text, earlier, ModelFollowUp.model_validate(
-                reply.value.model_dump(), strict=True))
+                reply.value.model_dump(), strict=True), language)
         except ProviderError as error:
             code = error.code
         except Exception as error:  # noqa: BLE001 - memory is a help and must never cost an answer
             code = type(error).__name__
         logger.info("qa.follow_up", extra={"qa": {
-            "completed": full is not None, "code": code, "earlier": len(earlier),
+            "completed": full is not None, "code": code, "earlier": len(earlier), "language": language,
             "elapsed_ms": round((monotonic() - start) * 1000, 1)}})
         return full
 
