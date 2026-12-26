@@ -1,80 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { VoiceSession, readLevel, stripWakePhrase, VOICE_UNAVAILABLE, NO_SPEECH, voiceFailureMessage, voiceFailureIsRetryable, conversationCommand, NOTHING_TO_REPEAT, STOPPED, WELCOME, GREETING, MAX_KEPT_AUDIO } from '../src/services/voiceSession.ts';
+import {
+  VoiceSession, stripWakePhrase, VOICE_UNAVAILABLE, NO_SPEECH, NOT_CAUGHT, MIC_FAILED, voiceFailureMessage,
+  voiceFailureIsRetryable, NOTHING_TO_REPEAT, STOPPED, WELCOME, GREETING, MAX_KEPT_AUDIO,
+} from '../src/services/voiceSession.ts';
+import { conversationCommand, isOwnVoice, onlyNodding, withoutInterjection } from '../src/services/voiceCommands.ts';
 import { languageRequest, turnLanguage } from '../src/services/voiceLanguage.ts';
 import { defaultApiClient } from '../src/services/api.ts';
+import { cough, mmhmm, random, speech, word } from './support/soundLab.mjs';
+import { fakePhone, settle } from './support/fakePhone.mjs';
 
-const flush = async () => {
-  for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
-};
+const ANSWER_MS = 700;
 
-function fakeClock() {
-  let now = 0;
-  let nextId = 1;
-  const timers = new Map();
-  return {
-    now: () => now,
-    setTimer: (fn, ms) => {
-      const id = nextId++;
-      timers.set(id, { at: now + ms, fn });
-      return id;
-    },
-    clearTimer: (id) => timers.delete(id),
-    async advance(ms) {
-      const end = now + ms;
-      for (let guard = 0; guard < 2000; guard++) {
-        let pick = null;
-        for (const entry of timers) {
-          if (entry[1].at <= end && (!pick || entry[1].at < pick[1].at)) pick = entry;
-        }
-        if (!pick) break;
-        timers.delete(pick[0]);
-        now = pick[1].at;
-        pick[1].fn();
-        await flush();
-      }
-      now = end;
-      await flush();
-    },
-  };
-}
-
-function analyser() {
-  const state = { amplitude: 0 };
-  return {
-    state,
-    level: {
-      frequencyBinCount: 32,
-      fftSize: 1024,
-      getByteFrequencyData() {},
-      getFloatTimeDomainData(array) {
-        array.fill(state.amplitude);
-      },
-    },
-  };
-}
-
+/** A session on a fake phone. The person's words are real (synthetic) sound; what the
+    service hears in them is `transcript`. */
 function harness(overrides = {}) {
-  const clock = fakeClock();
-  const mic = analyser();
+  const rnd = random(overrides.seed ?? 1);
+  const phone = fakePhone({ random: rnd, ...overrides.phone });
   const calls = { transcribe: [], ask: [], synthesize: 0, play: 0 };
-  let stopped = 0;
-  const recorder = {
-    level: mic.level,
-    async start() {},
-    async stop() {
-      return { audio: new Blob(['x']), mimeType: 'audio/webm', durationMs: 900 };
-    },
-    cancel() {
-      stopped += 1;
-    },
-  };
   const deps = {
     checkStatus: async () => ({ available: true, provider: 'elevenlabs', wake_phrase: 'hey infotrust' }),
-    createRecorder: () => recorder,
-    transcribe: async (recording, language) => {
-      calls.transcribe.push({ language });
-      return { transcript: overrides.transcript ?? 'Hey InfoTrust, when do polls open in Lagos?' };
+    createMic: phone.createMic,
+    transcribe: async (recording) => {
+      calls.transcribe.push(recording);
+      return { transcript: overrides.transcript ?? 'Hey InfoTrust, when do polls open in Lagos?', language: 'en' };
     },
     ask: async (text, language) => {
       calls.ask.push({ text, language });
@@ -91,24 +40,34 @@ function harness(overrides = {}) {
     },
     play: () => {
       calls.play += 1;
-      return { done: Promise.resolve(), stop() {}, level: null };
+      return phone.play(speech(rnd, overrides.answerMs ?? ANSWER_MS, -20));
     },
     isOnline: () => true,
     cue: () => {},
-    setTimer: clock.setTimer,
-    clearTimer: clock.clearTimer,
-    now: clock.now,
-    silenceMs: 600,
+    setTimer: phone.setTimer,
+    clearTimer: phone.clearTimer,
     noSpeechMs: 4000,
-    maxTurnMs: 20000,
-    vadIntervalMs: 100,
-    calibrateFrames: 4,
-    minRms: 0.02,
-    resumeDelayMs: 200,
     ...overrides.deps,
   };
   const session = new VoiceSession(deps);
-  return { session, clock, mic, calls, recorder, stoppedCount: () => stopped };
+  /** Open the conversation if need be, and say something that lasts `ms`. */
+  const talk = async (ms = 800) => {
+    if (!phone.micOpen) {
+      await session.start();
+      await phone.advance(100);
+    }
+    await phone.until(() => session.getSnapshot().phase === 'listening', 5000);
+    phone.sound(speech(rnd, ms, -22, { name: 'slt_high', rate: 1 }, 'abeg_wait'));
+    await phone.advance(ms);
+    await phone.until(() => session.getSnapshot().phase !== 'listening', 3000);
+    await settle();
+  };
+  /** The same, and wait until InfoTrust has finished with it. */
+  const turn = async (ms) => {
+    await talk(ms);
+    await phone.until(() => !['thinking', 'speaking'].includes(session.getSnapshot().phase), 10000);
+  };
+  return { session, phone, calls, rnd, talk, turn };
 }
 
 test('stripWakePhrase removes only a leading phrase', () => {
@@ -126,35 +85,16 @@ test('stripWakePhrase removes only a leading phrase', () => {
   assert.equal(stripWakePhrase('Hey InfoTrust', 'hey infotrust').text, '');
 });
 
-test('readLevel reads time-domain amplitude and clamps to 0..1', () => {
-  const mic = analyser();
-  mic.state.amplitude = 0;
-  assert.equal(readLevel(mic.level), 0);
-  mic.state.amplitude = 0.1;
-  assert.ok(readLevel(mic.level) > 0.3 && readLevel(mic.level) <= 1);
-  mic.state.amplitude = 5;
-  assert.equal(readLevel(mic.level), 1);
-  assert.equal(readLevel(null), 0);
-});
-
 test('a full hands-free turn: listen, strip the wake phrase, ask RAG, speak, listen again', async () => {
-  const { session, clock, mic, calls } = harness();
+  const { session, phone, calls, talk } = harness();
   await session.init();
   assert.equal(session.getSnapshot().phase, 'idle');
   assert.equal(session.getSnapshot().wakePhrase, 'hey infotrust');
-
-  void session.start();
-  await flush();
-  assert.equal(session.getSnapshot().phase, 'listening');
-
-  // Ambient calibration, then speech for 400 ms, then silence.
-  await clock.advance(500);
-  mic.state.amplitude = 0.3;
-  await clock.advance(400);
-  mic.state.amplitude = 0;
-  await clock.advance(900);
+  await talk();
+  await phone.until(() => session.getSnapshot().phase === 'speaking');
 
   assert.equal(calls.transcribe.length, 1);
+  assert.equal(calls.transcribe[0].mimeType, 'audio/wav');
   assert.equal(calls.ask.length, 1);
   assert.equal(calls.ask[0].text, 'when do polls open in Lagos?');
   assert.equal(calls.synthesize, 1);
@@ -165,20 +105,22 @@ test('a full hands-free turn: listen, strip the wake phrase, ask RAG, speak, lis
   assert.deepEqual(snap.sources, [{ publisher: 'INEC', url: 'https://inec.gov.ng/faq' }]);
 
   // The conversation resumes listening after the answer.
-  await clock.advance(400);
+  await phone.advance(ANSWER_MS + 100);
   assert.equal(session.getSnapshot().phase, 'listening');
+  assert.equal(phone.opened, 1);
   session.dispose();
+  assert.equal(phone.micOpen, false);
 });
 
 test('silence closes the microphone instead of holding it open', async () => {
-  const { session, clock } = harness();
+  const { session, phone, calls } = harness();
   await session.init();
-  void session.start();
-  await flush();
-  await clock.advance(4500);
+  await session.start();
+  await phone.advance(4500);
   const snap = session.getSnapshot();
   assert.equal(snap.phase, 'error');
   assert.equal(snap.message, NO_SPEECH);
+  assert.deepEqual([phone.micOpen, calls.transcribe.length], [false, 0]);
   session.dispose();
 });
 
@@ -192,39 +134,23 @@ test('unavailable status fails closed with the service message', async () => {
 });
 
 test('microphone denial is a retryable error, not an unavailable service', async () => {
-  const { session } = harness({
-    deps: {
-      createRecorder: () => ({
-        async start() {
-          const error = new Error('denied');
-          error.name = 'NotAllowedError';
-          throw error;
-        },
-        async stop() {
-          throw new Error('no');
-        },
-        cancel() {},
-        level: null,
-      }),
-    },
-  });
+  const { session, phone } = harness();
+  phone.refuse = Object.assign(new Error('denied'), { name: 'NotAllowedError' });
   await session.init();
-  void session.start();
-  await flush();
+  await session.start();
   assert.equal(session.getSnapshot().phase, 'error');
   assert.match(session.getSnapshot().message, /blocked/i);
 });
 
 test('muting stops the session and does not listen again', async () => {
-  const { session, clock } = harness();
+  const { session, phone } = harness();
   await session.init();
-  void session.start();
-  await flush();
+  await session.start();
   session.toggleMute();
   assert.equal(session.getSnapshot().muted, true);
   assert.equal(session.getSnapshot().phase, 'idle');
-  await clock.advance(5000);
-  assert.equal(session.getSnapshot().phase, 'idle');
+  await phone.advance(5000);
+  assert.deepEqual([session.getSnapshot().phase, phone.micOpen], ['idle', false]);
 });
 
 test('a 404 voice status is reported as "not deployed", not as a network failure', async () => {
@@ -245,16 +171,11 @@ test('a 404 voice status is reported as "not deployed", not as a network failure
 });
 
 test('a bare wake phrase re-opens listening without asking the RAG', async () => {
-  const { session, clock, mic, calls } = harness({ transcript: 'Hey InfoTrust' });
+  const { session, phone, calls, talk } = harness({ transcript: 'Hey InfoTrust' });
   await session.init();
-  void session.start();
-  await flush();
-  await clock.advance(500);
-  mic.state.amplitude = 0.3;
-  await clock.advance(300);
-  mic.state.amplitude = 0;
-  await clock.advance(900);
-  assert.equal(calls.ask.length, 0);
+  await talk();
+  await phone.advance(200);
+  assert.deepEqual([calls.transcribe.length, calls.ask.length], [1, 0]);
   assert.equal(session.getSnapshot().phase, 'listening');
   session.dispose();
 });
@@ -282,16 +203,10 @@ for (const [code, phase] of [['VOICE_FORBIDDEN', 'unavailable'], ['VOICE_RATE_LI
     const failing = async () => {
       throw Object.assign(new Error('provider'), { code });
     };
-    const { session, clock, mic, calls } = harness({ deps: { transcribe: failing } });
+    const { session, phone, calls, talk } = harness({ deps: { transcribe: failing } });
     await session.init();
-    void session.start();
-    await flush();
-    mic.state.amplitude = 0.01;
-    await clock.advance(500);
-    mic.state.amplitude = 0.3;
-    await clock.advance(400);
-    mic.state.amplitude = 0;
-    await clock.advance(900);
+    await talk();
+    assert.equal(phone.micOpen, false);
 
     const snap = session.getSnapshot();
     assert.equal(snap.phase, phase);
@@ -315,22 +230,27 @@ const REPLIES = {
   by_language: Object.fromEntries(['pcm', 'ha', 'yo', 'ig'].map((code) => [code, {
     greeting: { text: `greeting ${code}`, language: code, speech_token: `v1.1.${code}` },
     thanks: { text: `thanks ${code}`, language: code, speech_token: `v1.2.${code}` },
+    switched: { text: `switched ${code}`, language: code, speech_token: `v1.4.${code}` },
   }])),
+  switched: { text: 'switched en', language: 'en', speech_token: 'v1.4.en' },
 };
 
 /** A person says each line in turn; the service hears it in the given language. */
-function multilingual(deps = {}) {
+function multilingual(deps = {}, options = {}) {
   const lines = [];
-  const sent = { transcribe: [], ask: [], spoken: [] };
-  const h = harness({ deps: {
+  const sent = { transcribe: 0, ask: [], texts: [], earlier: [], spoken: [] };
+  const h = harness({ ...options, deps: {
     checkStatus: async () => ({ available: true, replies: REPLIES }),
-    transcribe: async (_recording, language) => {
-      sent.transcribe.push(language);
-      const [transcript, heard] = lines.shift();
-      return { transcript, language: heard };
+    transcribe: async (...args) => {
+      sent.transcribe += 1;
+      assert.ok(args[1] instanceof AbortSignal && args.length === 2, 'no language is ever sent');
+      const [transcript, heard, clear] = lines.shift();
+      return { transcript, language: heard, language_clear: clear };
     },
-    ask: async (text, language) => {
+    ask: async (text, language, earlier) => {
       sent.ask.push(language);
+      sent.texts.push(text);
+      sent.earlier.push(earlier.map((item) => item.question));
       return {
         outcome: 'answered', original_language: language ?? 'yo',
         display: [{ role: 'statement', text: { text: 'Polls open at 8:30 am.' } }],
@@ -340,17 +260,12 @@ function multilingual(deps = {}) {
     synthesize: async (binding) => { sent.spoken.push(binding.text); return new Blob(['wav']); },
     ...deps,
   } });
-  const speak = async (transcript, heard) => {
-    lines.push([transcript, heard]);
-    if (h.session.getSnapshot().phase !== 'listening') await h.session.start();
-    h.mic.state.amplitude = 0.01;
-    await h.clock.advance(500);
-    h.mic.state.amplitude = 0.3;
-    await h.clock.advance(400);
-    h.mic.state.amplitude = 0;
-    await h.clock.advance(1500);
+  /** `clear` as the API reports it; left out, as an older API would. */
+  const speak = async (transcript, heard, clear) => {
+    lines.push([transcript, heard, clear]);
+    await h.turn();
   };
-  return { ...h, sent, speak };
+  return { ...h, lines, sent, speak };
 }
 
 test('each question is answered in the language it was spoken in', async () => {
@@ -360,7 +275,7 @@ test('each question is answered in the language it was spoken in', async () => {
   await h.speak('Ìgbà wo ni wọ́n máa ṣí ibùdó ìdìbò?', 'yo');
   await h.speak('Kedu mgbe a na-emepe ebe ịtụ vootu?', 'ig');
   await h.speak('When do the polling units open?', 'en');
-  assert.deepEqual(h.sent.transcribe, [null, null, null, null, null]);
+  assert.equal(h.sent.transcribe, 5);
   assert.deepEqual(h.sent.ask, ['pcm', 'ha', 'yo', 'ig', 'en']);
   assert.deepEqual(h.sent.spoken, ['pcm', 'ha', 'yo', 'ig', 'en'].map((code) => `answer in ${code}`));
   h.session.dispose();
@@ -380,50 +295,93 @@ test('a language nobody could name is left to the API, and its answer sets the l
   h.session.dispose();
 });
 
-test('saying a language name greets in it and keeps to it', async () => {
+test('asking for a language is confirmed in it, and a later clear sentence switches again', async () => {
   const h = multilingual();
-  await h.speak('Speak Hausa, please.', 'en');
-  assert.deepEqual([h.sent.spoken, h.sent.ask], [['greeting ha'], []]);
-  await h.speak('Yaushe ake buɗe rumfunan zaɓe?', 'yo'); // misheard, but Hausa was chosen
-  assert.deepEqual([h.sent.transcribe, h.sent.ask], [[null, 'ha'], ['ha']]);
-  await h.speak('Na gode', 'ha');
+  await h.speak('Speak Hausa, please.', 'en', true);
+  assert.deepEqual([h.sent.spoken, h.sent.ask], [['switched ha'], []]);
+  await h.speak('Lagos', 'en', false); // too little to leave Hausa for
+  assert.deepEqual(h.sent.ask, ['ha']);
+  await h.speak('Na gode', 'ha', true);
   assert.equal(h.sent.spoken.at(-1), 'thanks ha');
-  h.session.setLanguage(null);
-  await h.speak('When do the polling units open?', 'en');
+  await h.speak('When do the polling units open?', 'en', true);
   assert.equal(h.sent.ask.at(-1), 'en');
+  await h.speak('English', 'en', false);
+  assert.equal(h.sent.spoken.at(-1), 'switched en');
   h.session.dispose();
 });
 
-test('language names are recognised, questions about them are not', () => {
+test('a language asked for in the middle of an answer repeats that answer in it', async () => {
+  const h = multilingual({}, { answerMs: 6000 });
+  await h.session.init();
+  h.lines.push(['When is the election?', 'en', true], ['Make we talk Pidgin', 'pcm', true]);
+  await h.talk();
+  await h.phone.until(() => h.phone.playing);
+  await h.phone.advance(1500);
+  h.phone.sound(speech(h.rnd, 900, -22, { name: 'slt_high', rate: 1 }, 'abeg_wait'));
+  await h.phone.until(() => h.sent.ask.length === 2, 12000);
+  assert.deepEqual(h.sent.texts, ['When is the election?', 'When is the election?']);
+  assert.deepEqual(h.sent.ask, ['en', 'pcm']);
+  assert.deepEqual(h.sent.earlier, [[], []]); // not a follow-up to itself
+  await h.phone.until(() => h.phone.playing);
+  assert.deepEqual(h.sent.spoken, ['answer in en', 'switched pcm', 'answer in pcm']);
+  h.session.dispose();
+});
+
+test('a request and a question said together are both followed', async () => {
+  const h = multilingual();
+  await h.speak('Speak Yoruba. When is the presidential election?', 'en', true);
+  assert.deepEqual([h.sent.texts, h.sent.ask], [['When is the presidential election?'], ['yo']]);
+  h.session.dispose();
+});
+
+test('language requests are recognised in every language, questions about them are not', () => {
   for (const [text, code] of [
     ['Yorùbá.', 'yo'], ['I want Igbo', 'ig'], ['Pidgin abeg', 'pcm'], ['Use English language please', 'en'],
-    ['Do Igbo people vote in Kano?', null], ['constructor', null], ['', null],
-  ]) assert.equal(languageRequest(text), code, text);
+    ['Make we talk Pidgin', 'pcm'], ['Make we dey yarn pidgin', null], ['Speak pigeon English', 'pcm'], ['Hausa', 'ha'],
+    ['Can you speak to me in Hausa?', 'ha'], ['Mu yi magana da Hausa', 'ha'], ['Ẹ sọ Yorùbá', 'yo'],
+    ['Biko, kwuo n’Igbo', 'ig'], ['Asụsụ Igbo', 'ig'], ['Wait, speak Igbo', 'ig'],
+    ['Do Igbo people vote in Kano?', null], ["Don't speak Hausa", null], ['Who speaks Hausa in the Senate?', null],
+    ['Hausa or Yoruba?', null], ['constructor', null], ['', null],
+  ]) assert.equal(languageRequest(text)?.language ?? null, code, text);
+  for (const [text, language, rest] of [
+    ['Speak Hausa when is the election', 'ha', 'when is the election'],
+    ['When is the election? Answer in Igbo.', 'ig', 'When is the election?'],
+  ]) assert.deepEqual(languageRequest(text), { language, rest });
+  assert.equal(languageRequest('Hausa people vote when?'), null);
 });
 
-test('a one-word reply stays in the language of the conversation', () => {
-  assert.equal(turnLanguage('Lagos', null, 'en', 'ig'), 'ig');
-  assert.equal(turnLanguage('Wetin be PVC', null, 'pcm', 'en'), 'pcm');
-  assert.equal(turnLanguage('Lagos', null, 'en', null), 'en');
+test('only a clear sentence moves the conversation to another language', () => {
+  assert.equal(turnLanguage('Lagos', 'en', false, 'ig'), 'ig');
+  assert.equal(turnLanguage('When is the election?', 'en', true, 'ig'), 'en');
+  assert.equal(turnLanguage('Wetin be PVC', 'pcm', true, 'en'), 'pcm');
+  assert.equal(turnLanguage('Lagos', 'yo', false, null), 'en');
+  assert.equal(turnLanguage('Something else entirely here', null, false, 'ha'), 'ha');
+  assert.equal(turnLanguage('Something else entirely here', null, false, null), null);
+  // An older API does not say whether it is clear: more than three words are.
+  assert.equal(turnLanguage('Lagos', 'en', undefined, 'ig'), 'ig');
+  assert.equal(turnLanguage('Wetin be PVC', 'pcm', undefined, 'en'), 'pcm');
+  assert.equal(turnLanguage('Yaushe ake bude rumfunan zabe', 'ha', undefined, 'en'), 'ha');
 });
 
-test('the first tap introduces InfoTrust with the microphone closed, once', async () => {
-  let open = false;
-  const openWhilePlaying = [];
-  const h = multilingual({
-    introduce: true,
-    play: () => { openWhilePlaying.push(open); return { done: Promise.resolve(), stop() {}, level: null }; },
-  });
-  h.recorder.start = async () => { open = true; };
-  const cancel = h.recorder.cancel;
-  h.recorder.cancel = () => { open = false; cancel(); };
-  await h.session.start();
-  assert.deepEqual([h.sent.spoken, openWhilePlaying], [[GREETING], [false]]);
-  await h.clock.advance(500);
-  assert.deepEqual([h.session.getSnapshot().phase, open], ['listening', true]);
+test('the first tap introduces InfoTrust with the microphone already open, once', async () => {
+  const h = multilingual({ introduce: true });
+  const started = h.session.start();
+  await settle();
+  assert.deepEqual([h.sent.spoken, h.phone.micOpen, h.phone.playing], [[GREETING], true, true]);
+  await h.phone.advance(ANSWER_MS + 100);
+  await started;
+  assert.deepEqual([h.session.getSnapshot().phase, h.phone.opened], ['listening', 1]);
   h.session.stop();
   await h.session.start();
   assert.equal(h.sent.spoken.length, 1);
+  h.session.dispose();
+});
+
+test('closing voice forgets the language, so the introduction asks again', async () => {
+  const h = multilingual();
+  await h.speak('Speak Hausa', 'en', true);
+  h.session.endConversation();
+  assert.equal(h.session.getSnapshot().language, null);
   h.session.dispose();
 });
 
@@ -431,15 +389,7 @@ test('the first tap introduces InfoTrust with the microphone closed, once', asyn
 
 async function say(h, transcript) {
   h.says.next = transcript;
-  if (h.session.getSnapshot().phase !== 'listening') {
-    void h.session.start();
-    await flush();
-  }
-  await h.clock.advance(500);
-  h.mic.state.amplitude = 0.3;
-  await h.clock.advance(400);
-  h.mic.state.amplitude = 0;
-  await h.clock.advance(700);
+  await h.turn();
 }
 
 function conversation(answers = {}, deps = {}) {
@@ -449,7 +399,7 @@ function conversation(answers = {}, deps = {}) {
   const played = []; // words heard, fetched or kept
   const h = harness({
     deps: {
-      transcribe: async () => ({ transcript: says.next }),
+      transcribe: async () => ({ transcript: says.next, language: 'en', language_clear: true }),
       ask: async (text, language, earlier) => {
         asked.push({ text, earlier });
         return {
@@ -469,7 +419,7 @@ function conversation(answers = {}, deps = {}) {
       },
       play: (audio) => {
         played.push(audio.said);
-        return { done: Promise.resolve(), stop() {}, level: null };
+        return h.phone.play(new Float32Array(4000).fill(0.0001));
       },
       ...deps,
     },
@@ -525,20 +475,17 @@ test('repeat, thanks and stop are handled without asking again', async () => {
   await h.session.init();
   await say(h, 'Repeat that.');
   assert.equal(h.session.getSnapshot().message, NOTHING_TO_REPEAT);
-  await h.clock.advance(2000);
   await say(h, 'When do polls open?');
   await say(h, 'Can you repeat that, please?');
   // Heard twice, but fetched once: the audio is kept for the repeat.
   assert.deepEqual(h.played, ['According to INEC, When do polls open?', 'According to INEC, When do polls open?']);
   assert.equal(h.spoken.length, 1);
   await say(h, 'Thank you!');
-  assert.equal(h.session.getSnapshot().message, WELCOME);
-  await h.clock.advance(2000);
-  assert.equal(h.session.getSnapshot().phase, 'listening');
+  assert.deepEqual([h.session.getSnapshot().message, h.session.getSnapshot().phase], [WELCOME, 'listening']);
   await say(h, 'Stop.');
   assert.equal(h.session.getSnapshot().message, STOPPED);
-  await h.clock.advance(20000);
-  assert.equal(h.session.getSnapshot().phase, 'idle');
+  await h.phone.advance(20000);
+  assert.deepEqual([h.session.getSnapshot().phase, h.phone.micOpen], ['idle', false]);
   assert.equal(h.asked.length, 1);
   h.session.dispose();
 });
@@ -551,7 +498,6 @@ test('thank you is answered aloud, then listening continues and the answer can s
   await say(h, 'When do polls open?');
   await say(h, 'Thank you!');
   assert.equal(h.spoken.at(-1), WELCOME);
-  await h.clock.advance(1000);
   assert.equal(h.session.getSnapshot().phase, 'listening');
   await say(h, 'Repeat that');
   assert.deepEqual(h.played, ['According to INEC, When do polls open?', WELCOME, 'According to INEC, When do polls open?']);
@@ -567,9 +513,7 @@ test('if the reply to thank you cannot be spoken it is shown, not reported as an
   });
   await h.session.init();
   await say(h, 'Thanks');
-  assert.deepEqual([h.session.getSnapshot().phase, h.session.getSnapshot().message], ['idle', WELCOME]);
-  await h.clock.advance(2000);
-  assert.equal(h.session.getSnapshot().phase, 'listening');
+  assert.deepEqual([h.session.getSnapshot().phase, h.session.getSnapshot().message], ['listening', WELCOME]);
   h.session.dispose();
 });
 
@@ -580,32 +524,28 @@ test('closing voice while the reply to thank you is being fetched says nothing',
     checkStatus: () => (calls++ ? new Promise((resolve) => { release = resolve; }) : Promise.resolve({ available: true })),
   });
   await h.session.init();
-  await say(h, 'Thank you');
+  h.says.next = 'Thank you';
+  await h.talk();
   h.session.endConversation();
   release({ available: true, replies: { thanks: THANKS } });
-  await h.clock.advance(3000);
+  await h.phone.advance(3000);
   assert.deepEqual([h.spoken.length, h.session.getSnapshot().phase], [0, 'idle']);
   h.session.dispose();
 });
 
 const HELLO = { text: GREETING, language: 'en', speech_token: 'v1.9999999999.hello' };
 
-test('waking InfoTrust says hello first, and the microphone opens only after it has played', async () => {
-  let started = 0;
-  const heardWhileRecording = [];
+test('waking InfoTrust says hello with the microphone open, and does not take it for a question', async () => {
   const h = conversation({}, {
     checkStatus: async () => ({ available: true, replies: { greeting: HELLO, thanks: THANKS } }),
-    play: () => {
-      heardWhileRecording.push(started);
-      return { done: Promise.resolve(), stop() {}, level: null };
-    },
+    play: () => h.phone.play(speech(h.rnd, 3000, -20)),
   });
-  h.recorder.start = async () => { started += 1; };
-  await h.session.greet();
-  assert.deepEqual(h.spoken, [GREETING]);
-  assert.deepEqual(heardWhileRecording, [0]);
-  await h.clock.advance(1000);
-  assert.deepEqual([h.session.getSnapshot().phase, started], ['listening', 1]);
+  const greeted = h.session.greet();
+  await settle();
+  assert.deepEqual([h.spoken, h.phone.opened, h.phone.playing], [[GREETING], 1, true]);
+  await h.phone.advance(3200);
+  await greeted;
+  assert.deepEqual([h.session.getSnapshot().phase, h.phone.opened], ['listening', 1]);
   assert.equal(h.asked.length, 0);
   h.session.dispose();
 });
@@ -620,32 +560,29 @@ test('if the greeting cannot be spoken its words are shown and InfoTrust still l
   ]) {
     const h = conversation({}, deps);
     await h.session.greet();
-    assert.deepEqual([h.session.getSnapshot().phase, h.session.getSnapshot().message], ['idle', GREETING]);
-    await h.clock.advance(3000);
-    assert.equal(h.session.getSnapshot().phase, 'listening');
+    assert.deepEqual([h.session.getSnapshot().phase, h.session.getSnapshot().message], ['listening', GREETING]);
     h.session.dispose();
   }
 });
 
-test('closing voice while the greeting is being fetched says nothing and opens no microphone', async () => {
+test('closing voice while the greeting is being fetched says nothing and leaves no microphone open', async () => {
   let release;
-  let started = 0;
   const h = conversation({}, { checkStatus: () => new Promise((resolve) => { release = resolve; }) });
-  h.recorder.start = async () => { started += 1; };
   const greeting = h.session.greet();
+  await settle();
   h.session.endConversation();
   release({ available: true, replies: { greeting: HELLO } });
   await greeting;
-  await h.clock.advance(3000);
-  assert.deepEqual([h.spoken.length, started, h.session.getSnapshot().phase], [0, 0, 'idle']);
+  await h.phone.advance(3000);
+  assert.deepEqual([h.spoken.length, h.phone.micOpen, h.session.getSnapshot().phase], [0, false, 'idle']);
   h.session.dispose();
 });
 
 test('no greeting is spoken when voice is unavailable', async () => {
   const h = conversation({}, { checkStatus: async () => ({ available: false, code: 'VOICE_NOT_CONFIGURED' }) });
   await h.session.greet();
-  await h.clock.advance(3000);
-  assert.deepEqual([h.spoken.length, h.session.getSnapshot().phase], [0, 'unavailable']);
+  await h.phone.advance(3000);
+  assert.deepEqual([h.spoken.length, h.session.getSnapshot().phase, h.phone.micOpen], [0, 'unavailable', false]);
   h.session.dispose();
 });
 
@@ -655,12 +592,29 @@ test('the greeting shown on screen is the one the API signs to be spoken', async
   assert.equal(source.match(/^GREETING_REPLY = "(.*)"$/m)?.[1], GREETING);
 });
 
-test('only a whole short phrase is a command', () => {
+test('only a whole short phrase is a command, in every language', () => {
   for (const [text, command] of [
-    ['Say that again', 'repeat'], ['Okay, thank you very much.', 'thanks'], ["That’s all, thanks.", 'stop'],
+    ['Say that again', 'repeat'], ['Okay, thank you very much.', 'thanks'], ["That’s all, thanks.", 'end'],
+    ['Stop', 'stop'], ['Stop talking', 'stop'], ['Stop listening', 'end'], ['Goodbye', 'end'],
+    ['Wait', 'wait'], ['Abeg wait', 'wait'], ['Abeg, wait first', 'wait'], ['Hold on a minute', 'wait'], ['E don do', 'stop'],
+    ['Dakata', 'wait'], ['Ɗan jira', 'wait'], ['Ya isa', 'stop'], ['Ẹ dúró', 'wait'], ['Ó tó', 'stop'],
+    ['Chere', 'wait'], ['Kwụsị', 'stop'], ['Biko chere', 'wait'], ['Talk am again', 'repeat'], ['Na gode', 'thanks'],
     ['When does voting stop?', null], ['Stop and search at polling units', null], ['Can I repeat my vote?', null],
-    ['Thanks, and when is the election?', null],
+    ['Thanks, and when is the election?', null], ['Wait time at polling units?', null],
   ]) assert.equal(conversationCommand(text), command, text);
+  assert.equal(withoutInterjection('Wait, what about Lagos?'), 'what about Lagos?');
+  assert.equal(withoutInterjection('Abeg wait, governorship nko?'), 'governorship nko?');
+  assert.equal(withoutInterjection('Wait time at polling units?'), 'Wait time at polling units?');
+  assert.equal(withoutInterjection('No, I cannot vote without a PVC?'), 'No, I cannot vote without a PVC?');
+});
+
+test('nodding along and InfoTrust’s own words are told from a turn', () => {
+  for (const text of ['Mm-hmm.', 'Okay', 'Yes, yes', 'Uh-huh', 'Ehn']) assert.equal(onlyNodding(text), true, text);
+  for (const text of ['No', 'Yes, what about Kano?', 'Lagos', '2027', 'Stop']) assert.equal(onlyNodding(text), false, text);
+  const saying = 'According to INEC, the presidential election is on 16 January 2027.';
+  assert.equal(isOwnVoice('the presidential election is on', saying), true);
+  assert.equal(isOwnVoice('when is the governorship election', saying), false);
+  assert.equal(isOwnVoice('INEC', saying), false);
 });
 
 test('closing voice forgets the conversation', async () => {
@@ -675,16 +629,15 @@ test('closing voice forgets the conversation', async () => {
   h.session.dispose();
 });
 
-test('tapping the orb just before the microphone reopens starts one recording, not two', async () => {
+test('tapping to start again and again opens one microphone, not two', async () => {
   const h = conversation();
-  let started = 0;
-  h.recorder.start = async () => { started += 1; };
   await h.session.init();
-  await say(h, 'Thank you');
-  assert.equal(h.session.getSnapshot().phase, 'idle');
   void h.session.start();
-  await h.clock.advance(3000);
-  assert.equal(started, 2); // the first turn and the tap
+  void h.session.start();
+  await say(h, 'Thank you');
+  void h.session.start();
+  await h.phone.advance(3000);
+  assert.equal(h.phone.opened, 1);
   h.session.dispose();
 });
 
@@ -695,7 +648,6 @@ test('the reply to thank you is fetched once, although its signature changes eac
   });
   await h.session.init();
   await say(h, 'Thank you');
-  await h.clock.advance(2000);
   await say(h, 'Thanks');
   assert.deepEqual([h.played, h.spoken], [[WELCOME, WELCOME], [WELCOME]]);
   h.session.dispose();
@@ -761,5 +713,212 @@ test('a turn that is only the wake phrase listens again instead of asking', asyn
   assert.equal(h.session.getSnapshot().phase, 'listening');
   await say(h, 'InfoTrust, when do polls open?');
   assert.equal(h.asked[0].text, 'when do polls open?');
+  h.session.dispose();
+});
+
+// --- interruptions ---------------------------------------------------------------
+
+/** A question is asked and its long answer is playing. */
+async function midAnswer(options = {}) {
+  const heard = ['When is the election?'];
+  const log = { asked: [], earlier: [], signals: [] };
+  const h = harness({
+    answerMs: 8000,
+    ...options,
+    deps: {
+      transcribe: async (_recording, signal) => {
+        log.signals.push(signal);
+        return { transcript: heard.shift() ?? '', language: 'en', language_clear: true };
+      },
+      ask: async (text, _language, earlier) => {
+        log.asked.push(text);
+        log.earlier.push(earlier.map((item) => item.question));
+        return {
+          outcome: 'answered', display: [{ role: 'statement', text: `Answer to ${text}` }], sources: [],
+          speech: { text: `Answer to ${text}`, language: 'en', speech_token: 'v1.1.x' },
+        };
+      },
+      ...options.deps,
+    },
+  });
+  await h.session.init();
+  await h.talk();
+  if (!options.stayThinking) {
+    await h.phone.until(() => h.phone.playing);
+    await h.phone.advance(options.after ?? 2000);
+  }
+  const over = (sound) => h.phone.sound(sound ?? speech(h.rnd, 900, -22, { name: 'slt_high', rate: 1 }, 'abeg_wait'));
+  return { ...h, heard, log, over };
+}
+
+test('talking over an answer stops it at once, and its question can be followed up', async () => {
+  const h = await midAnswer();
+  h.heard.push('And in Lagos?');
+  const from = h.phone.now();
+  h.over();
+  await h.phone.until(() => !h.phone.playing);
+  assert.ok(h.phone.now() - from < 600, `${h.phone.now() - from} ms after the first sound`);
+  assert.equal(h.session.getSnapshot().phase, 'listening');
+  await h.phone.until(() => h.phone.playing, 6000);
+  assert.deepEqual(h.log.asked, ['When is the election?', 'And in Lagos?']);
+  assert.deepEqual(h.log.earlier[1], ['When is the election?']);
+  assert.equal(h.session.getSnapshot().answer, 'Answer to And in Lagos?');
+  h.session.dispose();
+});
+
+test('the recording of an interruption starts before its first word', async () => {
+  const sizes = [];
+  const h = await midAnswer({ deps: {
+    transcribe: async (recording) => { sizes.push(recording.durationMs); return { transcript: 'When is the election?', language: 'en' }; },
+  } });
+  h.over(word(h.rnd, 'stop', -22, { name: 'slt_high', rate: 1 })); // 0.4 s
+  await h.phone.until(() => sizes.length === 2, 5000);
+  assert.ok(sizes[1] > 400 + 1200 + 150, `${sizes[1]} ms`); // the word, the pause and what came before
+  h.session.dispose();
+});
+
+for (const words of ['Stop', 'Wait', 'Abeg wait']) {
+  test(`"${words}" silences the answer and InfoTrust keeps listening`, async () => {
+    const h = await midAnswer();
+    h.heard.push(words);
+    h.over();
+    await h.phone.advance(4000);
+    assert.deepEqual([h.phone.playing, h.session.getSnapshot().phase, h.phone.micOpen], [false, 'listening', true]);
+    assert.equal(h.log.asked.length, 1);
+    h.session.dispose();
+  });
+}
+
+test('a cough or "mm-hmm" does not stop an answer, and an unclear sound lets it go on', async () => {
+  const h = await midAnswer();
+  h.over(cough(h.rnd));
+  await h.phone.advance(1500);
+  h.over(mmhmm(h.rnd));
+  await h.phone.advance(1500);
+  assert.deepEqual([h.phone.playing, h.log.signals.length], [true, 1]); // nothing was uploaded either
+  h.heard.push('Okay.');
+  h.over();
+  await h.phone.until(() => !h.phone.playing);
+  assert.equal(await h.phone.until(() => h.phone.playing, 4000), true); // resumed
+  assert.equal(h.log.asked.length, 1);
+  assert.equal(h.session.getSnapshot().phase, 'speaking');
+  h.session.dispose();
+});
+
+test('a reply that arrives after its turn was interrupted is never shown or spoken', async () => {
+  const waiting = [];
+  const h = await midAnswer({ stayThinking: true, deps: {
+    ask: (text, _language, _earlier, signal) => new Promise((resolve) => waiting.push({ text, signal, resolve })),
+  } });
+  assert.equal(h.session.getSnapshot().phase, 'thinking');
+  h.heard.push('When is the governorship election?');
+  h.over();
+  await h.phone.until(() => waiting.length === 2, 5000);
+  assert.deepEqual([waiting[0].signal.aborted, waiting[1].signal.aborted], [true, false]);
+  const reply = (text) => ({ outcome: 'answered', display: [{ role: 'statement', text }], speech: { text, language: 'en', speech_token: 'x' } });
+  waiting[0].resolve(reply('LATE'));
+  await h.phone.advance(500);
+  assert.deepEqual([h.session.getSnapshot().answer, h.phone.playing], ['', false]);
+  waiting[1].resolve(reply('RIGHT'));
+  await h.phone.advance(500);
+  assert.deepEqual([h.session.getSnapshot().answer, h.phone.playing], ['RIGHT', true]);
+  h.session.dispose();
+});
+
+test('a reply that arrives while someone may be interrupting waits until it is known', async () => {
+  let resolve;
+  const h = await midAnswer({ stayThinking: true, deps: { ask: () => new Promise((r) => { resolve = r; }) } });
+  h.heard.push('Mm.');
+  h.over();
+  await h.phone.until(() => h.session.getSnapshot().phase === 'listening');
+  resolve({ outcome: 'answered', display: [{ role: 'statement', text: 'Shown later' }], speech: { text: 'Said later', language: 'en', speech_token: 'x' } });
+  await h.phone.advance(600);
+  assert.deepEqual([h.session.getSnapshot().answer, h.phone.playing], ['', false]);
+  assert.equal(await h.phone.until(() => h.phone.playing, 4000), true);
+  assert.equal(h.session.getSnapshot().answer, 'Shown later');
+  h.session.dispose();
+});
+
+test('going on after a pause joins one question instead of cutting it in two', async () => {
+  const waiting = [];
+  const h = harness({ deps: {
+    transcribe: (recording, signal) => new Promise((resolve) => waiting.push({ recording, signal, resolve })),
+  } });
+  await h.session.init();
+  await h.talk();
+  assert.equal(waiting.length, 1);
+  h.phone.sound(speech(h.rnd, 900, -22, { name: 'slt_high', rate: 1 }, 'abeg_wait'));
+  await h.phone.until(() => waiting.length === 2, 5000);
+  assert.equal(waiting[0].signal.aborted, true);
+  assert.ok(waiting[1].recording.durationMs > waiting[0].recording.durationMs + 900);
+  waiting[0].resolve({ transcript: 'When is the', language: 'en' });
+  waiting[1].resolve({ transcript: 'When is the election in Lagos?', language: 'en' });
+  await h.phone.advance(200);
+  assert.deepEqual(h.calls.ask.map((item) => item.text), ['When is the election in Lagos?']);
+  h.session.dispose();
+});
+
+test('tapping the orb interrupts, whether InfoTrust speaks or thinks', async () => {
+  const h = await midAnswer();
+  h.session.interrupt();
+  assert.deepEqual([h.phone.playing, h.session.getSnapshot().phase, h.phone.micOpen], [false, 'listening', true]);
+  h.session.dispose();
+  const thinking = await midAnswer({ stayThinking: true, deps: { ask: () => new Promise(() => {}) } });
+  thinking.session.interrupt();
+  assert.equal(thinking.session.getSnapshot().phase, 'listening');
+  thinking.session.dispose();
+});
+
+test('InfoTrust does not interrupt itself, and asks for a tap where it hears itself too loudly', async () => {
+  for (const [echoDb, tap] of [[-40, false], [-25, false], [-5, true]]) {
+    const h = await midAnswer({ phone: { echoDb, echoDelay: 120 }, after: 7000 });
+    assert.deepEqual([h.phone.playing, h.log.signals.length, h.session.getSnapshot().tapToInterrupt], [true, 1, tap], `${echoDb} dB`);
+    h.session.dispose();
+  }
+});
+
+test('without echo cancellation only a tap interrupts', async () => {
+  const h = await midAnswer({ phone: { echoCancelled: false } });
+  assert.equal(h.session.getSnapshot().tapToInterrupt, true);
+  h.over();
+  await h.phone.advance(2500);
+  assert.equal(h.phone.playing, true);
+  h.session.interrupt();
+  assert.equal(h.phone.playing, false);
+  h.session.dispose();
+});
+
+test('sound that is not speech is never uploaded, and "Send now" is the person’s own choice', async () => {
+  const h = harness({ phone: { noise: 'hum', noiseDb: -42 }, deps: { noSpeechMs: 60000 } });
+  await h.session.init();
+  await h.session.start();
+  for (let i = 0; i < 5; i += 1) {
+    h.phone.sound(cough(h.rnd));
+    await h.phone.advance(1500);
+  }
+  assert.equal(h.calls.transcribe.length, 0);
+  h.session.finish();
+  await settle();
+  assert.equal(h.calls.transcribe.length, 1);
+  h.session.dispose();
+});
+
+test('words nobody could make out are asked for again with the microphone still open', async () => {
+  const h = harness({ transcript: ' ' });
+  await h.session.init();
+  await h.turn();
+  assert.deepEqual([h.session.getSnapshot().phase, h.session.getSnapshot().message, h.phone.micOpen], ['listening', NOT_CAUGHT, true]);
+  h.session.dispose();
+});
+
+test('a service that never replies is given up on, and an unplugged microphone is reported', async () => {
+  const h = harness({ deps: { transcribe: () => new Promise(() => {}), requestMs: 8000 } });
+  await h.session.init();
+  await h.talk();
+  await h.phone.advance(8500);
+  assert.deepEqual([h.session.getSnapshot().phase, h.session.getSnapshot().message], ['error', voiceFailureMessage('VOICE_PROVIDER_TIMEOUT')]);
+  await h.session.start();
+  h.phone.unplug();
+  assert.deepEqual([h.session.getSnapshot().phase, h.session.getSnapshot().message, h.phone.micOpen], ['error', MIC_FAILED, false]);
   h.session.dispose();
 });

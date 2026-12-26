@@ -60,6 +60,20 @@ export function runningAudioContext(): AudioContext | null {
   return shared;
 }
 
+let bus: GainNode | null = null;
+
+/**
+ * Everything InfoTrust plays goes through here on its way to the loudspeaker, so that an
+ * open microphone can tell InfoTrust's own voice from a person's.
+ */
+export function outputBus(context: AudioContext): GainNode {
+  if (bus?.context !== context) {
+    bus = context.createGain();
+    bus.connect(context.destination);
+  }
+  return bus!;
+}
+
 /**
  * Install the global unlock listeners once. Called from `main.tsx`, before the
  * first render, so the very first tap on the page unlocks audio for the session.
@@ -91,5 +105,6 @@ export function installAudioUnlock(): () => void {
 /** Test seam: forget the shared context. */
 export function resetAudioContextForTests(): void {
   shared = null;
+  bus = null;
   unlockInstalled = false;
 }

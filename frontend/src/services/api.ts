@@ -616,6 +616,7 @@ export class ApiClient {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'audio/wav, application/json', ...(options?.headers || {}) },
         body: JSON.stringify(binding),
+        signal: options?.signal,
       });
     } catch (err: any) {
       throw new ApiError(err?.message || 'Network request failed.', 'NETWORK_ERROR', 0);

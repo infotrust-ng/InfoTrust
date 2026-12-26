@@ -3,11 +3,11 @@ import { Mic, RotateCcw, X } from 'lucide-react';
 import { useApi } from '../../context/ApiContext';
 import { defaultApiClient } from '../../services/api';
 import { loadVoiceStatus } from '../../services/voiceStatus';
-import { createMicRecorder, playAudio } from '../../services/voiceRecorder';
+import { createConversationMic } from '../../services/conversationMic';
+import { playAudio } from '../../services/voiceRecorder';
 import { makeCuePlayer } from '../../services/voiceCue';
 import { VoiceSession, VoicePhase } from '../../services/voiceSession';
 import type { VoiceAnswer } from '../../services/voiceAssistant';
-import { LANGUAGES, LANGUAGE_NAMES } from '../../services/voiceLanguage';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { VoiceOrb } from './VoiceOrb';
 import { HandsFreeSwitch } from './HandsFreeSwitch';
@@ -50,10 +50,10 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
     () =>
       new VoiceSession({
         checkStatus: () => loadVoiceStatus(),
-        createRecorder: createMicRecorder,
-        transcribe: async (recording, language) =>
-          (await defaultApiClient.transcribeVoice(recording.audio, recording.mimeType, recording.durationMs, language)).data,
-        ask: (text, language, earlier) =>
+        createMic: createConversationMic,
+        transcribe: async (recording, signal) =>
+          (await defaultApiClient.transcribeVoice(recording.audio, recording.mimeType, recording.durationMs, null, { signal })).data,
+        ask: (text, language, earlier, signal) =>
           live.current.askQaAction({
             text,
             selected_language: language,
@@ -62,8 +62,8 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
             // the answer spoken before it is applied to anything.
             transcript_confirmed: true,
             ...(earlier.length ? { earlier_questions: earlier } : {}),
-          }) as unknown as Promise<VoiceAnswer>,
-        synthesize: (binding) => defaultApiClient.speakAnswer(binding),
+          }, signal) as unknown as Promise<VoiceAnswer>,
+        synthesize: (binding, signal) => defaultApiClient.speakAnswer(binding, { signal }),
         play: playAudio,
         isOnline: () => live.current.isOnline && navigator.onLine,
         cue: makeCuePlayer(),
@@ -157,8 +157,8 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
           phase={snap.phase}
           level={snap.level}
           onClick={() => {
-            if (snap.phase === 'listening' || snap.phase === 'requesting') engine.stop();
-            else if (snap.phase === 'thinking' || snap.phase === 'speaking') return;
+            if (listening || snap.phase === 'requesting') engine.stop();
+            else if (snap.phase === 'thinking' || snap.phase === 'speaking') engine.interrupt();
             else void engine.start();
           }}
         />
@@ -166,22 +166,8 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
         <p className="voice-caption" aria-live="polite">
           {/* The orb shows this phase by itself; only screen readers need the words. */}
           {caption || <span className="sr-only">Checking</span>}
+          {snap.phase === 'speaking' && snap.tapToInterrupt && ' Tap the orb to interrupt.'}
         </p>
-
-        <div className="flex flex-wrap items-center justify-center gap-2" role="group" aria-label="Voice language">
-          {[null, ...LANGUAGES].map((code) => (
-            <button
-              key={code ?? 'auto'}
-              type="button"
-              className="voice-control voice-language"
-              lang={code ?? undefined}
-              aria-pressed={snap.chosenLanguage === code}
-              onClick={() => engine.setLanguage(code)}
-            >
-              {code ? LANGUAGE_NAMES[code] : 'Any language'}
-            </button>
-          ))}
-        </div>
 
         <div className="w-full max-w-2xl space-y-3">
           {snap.transcript && (
@@ -223,10 +209,11 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
             type="button"
             className="voice-control"
             onClick={() => {
-              if (snap.phase === 'listening' || snap.phase === 'requesting') engine.stop();
+              if (listening || snap.phase === 'requesting') engine.stop();
+              else if (snap.phase === 'thinking' || snap.phase === 'speaking') engine.interrupt();
               else void engine.start();
             }}
-            disabled={snap.phase === 'requesting' || snap.phase === 'thinking' || snap.phase === 'speaking'}
+            disabled={snap.phase === 'requesting'}
           >
             <Mic className="h-4 w-4" aria-hidden="true" />
             <span>
@@ -261,13 +248,19 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
         <details className="voice-privacy">
           <summary>Privacy</summary>
           <p>
-            Your recording is sent to InfoTrust’s online speech service to be transcribed. InfoTrust does not
-            store it; the speech service may keep it under its own terms. Your last three questions are
-            remembered only until you close this screen.
+            The microphone stays open during the whole conversation, also while InfoTrust is speaking, so that
+            you can interrupt. It closes when you close this screen, press “Stop listening” or say nothing for
+            a minute.
           </p>
           <p>
-            With Hands-free on, the microphone stays open while InfoTrust is on screen. The sound is checked on
-            this device only, and nothing is sent until voice opens.
+            The sound is checked on this device. Only when it hears you speak, or you press “Send now”, is that
+            recording sent to InfoTrust’s online speech service to be transcribed. InfoTrust does not store it;
+            the speech service may keep it under its own terms. Your last three questions are remembered only
+            until you close this screen.
+          </p>
+          <p>
+            With Hands-free on, the microphone also stays open while voice is closed and InfoTrust is on screen.
+            That sound is checked on this device only, and nothing is sent until voice opens.
           </p>
         </details>
 

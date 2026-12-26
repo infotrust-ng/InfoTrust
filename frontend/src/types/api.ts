@@ -627,6 +627,8 @@ export interface AuthConfig {
 export interface VoiceTranscription {
   transcript: string;
   language: QALanguage | null;
+  /** Whether the words are clear enough to move a conversation to that language. */
+  language_clear?: boolean;
   clarification_reasons: string[];
   requires_confirmation: true;
   model: string;

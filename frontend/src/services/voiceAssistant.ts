@@ -61,6 +61,9 @@ export interface RecorderLike {
 
 export interface Playback {
   done: Promise<void>;
+  /** Silent at once, and able to go on from the same place. */
+  pause(): void;
+  resume(): void;
   stop(): void;
   /** Level of the generated answer audio while it plays, when supported. */
   readonly level?: LevelSource | null;

@@ -2,7 +2,7 @@
  * Short non-speech tones so blind users know when listening starts and stops.
  * Uses the shared, gesture-unlocked AudioContext (see audioContext.ts).
  */
-import { primeAudioContext } from './audioContext';
+import { outputBus, primeAudioContext } from './audioContext';
 
 export type VoiceCue = 'listen' | 'done' | 'error';
 
@@ -14,7 +14,7 @@ export function makeCuePlayer() {
     gain.gain.setValueAtTime(0.0001, ctx.currentTime + at);
     gain.gain.exponentialRampToValueAtTime(0.15, ctx.currentTime + at + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + at + dur);
-    osc.connect(gain).connect(ctx.destination);
+    osc.connect(gain).connect(outputBus(ctx));
     osc.start(ctx.currentTime + at);
     osc.stop(ctx.currentTime + at + dur + 0.02);
   };

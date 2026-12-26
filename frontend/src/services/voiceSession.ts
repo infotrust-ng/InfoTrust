@@ -3,24 +3,33 @@
  *
  * One continuous conversation instead of press-record/press-stop:
  *   listening → (silence) → thinking (grounded RAG) → speaking → listening …
+ * and at any point the person may simply talk over it.
  *
  * It is deliberately UI-free and receives every side effect as a dependency so
  * Node tests can drive it without a microphone, network or Web Audio.
  *
  * Privacy and safety:
- * - the microphone is open only while the phase is `listening`;
+ * - the microphone stays open from the first tap until voice closes, stops or fails, or
+ *   nobody has spoken for a minute. Its sound is checked on this device
+ *   (`speechDetector.ts`) and a recording is uploaded only once speech is confirmed, or
+ *   when the person presses "Send now";
  * - speech is transcribed server-side by InfoTrust's online speech service,
  *   never on-device;
- * - each question is answered in the language it was spoken in, unless the person
- *   picked one (by tapping it or saying its name);
+ * - each question is answered in the language it was spoken in; asking for a language, or
+ *   speaking a clear sentence in another one, switches;
  * - the answer comes from the existing grounded QA pipeline, and only its
  *   validated `speech` text (bound by the backend's `speech_token`) is spoken;
+ * - once a turn has been interrupted, nothing of it is shown or spoken again;
  * - there is no browser speech recognition or synthesis fallback. If the
  *   service is missing, the session says so and points the user at typing.
  */
 import type { AskedBack, EarlierQuestion, QALanguage } from '../types/api';
-import { asLanguage, languageRequest, plainWords, turnLanguage } from './voiceLanguage.ts';
-import type { LevelSource, Playback, Recording, RecorderLike, SpeechBinding, VoiceAnswer } from './voiceAssistant';
+import type { ConversationMic } from './conversationMic';
+import { FRAME_MS, loudness, SpeechDetector } from './speechDetector.ts';
+import type { Playback, Recording, SpeechBinding, VoiceAnswer } from './voiceAssistant';
+import { conversationCommand, isOwnVoice, onlyNodding, withoutInterjection, type VoiceCommand } from './voiceCommands.ts';
+import { asLanguage, languageRequest, turnLanguage } from './voiceLanguage.ts';
+import { encodeWav } from './wav.ts';
 
 export type VoicePhase = 'idle' | 'checking' | 'requesting' | 'listening' | 'thinking' | 'speaking' | 'error' | 'unavailable';
 
@@ -37,13 +46,13 @@ export interface VoiceSessionSnapshot {
   muted: boolean;
   wakePhrase: string;
   turns: number;
-  /** Picked by the person; null means "reply in whatever I speak". */
-  chosenLanguage: QALanguage | null;
-  /** The language of the latest turn, once known. */
+  /** The language the conversation is in now, once known. */
   language: QALanguage | null;
+  /** InfoTrust hears itself on this device, so while it speaks only a tap interrupts it. */
+  tapToInterrupt: boolean;
 }
 
-type FixedReplies = { greeting?: SpeechBinding | null; thanks?: SpeechBinding | null };
+type FixedReplies = Partial<Record<'greeting' | 'thanks' | 'switched', SpeechBinding | null>>;
 
 export interface VoiceSessionStatus {
   available: boolean;
@@ -54,13 +63,20 @@ export interface VoiceSessionStatus {
   replies?: FixedReplies & { by_language?: Partial<Record<QALanguage, FixedReplies>> };
 }
 
+export interface Transcript {
+  transcript: string;
+  language?: string | null;
+  /** Whether the words are clear enough to switch to that language. */
+  language_clear?: boolean | null;
+}
+
 export interface VoiceSessionDeps {
   checkStatus: () => Promise<VoiceSessionStatus>;
-  createRecorder: () => RecorderLike | null;
-  /** ``null`` asks the service to work out the language. */
-  transcribe: (rec: Recording, language: QALanguage | null) => Promise<{ transcript: string; language?: string | null }>;
-  ask: (text: string, language: QALanguage | null, earlier: EarlierQuestion[]) => Promise<VoiceAnswer>;
-  synthesize: (binding: SpeechBinding) => Promise<Blob>;
+  createMic: () => ConversationMic | null;
+  /** The service always works out the language by itself. */
+  transcribe: (rec: Recording, signal: AbortSignal) => Promise<Transcript>;
+  ask: (text: string, language: QALanguage | null, earlier: EarlierQuestion[], signal: AbortSignal) => Promise<VoiceAnswer>;
+  synthesize: (binding: SpeechBinding, signal: AbortSignal) => Promise<Blob>;
   play: (audio: Blob) => Playback;
   isOnline: () => boolean;
   cue?: (cue: 'listen' | 'done' | 'error') => void;
@@ -69,30 +85,26 @@ export interface VoiceSessionDeps {
   /** Timers, injectable for tests. */
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (id: unknown) => void;
-  now?: () => number;
   /** The phrase that starts a turn ("Hey InfoTrust"). */
   wakePhrase?: string;
   /** A pause this long after the last word ends the turn. */
   silenceMs?: number;
-  /** If nobody speaks within this window, close the microphone. */
+  /** If nobody speaks for this long, close the microphone. */
   noSpeechMs?: number;
-  /** Hard cap on one listening turn. */
+  /** Hard cap on one recording. */
   maxTurnMs?: number;
-  /** How often the level/VAD loop runs. */
-  vadIntervalMs?: number;
-  /** Ambient calibration frames before speech detection arms. */
-  calibrateFrames?: number;
-  /** Below this, treat as silence regardless of ambient noise. */
-  minRms?: number;
-  /** After an answer, wait this long before listening again (lets audio drain). */
-  resumeDelayMs?: number;
+  /** Give up on a service that has not replied by then. */
+  requestMs?: number;
 }
 
 export const VOICE_UNAVAILABLE = 'Voice is unavailable — online service required.';
 export const MIC_BLOCKED = 'Microphone access is blocked. Allow the microphone for this site, then try again.';
 export const MIC_FAILED = 'The microphone could not start recording in this browser.';
 export const NO_SPEECH = "I didn't hear a question. Tap the orb and try again.";
+/** The microphone is still open after these two. */
+export const NOT_CAUGHT = "I didn't catch that. Please say it again.";
 export const TOO_SHORT = 'That was too short to check. Try a full question.';
+export const TEXT_ONLY = 'That answer is shown as text only.';
 
 export const WELCOME = "You're welcome. Ask another question any time.";
 /** Shown while the wake greeting plays, or instead of it when it cannot be spoken. */
@@ -105,20 +117,6 @@ export const MAX_EARLIER = 3;
 /** Spoken replies kept in this conversation, so "repeat that" and "thank you" need no new audio. */
 export const MAX_KEPT_AUDIO = 4;
 const ASKED_BACK: readonly string[] = ['name', 'date', 'location', 'scope', 'reference'];
-const COMMANDS: Array<['repeat' | 'stop' | 'thanks', RegExp]> = [
-  ['repeat', /^(?:can you |could you |please )*(?:repeat(?: that| it| the answer)?|say (?:that|it) again|come again)(?: please)?$/],
-  ['stop', /^(?:please )?(?:stop(?: listening)?|that's all|that is all|goodbye|bye|bye bye|i'm done|i am done)(?: thanks| thank you| please)?$/],
-  ['thanks', /^(?:okay |ok |great |alright )?(?:thanks|thank you)(?: a lot| very much| so much)?$/],
-  // Hausa, Yoruba and Igbo thanks, without tone marks.
-  ['thanks', /^(?:na gode(?: sosai)?|(?:e|o) se(?: gan| pupo)?|e seun|daalu(?: rinne)?|imela)$/],
-];
-
-/** A short phrase about the conversation itself, which needs no search. */
-export function conversationCommand(text: string): 'repeat' | 'stop' | 'thanks' | null {
-  const said = plainWords(text);
-  return COMMANDS.find(([, pattern]) => pattern.test(said))?.[0] ?? null;
-}
-
 const DEFAULT_WAKE = 'hey infotrust';
 
 /**
@@ -173,23 +171,6 @@ export function stripWakePhrase(text: string, phrase: string = DEFAULT_WAKE): { 
   return { text: normalized.slice(match[0].length).trim(), present: true };
 }
 
-/** RMS of the analyser's time-domain data, or a coarse fallback from frequency bins. */
-export function readLevel(level: LevelSource | null | undefined): number {
-  if (!level) return 0;
-  const bins = new Uint8Array(level.frequencyBinCount || 32);
-  if (typeof level.getFloatTimeDomainData === 'function') {
-    const samples = new Float32Array(level.fftSize || 1024);
-    level.getFloatTimeDomainData(samples);
-    let sum = 0;
-    for (let i = 0; i < samples.length; i += 1) sum += samples[i] * samples[i];
-    return Math.min(1, Math.sqrt(sum / samples.length) * 4);
-  }
-  level.getByteFrequencyData(bins);
-  let sum = 0;
-  for (let i = 0; i < bins.length; i += 1) sum += bins[i];
-  return bins.length ? Math.min(1, sum / bins.length / 255) : 0;
-}
-
 const micMessage = (error: unknown): string => {
   const name = (error as { name?: unknown } | null)?.name;
   return name === 'NotAllowedError' || name === 'SecurityError' ? MIC_BLOCKED : MIC_FAILED;
@@ -212,30 +193,65 @@ const shownText = (answer: VoiceAnswer): string => {
     '';
 };
 
+/** Quiet sound kept from before speech is confirmed, so that its first word is not lost. */
+const PRE_ROLL_FRAMES = Math.ceil(320 / FRAME_MS);
+/** The most kept while nobody is speaking; older sound is dropped. "Send now" may use it. */
+const RECENT_FRAMES = Math.ceil(10_000 / FRAME_MS);
+/** Sound without a voice in it (a generator starting up) does not keep a recording going. */
+const UNVOICED_MS = 2500;
+/** No sound at all from the microphone for this long means that it has failed. */
+const DEAD_MIC_MS = 5000;
+const LEVEL_EVERY = 3;
+
+/** Something InfoTrust is doing for the person: working on a question, or talking. */
+interface Turn {
+  abort: AbortController;
+  /** The question it is about, unless it is only a courtesy. */
+  question: string | null;
+  language: QALanguage | null;
+  /** The question is already among the earlier ones. */
+  remembered: boolean;
+  /** What is being said aloud. */
+  saying: string;
+  /** Set while the person may be interrupting: nothing goes on until it is settled. */
+  hold: { settled: Promise<void>; settle: () => void; phase: VoicePhase; message: string | null } | null;
+}
+
+/** A recording of the person, from just before their first word. */
+interface Take {
+  frames: Float32Array[];
+  quiet: number;
+  unvoiced: number;
+  /** Set once it has been sent. More speech takes it back and adds to it. */
+  sent: AbortController | null;
+}
+
 export class VoiceSession {
   private deps: Required<Omit<VoiceSessionDeps, 'cue'>> & Pick<VoiceSessionDeps, 'cue'>;
   private snap: VoiceSessionSnapshot;
   private listeners = new Set<() => void>();
+  /** Changes whenever the conversation starts, stops or fails. */
   private seq = 0;
-  private recorder: RecorderLike | null = null;
+  private mic: ConversationMic | null = null;
+  private detector = new SpeechDetector();
+  private recent: Float32Array[] = [];
+  private take: Take | null = null;
+  private turn: Turn | null = null;
   private playback: Playback | null = null;
-  private vadTimer: unknown = null;
-  private deadlineTimer: unknown = null;
-  private resumeTimer: unknown = null;
-  private playingTimer: unknown = null;
-  private ambient = 0;
-  private ambientFrames = 0;
-  private calibrated = false;
-  private above = 0;
-  private heardSpeech = false;
-  private lastSpeechAt = 0;
-  private startedAt = 0;
+  private frames = 0;
+  private framesSeen = 0;
+  private quietFrames = 0;
+  private micTimer: unknown = null;
   /** True once checkStatus() confirmed the voice service is usable. */
   private statusChecked = false;
   private status: VoiceSessionStatus | null = null;
   private introduced = false;
   /** Earlier questions, oldest first. In memory only, and cleared with the conversation. */
   private earlier: EarlierQuestion[] = [];
+  /** How the last question stands among the earlier ones, if it does. */
+  private lastAsked: string | null = null;
+  /** The last answer asked which language to use, for this question. */
+  private languageAskedFor: string | null = null;
   private lastSpeech: SpeechBinding | null = null;
   private keptAudio = new Map<string, Blob>();
 
@@ -244,14 +260,10 @@ export class VoiceSession {
       ...deps,
       setTimer: deps.setTimer ?? ((fn, ms) => setTimeout(fn, ms)),
       clearTimer: deps.clearTimer ?? ((id) => clearTimeout(id as ReturnType<typeof setTimeout>)),
-      now: deps.now ?? (() => Date.now()),
       silenceMs: deps.silenceMs ?? 1200,
-      noSpeechMs: deps.noSpeechMs ?? 9000,
-      maxTurnMs: deps.maxTurnMs ?? 30000,
-      vadIntervalMs: deps.vadIntervalMs ?? 90,
-      calibrateFrames: deps.calibrateFrames ?? 6,
-      minRms: deps.minRms ?? 0.02,
-      resumeDelayMs: deps.resumeDelayMs ?? 350,
+      noSpeechMs: deps.noSpeechMs ?? 60_000,
+      maxTurnMs: deps.maxTurnMs ?? 30_000,
+      requestMs: deps.requestMs ?? 45_000,
       wakePhrase: deps.wakePhrase || DEFAULT_WAKE,
       introduce: deps.introduce ?? false,
     };
@@ -265,23 +277,9 @@ export class VoiceSession {
       muted: false,
       wakePhrase: deps.wakePhrase || DEFAULT_WAKE,
       turns: 0,
-      chosenLanguage: null,
       language: null,
+      tapToInterrupt: false,
     };
-  }
-
-  /** Pick a language, or null to reply in whatever is spoken. Applies from the next turn. */
-  setLanguage(chosen: QALanguage | null) {
-    this.set({ chosenLanguage: chosen, language: chosen });
-  }
-
-  /** A fixed reply in the conversation's language, with the caption that goes with it. */
-  private reply(kind: 'greeting' | 'thanks', status: VoiceSessionStatus | null): [SpeechBinding | null, string] {
-    const { chosenLanguage, language } = this.snap;
-    const lang = chosenLanguage ?? language;
-    const local = lang ? status?.replies?.by_language?.[lang]?.[kind] : null;
-    if (local) return [local, local.text];
-    return [status?.replies?.[kind] ?? null, kind === 'greeting' ? GREETING : WELCOME];
   }
 
   subscribe = (fn: () => void) => {
@@ -298,21 +296,25 @@ export class VoiceSession {
 
   toggleMute(): boolean {
     const muted = !this.snap.muted;
-    this.set({ muted });
     if (muted) this.stop();
+    this.set({ muted });
     return muted;
   }
+
+  // --- Opening and closing ---------------------------------------------------------------
 
   /** Check the service and leave the session ready (idle) when voice is configured. */
   async init(): Promise<VoiceSessionStatus | null> {
     this.statusChecked = false;
     this.set({ phase: 'checking', message: null, level: 0 });
-    if (!this.deps.isOnline() || !this.deps.createRecorder()) {
+    const seq = this.seq;
+    if (!this.deps.isOnline()) {
       this.fail(VOICE_UNAVAILABLE);
       return null;
     }
     try {
       const status = await this.deps.checkStatus();
+      if (seq !== this.seq) return null;
       if (!status.available) {
         this.fail(status.message || voiceFailureMessage(status.code) || VOICE_UNAVAILABLE);
         return null;
@@ -326,40 +328,23 @@ export class VoiceSession {
       this.status = status;
       return status;
     } catch {
-      this.fail(VOICE_UNAVAILABLE);
+      if (seq === this.seq) this.fail(VOICE_UNAVAILABLE);
       return null;
     }
   }
 
   /**
-   * Opened by saying "InfoTrust": say hello, then listen.
-   *
-   * No click is involved, so the microphone (already allowed for the wake
-   * word) is opened only after the greeting has played: the greeting is never
-   * recorded as the question. The status is fetched fresh each time because
-   * the signature on the greeting's wording expires. If it cannot be spoken,
-   * its words are shown and listening starts anyway.
+   * Opened by saying "InfoTrust": say hello, and listen. The status is fetched fresh each
+   * time because the signature on the greeting's wording expires. If it cannot be spoken,
+   * its words are shown and InfoTrust listens anyway.
    */
-  async greet(): Promise<void> {
-    if (this.snap.muted) this.set({ muted: false });
-    if (this.snap.phase !== 'idle' && this.snap.phase !== 'error' && this.snap.phase !== 'checking') return;
-    this.clearTimers();
-    this.stopPlayback();
-    const seq = ++this.seq;
-    const status = await this.init();
-    if (seq !== this.seq || !status) return;
-    await this.sayHello(status, seq);
-  }
-
-  private async sayHello(status: VoiceSessionStatus | null, seq: number) {
-    this.introduced = true;
-    const [greeting, words] = this.reply('greeting', status);
-    if (greeting) await this.speak(greeting, seq, words);
-    else this.showThenListen('', words);
+  greet(): Promise<void> {
+    this.statusChecked = false;
+    return this.open(true);
   }
 
   /**
-   * Start an explicit listening turn.
+   * Open the microphone and start the conversation.
    *
    * The microphone is acquired **before** any network await. Browsers (Safari in
    * particular) only allow `getUserMedia` while the click's transient activation
@@ -367,70 +352,58 @@ export class VoiceSession {
    * prompt never appeared. The capability check now happens after the stream
    * exists; if voice is not configured the stream is released immediately.
    */
-  async start(): Promise<void> {
-    // A stale "microphone off" flag from an earlier session must never prevent
-    // an explicit start: the button that set it is gone.
+  start(): Promise<void> {
+    return this.open(this.deps.introduce && !this.introduced);
+  }
+
+  private async open(hello: boolean): Promise<void> {
+    if (this.mic) return; // already open, or opening
+    // A stale "microphone off" flag must never prevent an explicit start.
     if (this.snap.muted) this.set({ muted: false });
-    if (this.snap.phase === 'listening' || this.snap.phase === 'requesting') return;
-    if (this.snap.phase === 'thinking' || this.snap.phase === 'speaking') return;
-    // The microphone may be about to reopen by itself; two recordings must never overlap.
-    this.clearTimers();
-    this.stopPlayback();
     const seq = ++this.seq;
-    const recorder = this.deps.createRecorder();
-    if (!recorder) {
+    const mic = this.deps.createMic();
+    if (!mic) {
       this.fail(VOICE_UNAVAILABLE);
       return;
     }
+    this.mic = mic;
     this.set({ phase: 'requesting', message: null, level: 0 });
+    let echoCancelled: boolean;
     try {
-      await recorder.start();
+      ({ echoCancelled } = await mic.open({
+        onFrame: (sound, own) => {
+          if (this.mic === mic) this.hear(sound, own);
+        },
+        onLost: () => {
+          if (this.mic === mic) this.fail(MIC_FAILED, true);
+        },
+      }));
     } catch (error) {
-      recorder.cancel();
-      if (seq !== this.seq) return;
-      this.fail(micMessage(error), true);
+      if (seq === this.seq) this.fail(micMessage(error), true);
       return;
     }
-    if (seq !== this.seq) {
-      recorder.cancel();
+    if (seq !== this.seq) return;
+    this.set({ tapToInterrupt: !echoCancelled });
+    this.watchMic(mic);
+    if (!this.statusChecked) await this.init();
+    if (seq !== this.seq) return;
+    if (!hello) {
+      this.listen();
       return;
     }
-    this.recorder = recorder;
-    // Only now check the voice service. This is the first await after the
-    // microphone request, so the browser still sees the click gesture.
-    // `init()` may mark the session unavailable; its teardown releases the
-    // stream we just acquired.
-    if (!this.statusChecked) {
-      await this.init();
-    }
-    if (seq !== this.seq) {
-      recorder.cancel();
-      this.recorder = null;
-      return;
-    }
-    if (this.snap.phase === 'unavailable') {
-      recorder.cancel();
-      this.recorder = null;
-      return;
-    }
-    if (this.deps.introduce && !this.introduced) {
-      // The click has done its work: the microphone is allowed. Close it so the
-      // greeting is not recorded as a question; speak() opens it again afterwards.
-      recorder.cancel();
-      this.recorder = null;
-      await this.sayHello(this.status, seq);
-      return;
-    }
-    this.beginListening();
+    this.introduced = true;
+    const turn = this.begin(null);
+    await this.say('greeting', this.status, turn, GREETING);
   }
 
-  /**
-   * End the current listening turn now instead of waiting for the silence
-   * threshold. The manual control in the orb uses this; it is also the
-   * push-to-talk fallback for anyone who prefers an explicit end.
-   */
-  finish(): void {
-    if (this.snap.phase === 'listening') void this.finishTurn(this.heardSpeech);
+  /** A microphone that has gone silent for good (some phones, after a call) must not look open. */
+  private watchMic(mic: ConversationMic) {
+    this.framesSeen = this.frames;
+    this.micTimer = this.deps.setTimer(() => {
+      if (this.mic !== mic) return;
+      if (this.framesSeen === this.frames) this.fail(MIC_FAILED, true);
+      else this.watchMic(mic);
+    }, DEAD_MIC_MS);
   }
 
   async retry(): Promise<void> {
@@ -438,292 +411,6 @@ export class VoiceSession {
     this.teardown();
     // start() acquires the mic before checking status, preserving the gesture.
     await this.start();
-  }
-
-  /** One listening turn: record until silence, then transcribe/answer/speak. */
-  private async listen(): Promise<void> {
-    if (this.snap.muted || !this.deps.isOnline()) return;
-    this.stopPlayback();
-    const seq = ++this.seq;
-    const recorder = this.deps.createRecorder();
-    if (!recorder) {
-      this.fail(VOICE_UNAVAILABLE);
-      return;
-    }
-    this.set({ phase: 'requesting', message: null, level: 0 });
-    try {
-      await recorder.start();
-    } catch (error) {
-      recorder.cancel();
-      if (seq !== this.seq) return;
-      this.fail(micMessage(error), true);
-      return;
-    }
-    if (seq !== this.seq) {
-      recorder.cancel();
-      return;
-    }
-    this.recorder = recorder;
-    this.beginListening();
-  }
-
-  /** Common tail for an already-acquired recorder: cue, calibrate, listen. */
-  private beginListening(): void {
-    const recorder = this.recorder;
-    if (!recorder) return;
-    this.deps.cue?.('listen');
-    this.ambient = 0;
-    this.ambientFrames = 0;
-    this.calibrated = false;
-    this.above = 0;
-    this.heardSpeech = false;
-    this.startedAt = this.deps.now();
-    this.lastSpeechAt = this.startedAt;
-    this.set({ phase: 'listening', transcript: '', message: null });
-    this.startVad();
-    this.deadlineTimer = this.deps.setTimer(() => {
-      if (this.snap.phase === 'listening') void this.finishTurn(this.heardSpeech);
-    }, this.deps.noSpeechMs);
-  }
-
-  private startVad() {
-    const tick = () => {
-      if (this.snap.phase !== 'listening' || !this.recorder) return;
-      const recorder = this.recorder;
-      const level = readLevel(recorder.level);
-      const now = this.deps.now();
-      this.set({ level });
-
-      if (!this.calibrated) {
-        this.ambient += level;
-        this.ambientFrames += 1;
-        if (this.ambientFrames >= this.deps.calibrateFrames) {
-          this.ambient /= this.ambientFrames;
-          this.calibrated = true;
-        }
-        // Keep the loop alive across calibration; only finishTurn stops it.
-        this.vadTimer = this.deps.setTimer(tick, this.deps.vadIntervalMs);
-        return;
-      }
-      // Ambient is measured from whatever is already playing when the turn opens,
-      // which may be the speaker's first word. Cap its influence so a loud first
-      // word cannot raise the threshold above the voice itself, while a noisy room
-      // still raises it a little.
-      const threshold = Math.max(
-        this.deps.minRms,
-        Math.min(this.ambient * 1.5, this.deps.minRms * 4)
-      );
-      if (level > threshold) {
-        this.above += 1;
-        this.heardSpeech = true;
-        this.lastSpeechAt = now;
-      } else {
-        this.above = 0;
-      }
-      if (this.deadlineTimer && this.heardSpeech) {
-        this.deps.clearTimer(this.deadlineTimer);
-        this.deadlineTimer = null;
-      }
-      if (now - this.startedAt > this.deps.maxTurnMs) {
-        void this.finishTurn(true);
-        return;
-      }
-      if (this.heardSpeech && now - this.lastSpeechAt > this.deps.silenceMs) {
-        void this.finishTurn(true);
-        return;
-      }
-      // No analyser (or a silent room): end on the hard cap instead of holding the mic.
-      if (!recorder.level && now - this.startedAt > this.deps.silenceMs + 4000) {
-        void this.finishTurn(true);
-        return;
-      }
-      this.vadTimer = this.deps.setTimer(tick, this.deps.vadIntervalMs);
-    };
-    this.vadTimer = this.deps.setTimer(tick, this.deps.vadIntervalMs);
-  }
-
-  private async finishTurn(hadSpeech: boolean) {
-    if (this.snap.phase !== 'listening' || !this.recorder) return;
-    this.clearTimers();
-    const recorder = this.recorder;
-    this.recorder = null;
-    const seq = ++this.seq;
-    this.deps.cue?.('done');
-    this.set({ phase: 'thinking', level: 0, message: 'Transcribing…' });
-    let recording: Recording;
-    let transcript = '';
-    let heard: QALanguage | null = null;
-    const chosen = this.snap.chosenLanguage;
-    try {
-      recording = await recorder.stop();
-      if (seq !== this.seq) return;
-      if (!this.deps.isOnline()) {
-        this.fail(VOICE_UNAVAILABLE);
-        return;
-      }
-      const result = await this.deps.transcribe(recording, chosen);
-      transcript = result.transcript.trim();
-      heard = asLanguage(result.language);
-    } catch (error) {
-      if (seq !== this.seq) return;
-      const code = (error as { code?: string } | null)?.code;
-      if (typeof code === 'string' && code.startsWith('VOICE_')) {
-        this.fail(voiceFailureMessage(code), voiceFailureIsRetryable(code));
-        return;
-      }
-      this.fail("Sorry, that recording couldn't be used. Try again.", true);
-      return;
-    }
-    if (seq !== this.seq) return;
-    if (!hadSpeech || !transcript) {
-      this.fail(NO_SPEECH, true);
-      return;
-    }
-    const { text, present } = stripWakePhrase(transcript, this.snap.wakePhrase);
-    if (present && !text) {
-      // Just the wake phrase: acknowledge by listening again, not by asking RAG.
-      this.set({ transcript: '', phase: 'listening', message: null });
-      this.deps.setTimer(() => void this.listen(), 120);
-      return;
-    }
-    const wanted = languageRequest(text);
-    if (wanted) {
-      this.setLanguage(wanted);
-      this.set({ transcript: text });
-      const status = await this.deps.checkStatus().catch(() => null);
-      if (seq !== this.seq) return;
-      await this.sayHello(status, seq);
-      return;
-    }
-    if (text.length < 3) {
-      this.fail(TOO_SHORT, true);
-      return;
-    }
-    const command = conversationCommand(text);
-    if (command) {
-      await this.follow(command, text, seq);
-      return;
-    }
-    const language = turnLanguage(text, chosen, heard, this.snap.language);
-    this.set({ transcript: text, message: null, phase: 'thinking', language });
-    let answer: VoiceAnswer;
-    try {
-      answer = await this.deps.ask(text, language, [...this.earlier]);
-    } catch (error) {
-      if (seq !== this.seq) return;
-      const code = (error as { code?: string } | null)?.code;
-      if (code === 'QA_NOT_CONFIGURED') {
-        this.fail('Grounded answers are not configured on this deployment yet. You can still search approved sources.');
-      } else {
-        this.fail("Sorry, I couldn't check the records just now. Please try again.", true);
-      }
-      return;
-    }
-    if (seq !== this.seq) return;
-    this.remember(text, answer);
-    this.lastSpeech = answer.speech ?? null;
-    this.set({
-      answer: shownText(answer) || "I don't have an answer to that yet.",
-      sources: (answer.sources || []).map((s) => ({ publisher: s.publisher, url: s.url })),
-      transcript: text,
-      turns: this.snap.turns + 1,
-      language: asLanguage(answer.original_language) ?? language,
-    });
-    if (!answer.speech) {
-      this.set({ phase: 'idle', message: 'That answer is shown as text only.' });
-      return;
-    }
-    await this.speak(answer.speech, seq);
-  }
-
-  private remember(text: string, answer: VoiceAnswer) {
-    if (answer.outcome === 'unavailable' || answer.outcome === 'out_of_scope') return;
-    const kind = answer.clarifications?.find((item) => item.kind && ASKED_BACK.includes(item.kind))?.kind;
-    this.earlier = [
-      ...this.earlier,
-      { question: answer.understood_as || text, asked_back: (kind as AskedBack | undefined) ?? null },
-    ].slice(-MAX_EARLIER);
-  }
-
-  private async follow(command: 'repeat' | 'stop' | 'thanks', text: string, seq: number) {
-    if (command === 'repeat' && this.lastSpeech) {
-      await this.speak(this.lastSpeech, seq);
-      return;
-    }
-    if (command === 'stop') {
-      this.set({ phase: 'idle', transcript: text, message: STOPPED });
-      return;
-    }
-    if (command === 'thanks') {
-      this.set({ transcript: text, message: this.reply('thanks', this.status)[1] });
-      // Asked for each time, because the signature on the wording expires.
-      const status = await this.deps.checkStatus().catch(() => null);
-      if (seq !== this.seq) return;
-      const [reply, words] = this.reply('thanks', status);
-      if (reply) await this.speak(reply, seq, words);
-      else this.showThenListen(text, words);
-      return;
-    }
-    this.showThenListen(text, NOTHING_TO_REPEAT);
-  }
-
-  private showThenListen(text: string, message: string) {
-    this.set({ phase: 'idle', transcript: text, level: 0, message });
-    // Long enough to read the reply before the caption changes to "Listening".
-    this.resumeTimer = this.deps.setTimer(() => void this.listen(), this.deps.resumeDelayMs + 1500);
-  }
-
-  /** `courtesy` is the caption of a reply that is not an answer: if it cannot be spoken, it is only shown. */
-  private async speak(binding: SpeechBinding, seq: number, courtesy?: string) {
-    if (seq !== this.seq) return;
-    this.set({ phase: 'speaking', message: courtesy ?? 'Speaking…', level: 0 });
-    try {
-      const audio = await this.audioFor(binding);
-      if (seq !== this.seq) return;
-      const playback = this.deps.play(audio);
-      this.playback = playback;
-      this.playingTimer = this.deps.setTimer(() => {
-        this.set({ level: readLevel(playback.level) });
-      }, 90);
-      await playback.done;
-    } catch (error) {
-      if (seq !== this.seq) return;
-      if (courtesy) {
-        this.stopPlayback();
-        this.showThenListen(this.snap.transcript, courtesy);
-        return;
-      }
-      const code = (error as { code?: string } | null)?.code;
-      const isVoiceCode = typeof code === 'string' && code.startsWith('VOICE_');
-      this.fail(
-        isVoiceCode ? voiceFailureMessage(code) : 'The answer could not be played. Try again.',
-        isVoiceCode ? voiceFailureIsRetryable(code) : true
-      );
-      return;
-    }
-    if (seq !== this.seq) return;
-    this.teardownPlayback();
-    if (this.snap.muted) {
-      this.set({ phase: 'idle', level: 0, message: null });
-      return;
-    }
-    this.set({ phase: 'idle', level: 0, message: null });
-    this.resumeTimer = this.deps.setTimer(() => void this.listen(), this.deps.resumeDelayMs);
-  }
-
-  /** Audio already fetched for exactly these words, or new audio, kept for next time. */
-  private async audioFor(binding: SpeechBinding): Promise<Blob> {
-    const key = `${binding.language}\n${binding.text}`;
-    const kept = this.keptAudio.get(key);
-    if (kept) {
-      this.keptAudio.delete(key);
-      this.keptAudio.set(key, kept);
-      return kept;
-    }
-    const audio = await this.deps.synthesize(binding);
-    this.keptAudio.set(key, audio);
-    while (this.keptAudio.size > MAX_KEPT_AUDIO) this.keptAudio.delete(this.keptAudio.keys().next().value as string);
-    return audio;
   }
 
   /** Stop everything and close the microphone. */
@@ -736,21 +423,24 @@ export class VoiceSession {
   /** Stop, and forget everything that was asked and answered. */
   endConversation() {
     this.stop();
-    this.earlier = [];
-    this.lastSpeech = null;
-    this.keptAudio.clear();
-    this.introduced = false;
-    // A chosen language is kept: the same person is likely to open voice again.
-    this.set({ transcript: '', answer: '', sources: [], turns: 0, language: this.snap.chosenLanguage });
+    this.forget();
+    this.set({ transcript: '', answer: '', sources: [], turns: 0, language: null, tapToInterrupt: false });
   }
 
   dispose() {
     this.seq += 1;
     this.teardown();
+    this.forget();
+    this.listeners.clear();
+  }
+
+  private forget() {
     this.earlier = [];
+    this.languageAskedFor = null;
     this.lastSpeech = null;
     this.keptAudio.clear();
-    this.listeners.clear();
+    this.introduced = false;
+    this.detector = new SpeechDetector();
   }
 
   private fail(message: string, keepSession = false) {
@@ -760,34 +450,411 @@ export class VoiceSession {
     this.set({ phase: keepSession ? 'error' : 'unavailable', message, level: 0 });
   }
 
-  private clearTimers() {
-    for (const id of [this.vadTimer, this.deadlineTimer, this.resumeTimer, this.playingTimer]) {
-      if (id !== null && id !== undefined) this.deps.clearTimer(id);
-    }
-    this.vadTimer = null;
-    this.deadlineTimer = null;
-    this.resumeTimer = null;
-    this.playingTimer = null;
+  private teardown() {
+    if (this.micTimer !== null) this.deps.clearTimer(this.micTimer);
+    this.micTimer = null;
+    this.dropTake();
+    this.cancelTurn();
+    this.mic?.close();
+    this.mic = null;
+    this.recent = [];
+    this.detector.reset();
   }
 
-  private stopPlayback() {
+  // --- Hearing ---------------------------------------------------------------------------
+
+  private hear(sound: Float32Array, own: Float32Array) {
+    this.frames += 1;
+    const { phase } = this.snap;
+    if (phase !== 'listening' && phase !== 'thinking' && phase !== 'speaking') return;
+    const recording = this.take !== null && !this.take.sent;
+    const playing = this.playback !== null && !this.turn?.hold;
+    this.recent.push(sound);
+    this.take?.frames.push(sound);
+    // While someone may be interrupting, or once they have, only the pre-roll is worth keeping.
+    const keep = phase === 'listening' && !this.take ? RECENT_FRAMES : PRE_ROLL_FRAMES * 4;
+    if (this.recent.length > keep) this.recent.splice(0, this.recent.length - keep);
+    const heard = this.detector.push(sound, own, phase === 'listening' ? 'listening' : 'interrupting', recording);
+    if (this.detector.leaky && !this.snap.tapToInterrupt) this.set({ tapToInterrupt: true });
+    if (this.frames % LEVEL_EVERY === 0) {
+      const level = phase === 'listening' ? heard.rms : phase === 'speaking' ? loudness(own) : 0;
+      if (level || this.snap.level) this.set({ level: Math.min(1, level * 4) });
+    }
+
+    if (recording) {
+      const take = this.take!;
+      take.quiet = heard.sound ? 0 : take.quiet + 1;
+      take.unvoiced = heard.voiced ? 0 : take.unvoiced + 1;
+      if (
+        take.quiet * FRAME_MS > this.deps.silenceMs ||
+        take.unvoiced * FRAME_MS > UNVOICED_MS ||
+        take.frames.length * FRAME_MS > this.deps.maxTurnMs
+      ) void this.send(take);
+      return;
+    }
+    if (heard.speech && !(playing && this.snap.tapToInterrupt)) {
+      this.record(heard.since);
+      return;
+    }
+    if (phase !== 'listening') return;
+    this.quietFrames += 1;
+    if (this.quietFrames * FRAME_MS > this.deps.noSpeechMs) this.fail(NO_SPEECH, true);
+  }
+
+  /** Speech is confirmed. Be silent at once, and keep listening until it ends. */
+  private record(since: number) {
+    if (this.take) {
+      // They paused and went on: the same sentence. What was sent of it no longer counts.
+      this.take.sent?.abort();
+      this.take.sent = null;
+      this.take.quiet = 0;
+      this.take.unvoiced = 0;
+    } else {
+      this.take = { frames: this.recent.slice(-(since + PRE_ROLL_FRAMES)), quiet: 0, unvoiced: 0, sent: null };
+      this.hold();
+    }
+    this.recent = [];
+    this.set({ phase: 'listening', message: null });
+  }
+
+  /** Pause what InfoTrust is doing until it is known what the person said. */
+  private hold() {
+    const { turn } = this;
+    if (!turn || turn.hold) return;
+    this.playback?.pause();
+    let settle = () => {};
+    const settled = new Promise<void>((resolve) => {
+      settle = resolve;
+    });
+    turn.hold = { settled, settle, phase: this.snap.phase, message: this.snap.message };
+  }
+
+  /** It was only a noise, or "mm-hmm": go on from where InfoTrust stopped. */
+  private carryOn(turn: Turn) {
+    const { hold } = turn;
+    if (!hold) return;
+    turn.hold = null;
+    this.set({ phase: hold.phase, message: hold.message, level: 0 });
+    this.playback?.resume();
+    hold.settle();
+  }
+
+  /**
+   * End the present recording now instead of waiting for the pause. It is also how someone
+   * whom the detector does not hear (a very noisy room) can be heard: it then sends the
+   * last seconds.
+   */
+  finish(): void {
+    if (this.snap.phase !== 'listening') return;
+    if (!this.take) {
+      this.take = { frames: this.recent, quiet: 0, unvoiced: 0, sent: null };
+      this.recent = [];
+    }
+    if (!this.take.sent) void this.send(this.take);
+  }
+
+  /** Tapping the orb while InfoTrust thinks or speaks: be quiet and listen. */
+  interrupt(): void {
+    if (this.snap.phase !== 'thinking' && this.snap.phase !== 'speaking') return;
+    this.dropTake();
+    this.cancelTurn();
+    this.listen();
+  }
+
+  private dropTake() {
+    this.take?.sent?.abort();
+    this.take = null;
+  }
+
+  private async send(take: Take) {
+    if (!this.deps.isOnline()) {
+      this.fail(VOICE_UNAVAILABLE);
+      return;
+    }
+    const sent = new AbortController();
+    take.sent = sent;
+    this.detector.reset();
+    this.deps.cue?.('done');
+    this.set({ phase: 'thinking', level: 0, message: 'Transcribing…' });
+    const audio = encodeWav(take.frames);
+    let result: Transcript;
+    try {
+      result = await this.within(sent, (signal) =>
+        this.deps.transcribe({ audio, mimeType: audio.type, durationMs: take.frames.length * FRAME_MS }, signal)
+      );
+    } catch (error) {
+      if (this.take !== take || take.sent !== sent) return;
+      const code = codeOf(error);
+      if (code?.startsWith('VOICE_')) this.fail(voiceFailureMessage(code), voiceFailureIsRetryable(code));
+      else this.fail("Sorry, that recording couldn't be used. Try again.", true);
+      return;
+    }
+    // They went on speaking, or it was cancelled, while this was being transcribed.
+    if (this.take !== take || take.sent !== sent) return;
+    this.take = null;
+    await this.understand(result);
+  }
+
+  // --- Answering -------------------------------------------------------------------------
+
+  private async understand({ transcript, language, language_clear: clear }: Transcript) {
+    const interrupted = this.turn;
+    const { text: said, present } = stripWakePhrase(transcript, this.snap.wakePhrase);
+    const nothing = !/[\p{L}\p{N}]/u.test(said);
+    if (interrupted) {
+      const own = isOwnVoice(said, interrupted.saying);
+      // Its own words came back through the loudspeaker: trust only a tap from now on.
+      if (own) this.set({ tapToInterrupt: true });
+      if (own || (nothing && !present) || onlyNodding(said)) {
+        this.carryOn(interrupted);
+        return;
+      }
+      this.cancelTurn();
+    }
+    if (nothing) {
+      // Just the wake phrase is answered by listening.
+      this.listen(present ? null : NOT_CAUGHT);
+      return;
+    }
+    const text = withoutInterjection(said);
+    const command = conversationCommand(text);
+    if (command) {
+      await this.follow(command, text, interrupted !== null);
+      return;
+    }
+    const request = languageRequest(text);
+    if (request) {
+      this.set({ transcript: text, language: request.language });
+      const pending = request.rest || interrupted?.question || this.languageAskedFor;
+      if (request.rest) await this.answer(request.rest, request.language);
+      else await this.confirmLanguage(pending || null);
+      return;
+    }
+    if (text.length < 3) {
+      this.listen(TOO_SHORT);
+      return;
+    }
+    await this.answer(text, turnLanguage(text, asLanguage(language), clear, this.snap.language));
+  }
+
+  /** "Okay, Hausa." Then the question that was being answered, if any, in that language. */
+  private async confirmLanguage(question: string | null) {
+    const { language } = this.snap;
+    // It will be asked again now, so it is not an earlier question any more.
+    if (question && this.lastAsked && this.earlier.at(-1)?.question === this.lastAsked) this.earlier.pop();
+    const turn = this.begin(question);
+    this.set({ phase: 'thinking', message: null });
+    const status = await this.deps.checkStatus().catch(() => null);
+    if (!(await this.mayGoOn(turn))) return;
+    await this.say('switched', status, turn, null, question !== null);
+    if (!question || !(await this.mayGoOn(turn))) return;
+    turn.remembered = true;
+    await this.answer(question, language);
+  }
+
+  private async answer(text: string, language: QALanguage | null) {
+    const turn = this.begin(text);
+    turn.language = language;
+    this.languageAskedFor = null;
+    this.set({ transcript: text, answer: '', sources: [], message: null, phase: 'thinking', level: 0, language });
+    let answer: VoiceAnswer;
+    try {
+      answer = await this.within(turn.abort, (signal) => this.deps.ask(text, language, [...this.earlier], signal));
+    } catch (error) {
+      if (!(await this.mayGoOn(turn))) return;
+      turn.remembered = true; // it can be asked again, but nothing follows from it
+      const code = codeOf(error);
+      if (code === 'QA_NOT_CONFIGURED') {
+        this.fail('Grounded answers are not configured on this deployment yet. You can still search approved sources.');
+      } else {
+        this.fail("Sorry, I couldn't check the records just now. Please try again.", true);
+      }
+      return;
+    }
+    if (!(await this.mayGoOn(turn))) return;
+    this.remember(text, answer);
+    turn.remembered = true;
+    if (answer.clarifications?.some((item) => item.kind === 'language')) this.languageAskedFor = text;
+    this.lastSpeech = answer.speech ?? null;
+    this.set({
+      answer: shownText(answer) || "I don't have an answer to that yet.",
+      sources: (answer.sources || []).map((s) => ({ publisher: s.publisher, url: s.url })),
+      transcript: text,
+      turns: this.snap.turns + 1,
+      language: language ?? asLanguage(answer.original_language),
+    });
+    if (!answer.speech) {
+      this.turn = null;
+      this.listen(TEXT_ONLY);
+      return;
+    }
+    await this.speak(answer.speech, turn);
+  }
+
+  private remember(text: string, answer: VoiceAnswer) {
+    this.lastAsked = null;
+    if (answer.outcome === 'unavailable' || answer.outcome === 'out_of_scope') return;
+    const kind = answer.clarifications?.find((item) => item.kind && ASKED_BACK.includes(item.kind))?.kind;
+    this.addEarlier(answer.understood_as || text, (kind as AskedBack | undefined) ?? null);
+  }
+
+  private addEarlier(question: string, askedBack: AskedBack | null = null) {
+    this.lastAsked = question;
+    this.earlier = [...this.earlier, { question, asked_back: askedBack }].slice(-MAX_EARLIER);
+  }
+
+  private async follow(command: VoiceCommand, text: string, interrupting: boolean) {
+    if (command === 'end' || (command === 'stop' && !interrupting)) {
+      this.stop();
+      this.set({ transcript: text, message: STOPPED });
+      return;
+    }
+    if (command === 'stop' || command === 'wait') {
+      this.listen();
+      return;
+    }
+    if (command === 'repeat') {
+      if (this.lastSpeech) await this.speak(this.lastSpeech, this.begin(null));
+      else this.listen(NOTHING_TO_REPEAT);
+      return;
+    }
+    const turn = this.begin(null);
+    this.set({ transcript: text, phase: 'thinking', message: null });
+    // Asked for each time, because the signature on the wording expires.
+    const status = await this.deps.checkStatus().catch(() => null);
+    if (await this.mayGoOn(turn)) await this.say('thanks', status, turn, WELCOME);
+  }
+
+  /** A fixed reply in the conversation's language. If it cannot be spoken, `words` are shown. */
+  private async say(
+    kind: keyof FixedReplies,
+    status: VoiceSessionStatus | null,
+    turn: Turn,
+    words: string | null,
+    more = false
+  ) {
+    const { language } = this.snap;
+    const local = language ? status?.replies?.by_language?.[language]?.[kind] : null;
+    const binding = local ?? status?.replies?.[kind];
+    if (binding) await this.speak(binding, turn, { courtesy: local?.text ?? words ?? binding.text, more });
+    else if (!more) {
+      this.turn = null;
+      this.listen(words);
+    }
+  }
+
+  /** Listen for the next thing the person says. `message` replaces the usual caption. */
+  private listen(message: string | null = null) {
+    this.quietFrames = 0;
+    this.deps.cue?.('listen');
+    this.set({ phase: 'listening', level: 0, message });
+  }
+
+  private begin(question: string | null): Turn {
+    this.cancelTurn();
+    const turn: Turn = {
+      abort: new AbortController(), question, language: this.snap.language, remembered: false, saying: '', hold: null,
+    };
+    this.turn = turn;
+    return turn;
+  }
+
+  /** Nothing of the present turn may be shown or spoken after this. */
+  private cancelTurn() {
+    const { turn } = this;
     this.playback?.stop();
     this.playback = null;
-    this.teardownPlayback();
+    if (!turn) return;
+    this.turn = null;
+    // "And in Lagos?" may still follow a question that was cut short.
+    if (turn.question && !turn.remembered) this.addEarlier(turn.question);
+    turn.abort.abort();
+    turn.hold?.settle();
   }
 
-  private teardownPlayback() {
-    if (this.playingTimer !== null && this.playingTimer !== undefined) {
-      this.deps.clearTimer(this.playingTimer);
-      this.playingTimer = null;
+  /** Waits while the person may be interrupting. False once the turn has been cancelled. */
+  private async mayGoOn(turn: Turn): Promise<boolean> {
+    while (this.turn === turn && turn.hold) await turn.hold.settled;
+    return this.turn === turn;
+  }
+
+  /** A request that ends with `abort`, or when the service takes too long. */
+  private async within<T>(abort: AbortController, run: (signal: AbortSignal) => Promise<T>): Promise<T> {
+    let timer: unknown;
+    const late = new AbortController();
+    const cancelled = () => late.abort();
+    abort.signal.addEventListener('abort', cancelled);
+    try {
+      return await Promise.race([
+        run(late.signal),
+        new Promise<never>((_, reject) => {
+          timer = this.deps.setTimer(() => {
+            reject(Object.assign(new Error('too slow'), { code: 'VOICE_PROVIDER_TIMEOUT' }));
+            late.abort();
+          }, this.deps.requestMs);
+        }),
+      ]);
+    } finally {
+      this.deps.clearTimer(timer);
+      abort.signal.removeEventListener('abort', cancelled);
     }
-    this.playback = null;
   }
 
-  private teardown() {
-    this.clearTimers();
-    this.recorder?.cancel();
-    this.recorder = null;
-    this.stopPlayback();
+  /**
+   * `courtesy` is the caption of a reply that is not an answer: if it cannot be spoken, it is
+   * only shown. With `more`, something else follows it.
+   */
+  private async speak(binding: SpeechBinding, turn: Turn, { courtesy, more = false }: { courtesy?: string; more?: boolean } = {}) {
+    turn.saying = binding.text;
+    this.set({ phase: 'speaking', message: courtesy ?? 'Speaking…', level: 0 });
+    try {
+      const audio = await this.audioFor(binding, turn.abort);
+      if (!(await this.mayGoOn(turn))) return;
+      this.playback = this.deps.play(audio);
+      await this.playback.done;
+    } catch (error) {
+      if (!(await this.mayGoOn(turn))) return;
+      this.playback = null;
+      if (courtesy) {
+        if (more) return;
+        this.turn = null;
+        this.listen(courtesy);
+        return;
+      }
+      const code = codeOf(error);
+      const isVoiceCode = code?.startsWith('VOICE_') ?? false;
+      this.fail(
+        isVoiceCode ? voiceFailureMessage(code) : 'The answer could not be played. Try again.',
+        isVoiceCode ? voiceFailureIsRetryable(code) : true
+      );
+      return;
+    }
+    if (!(await this.mayGoOn(turn))) return;
+    this.playback = null;
+    turn.saying = '';
+    if (more) return;
+    this.turn = null;
+    this.listen();
   }
+
+  /** Audio already fetched for exactly these words, or new audio, kept for next time. */
+  private async audioFor(binding: SpeechBinding, abort: AbortController): Promise<Blob> {
+    const key = `${binding.language}\n${binding.text}`;
+    const kept = this.keptAudio.get(key);
+    if (kept) {
+      this.keptAudio.delete(key);
+      this.keptAudio.set(key, kept);
+      return kept;
+    }
+    const audio = await this.within(abort, (signal) => this.deps.synthesize(binding, signal));
+    if (abort.signal.aborted) return audio;
+    this.keptAudio.set(key, audio);
+    while (this.keptAudio.size > MAX_KEPT_AUDIO) this.keptAudio.delete(this.keptAudio.keys().next().value as string);
+    return audio;
+  }
+}
+
+function codeOf(error: unknown): string | null {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === 'string' ? code : null;
 }

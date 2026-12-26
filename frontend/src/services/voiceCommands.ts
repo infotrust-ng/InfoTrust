@@ -1,0 +1,82 @@
+/** Short phrases about the conversation itself, which need no search. UI-free. */
+import { plainWords } from './voiceLanguage.ts';
+
+/**
+ * `stop`: be quiet. `wait`: be quiet and let me speak. `end`: stop listening too.
+ * The Pidgin, Hausa, Yoruba and Igbo phrases still need a native speaker's review.
+ */
+export type VoiceCommand = 'repeat' | 'stop' | 'wait' | 'end' | 'thanks';
+
+const POLITE = "(?:please |abeg |biko |don allah |jowo |e jowo |ejo |oya |okay |ok |no )*";
+const AFTER = "(?: please| abeg| biko| don allah| jowo| o| now| first| fa| there| am)*";
+const phrase = (body: string) => new RegExp(`^${POLITE}(?:${body})${AFTER}$`);
+
+const COMMANDS: Array<[VoiceCommand, RegExp]> = [
+  ['repeat', phrase(
+    '(?:can you |could you )?(?:repeat(?: that| it| the answer)?|say (?:that|it) again|come again)'
+    + '|(?:talk|say|yarn) am again|wetin you (?:talk|say)'
+    + '|(?:ka |ki )?(?:sake fada|maimaita)|(?:e )?tun (?:un )?so|kwuo ya ozo|kwughachi(?: ya)?|kwuo ozo'
+  )],
+  ['end', phrase(
+    "stop listening|(?:okay )?(?:that's all|that is all|that be all)|goodbye|bye(?: bye)?|i'm done|i am done|i don finish"
+    + '|sai an jima|o dabo|ka o di'
+  )],
+  ['stop', phrase(
+    "stop(?: it| that| talking| stop)*|be quiet|quiet|enough|shut up|e don do|keep quiet"
+    + '|ya isa|yi shiru|ka daina|daina|o to|da(?:ke| a duro)|dake|kwusi|o zuola|o zugo'
+  )],
+  ['wait', phrase(
+    '(?:wait|hold on|hang on|one moment|one second|just a (?:moment|second|minute))(?: wait| a (?:moment|minute|second))*'
+    + '|make you wait|(?:dan )?jira|dakata|(?:ka |ki )?dan dakata|(?:e )?duro|chere(?: m)?|chetu'
+  )],
+  ['thanks', phrase(
+    '(?:great |alright )?(?:i )?(?:thanks|thank you)(?: a lot| very much| so much)?'
+    + '|na ?gode(?: sosai)?|(?:e|o) se(?: gan| pupo)?|e seun|daalu(?: rinne)?|imela'
+  )],
+];
+
+/** The command this whole phrase is, or null. */
+export function conversationCommand(text: string): VoiceCommand | null {
+  const said = plainWords(text);
+  const ending = /(?: thanks| thank you)$/;
+  for (const words of [said, said.replace(ending, '')]) {
+    const found = COMMANDS.find(([, pattern]) => pattern.test(words))?.[0];
+    if (found) return found;
+  }
+  return null;
+}
+
+/** "Wait, what about Lagos?" → "what about Lagos?" */
+export function withoutInterjection(text: string): string {
+  const rest = text.replace(
+    /^(?:(?:abeg|please|sorry|oya|okay|ok|no)[\s,.!-]+)*(?:stop|wait|hold on|hang on|dakata|jira|dúró|duro|chere|kwụsị)(?:[\s,.!-]+(?:stop|wait|first|abeg|please))*[,.!;:—-]+\s*/iu,
+    ''
+  );
+  return plainWords(rest).split(' ').length >= 2 || /\d/.test(rest) ? rest : text;
+}
+
+const NODS = new Set(
+  ('mm mmm mhm hm hmm hmmm uh huh uhuh ah aha oh ooh eh ehn ehen en ok okay yes yeah yep right alright sure really wow '
+    + 'to toh eh beeni be ee o di mma i see good nice').split(' ')
+);
+
+/** "Mm-hmm", "okay", "yes": said to show one is listening, not to take a turn. */
+export function onlyNodding(text: string): boolean {
+  if (/\d/.test(text)) return false;
+  const words = plainWords(text).split(' ').filter(Boolean);
+  return words.length <= 4 && words.every((word) => NODS.has(word));
+}
+
+/** Whether what was heard is only a stretch of what InfoTrust itself was saying. */
+export function isOwnVoice(heard: string, saying: string): boolean {
+  const words = plainWords(heard).split(' ').filter(Boolean);
+  if (words.length < 4) return false;
+  const own = plainWords(saying).split(' ');
+  let best = 0;
+  for (let from = 0; from < own.length; from += 1) {
+    let same = 0;
+    for (let i = 0; i < words.length; i += 1) if (own[from + i] === words[i]) same += 1;
+    best = Math.max(best, same);
+  }
+  return best / words.length >= 0.8;
+}

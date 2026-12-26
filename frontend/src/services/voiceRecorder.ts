@@ -4,7 +4,7 @@
  * device. Browser-only (not loaded by Node tests).
  */
 import type { LevelSource, Playback, RecorderLike, Recording } from './voiceAssistant';
-import { primeAudioContext, runningAudioContext } from './audioContext';
+import { outputBus, primeAudioContext, runningAudioContext } from './audioContext';
 
 /**
  * Waveform metering only: an AnalyserNode reads amplitude so the visualizer
@@ -158,7 +158,7 @@ export function playAudio(audio: Blob): Playback {
       analyserNode = makeAnalyser(context);
       source = context.createMediaElementSource(el);
       source.connect(analyserNode);
-      analyserNode.connect(context.destination);
+      analyserNode.connect(outputBus(context));
       level = analyserNode;
     }
   } catch {
@@ -196,6 +196,15 @@ export function playAudio(audio: Blob): Playback {
     done,
     get level() {
       return level;
+    },
+    pause() {
+      el.pause();
+    },
+    resume() {
+      el.play().catch((e) => {
+        cleanup();
+        fail(e);
+      });
     },
     stop() {
       el.pause();
