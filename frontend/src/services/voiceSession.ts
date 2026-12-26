@@ -25,7 +25,7 @@
  */
 import type { AskedBack, EarlierQuestion, QALanguage } from '../types/api';
 import type { ConversationMic } from './conversationMic';
-import { FRAME_MS, LONGEST_RUN, loudness, SpeechDetector } from './speechDetector.ts';
+import { FRAME_MS, LONGEST_RUN, loudness, MIN_RMS, SpeechDetector } from './speechDetector.ts';
 import type { Playback, Recording, SpeechBinding, VoiceAnswer } from './voiceAssistant';
 import { conversationCommand, isOwnVoice, onlyNodding, withoutInterjection, withoutOwnWords, type VoiceCommand } from './voiceCommands.ts';
 import { asLanguage, languageRequest, turnLanguage } from './voiceLanguage.ts';
@@ -195,6 +195,8 @@ const shownText = (answer: VoiceAnswer): string => {
 
 /** Quiet sound kept from before speech is confirmed, so that its first word is not lost. */
 const PRE_ROLL_FRAMES = Math.ceil(320 / FRAME_MS);
+/** A tap this soon after an answer ended was meant to interrupt it. */
+const LATE_TAP_MS = 700;
 /** The most kept while nobody is speaking; older sound is dropped. "Send now" may use it. */
 const RECENT_FRAMES = Math.ceil(10_000 / FRAME_MS);
 /** Sound without a voice in it (a generator starting up) does not keep a recording going. */
@@ -548,6 +550,10 @@ export class VoiceSession {
    */
   finish(): void {
     if (this.snap.phase !== 'listening') return;
+    if (!this.take && this.recent.every((frame) => loudness(frame) < MIN_RMS)) {
+      this.fail(NO_SPEECH, true); // silence: there is nothing to send
+      return;
+    }
     if (!this.take) {
       this.take = { frames: this.recent, quiet: 0, unvoiced: 0, sent: null };
       this.recent = [];
@@ -555,7 +561,18 @@ export class VoiceSession {
     if (!this.take.sent) void this.send(this.take);
   }
 
-  /** Tapping the orb while InfoTrust thinks or speaks: be quiet and listen. */
+  /** A tap on the orb: start, interrupt, or stop listening. */
+  tap(): void {
+    const { phase } = this.snap;
+    if (phase === 'thinking' || phase === 'speaking') this.interrupt();
+    else if (phase === 'listening' || phase === 'requesting') {
+      // Just too late for the answer it was meant to interrupt: do not close the microphone.
+      const late = phase === 'listening' && !this.take && this.quietFrames * FRAME_MS < LATE_TAP_MS;
+      if (!late) this.stop();
+    } else void this.start();
+  }
+
+  /** Be quiet and listen, whether InfoTrust thinks or speaks. */
   interrupt(): void {
     if (this.snap.phase !== 'thinking' && this.snap.phase !== 'speaking') return;
     this.dropTake();
@@ -603,7 +620,7 @@ export class VoiceSession {
     const { text: said, present } = stripWakePhrase(transcript, this.snap.wakePhrase);
     const nothing = !/[\p{L}\p{N}]/u.test(said);
     if (interrupted) {
-      const own = isOwnVoice(said, interrupted.saying);
+      const own = isOwnVoice(said, interrupted.saying, this.detector.hearsItself);
       // Its own words came back through the loudspeaker: trust only a tap from now on.
       if (own) this.set({ tapToInterrupt: true });
       if (own || (nothing && !present) || onlyNodding(said)) {

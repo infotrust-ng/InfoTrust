@@ -67,7 +67,7 @@ const VOICED = 0.55;
 const CLEAR = 0.65;
 const CLEAR_FRAMES = 2;
 /** Below this the frame is silence whatever the room is like. */
-const MIN_RMS = 0.004;
+export const MIN_RMS = 0.004;
 /** Quiet frames inside a run of sound: between the parts of a word, and between words. */
 const GAP = 4;
 const PAUSE = 20;

@@ -85,8 +85,12 @@ export function withoutOwnWords(heard: string, saying: string): string {
   return longest >= 3 ? words.slice(longest).join(' ') : heard;
 }
 
-/** Whether what was heard is only a stretch of what InfoTrust itself was saying. */
-export function isOwnVoice(heard: string, saying: string): boolean {
+/**
+ * Whether what was heard is only a stretch of what InfoTrust itself was saying. A person may
+ * well use the same words ("When is the governorship election?" after an answer about the
+ * presidential one), so unless this phone is known to hear itself, every word has to match.
+ */
+export function isOwnVoice(heard: string, saying: string, hearsItself: boolean): boolean {
   const words = plainWords(heard).split(' ').filter(Boolean);
   if (words.length < 4) return false;
   const own = plainWords(saying).split(' ');
@@ -96,5 +100,5 @@ export function isOwnVoice(heard: string, saying: string): boolean {
     for (let i = 0; i < words.length; i += 1) if (own[from + i] === words[i]) same += 1;
     best = Math.max(best, same);
   }
-  return best / words.length >= 0.8;
+  return best / words.length >= (hearsItself ? 0.8 : 1);
 }

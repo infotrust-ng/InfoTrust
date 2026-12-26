@@ -1,0 +1,184 @@
+import { devices, expect, test, type Page } from '@playwright/test'
+import { setHost } from './support/helpers'
+import { FILES, watchConsole, withMic } from './support/fakeMic'
+import { givePerson, inPage, say, scriptApi } from './support/person'
+
+/**
+ * Simulation B: whole conversations in a real Chromium, with a synthetic person who can
+ * speak at any moment (support/person.ts) and a scripted API. No provider is called.
+ */
+
+const orb = (page: Page) => page.getByTestId('voice-orb')
+const phase = (page: Page, value: string | RegExp) => expect(orb(page)).toHaveAttribute('data-phase', value, { timeout: 15_000 })
+const answer = (page: Page) => page.locator('.voice-answer')
+
+async function openVoice(page: Page) {
+  await page.goto('/')
+  await page.getByRole('button', { name: /Talk to InfoTrust/ }).click()
+  await page.getByRole('button', { name: 'Start listening' }).click()
+  await phase(page, 'listening')
+  // The microphone opens with the greeting, which is about a second long.
+  await expect.poll(async () => (await inPage(page)).own.at(-1)?.[1], { timeout: 15_000 }).toBe('off')
+  await phase(page, 'listening')
+}
+/** From the person's first sound, and from the confirmation, until InfoTrust was silent. */
+async function silenceAfter(page: Page, spokeAt: number) {
+  await expect.poll(async () => (await inPage(page)).own.some(([t, what]) => what === 'off' && t > spokeAt), { timeout: 10_000 }).toBe(true)
+  const { own, phases } = await inPage(page)
+  const off = own.find(([t, what]) => what === 'off' && t > spokeAt)![0]
+  const confirmed = phases.find(([t, what]) => what === 'listening' && t > spokeAt)?.[0]
+  return { fromFirstSound: off - spokeAt, fromConfirmation: confirmed === undefined ? null : off - confirmed }
+}
+
+test.beforeEach(async ({ request }, info) => {
+  test.skip(info.project.name !== 'chromium', 'Runs in its own Chromium; phone sizes are set in the test')
+  await setHost(request, { build: 'A', rewrite: 'fixed', navigationStatus: 200 })
+})
+
+test('talking over an answer stops it at once, and the new question is answered', () => withMic(FILES.silence, {}, async (page, context) => {
+  test.setTimeout(90_000)
+  const errors = watchConsole(page)
+  const lines = ['When is the presidential election?', 'When is the governorship election?', 'What time do polls open?', 'Who can vote?', 'Where do I vote?']
+  const log = await scriptApi(context, lines.map((transcript) => ({ transcript, language: 'en' })))
+  await givePerson(page)
+  await openVoice(page)
+  await say(page, 'question')
+  const stops = []
+  for (let i = 1; i < lines.length; i++) {
+    await phase(page, 'speaking')
+    await expect(answer(page)).toContainText(`Answer ${i} to: ${lines[i - 1]}`)
+    await expect.poll(async () => (await inPage(page)).own.at(-1)?.[1]).toBe('on')
+    await page.waitForTimeout([150, 1000, 2200, 3500][i - 1]) // at the start, in the middle, near the end
+    stops.push(await silenceAfter(page, await say(page, 'question')))
+    // Nothing of the answer that was cut off stays on the screen as if it were the new one.
+    await expect(answer(page).getByText(`Answer ${i} to`)).toHaveCount(0)
+  }
+  await expect(answer(page)).toContainText(`Answer 5 to: ${lines[4]}`, { timeout: 15_000 })
+  test.info().annotations.push({ type: 'ms to silence', description: JSON.stringify(stops) })
+  console.log('ms to silence', JSON.stringify(stops.map((s) => ({ fromFirstSound: Math.round(s.fromFirstSound), fromConfirmation: Math.round(s.fromConfirmation ?? NaN) }))))
+  for (const { fromConfirmation } of stops) expect(fromConfirmation).toBeLessThanOrEqual(300)
+  expect(log.asked.map((body) => body.text)).toEqual(lines)
+  // One microphone, asked for once, for the whole conversation.
+  expect((await inPage(page)).requests).toBe(1)
+  expect(errors).toEqual([])
+}))
+
+test('talking while it thinks: the late answer is neither shown nor spoken', () => withMic(FILES.silence, {}, async (page, context) => {
+  const log = await scriptApi(context, [{ transcript: 'When is the presidential election?', language: 'en' }, { transcript: 'When is the governorship election?', language: 'en' }], { askMs: [6000, 200] })
+  await givePerson(page)
+  await openVoice(page)
+  await say(page, 'question')
+  await expect.poll(() => log.asked.length, { timeout: 15_000 }).toBe(1)
+  await say(page, 'question')
+  await expect(answer(page)).toContainText('Answer 2 to: When is the governorship election?', { timeout: 15_000 })
+  await page.waitForTimeout(6000) // the first answer has come back by now
+  await expect(page.getByText('Answer 1 to')).toHaveCount(0)
+  expect(log.spoken.filter((text) => text.startsWith('Answer'))).toEqual(['Answer 2 to: When is the governorship election?'])
+}))
+
+test('asking for a language, then simply speaking another one; no language controls on screen', () => withMic(FILES.silence, {}, async (page, context) => {
+  test.setTimeout(90_000)
+  const log = await scriptApi(context, [
+    { transcript: 'Speak Yoruba', language: 'en' },
+    { transcript: 'Ìgbà wo ni ìdìbò ààrẹ?', language: 'yo' },
+    { transcript: 'Lagos', language: 'en', language_clear: false },
+    { transcript: 'When is the governorship election?', language: 'en' },
+  ], { replySeconds: 1 })
+  await givePerson(page)
+  await openVoice(page)
+  const turn = async (asked: number) => {
+    await phase(page, 'listening')
+    await page.waitForTimeout(600)
+    await say(page, 'question')
+    if (asked) await expect.poll(() => log.asked.length, { timeout: 15_000 }).toBe(asked)
+    await phase(page, 'speaking')
+  }
+  await turn(0)
+  await expect.poll(() => log.spoken.at(-1)).toBe('Yoruba reply')
+  await turn(1)
+  await turn(2)
+  await turn(3)
+  expect(log.asked.map((body) => body.selected_language)).toEqual(['yo', 'yo', 'en'])
+  const screen = page.getByRole('dialog', { name: 'InfoTrust Voice' })
+  await expect(screen.getByRole('combobox')).toHaveCount(0)
+  await expect(screen.getByRole('radio')).toHaveCount(0)
+  await expect(screen.getByRole('button', { name: /English|Pidgin|Hausa|Yor[uù]b[aá]|Igbo/i })).toHaveCount(0)
+}))
+
+test('it does not interrupt itself, and coughs and "mm-hmm" do not stop it', () => withMic(FILES.silence, {}, async (page, context) => {
+  const log = await scriptApi(context, [{ transcript: 'When do polls open?', language: 'en' }], { replySeconds: 7 })
+  await givePerson(page, { leakDb: -25 }) // its own voice comes back through the loudspeaker
+  await openVoice(page)
+  await say(page, 'question')
+  await phase(page, 'speaking')
+  await expect.poll(async () => (await inPage(page)).own.at(-1)?.[1]).toBe('on')
+  const began = (await inPage(page)).own.at(-1)![0]
+  await page.waitForTimeout(1500)
+  await say(page, 'cough')
+  await page.waitForTimeout(1500)
+  await say(page, 'hum')
+  await expect.poll(async () => (await inPage(page)).own.at(-1)?.[1], { timeout: 15_000 }).toBe('off')
+  const { own } = await inPage(page)
+  expect(own.at(-1)![0] - began).toBeGreaterThan(6000) // it was spoken to the end
+  await page.waitForTimeout(2000)
+  expect(log.transcribed).toBe(1) // and nothing but the question was uploaded
+}))
+
+test('nothing is uploaded before speech, and closing releases the microphone and stops the voice', () => withMic(FILES.silence, {}, async (page, context) => {
+  const log = await scriptApi(context, [{ transcript: 'When do polls open?', language: 'en' }])
+  await givePerson(page)
+  await openVoice(page)
+  await say(page, 'cough')
+  await page.waitForTimeout(3000)
+  expect(log.transcribed).toBe(0)
+  await say(page, 'question')
+  await phase(page, 'speaking')
+  await page.waitForTimeout(500)
+  expect((await inPage(page)).micOpen).toBe(true) // so that it can be interrupted
+  await page.getByRole('button', { name: 'Close voice mode' }).click()
+  const closed = await page.evaluate(() => performance.now())
+  await expect.poll(async () => (await inPage(page)).micOpen).toBe(false)
+  await expect.poll(async () => (await inPage(page)).own.at(-1)?.[1]).toBe('off')
+  expect((await inPage(page)).own.at(-1)![0] - closed).toBeLessThan(300)
+  const before = log.transcribed
+  await page.waitForTimeout(2000)
+  expect([log.transcribed, (await inPage(page)).own.at(-1)![1]]).toEqual([before, 'off'])
+}))
+
+for (const [name, viewport] of [['small phone', { width: 360, height: 640 }], ['Pixel 7', devices['Pixel 7'].viewport]] as const) {
+  test(`${name}: without echo cancellation a tap on the orb interrupts, and everything fits`, () => withMic(FILES.silence, { device: { ...devices['Pixel 7'], viewport } }, async (page, context) => {
+    const log = await scriptApi(context, [
+      { transcript: 'When is the presidential election?', language: 'en' }, { transcript: 'When is the governorship election?', language: 'en' },
+    ], { replySeconds: 15 }) // long enough for a slow computer to look around before the tap
+    await givePerson(page, { leakDb: -4, cancels: false })
+    await openVoice(page)
+    await say(page, 'question')
+    await phase(page, 'speaking')
+    await expect(page.getByText('Tap the orb to interrupt.')).toBeVisible()
+    await page.waitForTimeout(1500)
+    await phase(page, 'speaking') // however loudly it hears itself
+    const fits = async () => {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width)
+      for (const item of [orb(page), page.getByRole('button', { name: 'Close voice mode' })]) {
+        const box = (await item.boundingBox())!
+        expect(box.x).toBeGreaterThanOrEqual(0)
+        expect(box.x + box.width).toBeLessThanOrEqual(viewport.width)
+        expect(box.y).toBeGreaterThanOrEqual(0)
+        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(36) // a finger can hit it
+      }
+    }
+    await fits()
+    await page.screenshot({ path: test.info().outputPath('speaking.png') })
+    const tapped = await page.evaluate(() => performance.now())
+    // By position: the orb moves with the voice, and tap() waits for it to be still.
+    const at = (await orb(page).boundingBox())!
+    await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2)
+    await phase(page, 'listening')
+    expect((await silenceAfter(page, tapped)).fromFirstSound).toBeLessThan(600) // the tap itself takes a while
+    await page.waitForTimeout(400)
+    await say(page, 'question')
+    await expect(answer(page)).toContainText('Answer 2 to', { timeout: 15_000 })
+    await fits()
+    expect(log.asked).toHaveLength(2)
+  }))
+}

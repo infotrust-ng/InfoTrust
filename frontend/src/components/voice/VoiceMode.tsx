@@ -156,11 +156,7 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
         <VoiceOrb
           phase={snap.phase}
           level={snap.level}
-          onClick={() => {
-            if (listening || snap.phase === 'requesting') engine.stop();
-            else if (snap.phase === 'thinking' || snap.phase === 'speaking') engine.interrupt();
-            else void engine.start();
-          }}
+          onClick={() => engine.tap()}
         />
 
         <p className="voice-caption" aria-live="polite">

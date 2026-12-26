@@ -612,9 +612,14 @@ test('nodding along and InfoTrust’s own words are told from a turn', () => {
   for (const text of ['Mm-hmm.', 'Okay', 'Yes, yes', 'Uh-huh', 'Ehn']) assert.equal(onlyNodding(text), true, text);
   for (const text of ['No', 'Yes, what about Kano?', 'Lagos', '2027', 'Stop']) assert.equal(onlyNodding(text), false, text);
   const saying = 'According to INEC, the presidential election is on 16 January 2027.';
-  assert.equal(isOwnVoice('the presidential election is on', saying), true);
-  assert.equal(isOwnVoice('when is the governorship election', saying), false);
-  assert.equal(isOwnVoice('INEC', saying), false);
+  for (const hearsItself of [true, false]) {
+    assert.equal(isOwnVoice('the presidential election is on', saying, hearsItself), true);
+    assert.equal(isOwnVoice('when is the governorship election', saying, hearsItself), false);
+    assert.equal(isOwnVoice('INEC', saying, hearsItself), false);
+  }
+  // One word misheard is still an echo, but only on a phone that has one.
+  assert.equal(isOwnVoice('the presidential elections is on', saying, true), true);
+  assert.equal(isOwnVoice('the governorship election is on', saying, false), false);
   assert.equal(withoutOwnWords('presidential election is on, speak Hausa', saying), 'speak Hausa');
   assert.equal(withoutOwnWords('INEC, speak Hausa', saying), 'INEC, speak Hausa');
 });
@@ -887,6 +892,32 @@ test('without echo cancellation only a tap interrupts', async () => {
   assert.equal(h.phone.playing, true);
   h.session.interrupt();
   assert.equal(h.phone.playing, false);
+  h.session.dispose();
+});
+
+test('a tap that comes just after the answer ended does not close the microphone', async () => {
+  const h = harness();
+  await h.session.init();
+  await h.turn();
+  await h.phone.until(() => h.session.getSnapshot().phase === 'listening', 20_000);
+  await h.phone.advance(200);
+  h.session.tap();
+  assert.deepEqual([h.session.getSnapshot().phase, h.phone.micOpen], ['listening', true]);
+  await h.phone.advance(1000);
+  h.session.tap();
+  assert.deepEqual([h.session.getSnapshot().phase, h.phone.micOpen], ['idle', false]);
+  h.session.dispose();
+});
+
+test('"Send now" in silence sends nothing', async () => {
+  const h = harness();
+  await h.session.init();
+  await h.session.start();
+  await h.phone.until(() => h.session.getSnapshot().phase === 'listening', 20_000);
+  await h.phone.advance(2000);
+  h.session.finish();
+  await h.phone.advance(2000);
+  assert.deepEqual([h.calls.transcribe.length, h.session.getSnapshot().message, h.phone.micOpen], [0, NO_SPEECH, false]);
   h.session.dispose();
 });
 

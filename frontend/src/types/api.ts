@@ -546,10 +546,13 @@ export interface VoiceStatus {
     /** Spoken when "InfoTrust" opens voice, before it listens. */
     greeting?: { text: string; language: QALanguage; speech_token: string } | null;
     thanks?: { text: string; language: QALanguage; speech_token: string } | null;
-    /** The same two replies in Pidgin, Hausa, Yoruba and Igbo. */
+    /** "Okay, English." after someone asked for the language. */
+    switched?: { text: string; language: QALanguage; speech_token: string } | null;
+    /** The same replies in Pidgin, Hausa, Yoruba and Igbo. */
     by_language?: Partial<Record<QALanguage, {
       greeting?: { text: string; language: QALanguage; speech_token: string } | null;
       thanks?: { text: string; language: QALanguage; speech_token: string } | null;
+      switched?: { text: string; language: QALanguage; speech_token: string } | null;
     }>>;
   };
   agent?: {

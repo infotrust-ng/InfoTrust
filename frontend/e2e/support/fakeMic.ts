@@ -1,4 +1,4 @@
-import { test, chromium, type BrowserContext, type Page } from '@playwright/test'
+import { test, chromium, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -82,7 +82,7 @@ writeWav(FILES.loud, source, -4)
 writeWav(FILES.answer, speechLike(3), -6)
 
 /** A Chromium whose microphone plays `file` (looped). Fake-capture flags are per launch. */
-export async function withMic(file: string, opts: { grant?: boolean; reducedMotion?: 'reduce' } , run: (page: Page, context: BrowserContext) => Promise<void>) {
+export async function withMic(file: string, opts: { grant?: boolean; reducedMotion?: 'reduce'; device?: BrowserContextOptions } , run: (page: Page, context: BrowserContext) => Promise<void>) {
   const browser = await chromium.launch({
     // The headless shell (Playwright's default headless build) has no getUserMedia
     // ("NotSupportedError"), so use the full Chromium build in headless mode.
@@ -90,6 +90,7 @@ export async function withMic(file: string, opts: { grant?: boolean; reducedMoti
     args: ['--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${file}`],
   })
   const context = await browser.newContext({
+    ...opts.device,
     baseURL: test.info().project.use.baseURL,
     permissions: opts.grant === false ? [] : ['microphone'],
     reducedMotion: opts.reducedMotion,
