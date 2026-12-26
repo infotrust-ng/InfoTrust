@@ -53,15 +53,17 @@ const FLOOR_DB = -75;
 interface Need {
   /** Voiced frames that must be present, */
   voiced: number;
-  /** of which open-mouthed. */
+  /** of which open-mouthed, */
   open: number;
+  /** which means at least this much energy above the lowest tones, in dB. */
+  openDb: number;
 }
 const NEED: Record<DetectorMode, Need> = {
-  listening: { voiced: 3, open: 1 },
-  interrupting: { voiced: 4, open: 2 },
+  // A deep voice saying one short word must be heard. A hum may get through: nothing is cut off.
+  listening: { voiced: 3, open: 1, openDb: -11.5 },
+  // Hums stay below this; most spoken words reach above it.
+  interrupting: { voiced: 4, open: 2, openDb: -8.5 },
 };
-/** Hums measured 9 dB or more below this kind of balance; spoken words reach above it. */
-const OPEN_DB = -8.5;
 /** Two open frames this regular are enough: "stop". The pitch of a cough is rougher. */
 const VOICED = 0.55;
 const CLEAR = 0.65;
@@ -95,7 +97,8 @@ interface Frame {
   at: number;
   sound: boolean;
   voiced: boolean;
-  open: boolean;
+  /** In dB; see `openness`. */
+  open: number;
   /** Open, and with the steady pitch of a word. */
   clear: boolean;
   rms: number;
@@ -161,13 +164,13 @@ export class SpeechDetector {
     const sound = rms > Math.max(MIN_RMS, this.roomLevel * OVER_ROOM);
     const spectrum = sound || ownHeard ? powerSpectrum(mic) : null;
     const pitch = sound ? pitchStrength(mic) : 0;
-    const open = sound && openness(spectrum!) > OPEN_DB;
+    const open = sound ? openness(spectrum!) : -Infinity;
     const frame: Frame = {
       at: this.count,
       sound,
       voiced: pitch > VOICED,
       open,
-      clear: open && pitch > CLEAR,
+      clear: open > NEED.interrupting.openDb && pitch > CLEAR,
       rms,
       mic: spectrum ? bandLevels(spectrum) : SILENT,
       own: ownLoud ? bandLevels(powerSpectrum(own!)) : SILENT,
@@ -193,7 +196,7 @@ export class SpeechDetector {
     const run = this.frames.slice(this.start());
     const need = NEED[mode];
     const enough = (list: Frame[]) =>
-      (list.length >= need.voiced && list.filter((item) => item.open).length >= need.open) ||
+      (list.length >= need.voiced && list.filter((item) => item.open > need.openDb).length >= need.open) ||
       // Not where InfoTrust's own voice comes back: a stray syllable of it is as short.
       (!this.comesBack && list.filter((item) => item.clear).length >= CLEAR_FRAMES);
     const voiced = run.filter((item) => item.voiced);

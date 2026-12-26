@@ -27,7 +27,10 @@ import type { AskedBack, EarlierQuestion, QALanguage } from '../types/api';
 import type { ConversationMic } from './conversationMic';
 import { FRAME_MS, LONGEST_RUN, loudness, MIN_RMS, SpeechDetector } from './speechDetector.ts';
 import type { Playback, Recording, SpeechBinding, VoiceAnswer } from './voiceAssistant';
-import { conversationCommand, isOwnVoice, onlyNodding, withoutInterjection, withoutOwnWords, type VoiceCommand } from './voiceCommands.ts';
+import {
+  commandOverOwnVoice, conversationCommand, isOwnVoice, onlyHumming, onlyNodding,
+  withoutInterjection, withoutOwnWords, type VoiceCommand,
+} from './voiceCommands.ts';
 import { asLanguage, languageRequest, turnLanguage } from './voiceLanguage.ts';
 import { encodeWav } from './wav.ts';
 
@@ -646,7 +649,9 @@ export class VoiceSession {
     const { text: said, present } = stripWakePhrase(transcript, this.snap.wakePhrase);
     const nothing = !/[\p{L}\p{N}]/u.test(said);
     if (interrupted) {
-      const own = isOwnVoice(said, interrupted.saying, this.detector.hearsItself);
+      const { hearsItself } = this.detector;
+      const own = isOwnVoice(said, interrupted.saying, hearsItself)
+        && !(hearsItself && commandOverOwnVoice(said, interrupted.saying));
       // Its own words came back through the loudspeaker: trust only a tap from now on.
       if (own) this.set({ tapToInterrupt: true });
       if (own || (nothing && !present) || onlyNodding(said)) {
@@ -658,6 +663,10 @@ export class VoiceSession {
     if (nothing) {
       // Just the wake phrase is answered by listening.
       this.listen(present ? null : NOT_CAUGHT);
+      return;
+    }
+    if (onlyHumming(said)) {
+      this.listen();
       return;
     }
     const theirs = interrupted && this.detector.hearsItself ? withoutOwnWords(said, interrupted.saying) : said;

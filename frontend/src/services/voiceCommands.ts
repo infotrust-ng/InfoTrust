@@ -1,5 +1,5 @@
 /** Short phrases about the conversation itself, which need no search. UI-free. */
-import { plainWords } from './voiceLanguage.ts';
+import { languageRequest, plainWords } from './voiceLanguage.ts';
 
 /**
  * `stop`: be quiet. `wait`: be quiet and let me speak. `end`: stop listening too.
@@ -67,6 +67,22 @@ export function onlyNodding(text: string): boolean {
   return words.length <= 4 && words.every((word) => NODS.has(word));
 }
 
+/** How many words at the start of `heard` are a stretch of `saying`, and whether it goes on. */
+function ownStart(heard: string[], saying: string): { length: number; goesOn: boolean } {
+  const own = plainWords(saying).split(' ');
+  let length = 0;
+  let goesOn = false;
+  for (let from = 0; from < own.length; from += 1) {
+    let same = 0;
+    while (same < heard.length && own[from + same] === heard[same]) same += 1;
+    if (same <= length) continue;
+    length = same;
+    // One word misheard, and the echo continues: "the presidential ELECTIONS is on".
+    goesOn = heard.some((word, i) => i > same && own[from + i] === word);
+  }
+  return { length, goesOn };
+}
+
 /**
  * What a person said after the first words of a recording turned out to be InfoTrust's own,
  * picked up from the loudspeaker. Only for a phone that is known to do that: anyone may
@@ -74,15 +90,22 @@ export function onlyNodding(text: string): boolean {
  */
 export function withoutOwnWords(heard: string, saying: string): string {
   const words = heard.split(/\s+/).filter(Boolean);
-  const plain = words.map(plainWords);
-  const own = plainWords(saying).split(' ');
-  let longest = 0;
-  for (let from = 0; from < own.length; from += 1) {
-    let same = 0;
-    while (same < plain.length && own[from + same] === plain[same]) same += 1;
-    longest = Math.max(longest, same);
-  }
-  return longest >= 3 ? words.slice(longest).join(' ') : heard;
+  const { length } = ownStart(words.map(plainWords), saying);
+  return length >= 3 ? words.slice(length).join(' ') : heard;
+}
+
+/** "…which language would you" and then, from the person, "Igbo": a short command over the echo. */
+export function commandOverOwnVoice(heard: string, saying: string): boolean {
+  const words = heard.split(/\s+/).filter(Boolean);
+  const { length, goesOn } = ownStart(words.map(plainWords), saying);
+  if (length < 3 || length === words.length || goesOn) return false;
+  const rest = withoutInterjection(words.slice(length).join(' '));
+  return conversationCommand(rest) !== null || languageRequest(rest) !== null;
+}
+
+/** Only a hum: neither an answer nor a question, whoever's turn it is. */
+export function onlyHumming(text: string): boolean {
+  return /^(?:m+|m*h+m+|h+m+|u+h+|huh|uhuh|a+h+|o+h+)(?: (?:m+|m*h+m+|h+m+|u+h+|huh))*$/.test(plainWords(text));
 }
 
 /**

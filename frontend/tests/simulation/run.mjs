@@ -36,6 +36,8 @@ async function work(seeds, report) {
 }
 
 const middle = (list, share) => [...list].sort((x, y) => x - y)[Math.min(list.length - 1, Math.floor(list.length * share))];
+/** One short conversation may hold none of a kind: nothing went wrong then. */
+const ratio = (part, whole) => (whole.length ? part.length / whole.length : 1);
 const percent = (part, whole) => (whole ? `${((100 * part) / whole).toFixed(1)}%` : '-');
 
 export function summarise(results) {
@@ -54,9 +56,9 @@ export function summarise(results) {
     ['changed numbers, dates or negations', count('changed fact'), (value) => value === 0],
     ['replies from cancelled turns', count('cancelled reply'), (value) => value === 0],
     ['self-interruptions', count('self-interruption'), (value) => value === 0],
-    ['explicit language requests followed', requests.filter((item) => item.right).length / requests.length, (value) => value === 1],
-    ['correct automatic switches on clear sentences', switches.filter((item) => item.right).length / switches.length, (value) => value >= 0.95],
-    ['interruptions that stop playback within 300 ms of confirmed speech', inTime.length / byVoice.length, (value) => value >= 0.95],
+    ['explicit language requests followed', ratio(requests.filter((item) => item.right), requests), (value) => value === 1],
+    ['correct automatic switches on clear sentences', ratio(switches.filter((item) => item.right), switches), (value) => value >= 0.95],
+    ['interruptions that stop playback within 300 ms of confirmed speech', ratio(inTime, byVoice), (value) => value >= 0.95],
   ].map(([name, value, passes], i) => ({ name, value, share: i >= 4, pass: passes(value) }));
   const faults = {};
   for (const item of ok) for (const [name, times] of Object.entries(item.faults)) faults[name] = (faults[name] ?? 0) + times;

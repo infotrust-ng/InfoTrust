@@ -4,7 +4,7 @@ import {
   VoiceSession, shownAnswer, stripWakePhrase, VOICE_UNAVAILABLE, NO_SPEECH, NOT_CAUGHT, MIC_FAILED, voiceFailureMessage,
   voiceFailureIsRetryable, NOTHING_TO_REPEAT, STOPPED, WELCOME, GREETING, MAX_KEPT_AUDIO,
 } from '../src/services/voiceSession.ts';
-import { conversationCommand, isOwnVoice, onlyNodding, withoutInterjection, withoutOwnWords } from '../src/services/voiceCommands.ts';
+import { commandOverOwnVoice, onlyHumming, conversationCommand, isOwnVoice, onlyNodding, withoutInterjection, withoutOwnWords } from '../src/services/voiceCommands.ts';
 import { languageRequest, turnLanguage } from '../src/services/voiceLanguage.ts';
 import { defaultApiClient } from '../src/services/api.ts';
 import { cough, mmhmm, random, speech, word } from './support/soundLab.mjs';
@@ -649,6 +649,12 @@ test('nodding along and InfoTrust’s own words are told from a turn', () => {
     assert.equal(isOwnVoice('when is the governorship election', saying, hearsItself), false);
     assert.equal(isOwnVoice('INEC', saying, hearsItself), false);
   }
+  const greeting = "Hi, I'm InfoTrust. Which language would you like: English, Pidgin, Hausa, Yoruba or Igbo?";
+  assert.equal(commandOverOwnVoice("Hi, I'm InfoTrust. Which language would you Igbo", greeting), true);
+  assert.equal(commandOverOwnVoice('Which language would you like', greeting), false);
+  assert.equal(commandOverOwnVoice('Which language would you liked English Pidgin', greeting), false);
+  for (const text of ['Mm.', 'Mm-hmm', 'Hmm', 'Uh-huh', 'Mhm']) assert.equal(onlyHumming(text), true, text);
+  for (const text of ['No', 'Yes', 'Okay', 'Ha', 'Hausa', 'Em']) assert.equal(onlyHumming(text), false, text);
   // One word misheard is still an echo, but only on a phone that has one.
   assert.equal(isOwnVoice('the presidential elections is on', saying, true), true);
   assert.equal(isOwnVoice('the governorship election is on', saying, false), false);
@@ -938,6 +944,14 @@ test('a tap that comes just after the answer ended does not close the microphone
   await h.phone.advance(1000);
   h.session.tap();
   assert.deepEqual([h.session.getSnapshot().phase, h.phone.micOpen], ['idle', false]);
+  h.session.dispose();
+});
+
+test('a hum while InfoTrust waits for a question is not a question', async () => {
+  const h = harness({ transcript: 'Mm-hmm.' });
+  await h.session.init();
+  await h.turn();
+  assert.deepEqual([h.calls.ask.length, h.session.getSnapshot().phase, h.session.getSnapshot().message], [0, 'listening', null]);
   h.session.dispose();
 });
 
