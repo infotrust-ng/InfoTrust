@@ -28,8 +28,8 @@ import type { ConversationMic } from './conversationMic';
 import { FRAME_MS, LONGEST_RUN, loudness, MIN_RMS, SpeechDetector } from './speechDetector.ts';
 import type { Playback, Recording, SpeechBinding, VoiceAnswer } from './voiceAssistant';
 import {
-  commandOverOwnVoice, conversationCommand, isOwnVoice, onlyHumming, onlyNodding,
-  withoutInterjection, withoutOwnWords, type VoiceCommand,
+  commandOverOwnVoice, conversationCommand, isOwnVoice, onlyHumming, onlyItsWords, onlyNodding,
+  withoutInterjection, withoutOwnWords, wordsReached, type VoiceCommand,
 } from './voiceCommands.ts';
 import { asLanguage, languageRequest, turnLanguage } from './voiceLanguage.ts';
 import { encodeWav } from './wav.ts';
@@ -229,6 +229,8 @@ const LATE_TAP_MS = 700;
 const RECENT_FRAMES = Math.ceil(10_000 / FRAME_MS);
 /** Sound without a voice in it (a generator starting up) does not keep a recording going. */
 const UNVOICED_MS = 2500;
+/** After this much quiet, 0.64 s, a voice is another utterance. */
+const VOICE_PAUSE = 20;
 /** No sound at all from the microphone for this long means that it has failed. */
 const DEAD_MIC_MS = 5000;
 const LEVEL_EVERY = 3;
@@ -252,6 +254,8 @@ interface Take {
   frames: Float32Array[];
   quiet: number;
   unvoiced: number;
+  /** Voiced frames in it that InfoTrust's own voice does not explain. */
+  voice: number;
   /** Set once it has been sent. More speech takes it back and adds to it. */
   sent: AbortController | null;
 }
@@ -265,6 +269,11 @@ export class VoiceSession {
   private mic: ConversationMic | null = null;
   private detector = new SpeechDetector();
   private recent: Float32Array[] = [];
+  /** Voiced frames of a person in the present utterance, and frames since the last one. */
+  private voice = 0;
+  /** Frames for which InfoTrust has been heard saying the present words. */
+  private played = 0;
+  private sinceVoice = 0;
   private take: Take | null = null;
   private turn: Turn | null = null;
   private playback: Playback | null = null;
@@ -500,12 +509,16 @@ export class VoiceSession {
     if (phase !== 'listening' && phase !== 'thinking' && phase !== 'speaking') return;
     const recording = this.take !== null && !this.take.sent;
     const playing = this.playback !== null && !this.turn?.hold;
+    if (playing) this.played += 1;
     this.recent.push(sound);
     this.take?.frames.push(sound);
     // While someone may be interrupting, or once they have, only the pre-roll is worth keeping.
     const keep = phase === 'listening' && !this.take ? RECENT_FRAMES : LONGEST_RUN + PRE_ROLL_FRAMES;
     if (this.recent.length > keep) this.recent.splice(0, this.recent.length - keep);
     const heard = this.detector.push(sound, own, phase === 'listening' ? 'listening' : 'interrupting', recording);
+    this.sinceVoice = heard.person ? 0 : this.sinceVoice + 1;
+    if (heard.person) this.voice += 1;
+    else if (this.sinceVoice > VOICE_PAUSE) this.voice = 0;
     if (this.detector.leaky && !this.snap.tapToInterrupt) this.set({ tapToInterrupt: true });
     if (this.frames % LEVEL_EVERY === 0) {
       const level = phase === 'listening' ? heard.rms : phase === 'speaking' ? loudness(own) : 0;
@@ -516,6 +529,7 @@ export class VoiceSession {
       const take = this.take!;
       take.quiet = heard.sound ? 0 : take.quiet + 1;
       take.unvoiced = heard.voiced ? 0 : take.unvoiced + 1;
+      take.voice = Math.max(take.voice, this.voice);
       if (
         take.quiet * FRAME_MS > this.deps.silenceMs ||
         take.unvoiced * FRAME_MS > UNVOICED_MS ||
@@ -543,7 +557,7 @@ export class VoiceSession {
       this.take.quiet = 0;
       this.take.unvoiced = 0;
     } else {
-      this.take = { frames: this.recent.slice(-(since + PRE_ROLL_FRAMES)), quiet: 0, unvoiced: 0, sent: null };
+      this.take = { frames: this.recent.slice(-(since + PRE_ROLL_FRAMES)), quiet: 0, unvoiced: 0, voice: this.voice, sent: null };
       this.hold();
     }
     this.recent = [];
@@ -584,7 +598,7 @@ export class VoiceSession {
       return;
     }
     if (!this.take) {
-      this.take = { frames: this.recent, quiet: 0, unvoiced: 0, sent: null };
+      this.take = { frames: this.recent, quiet: 0, unvoiced: 0, voice: this.voice, sent: null };
       this.recent = [];
     }
     if (!this.take.sent) void this.send(this.take);
@@ -639,22 +653,27 @@ export class VoiceSession {
     // They went on speaking, or it was cancelled, while this was being transcribed.
     if (this.take !== take || take.sent !== sent) return;
     this.take = null;
-    await this.understand(result);
+    await this.understand(result, take.voice);
   }
 
   // --- Answering -------------------------------------------------------------------------
 
-  private async understand({ transcript, language, language_clear: clear }: Transcript) {
+  private async understand({ transcript, language, language_clear: clear }: Transcript, voiced: number) {
     const interrupted = this.turn;
     const { text: said, present } = stripWakePhrase(transcript, this.snap.wakePhrase);
     const nothing = !/[\p{L}\p{N}]/u.test(said);
+    let over: string | null = null; // a command that began over InfoTrust's own voice
     if (interrupted) {
-      const { hearsItself } = this.detector;
-      const own = isOwnVoice(said, interrupted.saying, hearsItself)
-        && !(hearsItself && commandOverOwnVoice(said, interrupted.saying));
-      // Its own words came back through the loudspeaker: trust only a tap from now on.
-      if (own) this.set({ tapToInterrupt: true });
-      if (own || (nothing && !present) || onlyNodding(said)) {
+      const { hearsItself, echoes } = this.detector;
+      const { saying } = interrupted;
+      const reached = wordsReached(saying, this.played * FRAME_MS);
+      over = commandOverOwnVoice(said, saying, voiced, hearsItself, reached);
+      const own = over === null && isOwnVoice(said, saying, hearsItself);
+      const maybe = over === null && onlyItsWords(said, saying, voiced, echoes, reached);
+      // Its own words came back through the loudspeaker: trust only a tap from now on. Not if
+      // they end with a language: that may have been a person, who will want to say it again.
+      if (own && !languageRequest(said.split(/\s+/).at(-1)!)) this.set({ tapToInterrupt: true });
+      if (own || maybe || (nothing && !present) || onlyNodding(said)) {
         this.carryOn(interrupted);
         return;
       }
@@ -669,7 +688,7 @@ export class VoiceSession {
       this.listen();
       return;
     }
-    const theirs = interrupted && this.detector.hearsItself ? withoutOwnWords(said, interrupted.saying) : said;
+    const theirs = over ?? (interrupted && this.detector.hearsItself ? withoutOwnWords(said, interrupted.saying) : said);
     const text = withoutInterjection(theirs);
     const command = conversationCommand(text);
     if (command) {
@@ -885,6 +904,7 @@ export class VoiceSession {
       const audio = await this.audioFor(binding, turn.abort);
       if (!(await this.mayGoOn(turn))) return;
       this.playback = this.deps.play(audio);
+      this.played = 0;
       await this.playback.done;
     } catch (error) {
       if (!(await this.mayGoOn(turn))) return;

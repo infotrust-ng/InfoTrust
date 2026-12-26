@@ -35,7 +35,7 @@ const NAMES: Record<string, QALanguage> = {
 };
 // Words that ask for speech in a language. One of these must be there, unless the
 // language name stands alone. Pidgin, Hausa, Yoruba and Igbo need native review.
-const SPEAKING = new Set(
+export const SPEAKING = new Set(
   ('speak speaking talk use answer reply respond switch change continue tell explain say yarn prefer want wan like '
     + 'yi magana amsa koma so soro so fun da dahun lo sun suo asu zaa kwuo gwa').split(' ')
 );
@@ -54,6 +54,9 @@ export interface LanguageRequest {
   /** What else was said: "Speak Hausa. When is the election?" → the question. */
   rest: string;
 }
+
+/** The language that this one word names, as people or a transcript may spell it. */
+export const languageNamed = (word: string): QALanguage | null => (Object.hasOwn(NAMES, word) ? NAMES[word] : null);
 
 /** The language a whole short phrase asks for, or null. */
 function requested(phrase: string): QALanguage | null {

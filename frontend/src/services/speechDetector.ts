@@ -37,6 +37,8 @@ export interface Heard {
   echo: boolean;
   /** InfoTrust's voice or a beep may be reaching the microphone at this moment. */
   own: boolean;
+  /** A voice that InfoTrust's own does not explain, also while a person is being recorded. */
+  person: boolean;
 }
 
 const BANDS = 14;
@@ -118,6 +120,8 @@ export class SpeechDetector {
   private frames: Frame[] = [];
   /** The last frames in which InfoTrust could be heard, for learning the echo. */
   private talk: Frame[] = [];
+  /** The very last frames, a person's included: as many as the latest echo needs. */
+  private past: Frame[] = [];
   private count = 0;
   /** Frames since the first sound of what may become speech, and since the last one. */
   private runLength = 0;
@@ -137,6 +141,7 @@ export class SpeechDetector {
   private readonly heardIn = new Float32Array(BANDS);
   private tooLoud = false;
   private comesBack = false;
+  private follows = false;
 
   /** Echo cancellation is not good enough here to interrupt by voice. */
   get leaky(): boolean {
@@ -146,6 +151,11 @@ export class SpeechDetector {
   /** InfoTrust's voice does reach the microphone, loudly enough to be transcribed with a person's. */
   get hearsItself(): boolean {
     return this.comesBack;
+  }
+
+  /** The microphone follows InfoTrust's voice, however faintly: a speech service may still hear it. */
+  get echoes(): boolean {
+    return this.follows;
   }
 
   /** Forget the sound so far, but neither the room nor the echo. */
@@ -178,6 +188,8 @@ export class SpeechDetector {
     };
     this.frames.push(frame);
     if (this.frames.length > WINDOW) this.frames.shift();
+    this.past.push(frame);
+    if (this.past.length > MAX_LAG + 3) this.past.shift();
     // Not while a person speaks: their voice says nothing about the echo.
     if (ownHeard && !talking) {
       this.talk.push(frame);
@@ -191,7 +203,8 @@ export class SpeechDetector {
     if (this.runQuiet > PAUSE) this.runLength = 0;
     else if (theirs || this.runLength) this.runLength = Math.min(LONGEST_RUN, this.runLength + 1);
 
-    const heard: Heard = { rms, sound, voiced: frame.voiced, speech: false, since: 0, echo: false, own: this.sinceOwn <= (this.path ? this.path.lag + 2 : MAX_LAG) };
+    const heard: Heard = { rms, sound, voiced: frame.voiced, speech: false, since: 0, echo: false, own: this.sinceOwn <= (this.path ? this.path.lag + 2 : MAX_LAG), person: false };
+    heard.person = heard.voiced && (!heard.own || (this.path !== null && this.beyondEcho(frame, this.past)));
     if (!sound || talking) return heard;
     const run = this.frames.slice(this.start());
     const need = NEED[mode];
@@ -273,20 +286,23 @@ export class SpeechDetector {
     this.path = { lag, gain };
     const leak: number[] = [];
     for (let i = lag; i < talk.length; i += 1) if (talk[i - lag].ownLoud) leak.push(talk[i].rms);
-    if (leak.length >= ECHO_KNOWN && best > 0.4 && percentile(leak, 0.6) > MIN_RMS) this.comesBack = true;
+    if (leak.length >= ECHO_KNOWN && best > 0.4) {
+      this.follows = true;
+      if (percentile(leak, 0.6) > MIN_RMS) this.comesBack = true;
+    }
     if (leak.length >= ECHO_CERTAIN && best > 0.5 && percentile(leak, 0.6) > LEAKY_RMS) this.tooLoud = true;
   }
 
   /** Louder than InfoTrust's own voice would be at this moment. */
-  private beyondEcho(frame: Frame): boolean {
-    const at = this.talk.indexOf(frame);
+  private beyondEcho(frame: Frame, among = this.talk): boolean {
+    const at = among.indexOf(frame);
     if (at < 0) return true;
     const { lag, gain } = this.path!;
     let over = 0;
     for (let band = 0; band < BANDS; band += 1) {
       let own = FLOOR_DB;
       for (let late = Math.max(0, lag - 1); late <= lag + 2; late += 1) {
-        if (at - late >= 0) own = Math.max(own, this.talk[at - late].own[band]);
+        if (at - late >= 0) own = Math.max(own, among[at - late].own[band]);
       }
       if (frame.mic[band] > Math.max(own + gain[band], -60) + OVER_ECHO_DB) over += 1;
     }

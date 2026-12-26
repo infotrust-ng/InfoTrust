@@ -1,13 +1,14 @@
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert';
 import {
   VoiceSession, shownAnswer, stripWakePhrase, VOICE_UNAVAILABLE, NO_SPEECH, NOT_CAUGHT, MIC_FAILED, voiceFailureMessage,
   voiceFailureIsRetryable, NOTHING_TO_REPEAT, STOPPED, WELCOME, GREETING, MAX_KEPT_AUDIO,
 } from '../src/services/voiceSession.ts';
-import { commandOverOwnVoice, onlyHumming, conversationCommand, isOwnVoice, onlyNodding, withoutInterjection, withoutOwnWords } from '../src/services/voiceCommands.ts';
-import { languageRequest, turnLanguage } from '../src/services/voiceLanguage.ts';
+import { commandOverOwnVoice, onlyItsWords, onlyHumming, conversationCommand, isOwnVoice, onlyNodding, withoutInterjection, withoutOwnWords, wordsReached } from '../src/services/voiceCommands.ts';
+import { languageRequest, plainWords, turnLanguage } from '../src/services/voiceLanguage.ts';
 import { defaultApiClient } from '../src/services/api.ts';
-import { cough, mmhmm, random, speech, word } from './support/soundLab.mjs';
+import { cough, mmhmm, random, speech, voicedCough, word } from './support/soundLab.mjs';
 import { fakePhone, settle } from './support/fakePhone.mjs';
 
 const ANSWER_MS = 700;
@@ -650,9 +651,13 @@ test('nodding along and InfoTrust’s own words are told from a turn', () => {
     assert.equal(isOwnVoice('INEC', saying, hearsItself), false);
   }
   const greeting = "Hi, I'm InfoTrust. Which language would you like: English, Pidgin, Hausa, Yoruba or Igbo?";
-  assert.equal(commandOverOwnVoice("Hi, I'm InfoTrust. Which language would you Igbo", greeting), true);
-  assert.equal(commandOverOwnVoice('Which language would you like', greeting), false);
-  assert.equal(commandOverOwnVoice('Which language would you liked English Pidgin', greeting), false);
+  assert.equal(commandOverOwnVoice("Hi, I'm InfoTrust. Which language would you Speak Igbo", greeting, 0, true), 'Speak Igbo');
+  // InfoTrust was not about to say "Igbo". It was about to say "English": only the sound can tell.
+  assert.equal(commandOverOwnVoice("Hi, I'm InfoTrust. Which language would you Igbo", greeting, 3, true), 'Igbo');
+  assert.equal(commandOverOwnVoice("Hi, I'm InfoTrust. Which language would you like English", greeting, 7, true), null);
+  assert.equal(commandOverOwnVoice("Hi, I'm InfoTrust. Which language would you like English", greeting, 8, true), 'English');
+  assert.equal(commandOverOwnVoice('Which language would you like', greeting, 20, true), null);
+  assert.equal(commandOverOwnVoice('Which language would you liked English Pidgin', greeting, 0, true), null);
   for (const text of ['Mm.', 'Mm-hmm', 'Hmm', 'Uh-huh', 'Mhm']) assert.equal(onlyHumming(text), true, text);
   for (const text of ['No', 'Yes', 'Okay', 'Ha', 'Hausa', 'Em']) assert.equal(onlyHumming(text), false, text);
   // One word misheard is still an echo, but only on a phone that has one.
@@ -912,6 +917,109 @@ test('tapping the orb interrupts, whether InfoTrust speaks or thinks', async () 
   thinking.session.interrupt();
   assert.equal(thinking.session.getSnapshot().phase, 'listening');
   thinking.session.dispose();
+});
+
+const REQUESTS = JSON.parse(readFileSync(new URL('./simulation/scenarios.json', import.meta.url))).requests;
+
+test('over its greeting, a request is followed wherever it begins, and its own list of languages never is', () => {
+  const words = GREETING.split(' ');
+  for (let from = 0; from < words.length; from += 1) {
+    for (let to = from + 1; to <= words.length; to += 1) {
+      const own = words.slice(from, to).join(' ');
+      // InfoTrust alone, heard rightly, or with any one word wrong or lost. No person was heard.
+      const wrong = Array.from({ length: to - from }, (_, i) => ['in', 'pigeon', 'ibo', ''].map((word) => words.slice(from, to).with(i, word).join(' ').trim())).flat();
+      for (const heard of [own, ...wrong]) {
+        for (const hearsItself of [true, false]) assert.equal(commandOverOwnVoice(heard, GREETING, 0, hearsItself), null, heard);
+      }
+      assert.equal(onlyItsWords(own, GREETING, 0, true), true, own);
+      // "Or" comes twice: what InfoTrust was about to say is judged by the first.
+      const at = words.findIndex((_, i) => plainWords(words.slice(i, i + to - from).join(' ')) === plainWords(own));
+      const coming = words.slice(at + to - from).slice(0, 2).map((word) => languageRequest(word)?.language);
+      for (const [language, texts] of Object.entries(REQUESTS)) {
+        for (const text of texts) {
+          const asked = (voiced) => {
+            const command = commandOverOwnVoice(`${own} ${text}`, GREETING, voiced, true);
+            return command && languageRequest(command)?.language;
+          };
+          assert.equal(asked(8), language, `${own} + ${text}`);
+          // A trace of a voice is enough, unless it is the bare name of a language that InfoTrust was about to say.
+          if (text.includes(' ') || !coming.includes(language)) assert.equal(asked(3), language, `${own} + ${text}`);
+        }
+      }
+    }
+  }
+});
+
+test('InfoTrust can only have been heard naming a language that it had already come to', () => {
+  // 2.9 s into the greeting it has not come to "Yoruba" (simulation seed 5069).
+  const after = (ms) => wordsReached(GREETING, ms);
+  assert.equal(onlyItsWords('Yoruba', GREETING, 3, true, after(2900)), false);
+  assert.equal(onlyItsWords('Yoruba', GREETING, 3, true, after(5000)), true);
+  assert.equal(commandOverOwnVoice('Which language would you like: English', GREETING, 3, true, after(2200)), 'English');
+  assert.equal(commandOverOwnVoice('Which language would you like: English', GREETING, 3, true, after(4000)), null);
+  // Which words are its own does not depend on the time (seed 5166).
+  const both = commandOverOwnVoice('you like: English, Pidgin, Hausa, Can you answer in English?', GREETING, 9, true, after(2900));
+  assert.equal(languageRequest(both).language, 'en');
+  assert.deepEqual([after(0), after(60_000)], [0, 21]);
+});
+
+/** The greeting on a phone that hears itself. `over` breaks in; the service hears all of it. */
+async function greetingWithEcho(seed, over, theirs) {
+  const rnd = random(9000 + seed);
+  const words = GREETING.split(' ');
+  const lasts = 7000;
+  let began = 0;
+  const h = harness({
+    seed: 9000 + seed,
+    phone: { echoDb: rnd.between(-40, -16), echoDelay: rnd.pick([20, 60, 120, 250]) },
+    deps: {
+      checkStatus: async () => ({ available: true, replies: { greeting: HELLO } }),
+      play: () => { began = h.phone.now(); return h.phone.play(speech(rnd, lasts, -20, { name: 'slt', rate: 1 })); },
+      transcribe: async () => {
+        h.uploads += 1;
+        // As far as InfoTrust had come: from the start of the list, every language in turn is the last word.
+        const said = Math.max(6, Math.ceil(((h.brokeInAt - began) / lasts) * words.length));
+        return { transcript: [...words.slice(3, said), ...theirs].join(' '), language: 'en', language_clear: true };
+      },
+    },
+  });
+  h.uploads = 0;
+  await h.session.init();
+  void h.session.greet();
+  assert.ok(await h.phone.until(() => h.phone.playing, 5000));
+  await h.phone.advance(rnd.between(1500, 5500));
+  h.brokeInAt = h.phone.now();
+  if (over) h.phone.sound(over(rnd));
+  await h.phone.advance(over ? 6500 : lasts);
+  const snap = h.session.getSnapshot();
+  h.session.dispose();
+  return { language: snap.language, uploads: h.uploads, tap: snap.tapToInterrupt };
+}
+
+test('a language asked for over the greeting is followed on a phone that hears itself', async () => {
+  let interrupted = 0;
+  for (const [i, request] of [['Speak', 'Hausa'], ['Hausa'], ['Speak', 'Pidgin'], ['Yoruba'], ['Speak', 'Igbo'], ['Igbo']].entries()) {
+    for (let seed = 1; seed <= 6; seed += 1) {
+      const got = await greetingWithEcho(10 * i + seed, (rnd) => speech(rnd, 900, -21, undefined, 'abeg_wait'), request);
+      if (!got.uploads) continue; // this phone turned to tapping before anyone spoke
+      interrupted += 1;
+      assert.equal(got.language, languageRequest(request.join(' ')).language, `${request.join(' ')}, seed ${seed}`);
+    }
+  }
+  assert.ok(interrupted >= 30, `${interrupted} of 36 were heard`);
+});
+
+test('its own list of languages never switches the language, alone or with a cough or a hum over it', async () => {
+  const recorded = { nobody: 0, cough: 0, voicedCough: 0, mmhmm: 0 };
+  for (let seed = 1; seed <= 100; seed += 1) {
+    const over = [null, voicedCough, cough, voicedCough, mmhmm][seed % 5];
+    // The service hears only InfoTrust, and what it hears may end with any of the languages.
+    const { language, uploads } = await greetingWithEcho(100 + seed, over, []);
+    recorded[over?.name ?? 'nobody'] += uploads;
+    assert.equal(language, null, `seed ${seed}, ${over?.name}`);
+  }
+  assert.equal(recorded.nobody, 0);
+  assert.ok(recorded.voicedCough >= 5, `only ${recorded.voicedCough} coughs got as far as the service`);
 });
 
 test('InfoTrust does not interrupt itself, and asks for a tap where it hears itself too loudly', async () => {

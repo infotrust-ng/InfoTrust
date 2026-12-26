@@ -1,5 +1,5 @@
 /** Short phrases about the conversation itself, which need no search. UI-free. */
-import { languageRequest, plainWords } from './voiceLanguage.ts';
+import { languageNamed, languageRequest, plainWords, SPEAKING } from './voiceLanguage.ts';
 
 /**
  * `stop`: be quiet. `wait`: be quiet and let me speak. `end`: stop listening too.
@@ -67,20 +67,32 @@ export function onlyNodding(text: string): boolean {
   return words.length <= 4 && words.every((word) => NODS.has(word));
 }
 
-/** How many words at the start of `heard` are a stretch of `saying`, and whether it goes on. */
-function ownStart(heard: string[], saying: string): { length: number; goesOn: boolean } {
+/** No voice that InfoTrust uses gets through more characters in a second; about 15 is usual. */
+const MOST_PER_SECOND = 22;
+
+/** How many words of `saying` may have been spoken aloud after this long. Nobody hears the rest from InfoTrust. */
+export function wordsReached(saying: string, ms: number): number {
+  return plainWords(saying.slice(0, Math.ceil((ms / 1000) * MOST_PER_SECOND))).split(' ').filter(Boolean).length;
+}
+
+/** How many words at the start of `heard` are a stretch of `saying`, where it ends there, and whether it goes on. */
+function ownStart(heard: string[], saying: string): { length: number; goesOn: boolean; end: number } {
   const own = plainWords(saying).split(' ');
+  // "Pigeon" and "Pidgin" are one word to a speech service.
+  const alike = (a: string, b: string) => a === b || (languageNamed(a) !== null && languageNamed(a) === languageNamed(b));
   let length = 0;
   let goesOn = false;
+  let end = 0;
   for (let from = 0; from < own.length; from += 1) {
     let same = 0;
-    while (same < heard.length && own[from + same] === heard[same]) same += 1;
+    while (same < heard.length && from + same < own.length && alike(own[from + same], heard[same])) same += 1;
     if (same <= length) continue;
     length = same;
+    end = from + same;
     // One word misheard, and the echo continues: "the presidential ELECTIONS is on".
     goesOn = heard.some((word, i) => i > same && own[from + i] === word);
   }
-  return { length, goesOn };
+  return { length, goesOn, end };
 }
 
 /**
@@ -94,13 +106,56 @@ export function withoutOwnWords(heard: string, saying: string): string {
   return length >= 3 ? words.slice(length).join(' ') : heard;
 }
 
-/** "…which language would you" and then, from the person, "Igbo": a short command over the echo. */
-export function commandOverOwnVoice(heard: string, saying: string): boolean {
+/** Voiced frames that InfoTrust's own voice does not explain. Every name of a language has this many, */
+const A_VOICE = 3;
+/** nearly every one this many, */
+const A_WORD = 5;
+/** and no cough this many. */
+const SURELY_A_WORD = 8;
+
+/**
+ * The short command at the end of a recording that began with InfoTrust's own voice: "…which
+ * language would you" and then, from a person, "Igbo". Null if it may all be InfoTrust.
+ *
+ * The greeting names the languages, so a person's "Hausa" can fall in step with its own
+ * "Pidgin, Hausa". "Speak", or two words InfoTrust was not saying, are a person's. So is a
+ * language that InfoTrust was not about to name, or had not `reached`, if there was a voice at
+ * all. If it was about to, only the sound can tell: `voiced`.
+ */
+export function commandOverOwnVoice(
+  heard: string, saying: string, voiced: number, hearsItself: boolean, reached = Infinity
+): string | null {
   const words = heard.split(/\s+/).filter(Boolean);
-  const { length, goesOn } = ownStart(words.map(plainWords), saying);
-  if (length < 3 || length === words.length || goesOn) return false;
-  const rest = withoutInterjection(words.slice(length).join(' '));
-  return conversationCommand(rest) !== null || languageRequest(rest) !== null;
+  const { length, goesOn, end } = ownStart(words.map(plainWords), saying);
+  // Three of its words are no accident. Fewer may be the person's, unless this phone hears itself.
+  if (length < (hearsItself ? 1 : 3)) return null;
+  const its = plainWords(saying).split(' ');
+  const own = new Set(its);
+  const all = length === words.length;
+  // When all of it is in the list, somebody can only have joined in with the last word.
+  const rest = withoutInterjection(words.slice(all ? length - 1 : length).join(' '));
+  const theirs = plainWords(rest).split(' ').filter((word) => !own.has(word) && !languageNamed(word));
+  const request = languageRequest(rest);
+  if (request) {
+    if (theirs.length > 1 || theirs.some((word) => SPEAKING.has(word))) return rest;
+    const skipped = all ? 0 : its.slice(end).findIndex((word) => languageNamed(word) === request.language);
+    const came = (all ? end - 1 : end + skipped) < reached;
+    // One word of its own may have been lost: "English, … Hausa".
+    const needed = came && skipped === 0 ? SURELY_A_WORD : came && skipped === 1 ? A_WORD : A_VOICE;
+    return voiced >= needed ? rest : null;
+  }
+  return hearsItself && length >= 3 && !goesOn && theirs.length && conversationCommand(rest) ? rest : null;
+}
+
+/**
+ * "Hausa", or "Which language", while InfoTrust says just that, and too little sound to be sure
+ * of a person. One or two words are a person's on a phone where InfoTrust's voice never `echoes`.
+ */
+export function onlyItsWords(heard: string, saying: string, voiced: number, echoes: boolean, reached = Infinity): boolean {
+  const words = plainWords(heard).split(' ').filter(Boolean);
+  const { length, end } = ownStart(words, saying);
+  return words.length >= (echoes ? 1 : 3) && voiced < (words.length > 1 ? SURELY_A_WORD : A_WORD)
+    && length === words.length && end <= reached;
 }
 
 /** Only a hum: neither an answer nor a question, whoever's turn it is. */
