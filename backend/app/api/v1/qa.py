@@ -25,6 +25,7 @@ from app.modules.ai.awaited_result import WHEN_IS_IT, asks_who_won
 from app.modules.ai.chambers import AS_NATIONAL_ASSEMBLY, asks_chamber_date
 from app.modules.ai.config import GeminiConfig
 from app.modules.ai.language import LanguagePipeline
+from app.modules.ai.local_answer import local_wording
 from app.modules.ai.providers.groq import BackupLanguageProvider, BackupQAProvider, GroqConfig, GroqProvider
 from app.modules.ai.providers.language import GeminiLanguageProvider
 from app.modules.ai.providers.qa import MockQAProvider, create_gemini_qa_provider
@@ -307,7 +308,7 @@ def _answer_turn(body: AskQuestionInput, request: Request, db: Session, settings
         if isinstance(result, dict):
             data = result["data"]
             data.update(original_question=body.text, understood_as=last, turn={"type": "more"})
-            if data.get("speech") and body.entered_by == "voice":
+            if (data.get("speech") or {}).get("language") == "en" and body.entered_by == "voice":
                 whole = " ".join(block["text"]["text"] for block in data.get("display", []))
                 data["speech"] = bind_speech(whole, data["speech"]["language"], settings) or data["speech"]
         return result
@@ -315,8 +316,8 @@ def _answer_turn(body: AskQuestionInput, request: Request, db: Session, settings
     if kind != "check" or not isinstance(result, dict):
         return result
     data = result["data"]
-    if data.get("outcome") not in ("answered", "partially_answered"):
-        return result
+    if data.get("outcome") not in ("answered", "partially_answered") or data.get("local"):
+        return result  # "Yes, that's right." is English; never put it before another language
     reply = check_reply(body.text, [item["text"]["text"] for item in data.get("statements", [])])
     if reply is None:
         return result
@@ -398,6 +399,7 @@ def _reused(ready: QAResponse, body: AskQuestionInput, request: Request, db: Ses
         candidates=[], selection=None, retriever="reused", response_diagnostics=response.diagnostics)
     data = response.model_dump(mode="json")
     data["speech"] = speech_binding(response, settings, conversation=body.entered_by == "voice")
+    data["local"] = local_wording(response)
     return {"data": data, "request_id": correlation_id}
 
 
@@ -493,6 +495,7 @@ def _answer_question(
             data = response.model_dump(mode="json")
             persist_trace(outcome=response.outcome, response_diagnostics=response.diagnostics)
             data["speech"] = speech_binding(response, settings, conversation=body.entered_by == "voice")
+            data["local"] = local_wording(response)
             return {"data": data, "request_id": correlation_id}
         try:
             started = perf_counter()
@@ -639,4 +642,5 @@ def _answer_question(
         remember(response)
     # Binds online speech to this exact validated answer text (see services/voice.py).
     data["speech"] = speech_binding(response, settings, conversation=body.entered_by == "voice")
+    data["local"] = local_wording(response)
     return {"data": data, "request_id": correlation_id}

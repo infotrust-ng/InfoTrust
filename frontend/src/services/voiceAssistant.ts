@@ -41,6 +41,7 @@ export interface VoiceAnswer {
   /** Publisher/URL citations from the grounded QA response, shown (not read) in voice mode. */
   sources?: Array<{ publisher?: string; url?: string }>;
   understood_as?: string;
+  original_language?: string;
   clarifications?: Array<{ kind?: string }>;
 }
 

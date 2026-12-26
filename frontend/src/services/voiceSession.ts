@@ -11,14 +11,15 @@
  * - the microphone is open only while the phase is `listening`;
  * - speech is transcribed server-side by InfoTrust's online speech service,
  *   never on-device;
- * - voice is English only (VOICE_LANGUAGE): other languages have not passed
- *   end-to-end voice testing, so the UI offers no language choice;
+ * - each question is answered in the language it was spoken in, unless the person
+ *   picked one (by tapping it or saying its name);
  * - the answer comes from the existing grounded QA pipeline, and only its
  *   validated `speech` text (bound by the backend's `speech_token`) is spoken;
  * - there is no browser speech recognition or synthesis fallback. If the
  *   service is missing, the session says so and points the user at typing.
  */
-import type { AskedBack, EarlierQuestion } from '../types/api';
+import type { AskedBack, EarlierQuestion, QALanguage } from '../types/api';
+import { asLanguage, languageRequest, plainWords, turnLanguage } from './voiceLanguage.ts';
 import type { LevelSource, Playback, Recording, RecorderLike, SpeechBinding, VoiceAnswer } from './voiceAssistant';
 
 export type VoicePhase = 'idle' | 'checking' | 'requesting' | 'listening' | 'thinking' | 'speaking' | 'error' | 'unavailable';
@@ -36,11 +37,13 @@ export interface VoiceSessionSnapshot {
   muted: boolean;
   wakePhrase: string;
   turns: number;
+  /** Picked by the person; null means "reply in whatever I speak". */
+  chosenLanguage: QALanguage | null;
+  /** The language of the latest turn, once known. */
+  language: QALanguage | null;
 }
 
-/** The only voice language offered; typed questions remain available in every language. */
-export const VOICE_LANGUAGE = 'en';
-export type VoiceLanguageCode = typeof VOICE_LANGUAGE;
+type FixedReplies = { greeting?: SpeechBinding | null; thanks?: SpeechBinding | null };
 
 export interface VoiceSessionStatus {
   available: boolean;
@@ -48,18 +51,21 @@ export interface VoiceSessionStatus {
   message?: string | null;
   wake_phrase?: string;
   agent?: { available: boolean } | null;
-  replies?: { greeting?: SpeechBinding | null; thanks?: SpeechBinding | null };
+  replies?: FixedReplies & { by_language?: Partial<Record<QALanguage, FixedReplies>> };
 }
 
 export interface VoiceSessionDeps {
   checkStatus: () => Promise<VoiceSessionStatus>;
   createRecorder: () => RecorderLike | null;
-  transcribe: (rec: Recording, language: VoiceLanguageCode) => Promise<{ transcript: string; language?: string | null }>;
-  ask: (text: string, language: VoiceLanguageCode, earlier: EarlierQuestion[]) => Promise<VoiceAnswer>;
+  /** ``null`` asks the service to work out the language. */
+  transcribe: (rec: Recording, language: QALanguage | null) => Promise<{ transcript: string; language?: string | null }>;
+  ask: (text: string, language: QALanguage | null, earlier: EarlierQuestion[]) => Promise<VoiceAnswer>;
   synthesize: (binding: SpeechBinding) => Promise<Blob>;
   play: (audio: Blob) => Playback;
   isOnline: () => boolean;
   cue?: (cue: 'listen' | 'done' | 'error') => void;
+  /** Say hello and offer the languages the first time the person taps to talk. */
+  introduce?: boolean;
   /** Timers, injectable for tests. */
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (id: unknown) => void;
@@ -90,7 +96,7 @@ export const TOO_SHORT = 'That was too short to check. Try a full question.';
 
 export const WELCOME = "You're welcome. Ask another question any time.";
 /** Shown while the wake greeting plays, or instead of it when it cannot be spoken. */
-export const GREETING = "Hi, I'm InfoTrust. What would you like to know about the elections?";
+export const GREETING = "Hi, I'm InfoTrust. Which language would you like: English, Pidgin, Hausa, Yoruba or Igbo? Or just ask me about the elections.";
 export const NOTHING_TO_REPEAT = 'There is no answer to repeat yet. Ask a question first.';
 export const STOPPED = 'Okay, I have stopped listening. Tap the orb to start again.';
 
@@ -103,11 +109,13 @@ const COMMANDS: Array<['repeat' | 'stop' | 'thanks', RegExp]> = [
   ['repeat', /^(?:can you |could you |please )*(?:repeat(?: that| it| the answer)?|say (?:that|it) again|come again)(?: please)?$/],
   ['stop', /^(?:please )?(?:stop(?: listening)?|that's all|that is all|goodbye|bye|bye bye|i'm done|i am done)(?: thanks| thank you| please)?$/],
   ['thanks', /^(?:okay |ok |great |alright )?(?:thanks|thank you)(?: a lot| very much| so much)?$/],
+  // Hausa, Yoruba and Igbo thanks, without tone marks.
+  ['thanks', /^(?:na gode(?: sosai)?|(?:e|o) se(?: gan| pupo)?|e seun|daalu(?: rinne)?|imela)$/],
 ];
 
 /** A short phrase about the conversation itself, which needs no search. */
 export function conversationCommand(text: string): 'repeat' | 'stop' | 'thanks' | null {
-  const said = text.toLowerCase().replace(/’/g, "'").replace(/[^a-z' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const said = plainWords(text);
   return COMMANDS.find(([, pattern]) => pattern.test(said))?.[0] ?? null;
 }
 
@@ -188,13 +196,21 @@ const micMessage = (error: unknown): string => {
 };
 
 /** Everything the answer says, with its sources and dates: more than the voice reads out. */
-const shownText = (answer: VoiceAnswer): string =>
-  (answer.display || [])
-    .map((block) => (typeof block.text === 'string' ? block.text : block.text?.text || ''))
+const shownText = (answer: VoiceAnswer): string => {
+  const textOf = (block: { text: string | { text: string } }) =>
+    typeof block.text === 'string' ? block.text : block.text?.text || '';
+  if (answer.speech && answer.speech.language !== 'en') {
+    // Their language first, then the English it was translated from, to check it against.
+    const english = (answer.display || []).filter((block) => block.role === 'statement').map(textOf).join(' ');
+    return english ? `${answer.speech.text}\n\nEnglish: ${english}` : answer.speech.text;
+  }
+  return (answer.display || [])
+    .map(textOf)
     .filter(Boolean)
     .join(' ') ||
-  answer.speech?.text ||
-  '';
+    answer.speech?.text ||
+    '';
+};
 
 export class VoiceSession {
   private deps: Required<Omit<VoiceSessionDeps, 'cue'>> & Pick<VoiceSessionDeps, 'cue'>;
@@ -216,6 +232,8 @@ export class VoiceSession {
   private startedAt = 0;
   /** True once checkStatus() confirmed the voice service is usable. */
   private statusChecked = false;
+  private status: VoiceSessionStatus | null = null;
+  private introduced = false;
   /** Earlier questions, oldest first. In memory only, and cleared with the conversation. */
   private earlier: EarlierQuestion[] = [];
   private lastSpeech: SpeechBinding | null = null;
@@ -235,6 +253,7 @@ export class VoiceSession {
       minRms: deps.minRms ?? 0.02,
       resumeDelayMs: deps.resumeDelayMs ?? 350,
       wakePhrase: deps.wakePhrase || DEFAULT_WAKE,
+      introduce: deps.introduce ?? false,
     };
     this.snap = {
       phase: 'idle',
@@ -246,7 +265,23 @@ export class VoiceSession {
       muted: false,
       wakePhrase: deps.wakePhrase || DEFAULT_WAKE,
       turns: 0,
+      chosenLanguage: null,
+      language: null,
     };
+  }
+
+  /** Pick a language, or null to reply in whatever is spoken. Applies from the next turn. */
+  setLanguage(chosen: QALanguage | null) {
+    this.set({ chosenLanguage: chosen, language: chosen });
+  }
+
+  /** A fixed reply in the conversation's language, with the caption that goes with it. */
+  private reply(kind: 'greeting' | 'thanks', status: VoiceSessionStatus | null): [SpeechBinding | null, string] {
+    const { chosenLanguage, language } = this.snap;
+    const lang = chosenLanguage ?? language;
+    const local = lang ? status?.replies?.by_language?.[lang]?.[kind] : null;
+    if (local) return [local, local.text];
+    return [status?.replies?.[kind] ?? null, kind === 'greeting' ? GREETING : WELCOME];
   }
 
   subscribe = (fn: () => void) => {
@@ -288,6 +323,7 @@ export class VoiceSession {
         message: null,
       });
       this.statusChecked = true;
+      this.status = status;
       return status;
     } catch {
       this.fail(VOICE_UNAVAILABLE);
@@ -312,9 +348,14 @@ export class VoiceSession {
     const seq = ++this.seq;
     const status = await this.init();
     if (seq !== this.seq || !status) return;
-    const greeting = status.replies?.greeting;
-    if (greeting) await this.speak(greeting, seq, GREETING);
-    else this.showThenListen('', GREETING);
+    await this.sayHello(status, seq);
+  }
+
+  private async sayHello(status: VoiceSessionStatus | null, seq: number) {
+    this.introduced = true;
+    const [greeting, words] = this.reply('greeting', status);
+    if (greeting) await this.speak(greeting, seq, words);
+    else this.showThenListen('', words);
   }
 
   /**
@@ -370,6 +411,14 @@ export class VoiceSession {
     if (this.snap.phase === 'unavailable') {
       recorder.cancel();
       this.recorder = null;
+      return;
+    }
+    if (this.deps.introduce && !this.introduced) {
+      // The click has done its work: the microphone is allowed. Close it so the
+      // greeting is not recorded as a question; speak() opens it again afterwards.
+      recorder.cancel();
+      this.recorder = null;
+      await this.sayHello(this.status, seq);
       return;
     }
     this.beginListening();
@@ -503,6 +552,8 @@ export class VoiceSession {
     this.set({ phase: 'thinking', level: 0, message: 'Transcribing…' });
     let recording: Recording;
     let transcript = '';
+    let heard: QALanguage | null = null;
+    const chosen = this.snap.chosenLanguage;
     try {
       recording = await recorder.stop();
       if (seq !== this.seq) return;
@@ -510,7 +561,9 @@ export class VoiceSession {
         this.fail(VOICE_UNAVAILABLE);
         return;
       }
-      transcript = (await this.deps.transcribe(recording, VOICE_LANGUAGE)).transcript.trim();
+      const result = await this.deps.transcribe(recording, chosen);
+      transcript = result.transcript.trim();
+      heard = asLanguage(result.language);
     } catch (error) {
       if (seq !== this.seq) return;
       const code = (error as { code?: string } | null)?.code;
@@ -533,6 +586,15 @@ export class VoiceSession {
       this.deps.setTimer(() => void this.listen(), 120);
       return;
     }
+    const wanted = languageRequest(text);
+    if (wanted) {
+      this.setLanguage(wanted);
+      this.set({ transcript: text });
+      const status = await this.deps.checkStatus().catch(() => null);
+      if (seq !== this.seq) return;
+      await this.sayHello(status, seq);
+      return;
+    }
     if (text.length < 3) {
       this.fail(TOO_SHORT, true);
       return;
@@ -542,10 +604,11 @@ export class VoiceSession {
       await this.follow(command, text, seq);
       return;
     }
-    this.set({ transcript: text, message: null, phase: 'thinking' });
+    const language = turnLanguage(text, chosen, heard, this.snap.language);
+    this.set({ transcript: text, message: null, phase: 'thinking', language });
     let answer: VoiceAnswer;
     try {
-      answer = await this.deps.ask(text, VOICE_LANGUAGE, [...this.earlier]);
+      answer = await this.deps.ask(text, language, [...this.earlier]);
     } catch (error) {
       if (seq !== this.seq) return;
       const code = (error as { code?: string } | null)?.code;
@@ -564,6 +627,7 @@ export class VoiceSession {
       sources: (answer.sources || []).map((s) => ({ publisher: s.publisher, url: s.url })),
       transcript: text,
       turns: this.snap.turns + 1,
+      language: asLanguage(answer.original_language) ?? language,
     });
     if (!answer.speech) {
       this.set({ phase: 'idle', message: 'That answer is shown as text only.' });
@@ -591,13 +655,13 @@ export class VoiceSession {
       return;
     }
     if (command === 'thanks') {
-      this.set({ transcript: text, message: WELCOME });
+      this.set({ transcript: text, message: this.reply('thanks', this.status)[1] });
       // Asked for each time, because the signature on the wording expires.
       const status = await this.deps.checkStatus().catch(() => null);
       if (seq !== this.seq) return;
-      const reply = status?.replies?.thanks;
-      if (reply) await this.speak(reply, seq, WELCOME);
-      else this.showThenListen(text, WELCOME);
+      const [reply, words] = this.reply('thanks', status);
+      if (reply) await this.speak(reply, seq, words);
+      else this.showThenListen(text, words);
       return;
     }
     this.showThenListen(text, NOTHING_TO_REPEAT);
@@ -675,7 +739,9 @@ export class VoiceSession {
     this.earlier = [];
     this.lastSpeech = null;
     this.keptAudio.clear();
-    this.set({ transcript: '', answer: '', sources: [], turns: 0 });
+    this.introduced = false;
+    // A chosen language is kept: the same person is likely to open voice again.
+    this.set({ transcript: '', answer: '', sources: [], turns: 0, language: this.snap.chosenLanguage });
   }
 
   dispose() {

@@ -7,6 +7,7 @@ import { createMicRecorder, playAudio } from '../../services/voiceRecorder';
 import { makeCuePlayer } from '../../services/voiceCue';
 import { VoiceSession, VoicePhase } from '../../services/voiceSession';
 import type { VoiceAnswer } from '../../services/voiceAssistant';
+import { LANGUAGES, LANGUAGE_NAMES } from '../../services/voiceLanguage';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { VoiceOrb } from './VoiceOrb';
 import { HandsFreeSwitch } from './HandsFreeSwitch';
@@ -66,6 +67,7 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
         play: playAudio,
         isOnline: () => live.current.isOnline && navigator.onLine,
         cue: makeCuePlayer(),
+        introduce: true,
       }),
     []
   );
@@ -166,9 +168,24 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
           {caption || <span className="sr-only">Checking</span>}
         </p>
 
+        <div className="flex flex-wrap items-center justify-center gap-2" role="group" aria-label="Voice language">
+          {[null, ...LANGUAGES].map((code) => (
+            <button
+              key={code ?? 'auto'}
+              type="button"
+              className="voice-control voice-language"
+              lang={code ?? undefined}
+              aria-pressed={snap.chosenLanguage === code}
+              onClick={() => engine.setLanguage(code)}
+            >
+              {code ? LANGUAGE_NAMES[code] : 'Any language'}
+            </button>
+          ))}
+        </div>
+
         <div className="w-full max-w-2xl space-y-3">
           {snap.transcript && (
-            <p className="voice-transcript" aria-label="You said">
+            <p className="voice-transcript" aria-label="You said" lang={snap.language ?? undefined}>
               “{snap.transcript}”
             </p>
           )}
@@ -176,7 +193,7 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
           {snap.answer && (
             <div className="voice-answer" aria-live="polite">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300/80">Verified answer</p>
-              <p className="mt-1.5 whitespace-pre-line">{snap.answer}</p>
+              <p className="mt-1.5 whitespace-pre-line" lang={snap.language ?? undefined}>{snap.answer}</p>
               {snap.sources.length > 0 && (
                 <div className="mt-3 flex flex-wrap">
                   {snap.sources.map((source, index) => (

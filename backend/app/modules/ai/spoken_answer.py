@@ -29,7 +29,7 @@ _LOWER = frozenset("a all an any at each if in it no on the there they this to v
 
 
 def spoken_answer(response: QAResponse) -> str:
-    """The text to speak. Always English: translations are shown, never read out."""
+    """The English text to speak. See ``local_answer`` for the other languages."""
     said: list[str] = []
     if response.clarifications:
         said += [prompt.prompt.text for prompt in response.clarifications]

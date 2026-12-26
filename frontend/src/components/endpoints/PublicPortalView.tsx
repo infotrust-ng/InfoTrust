@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useApi } from '../../context/ApiContext';
 import { useAccessibility, useSay } from '../../context/AccessibilityContext';
-import { QAResponse, ReportPayload, extractPlainText } from '../../types/api';
+import { QALanguage, QAResponse, ReportPayload, extractPlainText } from '../../types/api';
+import { LANGUAGES, LANGUAGE_NAMES } from '../../services/voiceLanguage';
 import { LabelBadge } from '../common/LabelBadge';
 import { InfoTrustLogo } from '../common/InfoTrustLogo';
 import { MediaLogosCarousel } from '../common/MediaLogosCarousel';
@@ -443,7 +444,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
   // "Check claim" pressed mid-recording: transcribe, then check what was said.
   const checkWhenTranscribedRef = useRef(false);
-  const handleSearchSubmit = async (e?: React.FormEvent, spoken?: string) => {
+  const handleSearchSubmit = async (e?: React.FormEvent, spoken?: string, language?: QALanguage) => {
     if (e) e.preventDefault();
     if (spoken === undefined && (voicePhase === 'recording' || voicePhase === 'transcribing')) {
       checkWhenTranscribedRef.current = true;
@@ -509,9 +510,9 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
     try {
       const qa = await askQaAction({
         text: query,
-        // Let the backend detect en/pcm/ha/yo/ig and translate validated answers
-        // back into the question's language. English frames (headlines, caveats,
-        // clarifications) remain English-only until native review.
+        // The backend detects en/pcm/ha/yo/ig and answers in that language, unless
+        // it could not tell and the person has just picked one.
+        selected_language: language,
         entered_by: spoken !== undefined ? 'voice' : 'keyboard',
         transcript_confirmed: spoken !== undefined ? true : undefined,
       }, controller.signal);
@@ -1547,7 +1548,9 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               )}
               {/* Headline */}
               <div className="text-base sm:text-lg font-extrabold text-neutral-950 tracking-tight">
-                {extractPlainText(qaResponse.headline)}
+                <span lang={qaResponse.local?.language}>
+                  {qaResponse.local?.headline ?? extractPlainText(qaResponse.headline)}
+                </span>
               </div>
               <ListenToAnswerButton speech={qaResponse.speech} />
 
@@ -1563,7 +1566,9 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     <div key={idx} className="text-xs sm:text-sm text-neutral-800 leading-relaxed bg-neutral-50 p-3 rounded-xl border border-neutral-200/80 flex items-start gap-2">
                       <span className="text-emerald-700 font-bold font-mono text-xs mt-0.5">[{idx + 1}]</span>
                       <div>
-                        <span>{extractPlainText(stmt.text)}</span>
+                        <span lang={stmt.translation ? qaResponse.original_language : undefined}>
+                          {extractPlainText(stmt.translation ?? stmt.text)}
+                        </span>
                         {stmt.outdated && (
                           <span className="ml-2 inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-800">
                             Outdated
@@ -1576,7 +1581,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                         )}
                         {stmt.translation && (
                           <p className="text-xs text-neutral-500 mt-1 italic">
-                            Translation: {extractPlainText(stmt.translation)}
+                            English: {extractPlainText(stmt.text)}
                           </p>
                         )}
                       </div>
@@ -1635,7 +1640,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   {qaResponse.caveats.map((c, idx) => (
                     <div key={idx} className="flex items-start gap-1.5">
                       <span className="font-bold uppercase tracking-wider text-[10px] text-amber-800">Notice:</span>
-                      <span>{extractPlainText(c.text)}</span>
+                      <span>{qaResponse.local?.caveats[idx] ?? extractPlainText(c.text)}</span>
                     </div>
                   ))}
                 </div>
@@ -1659,16 +1664,31 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     : say('Insufficient Official Evidence')}
                 </span>
               </div>
-              <p className="text-sm text-neutral-800 font-medium">
-                {extractPlainText(qaResponse.headline)}
+              <p className="text-sm text-neutral-800 font-medium" lang={qaResponse.local?.language}>
+                {qaResponse.local?.headline ?? extractPlainText(qaResponse.headline)}
               </p>
               {qaResponse.clarifications && qaResponse.clarifications.length > 0 && (
                 <div className="space-y-1.5 pt-2 border-t border-amber-200/60">
                   {qaResponse.clarifications.map((cl, idx) => (
                     <p key={idx} className="text-xs text-amber-900 italic">
-                      • {extractPlainText(cl.prompt)}
+                      • {qaResponse.local?.clarifications[idx] ?? extractPlainText(cl.prompt)}
                     </p>
                   ))}
+                  {qaResponse.clarifications.some((cl) => cl.kind === 'language') && (
+                    <div className="flex flex-wrap gap-2 pt-1" role="group" aria-label="Language of your question">
+                      {LANGUAGES.map((code) => (
+                        <button
+                          key={code}
+                          type="button"
+                          lang={code}
+                          onClick={() => void handleSearchSubmit(undefined, qaQuestion ?? undefined, code)}
+                          className="px-3 py-1.5 rounded-lg border border-amber-300 bg-white text-xs font-semibold text-amber-950 hover:bg-amber-100 cursor-pointer"
+                        >
+                          {LANGUAGE_NAMES[code]}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
               {qaResponse.caveats.length > 0 && (
@@ -1676,7 +1696,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   {qaResponse.caveats.map((c, idx) => (
                     <p key={idx} className="text-xs text-amber-950">
                       <span className="font-bold text-[10px] uppercase text-amber-800">Notice: </span>
-                      {extractPlainText(c.text)}
+                      {qaResponse.local?.caveats[idx] ?? extractPlainText(c.text)}
                     </p>
                   ))}
                 </div>
@@ -1875,7 +1895,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   {say('Nationwide Reach')}
                 </h3>
                 <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed font-normal">
-                  {say('InfoTrust Voice answers in English. Text questions are accepted in English, Nigerian Pidgin, Hausa, Yorùbá and Igbo.')}
+                  {say('Speak or type in English, Nigerian Pidgin, Hausa, Yorùbá or Igbo, and InfoTrust replies in that language. Translations are automatic, so the English answer is shown too.')}
                 </p>
               </div>
               <div className="pt-6">

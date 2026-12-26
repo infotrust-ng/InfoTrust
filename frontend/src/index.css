@@ -528,6 +528,8 @@ html.reduced-motion ::after {
 
 .voice-control:hover { background: rgba(6, 95, 70, 0.7); }
 .voice-control:focus-visible { outline: 2px solid #6ee7b7; outline-offset: 3px; }
+.voice-language { padding: 0.45rem 0.85rem; font-size: 0.75rem; }
+.voice-language[aria-pressed="true"] { background: #a7f3d0; color: #064e3b; }
 .voice-control[data-variant="danger"] { border-color: rgba(252, 165, 165, 0.4); color: #fecaca; }
 
 .voice-launcher {

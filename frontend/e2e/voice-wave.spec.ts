@@ -93,6 +93,7 @@ test('quiet speech: the orb moves with varying heights and the turn works end to
   await expect(page.getByRole('link', { name: 'INEC' })).toBeVisible()
   await expect(orb(page)).toHaveAttribute('data-phase', /speaking|listening|idle/, { timeout: 15_000 })
   expect(calls.filter((p) => /voice\/transcribe|qa\/ask|voice\/speak/.test(p))).toEqual([
+    '/api/v1/voice/speak', // the introduction, before the microphone opens
     '/api/v1/voice/transcribe',
     '/api/v1/qa/ask',
     '/api/v1/voice/speak',

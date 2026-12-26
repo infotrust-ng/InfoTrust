@@ -97,8 +97,7 @@ checking → idle → requesting → listening → thinking → speaking → lis
 ```
 
 The interface is branded **InfoTrust Voice** only: it shows no speech-provider
-name, and voice is **English only** with no language selector (other languages
-have not passed end-to-end voice testing; typed questions still accept all five).
+name. It replies in the language it was spoken to; see *Languages* below.
 `VoiceMode.tsx` renders one orb plus the live transcript, the grounded answer and
 its publisher links. The normal text interface is replaced while the overlay is
 open; Escape, “End voice” or “Type instead” restore it. The orb's `data-phase`
@@ -112,6 +111,33 @@ and cues are short non-speech tones for blind users. A **“Send now”** button
 the turn manually for anyone who prefers push-to-talk (and for browsers where the
 voice-activity detector is slow to adapt); it is the same transcribe → RAG → speak
 path.
+
+### Languages
+
+Voice accepts and speaks English, Pidgin, Hausa, Yoruba and Igbo. The first tap makes
+InfoTrust introduce itself and offer the languages. After that each question is answered in
+the language it was spoken in. Saying a language's name, or tapping it, keeps to that one.
+
+| Language | Spoken by (first key that is set) | On that service's own language list |
+|---|---|---|
+| English | ElevenLabs `ELEVENLABS_TTS_MODEL`, Gemini | yes |
+| Hausa | ElevenLabs `ELEVENLABS_NIGERIAN_TTS_MODEL`, Gemini | both |
+| Yoruba | ElevenLabs `ELEVENLABS_NIGERIAN_TTS_MODEL`, Gemini | ElevenLabs only |
+| Igbo | Gemini, ElevenLabs | Gemini only |
+| Pidgin | ElevenLabs `ELEVENLABS_TTS_MODEL`, Gemini | neither; read by the English voice |
+
+- The search is unchanged: the question is translated for retrieval, the English answer is
+  checked, and only then translated. If the translation fails a check (numbers, names,
+  negation) or a safety note has no wording in that language, the **English** answer is
+  given, never a mixed or shortened one (`app/modules/ai/local_answer.py`).
+- The wording around answers is in `app/modules/ai/local_phrases.py`. **It has not been
+  read by native speakers.** Neither has the speech been approved: Hausa and Igbo failed
+  a round-trip check on 2026-12-11 with the earlier set-up.
+
+Before release, for each language: run `python scripts/voice_roundtrip.py <code> --keep out/`,
+have a native speaker listen to the audio, read the phrases, and ask ten real questions
+that include a date, a number and a "not". Switch a language that fails off with
+`VOICE_SPEECH_LANGUAGES`; it is then answered in writing.
 
 ### Microphone permission
 
@@ -195,7 +221,8 @@ The whole question then goes through normal search, checks and answer reuse, and
 returned as `understood_as`, which the browser remembers but does not show. If completion fails or is doubtful, the
 words are taken as heard. Earlier questions are never evidence, and the API does not
 store or log them. When trace text is enabled, the completed question is recorded like
-any other question. This works in English only, like voice itself.
+any other question. Follow-ups are completed in English only; in the other languages each
+question is taken as a whole question.
 
 “Repeat that”, “thank you” and “stop” are handled in the browser without a search.
 “Thank you” is answered aloud. That wording is fixed and signed by the API

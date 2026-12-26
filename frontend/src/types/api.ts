@@ -518,6 +518,8 @@ export interface QAResponse {
   sources: QAAnswerSource[];
   caveats: QACaveat[];
   display: QADisplayBlock[];
+  /** Fixed wording in the question's language, in the same order as clarifications and caveats. Null for English. */
+  local?: { language: QALanguage; headline: string; clarifications: string[]; caveats: string[] } | null;
   /** Exact validated answer text the backend will speak, bound by an HMAC token. Null when not speakable. */
   speech?: QASpeechBinding | null;
 }
@@ -544,6 +546,11 @@ export interface VoiceStatus {
     /** Spoken when "InfoTrust" opens voice, before it listens. */
     greeting?: { text: string; language: QALanguage; speech_token: string } | null;
     thanks?: { text: string; language: QALanguage; speech_token: string } | null;
+    /** The same two replies in Pidgin, Hausa, Yoruba and Igbo. */
+    by_language?: Partial<Record<QALanguage, {
+      greeting?: { text: string; language: QALanguage; speech_token: string } | null;
+      thanks?: { text: string; language: QALanguage; speech_token: string } | null;
+    }>>;
   };
   agent?: {
     available: boolean;

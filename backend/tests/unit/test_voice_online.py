@@ -204,7 +204,10 @@ def test_the_wake_greeting_is_signed_and_speakable(client_with):
 
 
 def test_there_is_no_spoken_reply_without_voice():
-    assert voice_service.voice_status(_settings(gemini_api_key=""))["replies"] == {"greeting": None, "thanks": None}
+    replies = voice_service.voice_status(_settings(gemini_api_key=""))["replies"]
+    assert replies.pop("by_language") == {
+        code: {"greeting": None, "thanks": None} for code in ("pcm", "ha", "yo", "ig")}
+    assert replies == {"greeting": None, "thanks": None}
 
 
 @pytest.mark.parametrize("status,code", [
@@ -396,29 +399,60 @@ def test_plausible_duration_bounds():
 # --- owner language policy (2026-12-11) -------------------------------------
 
 
-def test_default_voice_languages_exclude_unverified_hausa_and_igbo():
+def test_hausa_igbo_yoruba_and_pidgin_are_offered_as_experimental():
     settings = _settings()
-    assert settings.voice_speech_languages == ["en", "pcm", "yo"]
-    status = voice_service.voice_status(settings)
-    if status["available"]:
-        assert set(status["experimental_languages"]) == {"pcm", "yo"}
-        assert "ha" not in status["speech_languages"] and "ig" not in status["speech_languages"]
+    assert settings.voice_speech_languages == ["en", "pcm", "ha", "yo", "ig"]
+    assert set(voice_service.voice_status(settings)["experimental_languages"]) == {"pcm", "ha", "yo", "ig"}
 
 
-def test_transcription_refuses_unsupported_language_before_calling_provider():
+def test_transcription_refuses_a_switched_off_language_before_calling_provider():
     class Boom:
         provider = "gemini"
 
         def transcribe(self, *a, **k):  # pragma: no cover - must not be reached
             raise AssertionError("provider called")
 
-    for lang in ("ha", "ig"):
-        try:
-            voice_service.transcribe(Boom(), b"RIFF", "audio/wav", 1000, lang, _settings())
-        except voice_service.VoiceRequestRejected as error:
-            assert error.code == "VOICE_LANGUAGE_UNSUPPORTED"
-        else:  # pragma: no cover
-            raise AssertionError(lang)
+    with pytest.raises(voice_service.VoiceRequestRejected) as error:
+        voice_service.transcribe(
+            Boom(), b"RIFF", "audio/wav", 1000, "ha", _settings(voice_speech_languages=["en"]))
+    assert error.value.code == "VOICE_LANGUAGE_UNSUPPORTED"
+
+
+@pytest.mark.parametrize(("language", "both", "gemini_only", "eleven_only"), [
+    ("en", ("elevenlabs", "eleven_multilingual_v2"), "gemini", "elevenlabs"),
+    ("pcm", ("elevenlabs", "eleven_multilingual_v2"), "gemini", "elevenlabs"),
+    ("ha", ("elevenlabs", "eleven_v3"), "gemini", "elevenlabs"),
+    ("yo", ("elevenlabs", "eleven_v3"), "gemini", "elevenlabs"),
+    ("ig", ("gemini", "gemini-3.8-flash-tts"), "gemini", "elevenlabs"),
+])
+def test_each_language_is_spoken_by_a_service_that_lists_it(language, both, gemini_only, eleven_only):
+    provider = voice_api.get_speech_provider(_settings(elevenlabs_api_key="e"), language)
+    assert (provider.provider, provider.tts_model) == both
+    assert voice_api.get_speech_provider(_settings(), language).provider == gemini_only
+    only = _settings(gemini_api_key="", elevenlabs_api_key="e")
+    assert voice_api.get_speech_provider(only, language).provider == eleven_only
+
+
+@pytest.mark.parametrize(("text", "detected", "language"), [
+    ("Wetin be PVC?", "en", "pcm"),
+    ("Where I go fit collect my card? Abeg tell me.", None, "pcm"),
+    ("When is the presidential election in Nigeria?", "yo", "en"),
+    ("Yaushe ne zaɓen shugaban ƙasa?", "ha", "ha"),
+    ("Kedu mgbe a ga-eme ntuli aka?", "ig", "ig"),
+    ("Kedu mgbe a ga-eme ntuli aka?", None, None),
+])
+def test_heard_language_is_corrected_only_when_the_words_are_plain(text, detected, language):
+    assert voice_service.heard_language(text, detected) == language
+
+
+def test_fixed_replies_are_signed_in_every_language():
+    settings = _settings()
+    replies = voice_service.voice_status(settings)["replies"]["by_language"]
+    assert set(replies) == {"pcm", "ha", "yo", "ig"}
+    for code, pair in replies.items():
+        for binding in pair.values():
+            assert binding["language"] == code
+            assert voice_service.verify_speech_token(binding["text"], code, binding["speech_token"], settings)
 
 
 # --- reusing spoken audio ------------------------------------------------------------

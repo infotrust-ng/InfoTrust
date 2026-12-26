@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { VoiceSession, readLevel, stripWakePhrase, VOICE_UNAVAILABLE, NO_SPEECH, voiceFailureMessage, voiceFailureIsRetryable, VOICE_LANGUAGE, conversationCommand, NOTHING_TO_REPEAT, STOPPED, WELCOME, GREETING, MAX_KEPT_AUDIO } from '../src/services/voiceSession.ts';
+import { VoiceSession, readLevel, stripWakePhrase, VOICE_UNAVAILABLE, NO_SPEECH, voiceFailureMessage, voiceFailureIsRetryable, conversationCommand, NOTHING_TO_REPEAT, STOPPED, WELCOME, GREETING, MAX_KEPT_AUDIO } from '../src/services/voiceSession.ts';
+import { languageRequest, turnLanguage } from '../src/services/voiceLanguage.ts';
 import { defaultApiClient } from '../src/services/api.ts';
 
 const flush = async () => {
@@ -300,29 +301,130 @@ for (const [code, phase] of [['VOICE_FORBIDDEN', 'unavailable'], ['VOICE_RATE_LI
   });
 }
 
-test('turns are English and the session never exposes the speech provider', async () => {
-  // The status response still names the provider (an operator field); the
-  // citizen-facing session state must not carry it or any language choice.
-  const { session, clock, mic, calls } = harness();
+test('the session never exposes the speech provider', async () => {
+  const { session } = harness();
   await session.init();
-  const ready = session.getSnapshot();
-  assert.equal('provider' in ready, false);
-  assert.equal('language' in ready, false);
-  assert.equal(typeof session.setLanguage, 'undefined');
-
-  void session.start();
-  await flush();
-  mic.state.amplitude = 0.01;
-  await clock.advance(500);
-  mic.state.amplitude = 0.3;
-  await clock.advance(400);
-  mic.state.amplitude = 0;
-  await clock.advance(900);
-
-  assert.equal(VOICE_LANGUAGE, 'en');
-  assert.deepEqual(calls.transcribe.map((c) => c.language), ['en']);
-  assert.deepEqual(calls.ask.map((c) => c.language), ['en']);
+  assert.equal('provider' in session.getSnapshot(), false);
   session.dispose();
+});
+
+// --- languages ------------------------------------------------------------------
+
+const REPLIES = {
+  greeting: { text: GREETING, language: 'en', speech_token: 'v1.1.en' },
+  by_language: Object.fromEntries(['pcm', 'ha', 'yo', 'ig'].map((code) => [code, {
+    greeting: { text: `greeting ${code}`, language: code, speech_token: `v1.1.${code}` },
+    thanks: { text: `thanks ${code}`, language: code, speech_token: `v1.2.${code}` },
+  }])),
+};
+
+/** A person says each line in turn; the service hears it in the given language. */
+function multilingual(deps = {}) {
+  const lines = [];
+  const sent = { transcribe: [], ask: [], spoken: [] };
+  const h = harness({ deps: {
+    checkStatus: async () => ({ available: true, replies: REPLIES }),
+    transcribe: async (_recording, language) => {
+      sent.transcribe.push(language);
+      const [transcript, heard] = lines.shift();
+      return { transcript, language: heard };
+    },
+    ask: async (text, language) => {
+      sent.ask.push(language);
+      return {
+        outcome: 'answered', original_language: language ?? 'yo',
+        display: [{ role: 'statement', text: { text: 'Polls open at 8:30 am.' } }],
+        speech: { text: `answer in ${language ?? 'yo'}`, language: language ?? 'yo', speech_token: 'v1.3.x' },
+      };
+    },
+    synthesize: async (binding) => { sent.spoken.push(binding.text); return new Blob(['wav']); },
+    ...deps,
+  } });
+  const speak = async (transcript, heard) => {
+    lines.push([transcript, heard]);
+    if (h.session.getSnapshot().phase !== 'listening') await h.session.start();
+    h.mic.state.amplitude = 0.01;
+    await h.clock.advance(500);
+    h.mic.state.amplitude = 0.3;
+    await h.clock.advance(400);
+    h.mic.state.amplitude = 0;
+    await h.clock.advance(1500);
+  };
+  return { ...h, sent, speak };
+}
+
+test('each question is answered in the language it was spoken in', async () => {
+  const h = multilingual();
+  await h.speak('Wetin time polling unit dey open?', 'pcm');
+  await h.speak('Yaushe ake buɗe rumfunan zaɓe?', 'ha');
+  await h.speak('Ìgbà wo ni wọ́n máa ṣí ibùdó ìdìbò?', 'yo');
+  await h.speak('Kedu mgbe a na-emepe ebe ịtụ vootu?', 'ig');
+  await h.speak('When do the polling units open?', 'en');
+  assert.deepEqual(h.sent.transcribe, [null, null, null, null, null]);
+  assert.deepEqual(h.sent.ask, ['pcm', 'ha', 'yo', 'ig', 'en']);
+  assert.deepEqual(h.sent.spoken, ['pcm', 'ha', 'yo', 'ig', 'en'].map((code) => `answer in ${code}`));
+  h.session.dispose();
+});
+
+test('a translated answer is shown with the English it came from', async () => {
+  const h = multilingual();
+  await h.speak('Yaushe ake buɗe rumfunan zaɓe?', 'ha');
+  assert.equal(h.session.getSnapshot().answer, 'answer in ha\n\nEnglish: Polls open at 8:30 am.');
+  h.session.dispose();
+});
+
+test('a language nobody could name is left to the API, and its answer sets the language', async () => {
+  const h = multilingual();
+  await h.speak('Ìgbà wo ni wọ́n máa ṣí ibùdó ìdìbò?', 'fr');
+  assert.deepEqual([h.sent.ask, h.session.getSnapshot().language], [[null], 'yo']);
+  h.session.dispose();
+});
+
+test('saying a language name greets in it and keeps to it', async () => {
+  const h = multilingual();
+  await h.speak('Speak Hausa, please.', 'en');
+  assert.deepEqual([h.sent.spoken, h.sent.ask], [['greeting ha'], []]);
+  await h.speak('Yaushe ake buɗe rumfunan zaɓe?', 'yo'); // misheard, but Hausa was chosen
+  assert.deepEqual([h.sent.transcribe, h.sent.ask], [[null, 'ha'], ['ha']]);
+  await h.speak('Na gode', 'ha');
+  assert.equal(h.sent.spoken.at(-1), 'thanks ha');
+  h.session.setLanguage(null);
+  await h.speak('When do the polling units open?', 'en');
+  assert.equal(h.sent.ask.at(-1), 'en');
+  h.session.dispose();
+});
+
+test('language names are recognised, questions about them are not', () => {
+  for (const [text, code] of [
+    ['Yorùbá.', 'yo'], ['I want Igbo', 'ig'], ['Pidgin abeg', 'pcm'], ['Use English language please', 'en'],
+    ['Do Igbo people vote in Kano?', null], ['constructor', null], ['', null],
+  ]) assert.equal(languageRequest(text), code, text);
+});
+
+test('a one-word reply stays in the language of the conversation', () => {
+  assert.equal(turnLanguage('Lagos', null, 'en', 'ig'), 'ig');
+  assert.equal(turnLanguage('Wetin be PVC', null, 'pcm', 'en'), 'pcm');
+  assert.equal(turnLanguage('Lagos', null, 'en', null), 'en');
+});
+
+test('the first tap introduces InfoTrust with the microphone closed, once', async () => {
+  let open = false;
+  const openWhilePlaying = [];
+  const h = multilingual({
+    introduce: true,
+    play: () => { openWhilePlaying.push(open); return { done: Promise.resolve(), stop() {}, level: null }; },
+  });
+  h.recorder.start = async () => { open = true; };
+  const cancel = h.recorder.cancel;
+  h.recorder.cancel = () => { open = false; cancel(); };
+  await h.session.start();
+  assert.deepEqual([h.sent.spoken, openWhilePlaying], [[GREETING], [false]]);
+  await h.clock.advance(500);
+  assert.deepEqual([h.session.getSnapshot().phase, open], ['listening', true]);
+  h.session.stop();
+  await h.session.start();
+  assert.equal(h.sent.spoken.length, 1);
+  h.session.dispose();
 });
 
 // --- conversation memory ------------------------------------------------------

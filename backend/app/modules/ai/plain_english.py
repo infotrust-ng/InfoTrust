@@ -16,6 +16,15 @@ _PIDGIN = re.compile(
     r"|make (?:i|we|una|dem))\b", re.IGNORECASE)
 
 
+# Words that are Pidgin and not English, Hausa, Yoruba or Igbo.
+_CLEAR_PIDGIN = re.compile(r"\b(?:dey|wetin|abeg|wey|pikin|comot)\b", re.IGNORECASE)
+
+
+def is_clear_pidgin(text: str) -> bool:
+    """Pidgin that speech recognition reports as English and that is too short to detect."""
+    return text.replace("’", "'").isascii() and _CLEAR_PIDGIN.search(text) is not None
+
+
 def is_plain_english(text: str) -> bool:
     if not text.isascii() and re.search(r"[^\x00-\x7f‘’“”–—]", text):
         return False

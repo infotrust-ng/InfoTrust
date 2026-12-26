@@ -26,6 +26,9 @@ from dataclasses import dataclass
 from time import perf_counter
 
 from app.core.config import Settings
+from app.modules.ai.local_answer import local_spoken_answer
+from app.modules.ai.local_phrases import PHRASES, phrase
+from app.modules.ai.plain_english import is_clear_pidgin, is_plain_english
 from app.modules.ai.providers.elevenlabs_voice import ElevenLabsVoiceProvider
 from app.modules.ai.providers.voice import GeminiVoiceProvider, VoiceProviderError
 from app.modules.ai.qa_schemas import QAResponse
@@ -38,7 +41,7 @@ from app.services.speech_cache import speech_cache, speech_key
 UNAVAILABLE_MESSAGE = "Voice is unavailable — online service required."
 # The only things the voice says that are not answers: the greeting when
 # "InfoTrust" wakes it, and the reply to "thank you".
-GREETING_REPLY = "Hi, I'm InfoTrust. What would you like to know about the elections?"
+GREETING_REPLY = "Hi, I'm InfoTrust. Which language would you like: English, Pidgin, Hausa, Yoruba or Igbo? Or just ask me about the elections."
 THANKS_REPLY = "You're welcome. Ask another question any time."
 VOICE_LANGUAGES = ("en", "pcm", "ha", "yo", "ig")
 TOKEN_VERSION = "v1"
@@ -100,8 +103,30 @@ def voice_provider_name(settings: Settings) -> str | None:
     return None
 
 
-def build_voice_provider(settings: Settings) -> GeminiVoiceProvider | ElevenLabsVoiceProvider:
-    provider = voice_provider_name(settings)
+# What each service's own language list covers (checked 2026-12-26): ElevenLabs v3 has
+# Hausa and Yoruba; Gemini 3.8 TTS has Hausa and Igbo. Neither lists Pidgin, which is
+# read by the usual English voice.
+_SPOKEN_BY = {"ha": ("elevenlabs", "gemini"), "yo": ("elevenlabs", "gemini"), "ig": ("gemini", "elevenlabs")}
+
+
+def speech_provider_name(settings: Settings, language: str) -> str | None:
+    """Who speaks this language, best documented first, among the keys that are set."""
+    keys = {"elevenlabs": settings.elevenlabs_api_key, "gemini": settings.gemini_api_key}
+    choices = _SPOKEN_BY.get(language, ("elevenlabs", "gemini"))
+    return next((name for name in choices if keys[name].strip()), None)
+
+
+def has_own_speaker(settings: Settings, language: str) -> bool:
+    """Whether this language is spoken by another service or model than English is."""
+    name = speech_provider_name(settings, language)
+    return name != voice_provider_name(settings) or (name == "elevenlabs" and language in _SPOKEN_BY)
+
+
+def build_voice_provider(
+    settings: Settings, language: str | None = None
+) -> GeminiVoiceProvider | ElevenLabsVoiceProvider:
+    """The provider for transcription, or with ``language`` the one that speaks it."""
+    provider = speech_provider_name(settings, language) if language else voice_provider_name(settings)
     if provider is None:
         raise VoiceUnavailable("VOICE_NOT_CONFIGURED")
     if provider == "elevenlabs":
@@ -109,7 +134,8 @@ def build_voice_provider(settings: Settings) -> GeminiVoiceProvider | ElevenLabs
             api_key=settings.elevenlabs_api_key.strip(),
             base_url=settings.elevenlabs_base_url,
             voice_id=settings.elevenlabs_voice_id,
-            tts_model=settings.elevenlabs_tts_model,
+            tts_model=(settings.elevenlabs_nigerian_tts_model if language in _SPOKEN_BY
+                       else settings.elevenlabs_tts_model),
             stt_model=settings.elevenlabs_stt_model,
             timeout_seconds=settings.voice_timeout_seconds,
             zero_retention=settings.elevenlabs_zero_retention,
@@ -168,6 +194,10 @@ def voice_status(settings: Settings) -> dict:
         "replies": {
             "greeting": _binding(GREETING_REPLY, "en", settings),
             "thanks": _binding(THANKS_REPLY, "en", settings),
+            "by_language": {
+                code: {key: _binding(phrase(code, key), code, settings) for key in ("greeting", "thanks")}
+                for code in PHRASES
+            },
         },
         "tts": {"available": available, "provider": provider, "model": tts_model},
         "stt": {"available": available, "provider": provider, "model": stt_model},
@@ -242,6 +272,14 @@ def speech_binding(response: QAResponse, settings: Settings, *, conversation: bo
     """
     if not voice_configured(settings):
         return None
+    # Someone who asked in Hausa hears Hausa. Without a complete, checked translation the
+    # English answer is spoken instead of a mixed or shortened one.
+    local = local_spoken_answer(response)
+    if local is not None:
+        spoken = _binding(local, response.original_language, settings)
+        # A language whose voice is switched off is answered in writing, not in English speech.
+        if spoken is not None or response.original_language not in settings.voice_speech_languages:
+            return spoken
     text = spoken_answer(response) if conversation else response.display_text
     return _binding(text, response.display[0].text.lang, settings)
 
@@ -329,7 +367,7 @@ def transcribe(
     except VoiceProviderError as error:
         raise _unavailable(error) from None
     text = without_repeats(" ".join(result.text.split()))[: settings.voice_max_transcript_chars]
-    resolved_language = language or result.language or "und"
+    resolved_language = language or heard_language(text, result.language) or "und"
     record = SpeechTranscription(
         request_id=uuid.uuid4(),
         text=text,
@@ -346,6 +384,17 @@ def transcribe(
         clarification_reasons=list(clarification_reasons(record, selected_language=language)),
         model=result.model,
     )
+
+
+def heard_language(text: str, detected: str | None) -> str | None:
+    """The provider's language, corrected where the words themselves are plain.
+
+    Speech services report Pidgin as English, and can report accented English as a
+    Nigerian language, which would send an English speaker a translated answer.
+    """
+    if detected in (None, "en", "pcm") and is_clear_pidgin(text):
+        return "pcm"
+    return "en" if is_plain_english(text) else detected
 
 
 _GREETINGS = frozenset({"hey", "hi", "hello", "ok", "okay"})

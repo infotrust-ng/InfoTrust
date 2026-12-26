@@ -44,6 +44,13 @@ def get_voice_provider(settings: AppConfig) -> GeminiVoiceProvider:
     return voice_service.build_voice_provider(settings)
 
 
+def get_speech_provider(settings: AppConfig, language: str):
+    """The provider that speaks ``language``; the usual one unless it cannot."""
+    if voice_service.has_own_speaker(settings, language):
+        return voice_service.build_voice_provider(settings, language)
+    return get_voice_provider(settings)
+
+
 class SpeakInput(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
     language: Language
@@ -302,7 +309,7 @@ def speak(body: SpeakInput, request: Request, settings: AppConfig):
     if not voice_service.voice_configured(settings):
         return _unavailable(request, "VOICE_NOT_CONFIGURED")
     try:
-        provider = get_voice_provider(settings)
+        provider = get_speech_provider(settings, body.language)
         # Words already spoken are reused without waiting for the speech service.
         wav = voice_service.cached_speech(
             provider, body.text, body.language, body.speech_token, settings

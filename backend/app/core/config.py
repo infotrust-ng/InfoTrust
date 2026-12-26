@@ -94,6 +94,9 @@ class Settings(BaseSettings):
     )
     elevenlabs_voice_id: str = Field(default="EXAVITQu4vr4xnSDxMaL", pattern=r"^[A-Za-z0-9_-]{1,64}$")
     elevenlabs_tts_model: str = Field(default="eleven_multilingual_v2", pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+    # eleven_multilingual_v2 speaks no Nigerian language. Hausa and Yoruba are on the
+    # eleven_v3 list; Igbo is on neither, so it is spoken by Gemini (services/voice.py).
+    elevenlabs_nigerian_tts_model: str = Field(default="eleven_v3", pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
     elevenlabs_stt_model: str = Field(default="scribe_v3", pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
     # enable_logging=false asks ElevenLabs for Zero Retention Mode, which its API
     # reference says "may only be used by enterprise customers". Off by default:
@@ -121,10 +124,12 @@ class Settings(BaseSettings):
     # 0 turns it off. About 1 MB holds 20 seconds of speech.
     voice_audio_cache_mb: int = Field(default=32, ge=0, le=512)
     voice_audio_cache_seconds: int = Field(default=86400, ge=60, le=7 * 86400)
-    # Owner decision 2026-12-11: Hausa and Igbo voice failed round-trip checks and stay
-    # unsupported until verified; Pidgin and Yoruba are offered as experimental.
-    voice_speech_languages: list[str] = Field(default_factory=lambda: ["en", "pcm", "yo"])
-    voice_experimental_languages: list[str] = Field(default_factory=lambda: ["pcm", "yo"])
+    # Hausa and Igbo voice failed round-trip checks on 2026-12-11 and were off. They are on
+    # again, with the services that list them, on request of 2026-12-26, and stay experimental
+    # until scripts/voice_roundtrip.py and native speakers pass them. To turn one off, leave
+    # it out: VOICE_SPEECH_LANGUAGES=["en","pcm","yo"]. Written answers are not affected.
+    voice_speech_languages: list[str] = Field(default_factory=lambda: ["en", "pcm", "ha", "yo", "ig"])
+    voice_experimental_languages: list[str] = Field(default_factory=lambda: ["pcm", "ha", "yo", "ig"])
     # Private submission storage. "s3" (S3-compatible), "azure" (Blob Storage)
     # or "local" (single-host demo: private directory, files 0600, never served
     # statically).

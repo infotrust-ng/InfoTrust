@@ -92,8 +92,8 @@ export const PLAIN: Record<string, string> = {
   'Automated checks are preliminary. An authorised InfoTrust reviewer checks the evidence and approves the finding before anything is published.':
     'The computer only does the first check. An InfoTrust reviewer reads the proof and approves the result before we publish it.',
   'Nationwide Reach': 'Ask in your language',
-  'InfoTrust Voice answers in English. Text questions are accepted in English, Nigerian Pidgin, Hausa, Yorùbá and Igbo.':
-    'You can type in English, Pidgin, Hausa, Yorùbá or Igbo. Our voice helper answers in English only.',
+  'Speak or type in English, Nigerian Pidgin, Hausa, Yorùbá or Igbo, and InfoTrust replies in that language. Translations are automatic, so the English answer is shown too.':
+    'Talk or type in English, Pidgin, Hausa, Yorùbá or Igbo. We answer in your language. A computer translates it, so we show the English too.',
 
   // Services
   'Core Capabilities': 'What we do',

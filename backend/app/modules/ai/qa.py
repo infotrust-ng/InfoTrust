@@ -32,7 +32,7 @@ from .countdown import countdown_event, days_left
 from .follow_up import completed_question, needs_earlier
 from .handoff import HIGH_IMPACT_TOPICS
 from .language import LanguagePipeline
-from .plain_english import is_plain_english
+from .plain_english import is_clear_pidgin, is_plain_english
 from .providers.base import ProviderError
 from .providers.qa import ProviderReply, QAProvider
 from .qa_prompts import ANSWER_VERSION, UNDERSTAND_VERSION
@@ -308,6 +308,8 @@ class QuestionAnsweringPipeline:
         if asks_how_to_vote(question.text) or (  # saves a model call
                 self.skip_detection_for_plain_english and is_plain_english(question.text)):
             return "en", "detected", None, False
+        if self.skip_detection_for_plain_english and is_clear_pidgin(question.text):
+            return "pcm", "detected", None, False
         if self.language_pipeline is None:
             codes.append("language_not_selected")
             return "und", "unknown", None, True
