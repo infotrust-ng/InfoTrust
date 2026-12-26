@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import {
-  VoiceSession, stripWakePhrase, VOICE_UNAVAILABLE, NO_SPEECH, NOT_CAUGHT, MIC_FAILED, voiceFailureMessage,
+  VoiceSession, shownAnswer, stripWakePhrase, VOICE_UNAVAILABLE, NO_SPEECH, NOT_CAUGHT, MIC_FAILED, voiceFailureMessage,
   voiceFailureIsRetryable, NOTHING_TO_REPEAT, STOPPED, WELCOME, GREETING, MAX_KEPT_AUDIO,
 } from '../src/services/voiceSession.ts';
 import { conversationCommand, isOwnVoice, onlyNodding, withoutInterjection, withoutOwnWords } from '../src/services/voiceCommands.ts';
@@ -461,11 +461,43 @@ test('a question back is remembered, and unusable turns are not', async () => {
   h.session.dispose();
 });
 
+test('the screen shows the answer first, its warnings below, and each source once with its date', () => {
+  const inec = { publisher: 'INEC', url: 'https://inec.gov.ng' };
+  const block = (role, text) => ({ role, text: { text } });
+  const show = (display, more = {}) => shownAnswer({ outcome: 'answered', display, sources: [inec], speech: { text: 'spoken', language: 'en' }, ...more });
+  // The answer from the owner's screenshot.
+  assert.deepEqual(show([
+    block('headline', 'Here is what our sources say.'),
+    block('caveat', 'The source does not specify when this guidance took effect.'),
+    block('statement', 'The presidential and national assembly election is on 16 January 2027.'),
+    block('source', 'Source: INEC, retrieved 18 December 2026.'),
+  ]), {
+    answer: 'The presidential and national assembly election is on 16 January 2027.',
+    notes: ['The source does not specify when this guidance took effect.'],
+    sources: [{ ...inec, when: 'retrieved 18 December 2026' }],
+  });
+  // Openings that say something, and warnings about a source, are never dropped.
+  const warned = show([
+    block('headline', "No, that's not right."), block('statement', 'Polls close at 2:30 pm.'),
+    block('source', 'Source: INEC, published 3 March 2026. This source has been replaced by a newer one.'),
+  ]);
+  assert.deepEqual([warned.answer, warned.notes, warned.sources[0].when], [
+    "No, that's not right. Polls close at 2:30 pm.", ['This source has been replaced by a newer one.'], 'published 3 March 2026',
+  ]);
+  const part = show([block('headline', 'Our sources answer part of your question.'), block('statement', 'Yes.')]);
+  assert.equal(part.answer, 'Our sources answer part of your question. Yes.');
+  // A source line that matches no button is shown as it is.
+  assert.deepEqual(show([block('statement', 'Yes.'), block('source', 'Source: Someone else, on a wall.')]).notes, ['Source: Someone else, on a wall.']);
+  // Nothing but an opening: that is the answer.
+  assert.equal(show([block('headline', 'We can only answer questions about the election.')], { sources: [] }).answer, 'We can only answer questions about the election.');
+});
+
 test('the screen keeps the source and date that the voice leaves out', async () => {
   const h = conversation();
   await h.session.init();
   await say(h, 'When do polls open?');
-  assert.match(h.session.getSnapshot().answer, /retrieved 18 December 2026/);
+  const { answer, notes } = h.session.getSnapshot();
+  assert.deepEqual([answer, notes], ['Answer to When do polls open?', ['Source: INEC, retrieved 18 December 2026.']]);
   assert.deepEqual(h.spoken, ['According to INEC, When do polls open?']);
   h.session.dispose();
 });

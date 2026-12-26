@@ -176,6 +176,9 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
             <div className="voice-answer" aria-live="polite">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300/80">Verified answer</p>
               <p className="mt-1.5 whitespace-pre-line" lang={snap.language ?? undefined}>{snap.answer}</p>
+              {snap.notes.length > 0 && (
+                <p className="mt-2 text-xs leading-relaxed text-emerald-200/80">{snap.notes.join(' ')}</p>
+              )}
               {snap.sources.length > 0 && (
                 <div className="mt-3 flex flex-wrap">
                   {snap.sources.map((source, index) => (
@@ -187,6 +190,7 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
                       rel="noreferrer noopener"
                     >
                       {source.publisher || 'Approved source'}
+                      {source.when && ` · ${source.when}`}
                     </a>
                   ))}
                 </div>

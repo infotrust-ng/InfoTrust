@@ -168,6 +168,9 @@ for (const [name, viewport] of [['small phone', { width: 360, height: 640 }], ['
       }
     }
     await fits()
+    await expect(page.locator('.voice-answer p').nth(1)).toHaveText('Answer 1 to: When is the presidential election?')
+    await expect(page.getByText('Here is what our sources say.')).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'INEC · retrieved 18 December 2026' })).toBeVisible()
     await page.screenshot({ path: test.info().outputPath('speaking.png') })
     const tapped = await page.evaluate(() => performance.now())
     // By position: the orb moves with the voice, and tap() waits for it to be still.

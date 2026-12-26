@@ -132,7 +132,9 @@ test('a follow-up carries the earlier question, with no working notes on screen'
   await expect(page.locator('.voice-caption > .sr-only')).toHaveText('Checking')
   await expect(page.getByText('Checking approved sources')).toHaveCount(0)
   release()
-  await expect(page.getByText(/16 January 2027.*retrieved 18 December 2026/)).toBeVisible({ timeout: 15_000 })
+  // The answer first; the source and its date below it.
+  await expect(page.getByText('The presidential election is on 16 January 2027.', { exact: true })).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('.voice-answer')).toContainText('retrieved 18 December 2026')
   // The microphone reopens by itself; the fake one keeps talking.
   await expect(page.getByText(/governorship election is on 6 February 2027/)).toBeVisible({ timeout: 45_000 })
   await expect(page.getByText('Understood as')).toHaveCount(0)

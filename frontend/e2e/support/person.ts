@@ -160,7 +160,12 @@ export async function scriptApi(context: BrowserContext, lines: Heard[], { askMs
     const text = `Answer ${n + 1} to: ${body.text}`
     await route.fulfill({ json: { data: {
       outcome: 'answered', original_question: body.text, original_language: body.selected_language,
-      display: [{ role: 'statement', text: { text } }], speech: sign(text, body.selected_language ?? 'en'),
+      display: [
+        { role: 'headline', text: { text: 'Here is what our sources say.' } },
+        { role: 'caveat', text: { text: 'The source does not specify when this guidance took effect.' } },
+        { role: 'statement', text: { text } },
+        { role: 'source', text: { text: 'Source: INEC, retrieved 18 December 2026.' } },
+      ], speech: sign(text, body.selected_language ?? 'en'),
       sources: [{ evidence_id: 'e1', kind: 'official_source', publisher: 'INEC', url: 'https://inec.gov.ng/faq' }],
     } } }).catch(() => {}) // the app gave this request up
   })

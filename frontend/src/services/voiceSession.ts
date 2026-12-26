@@ -37,9 +37,12 @@ export interface VoiceSessionSnapshot {
   phase: VoicePhase;
   /** What the citizen said (final transcript of the current/previous turn). */
   transcript: string;
-  /** The full validated answer, with sources and warnings. The voice says a shorter version. */
+  /** The validated answer. */
   answer: string;
-  sources: Array<{ publisher?: string; url?: string }>;
+  /** Its warnings and limits, shown smaller below it. */
+  notes: string[];
+  /** `when`: "retrieved 18 December 2026". */
+  sources: Array<{ publisher?: string; url?: string; when?: string }>;
   /** 0..1 amplitude for the orb, from the microphone or the answer audio. */
   level: number;
   message: string | null;
@@ -176,21 +179,43 @@ const micMessage = (error: unknown): string => {
   return name === 'NotAllowedError' || name === 'SecurityError' ? MIC_BLOCKED : MIC_FAILED;
 };
 
-/** Everything the answer says, with its sources and dates: more than the voice reads out. */
-const shownText = (answer: VoiceAnswer): string => {
-  const textOf = (block: { text: string | { text: string } }) =>
-    typeof block.text === 'string' ? block.text : block.text?.text || '';
-  if (answer.speech && answer.speech.language !== 'en') {
-    // Their language first, then the English it was translated from, to check it against.
-    const english = (answer.display || []).filter((block) => block.role === 'statement').map(textOf).join(' ');
-    return english ? `${answer.speech.text}\n\nEnglish: ${english}` : answer.speech.text;
+/** Says nothing the source button does not. Other openings ("Yes, that's right.") do. */
+const FILLER = 'Here is what our sources say.';
+const SOURCE_LINE = /^Source: .+?, ((?:published|retrieved) \d{1,2} \p{L}+ \d{4})\.\s*/u;
+
+type Shown = Pick<VoiceSessionSnapshot, 'answer' | 'notes' | 'sources'>;
+
+/**
+ * What the screen shows: the answer first, then its warnings, and each source once with its
+ * date. Everything else the API wants shown is kept, as a note if it fits nowhere else.
+ */
+export const shownAnswer = (answer: VoiceAnswer): Shown => {
+  const main: string[] = [];
+  const notes: string[] = [];
+  const statements: string[] = [];
+  const sources: Shown['sources'] = (answer.sources || []).map(({ publisher, url }) => ({ publisher, url }));
+  let source = 0;
+  for (const { role, text: block } of answer.display || []) {
+    const text = (typeof block === 'string' ? block : block?.text) || '';
+    if (!text || text === FILLER) continue;
+    if (role === 'statement') statements.push(text);
+    if (role === 'source') {
+      const of = sources[source++];
+      const dated = SOURCE_LINE.exec(text);
+      const known = of && dated && text.startsWith(`Source: ${of.publisher}, `);
+      if (known) of.when = dated[1];
+      const rest = known ? text.slice(dated[0].length) : text; // "This source has been replaced…"
+      if (rest) notes.push(rest);
+    } else (role === 'caveat' ? notes : main).push(text);
   }
-  return (answer.display || [])
-    .map(textOf)
-    .filter(Boolean)
-    .join(' ') ||
-    answer.speech?.text ||
-    '';
+  const { speech } = answer;
+  if (speech && speech.language !== 'en') {
+    // Their language first, then the English it was translated from, to check it against.
+    // The spoken words already hold the warnings.
+    const english = statements.join(' ');
+    return { answer: english ? `${speech.text}\n\nEnglish: ${english}` : speech.text, notes: [], sources };
+  }
+  return { answer: main.join(' ') || speech?.text || '', notes, sources };
 };
 
 /** Quiet sound kept from before speech is confirmed, so that its first word is not lost. */
@@ -273,6 +298,7 @@ export class VoiceSession {
       phase: 'idle',
       transcript: '',
       answer: '',
+      notes: [],
       sources: [],
       level: 0,
       message: null,
@@ -426,7 +452,7 @@ export class VoiceSession {
   endConversation() {
     this.stop();
     this.forget();
-    this.set({ transcript: '', answer: '', sources: [], turns: 0, language: null, tapToInterrupt: false });
+    this.set({ transcript: '', answer: '', notes: [], sources: [], turns: 0, language: null, tapToInterrupt: false });
   }
 
   dispose() {
@@ -675,7 +701,7 @@ export class VoiceSession {
     const turn = this.begin(text);
     turn.language = language;
     this.languageAskedFor = null;
-    this.set({ transcript: text, answer: '', sources: [], message: null, phase: 'thinking', level: 0, language });
+    this.set({ transcript: text, answer: '', notes: [], sources: [], message: null, phase: 'thinking', level: 0, language });
     let answer: VoiceAnswer;
     try {
       answer = await this.within(turn.abort, (signal) => this.deps.ask(text, language, [...this.earlier], signal));
@@ -695,9 +721,10 @@ export class VoiceSession {
     turn.remembered = true;
     if (answer.clarifications?.some((item) => item.kind === 'language')) this.languageAskedFor = text;
     this.lastSpeech = answer.speech ?? null;
+    const shown = shownAnswer(answer);
     this.set({
-      answer: shownText(answer) || "I don't have an answer to that yet.",
-      sources: (answer.sources || []).map((s) => ({ publisher: s.publisher, url: s.url })),
+      ...shown,
+      answer: shown.answer || "I don't have an answer to that yet.",
       transcript: text,
       turns: this.snap.turns + 1,
       language: language ?? asLanguage(answer.original_language),
