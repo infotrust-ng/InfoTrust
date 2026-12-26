@@ -6,7 +6,7 @@
  *   node tests/simulation/run.mjs --seeds 17 --log   one conversation, line by line
  *   add --json results.json to keep the numbers
  *
- * Ends with code 1 if a pass mark is missed.
+ * Ends with code 1 if a pass mark is missed or anything else went wrong.
  */
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
@@ -91,7 +91,8 @@ export function summarise(results) {
       }];
     })),
     missedInterruptions: all('missed'), notHeard: all('notHeard'), requestsMissed: requests.filter((item) => !item.right),
-    misread: [...all('switches'), ...all('unclear')].filter((item) => !item.right).map(({ from, to, got, text }) => ({ from, to, got, text })),
+    misread: ok.flatMap(({ seed, switches: clear, unclear }) => [...clear, ...unclear]
+      .filter((item) => !item.right).map(({ from, to, got, text }) => ({ seed, from, to, got, text }))),
     faults, tapModeConversations: ok.filter((item) => item.tapMode).length,
     uploads: sum('uploads'), emptyUploads: sum('emptyUploads'), falseStops: sum('falseStops'), cutWords: sum('cutWords'),
     repeats: sum('repeats'), ownWords: sum('ownWords'), unheard: sum('unheard'), wrongTopic: sum('wrongTopic'),
@@ -152,5 +153,5 @@ if (!isMainThread) {
   print(summary, (performance.now() - began) / 1000);
   const file = option('json', null);
   if (file) writeFileSync(file, JSON.stringify({ seeds: [from, to ?? from], ...summary }, null, 2));
-  process.exitCode = summary.crashed.length || summary.marks.some((mark) => !mark.pass) ? 1 : 0;
+  process.exitCode = summary.crashed.length || summary.problems.length || summary.marks.some((mark) => !mark.pass) ? 1 : 0;
 }
