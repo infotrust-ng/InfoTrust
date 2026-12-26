@@ -8,6 +8,7 @@
  *
  * Ends with code 1 if a pass mark is missed.
  */
+import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { startBackend } from './backend.mjs';
@@ -17,6 +18,9 @@ const option = (name, otherwise) => {
   const at = process.argv.indexOf(`--${name}`);
   return at < 0 ? otherwise : process.argv[at + 1];
 };
+
+/** Every line of a conversation in one number: the same seed must always give the same. */
+const fingerprint = ({ log = [] }) => createHash('sha256').update(JSON.stringify(log)).digest('hex').slice(0, 12);
 
 async function work(seeds, report) {
   const backend = startBackend();
@@ -58,6 +62,7 @@ export function summarise(results) {
   for (const item of ok) for (const [name, times] of Object.entries(item.faults)) faults[name] = (faults[name] ?? 0) + times;
   const pairs = new Set([...all('switches'), ...all('requests').map((item) => ({ from: '*', to: item.lang }))].map((item) => `${item.from}>${item.to}`));
   return {
+    fingerprints: Object.fromEntries(ok.map((item) => [item.seed, item.print]).sort((x, y) => x[0] - y[0])),
     conversations: ok.length, crashed: results.filter((item) => item.crashed), minutes: sum('minutes'), marks, problems,
     turns: sum('asks'), answers: sum('answers'), refusals: sum('refusals'), courtesies: sum('courtesies'),
     requests: requests.length, switches: switches.length, switchPairs: [...pairs].filter((pair) => !pair.startsWith('null') && !pair.startsWith('*')).length,
@@ -120,7 +125,7 @@ function print(summary, seconds) {
 }
 
 if (!isMainThread) {
-  await work(workerData.seeds, (result) => parentPort.postMessage({ ...result, log: undefined }));
+  await work(workerData.seeds, (result) => parentPort.postMessage({ ...result, log: undefined, print: fingerprint(result) }));
 } else if (process.argv[1]?.endsWith('run.mjs')) {
   const [from, to] = option('seeds', '1-240').split('-').map(Number);
   const seeds = Array.from({ length: (to ?? from) - from + 1 }, (_, i) => from + i);

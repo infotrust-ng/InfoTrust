@@ -76,6 +76,8 @@ export const LONGEST_RUN = 75;
 const OVER_ROOM = 2.5;
 /** InfoTrust's voice and the microphone compared over the last 3 s of it talking. */
 const ECHO_FRAMES = 94;
+/** Every half second. */
+const LEARN_EVERY = 16;
 /** The least overlap worth comparing: 0.4 s. */
 const ECHO_KNOWN = 13;
 /** Only now could even a late echo have shown itself: 0.9 s, once in a conversation. */
@@ -90,6 +92,7 @@ const ECHO_CERTAIN = 62;
 const LEAKY_RMS = 0.012;
 
 interface Frame {
+  at: number;
   sound: boolean;
   voiced: boolean;
   open: boolean;
@@ -120,6 +123,15 @@ export class SpeechDetector {
   private room: number[] = [];
   private roomLevel = 0;
   private path: EchoPath | null = null;
+  /** For each delay, how closely the microphone has followed InfoTrust's voice so far. */
+  private readonly likeness = new Float32Array(MAX_LAG + 1);
+  private learnedAt = -Infinity;
+  private closest = 0;
+  /** Frames the likeness rests on. */
+  private compared = 0;
+  /** What each band usually loses, and the frames that rests on. */
+  private readonly usualGain = new Float32Array(BANDS);
+  private readonly heardIn = new Float32Array(BANDS);
   private tooLoud = false;
   private comesBack = false;
 
@@ -151,6 +163,7 @@ export class SpeechDetector {
     const pitch = sound ? pitchStrength(mic) : 0;
     const open = sound && openness(spectrum!) > OPEN_DB;
     const frame: Frame = {
+      at: this.count,
       sound,
       voiced: pitch > VOICED,
       open,
@@ -162,10 +175,11 @@ export class SpeechDetector {
     };
     this.frames.push(frame);
     if (this.frames.length > WINDOW) this.frames.shift();
-    if (ownHeard) {
+    // Not while a person speaks: their voice says nothing about the echo.
+    if (ownHeard && !talking) {
       this.talk.push(frame);
       if (this.talk.length > ECHO_FRAMES) this.talk.shift();
-      if (this.talk.length >= ECHO_KNOWN && this.count % 16 === 0) this.learnEcho();
+      if (this.talk.length >= ECHO_SETTLED && this.count % LEARN_EVERY === 0) this.learnEcho();
     }
 
     // How far back a sentence reaches, words too weak to confirm it included, but not InfoTrust's.
@@ -184,7 +198,7 @@ export class SpeechDetector {
       (!this.comesBack && list.filter((item) => item.clear).length >= CLEAR_FRAMES);
     const voiced = run.filter((item) => item.voiced);
     if (!enough(voiced)) return heard;
-    const settled = this.talk.length >= ECHO_SETTLED;
+    const settled = this.path !== null || this.talk.length >= ECHO_SETTLED;
     if (ownHeard && !settled) return { ...heard, echo: true };
     // The evidence may still hold the end of what InfoTrust said, after it has fallen silent.
     if (voiced.some((item) => this.talk.includes(item))) {
@@ -192,7 +206,9 @@ export class SpeechDetector {
       const theirsOnly = voiced.filter((item) => !this.talk.includes(item) || (settled && this.beyondEcho(item)));
       if (!enough(theirsOnly)) return { ...heard, echo: true };
     }
-    return { ...heard, speech: true, since: Math.max(run.length, this.runLength) };
+    const since = Math.max(run.length, this.runLength);
+    this.talk = this.talk.filter((item) => item.at <= this.count - since); // that was a person
+    return { ...heard, speech: true, since };
   }
 
   /** Where the sound to judge began. */
@@ -217,12 +233,23 @@ export class SpeechDetector {
 
   private learnEcho() {
     const talk = this.talk;
-    let best = 0;
-    let lag = 0;
-    for (let late = 0; late <= MAX_LAG; late += 1) {
-      const likeness = alike(talk, late);
-      if (likeness > best) [best, lag] = [likeness, late];
+    const learning = talk.length >= ECHO_SETTLED && this.count - this.learnedAt >= LEARN_EVERY;
+    if (learning) {
+      // The delay belongs to the phone and does not change. A few seconds of one voice can
+      // resemble themselves at a wrong delay, so the whole conversation decides.
+      this.compared = Math.min(this.compared + talk.length, 12 * ECHO_FRAMES);
+      const share = talk.length / this.compared;
+      this.closest = 0;
+      for (let late = 0; late <= MAX_LAG; late += 1) {
+        const likeness = alike(talk, late);
+        this.likeness[late] += share * (likeness - this.likeness[late]);
+        this.closest = Math.max(this.closest, likeness);
+      }
+      this.learnedAt = this.count;
     }
+    const best = this.closest;
+    const lag = this.likeness.indexOf(Math.max(...this.likeness));
+    if (lag !== this.path?.lag) this.heardIn.fill(0); // what was learned belongs to another delay
     // Used even when nothing is alike: noise can hide a leak that its loudest moments still
     // carry over. With no leak at all the gain comes out so low that every person is beyond it.
     const gain = new Float32Array(BANDS);
@@ -231,7 +258,14 @@ export class SpeechDetector {
       for (let i = lag; i < talk.length; i += 1) {
         if (talk[i - lag].own[band] > -45) lost.push(talk[i].mic[band] - talk[i - lag].own[band]);
       }
-      gain[band] = lost.length ? percentile(lost, 0.5) : -20;
+      const now = lost.length ? percentile(lost, 0.5) : null;
+      if (now !== null && learning) {
+        this.heardIn[band] = Math.min(this.heardIn[band] + lost.length, 6 * ECHO_FRAMES);
+        this.usualGain[band] += (lost.length / this.heardIn[band]) * (now - this.usualGain[band]);
+      }
+      // The louder of the usual leak and the present one: the phone may have been turned up.
+      const usual = this.heardIn[band] ? this.usualGain[band] : -20;
+      gain[band] = now === null ? usual : this.heardIn[band] ? Math.max(usual, now) : now;
     }
     this.path = { lag, gain };
     const leak: number[] = [];

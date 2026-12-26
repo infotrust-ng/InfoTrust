@@ -46,6 +46,7 @@ from sqlalchemy.pool import StaticPool  # noqa: E402
 import app.api.v1.qa as qa_api  # noqa: E402
 import app.api.v1.voice as voice_api  # noqa: E402
 import app.services.answer_cache as answer_cache_module  # noqa: E402
+import app.services.speech_cache as speech_cache_module  # noqa: E402
 from app.api.dependencies import get_db  # noqa: E402
 from app.core.config import Settings, get_settings  # noqa: E402
 from app.db.base import Base  # noqa: E402
@@ -273,6 +274,7 @@ def main() -> None:
         HEARD.update(job.get("heard", {"text": "", "language": None}))
         if job.get("fresh"):  # a new conversation: nothing reused from the last one
             answer_cache_module._caches.clear()
+            speech_cache_module._caches.clear()
         kind = job["kind"]
         if kind == "status":
             reply = client.get("/api/v1/voice/status")

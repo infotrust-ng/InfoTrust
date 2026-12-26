@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import { SpeechDetector } from '../src/services/speechDetector.ts';
 import { encodeWav } from '../src/services/wav.ts';
-import { background, beep, clip, cough, FRAME, knock, leak, loudnessTo, mmhmm, random, RATE, speech, voicedCough, VOICES, word } from './support/soundLab.mjs';
+import { background, beep, clip, cough, FRAME, knock, leak, loudnessTo, mmhmm, newVoice, random, RATE, speech, voicedCough, VOICES, word } from './support/soundLab.mjs';
 
 /** Milliseconds from the start of `person` (at 1.5 s) until speech is confirmed, or null. */
 function listen({ person, own = null, echoDb = -90, delay = 80, noise = 'quiet', noiseDb = -65, mode = 'interrupting', seed = 1 }) {
@@ -123,6 +123,39 @@ test('InfoTrust’s own voice is never a person, at any loudness and delay', () 
       if (echoDb <= -25) assert.equal(leaky, false);
     }
   }
+});
+
+test('InfoTrust does not interrupt itself after people have interrupted it', () => {
+  // Their voice must not be taken for its echo: that once spoiled the measured delay.
+  const itself = [];
+  for (let seed = 1; seed <= 24; seed += 1) {
+    const rnd = random(5000 + seed);
+    const echoDb = rnd.between(-24, -15);
+    const echo = leak(echoDb, rnd.pick([20, 60, 120, 180, 250]));
+    const room = background(rnd, 'hiss', -55);
+    const voice = newVoice(rnd);
+    const detector = new SpeechDetector();
+    const hear = (own, person, talking) => {
+      const length = Math.max(own.length, person.length);
+      for (let at = 0; at + FRAME <= length; at += FRAME) {
+        const mic = new Float32Array(FRAME);
+        const out = new Float32Array(FRAME);
+        mic.set(person.slice(at, at + FRAME));
+        out.set(own.slice(at, at + FRAME));
+        room(mic);
+        echo(out, mic);
+        const { speech: heard } = detector.push(mic, out, 'interrupting', talking);
+        if (heard && !talking && !detector.leaky) itself.push(`seed ${seed}, ${echoDb.toFixed(0)} dB`);
+      }
+    };
+    for (let turn = 0; turn < 5; turn += 1) {
+      const said = speech(rnd, rnd.between(1500, 5000), -20, { name: 'slt', rate: 1 });
+      hear(said.slice(0, Math.floor(rnd.between(0.4, 0.9) * said.length)), [], false);
+      detector.reset();
+      hear([], Float32Array.from([...speech(rnd, 1800, -21, voice), ...new Float32Array(RATE)]), true);
+    }
+  }
+  assert.deepEqual(itself, []);
 });
 
 test('a person is heard over a quiet leak of InfoTrust’s voice', () => {

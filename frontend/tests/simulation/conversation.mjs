@@ -75,10 +75,11 @@ export async function converse(seed, backend) {
   };
   const latency = (low, high) => (troubled && rnd.chance(0.12) ? rnd.between(7000, 14000) : rnd.between(low, high));
   const some = (kind) => (troubled && rnd.chance(kind === 'ask' ? 0.35 : 0.06) ? [rnd.pick(FAULTS[kind])] : []);
-  const call = async (job) => {
-    if (!online) throw Object.assign(new Error('offline'), { code: 'NETWORK_ERROR', statusCode: 0 });
-    const reply = await backend.call({ ...job, fresh: first });
+  const call = async (job, connected = online) => {
+    if (!connected) throw Object.assign(new Error('offline'), { code: 'NETWORK_ERROR', statusCode: 0 });
+    const fresh = first;
     first = false;
+    const reply = await backend.call({ ...job, fresh });
     for (const fault of new Set(reply.used)) out.faults[fault] = (out.faults[fault] ?? 0) + 1;
     if (reply.status !== 200) {
       throw Object.assign(new Error('refused'), { code: reply.body?.error?.code ?? 'API_ERROR', statusCode: reply.status });
@@ -139,10 +140,15 @@ export async function converse(seed, backend) {
       const heard = again ?? heardIn(recording.durationMs);
       heardBefore.set(recording.audio, heard);
       note(again ? 'heard again' : 'heard', heard);
-      const audio = Buffer.from(await recording.audio.arrayBuffer()).toString('base64');
-      return delayed(latency(300, 1300), () => call({
-        kind: 'transcribe', duration_ms: Math.round(recording.durationMs), audio, heard, faults: some('transcribe'),
-      }));
+      const ms = latency(300, 1300);
+      const faults = some('transcribe');
+      const connected = online;
+      // Everything random is drawn, and the timer set, before any real waiting: the same
+      // seed must give the same conversation however busy the computer is.
+      return delayed(ms, async () => {
+        const audio = Buffer.from(await recording.audio.arrayBuffer()).toString('base64');
+        return call({ kind: 'transcribe', duration_ms: Math.round(recording.durationMs), audio, heard, faults }, connected);
+      });
     },
     // Deliberately deaf to `signal`: a cancelled request still replies, late.
     ask: async (text, language, earlier, signal) => {
