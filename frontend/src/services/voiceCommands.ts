@@ -67,6 +67,24 @@ export function onlyNodding(text: string): boolean {
   return words.length <= 4 && words.every((word) => NODS.has(word));
 }
 
+/**
+ * What a person said after the first words of a recording turned out to be InfoTrust's own,
+ * picked up from the loudspeaker. Only for a phone that is known to do that: anyone may
+ * begin a question with words from the answer.
+ */
+export function withoutOwnWords(heard: string, saying: string): string {
+  const words = heard.split(/\s+/).filter(Boolean);
+  const plain = words.map(plainWords);
+  const own = plainWords(saying).split(' ');
+  let longest = 0;
+  for (let from = 0; from < own.length; from += 1) {
+    let same = 0;
+    while (same < plain.length && own[from + same] === plain[same]) same += 1;
+    longest = Math.max(longest, same);
+  }
+  return longest >= 3 ? words.slice(longest).join(' ') : heard;
+}
+
 /** Whether what was heard is only a stretch of what InfoTrust itself was saying. */
 export function isOwnVoice(heard: string, saying: string): boolean {
   const words = plainWords(heard).split(' ').filter(Boolean);

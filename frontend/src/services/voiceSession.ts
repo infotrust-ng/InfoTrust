@@ -25,9 +25,9 @@
  */
 import type { AskedBack, EarlierQuestion, QALanguage } from '../types/api';
 import type { ConversationMic } from './conversationMic';
-import { FRAME_MS, loudness, SpeechDetector } from './speechDetector.ts';
+import { FRAME_MS, LONGEST_RUN, loudness, SpeechDetector } from './speechDetector.ts';
 import type { Playback, Recording, SpeechBinding, VoiceAnswer } from './voiceAssistant';
-import { conversationCommand, isOwnVoice, onlyNodding, withoutInterjection, type VoiceCommand } from './voiceCommands.ts';
+import { conversationCommand, isOwnVoice, onlyNodding, withoutInterjection, withoutOwnWords, type VoiceCommand } from './voiceCommands.ts';
 import { asLanguage, languageRequest, turnLanguage } from './voiceLanguage.ts';
 import { encodeWav } from './wav.ts';
 
@@ -472,7 +472,7 @@ export class VoiceSession {
     this.recent.push(sound);
     this.take?.frames.push(sound);
     // While someone may be interrupting, or once they have, only the pre-roll is worth keeping.
-    const keep = phase === 'listening' && !this.take ? RECENT_FRAMES : PRE_ROLL_FRAMES * 4;
+    const keep = phase === 'listening' && !this.take ? RECENT_FRAMES : LONGEST_RUN + PRE_ROLL_FRAMES;
     if (this.recent.length > keep) this.recent.splice(0, this.recent.length - keep);
     const heard = this.detector.push(sound, own, phase === 'listening' ? 'listening' : 'interrupting', recording);
     if (this.detector.leaky && !this.snap.tapToInterrupt) this.set({ tapToInterrupt: true });
@@ -492,7 +492,9 @@ export class VoiceSession {
       ) void this.send(take);
       return;
     }
-    if (heard.speech && !(playing && this.snap.tapToInterrupt)) {
+    // A beep, or the last of InfoTrust's voice, may still be coming back: wait until it has passed.
+    // Where only a tap may interrupt, that goes for all it says.
+    if (heard.speech && !(playing ? this.snap.tapToInterrupt : heard.own)) {
       this.record(heard.since);
       return;
     }
@@ -579,9 +581,8 @@ export class VoiceSession {
     const audio = encodeWav(take.frames);
     let result: Transcript;
     try {
-      result = await this.within(sent, (signal) =>
-        this.deps.transcribe({ audio, mimeType: audio.type, durationMs: take.frames.length * FRAME_MS }, signal)
-      );
+      const recording = { audio, mimeType: audio.type, durationMs: take.frames.length * FRAME_MS };
+      result = await this.twice(sent, (signal) => this.deps.transcribe(recording, signal));
     } catch (error) {
       if (this.take !== take || take.sent !== sent) return;
       const code = codeOf(error);
@@ -616,7 +617,8 @@ export class VoiceSession {
       this.listen(present ? null : NOT_CAUGHT);
       return;
     }
-    const text = withoutInterjection(said);
+    const theirs = interrupted && this.detector.hearsItself ? withoutOwnWords(said, interrupted.saying) : said;
+    const text = withoutInterjection(theirs);
     const command = conversationCommand(text);
     if (command) {
       await this.follow(command, text, interrupted !== null);
@@ -778,6 +780,19 @@ export class VoiceSession {
     return this.turn === turn;
   }
 
+  /**
+   * The speech service sometimes fails once. The recording, or the text, is still here, so
+   * try again before asking the person to repeat themselves.
+   */
+  private async twice<T>(abort: AbortController, run: (signal: AbortSignal) => Promise<T>): Promise<T> {
+    try {
+      return await this.within(abort, run);
+    } catch (error) {
+      if (abort.signal.aborted || !(error as { again?: boolean }).again) throw error;
+      return this.within(abort, run);
+    }
+  }
+
   /** A request that ends with `abort`, or when the service takes too long. */
   private async within<T>(abort: AbortController, run: (signal: AbortSignal) => Promise<T>): Promise<T> {
     let timer: unknown;
@@ -786,7 +801,13 @@ export class VoiceSession {
     abort.signal.addEventListener('abort', cancelled);
     try {
       return await Promise.race([
-        run(late.signal),
+        run(late.signal).catch((error: unknown) => {
+          // The service answered, with an error that may pass. Our own time limit is not one.
+          const code = codeOf(error);
+          throw code === 'VOICE_PROVIDER_TIMEOUT' || code === 'VOICE_PROVIDER_ERROR'
+            ? Object.assign(new Error('failed once'), { code, again: true })
+            : error;
+        }),
         new Promise<never>((_, reject) => {
           timer = this.deps.setTimer(() => {
             reject(Object.assign(new Error('too slow'), { code: 'VOICE_PROVIDER_TIMEOUT' }));
@@ -846,7 +867,7 @@ export class VoiceSession {
       this.keptAudio.set(key, kept);
       return kept;
     }
-    const audio = await this.within(abort, (signal) => this.deps.synthesize(binding, signal));
+    const audio = await this.twice(abort, (signal) => this.deps.synthesize(binding, signal));
     if (abort.signal.aborted) return audio;
     this.keptAudio.set(key, audio);
     while (this.keptAudio.size > MAX_KEPT_AUDIO) this.keptAudio.delete(this.keptAudio.keys().next().value as string);

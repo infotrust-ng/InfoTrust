@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import { SpeechDetector } from '../src/services/speechDetector.ts';
 import { encodeWav } from '../src/services/wav.ts';
-import { background, clip, cough, FRAME, knock, leak, loudnessTo, mmhmm, random, RATE, speech, VOICES } from './support/soundLab.mjs';
+import { background, beep, clip, cough, FRAME, knock, leak, loudnessTo, mmhmm, random, RATE, speech, voicedCough, VOICES, word } from './support/soundLab.mjs';
 
 /** Milliseconds from the start of `person` (at 1.5 s) until speech is confirmed, or null. */
 function listen({ person, own = null, echoDb = -90, delay = 80, noise = 'quiet', noiseDb = -65, mode = 'interrupting', seed = 1 }) {
@@ -24,6 +24,12 @@ function listen({ person, own = null, echoDb = -90, delay = 80, noise = 'quiet',
   }
   return { at: null, leaky: detector.leaky };
 }
+/** Without the silence that a clip begins and ends with. */
+const spoken = (samples) => {
+  const quiet = 0.05 * Math.max(...samples.map(Math.abs));
+  const loud = (v) => Math.abs(v) > quiet;
+  return samples.slice(samples.findIndex(loud), samples.findLastIndex(loud) + 1);
+};
 const share = (n, hit) => Array.from({ length: n }, (_, i) => hit(i + 1)).filter(Boolean).length / n;
 
 test('speech is confirmed quickly, in a quiet and in a noisy room', () => {
@@ -51,6 +57,59 @@ test('coughs, knocks, "mm-hmm" and steady noise are not speech', () => {
   assert.equal(share(60, (seed) => listen({ person: mmhmm(random(seed)), seed }).at !== null), 0);
   for (const noise of ['hiss', 'hum']) {
     assert.equal(share(20, (seed) => listen({ person: new Float32Array(2 * RATE), noise, noiseDb: -34, seed }).at !== null), 0);
+  }
+});
+
+test('a lone "stop" gets through while InfoTrust talks; a cough with voice in it rarely does', () => {
+  const over = (person) => (seed) => {
+    const rnd = random(seed);
+    return listen({ person: person(rnd), own: speech(random(300 + (seed % 9)), 5000, -20), echoDb: -35, noiseDb: -55, noise: 'hiss', seed }).at !== null;
+  };
+  const stops = share(80, over((rnd) => word(rnd, 'stop', rnd.between(-25, -18))));
+  const coughs = share(80, over((rnd) => voicedCough(rnd)));
+  assert.ok(stops >= 0.9, `stop: ${stops}`);
+  assert.ok(coughs <= 0.35, `coughs: ${coughs}`);
+});
+
+test('a sentence reaches back to its first word, even one too weak to confirm it', () => {
+  const hum = spoken(loudnessTo(clip('slt', 'hum_mmhmm'), -22));
+  const gap = new Float32Array(0.2 * RATE);
+  for (const name of VOICES) {
+    const detector = new SpeechDetector();
+    const sentence = spoken(speech(random(3), 900, -22, { name, rate: 1 }, 'q1'));
+    const sound = Float32Array.from([...new Float32Array(RATE), ...hum, ...gap, ...sentence]);
+    const room = background(random(1), 'quiet', -65);
+    let since = null;
+    let frame = 0;
+    for (; since === null && (frame + 1) * FRAME <= sound.length; frame += 1) {
+      const mic = sound.slice(frame * FRAME, (frame + 1) * FRAME);
+      room(mic);
+      const heard = detector.push(mic, null, 'listening');
+      if (heard.speech) since = heard.since;
+    }
+    assert.ok(since !== null && (frame - since) * FRAME < RATE + 0.25 * RATE, `${name}: ${since} of ${frame} frames`);
+  }
+});
+
+test('neither the end of what InfoTrust said nor its beep is a person, however loudly it comes back', () => {
+  for (const echoDb of [-30, -20, -15, -10, -6]) {
+    const taken = share(24, (seed) => {
+      const detector = new SpeechDetector();
+      const own = new Float32Array(6 * RATE);
+      own.set(speech(random(seed), 4000, -20));
+      own.set(beep(), 5 * RATE);
+      const room = background(random(seed), 'hiss', -55);
+      const echo = leak(echoDb, [20, 120, 250][seed % 3]);
+      for (let at = 0; at + FRAME <= own.length; at += FRAME) {
+        const mic = new Float32Array(FRAME);
+        room(mic);
+        echo(own.slice(at, at + FRAME), mic);
+        const heard = detector.push(mic, own.slice(at, at + FRAME), 'interrupting');
+        if (heard.speech && !heard.own) return true;
+      }
+      return false;
+    });
+    assert.equal(taken, 0, `${echoDb} dB`);
   }
 });
 

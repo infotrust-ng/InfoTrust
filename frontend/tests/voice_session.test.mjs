@@ -4,7 +4,7 @@ import {
   VoiceSession, stripWakePhrase, VOICE_UNAVAILABLE, NO_SPEECH, NOT_CAUGHT, MIC_FAILED, voiceFailureMessage,
   voiceFailureIsRetryable, NOTHING_TO_REPEAT, STOPPED, WELCOME, GREETING, MAX_KEPT_AUDIO,
 } from '../src/services/voiceSession.ts';
-import { conversationCommand, isOwnVoice, onlyNodding, withoutInterjection } from '../src/services/voiceCommands.ts';
+import { conversationCommand, isOwnVoice, onlyNodding, withoutInterjection, withoutOwnWords } from '../src/services/voiceCommands.ts';
 import { languageRequest, turnLanguage } from '../src/services/voiceLanguage.ts';
 import { defaultApiClient } from '../src/services/api.ts';
 import { cough, mmhmm, random, speech, word } from './support/soundLab.mjs';
@@ -615,6 +615,8 @@ test('nodding along and InfoTrust’s own words are told from a turn', () => {
   assert.equal(isOwnVoice('the presidential election is on', saying), true);
   assert.equal(isOwnVoice('when is the governorship election', saying), false);
   assert.equal(isOwnVoice('INEC', saying), false);
+  assert.equal(withoutOwnWords('presidential election is on, speak Hausa', saying), 'speak Hausa');
+  assert.equal(withoutOwnWords('INEC, speak Hausa', saying), 'INEC, speak Hausa');
 });
 
 test('closing voice forgets the conversation', async () => {
@@ -908,6 +910,23 @@ test('words nobody could make out are asked for again with the microphone still 
   await h.session.init();
   await h.turn();
   assert.deepEqual([h.session.getSnapshot().phase, h.session.getSnapshot().message, h.phone.micOpen], ['listening', NOT_CAUGHT, true]);
+  h.session.dispose();
+});
+
+test('a speech service that fails once is tried again with the same recording', async () => {
+  let failures = 1;
+  const sent = [];
+  const h = harness({ deps: { transcribe: async (recording) => {
+    sent.push(recording.audio);
+    if (failures-- > 0) throw Object.assign(new Error('provider'), { code: 'VOICE_PROVIDER_ERROR' });
+    return { transcript: 'When do polls open?', language: 'en' };
+  } } });
+  await h.session.init();
+  await h.turn();
+  assert.deepEqual([sent.length, sent[0] === sent[1], h.calls.ask.length], [2, true, 1]);
+  failures = 2; // still failing: say so, once
+  await h.turn();
+  assert.deepEqual([sent.length, h.session.getSnapshot().phase, h.phone.micOpen], [4, 'error', false]);
   h.session.dispose();
 });
 

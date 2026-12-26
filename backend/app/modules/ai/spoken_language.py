@@ -55,7 +55,7 @@ _MARKERS: dict[str, frozenset[str]] = {
 _PIDGIN_GRAMMAR = re.compile(
     r"\b(?:i|we|you|una|dem|e|he|she|they|person|people|who|inec) (?:no (?:get|dey|go|fit|be|wan|sabi|see|gree|reach|hear)"
     r"|fit|don)\b|\b(?:we|una|dem|e|person|inec) go (?!to\b)\w|\b(?:na|no be) (?:who|which|wetin|when|lie|true|so)\b"
-    r"|\bgo (?:fit|dey|don)\b|\bno be\b|\bmake (?:i|we|una|dem|e|you)\b")
+    r"|\bgo (?:fit|dey|don|be)\b|\belections? go (?!to\b)\w|\bwho (?:go )?win\b|\bno be\b|\bmake (?:i|we|una|dem|e|you)\b")
 # Letters only one of the languages writes. Yoruba and Igbo share "ọ" and tone marks.
 _LETTERS = {"ha": re.compile("[ɓɗƙƴ]", re.IGNORECASE), "ig": re.compile("[ịụṅ]", re.IGNORECASE),
             "yo": re.compile("[ẹṣ]", re.IGNORECASE)}
@@ -108,7 +108,8 @@ def read_language(text: str, detected: str | None = None) -> tuple[str | None, b
         return detected, detected is not None and len(telling) > _SHORT
     if most == next_most:
         return (detected, len(telling) > _SHORT) if detected and found[detected] == most else (detected, False)
-    enough = 2 if first == "en" else 1
+    # One English word may be borrowed; a whole sentence with nothing else in it is English.
+    enough = 2 if first == "en" and (len(spoken) <= _SHORT + 1 or next_most) else 1
     if len(telling) > _SHORT and most - next_most < 2 and next_most and detected != first:
         return first, False
     return first, most >= enough

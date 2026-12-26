@@ -3,7 +3,8 @@
  * browser-free: it is given sound, 32 ms at a time, and keeps none of it.
  *
  * Speech has to be louder than the room, voiced (a pitch), open-mouthed at some point,
- * and last. That leaves out coughs, knocks and steady noise, and hums like "mm-hmm".
+ * and last. That leaves out knocks, steady noise, most coughs, and hums like "mm-hmm".
+ * A word as short as "stop" cannot last, so it needs a steadier pitch than a cough has.
  *
  * While InfoTrust talks, its own voice may leak from the loudspeaker into the microphone
  * when echo cancellation is weak. Each frame therefore comes with what InfoTrust was
@@ -30,10 +31,12 @@ export interface Heard {
   voiced: boolean;
   /** Speech is confirmed as of this frame. */
   speech: boolean;
-  /** Frames since the confirmed speech began, this one included. */
+  /** Frames since its first sound, this one included: speech may take a second to confirm. */
   since: number;
   /** It sounds like speech, but InfoTrust's own voice explains it (or may, so early on). */
   echo: boolean;
+  /** InfoTrust's voice or a beep may be reaching the microphone at this moment. */
+  own: boolean;
 }
 
 const BANDS = 14;
@@ -59,8 +62,17 @@ const NEED: Record<DetectorMode, Need> = {
 };
 /** Hums measured 9 dB or more below this kind of balance; spoken words reach above it. */
 const OPEN_DB = -8.5;
+/** Two open frames this regular are enough: "stop". The pitch of a cough is rougher. */
+const VOICED = 0.55;
+const CLEAR = 0.65;
+const CLEAR_FRAMES = 2;
 /** Below this the frame is silence whatever the room is like. */
 const MIN_RMS = 0.004;
+/** Quiet frames inside a run of sound: between the parts of a word, and between words. */
+const GAP = 4;
+const PAUSE = 20;
+/** Constant noise must not make a run endless: 2.4 s. */
+export const LONGEST_RUN = 75;
 const OVER_ROOM = 2.5;
 /** InfoTrust's voice and the microphone compared over the last 3 s of it talking. */
 const ECHO_FRAMES = 94;
@@ -71,7 +83,7 @@ const ECHO_SETTLED = MAX_LAG + ECHO_KNOWN;
 /** A person has to be this much louder than the leak, in dB, */
 const OVER_ECHO_DB = 9;
 /** in this many bands. */
-const OVER_ECHO_BANDS = 4;
+const OVER_ECHO_BANDS = 5;
 /** Enough to say for the whole conversation that the leak is too loud: 2 s. */
 const ECHO_CERTAIN = 62;
 /** A leak louder than this, about 12 dB under a person at arm's length, is too loud. */
@@ -81,6 +93,8 @@ interface Frame {
   sound: boolean;
   voiced: boolean;
   open: boolean;
+  /** Open, and with the steady pitch of a word. */
+  clear: boolean;
   rms: number;
   mic: Float32Array;
   own: Float32Array;
@@ -99,20 +113,30 @@ export class SpeechDetector {
   /** The last frames in which InfoTrust could be heard, for learning the echo. */
   private talk: Frame[] = [];
   private count = 0;
+  /** Frames since the first sound of what may become speech, and since the last one. */
+  private runLength = 0;
+  private runQuiet = 0;
   private sinceOwn = Infinity;
   private room: number[] = [];
   private roomLevel = 0;
   private path: EchoPath | null = null;
   private tooLoud = false;
+  private comesBack = false;
 
   /** Echo cancellation is not good enough here to interrupt by voice. */
   get leaky(): boolean {
     return this.tooLoud;
   }
 
+  /** InfoTrust's voice does reach the microphone, loudly enough to be transcribed with a person's. */
+  get hearsItself(): boolean {
+    return this.comesBack;
+  }
+
   /** Forget the sound so far, but neither the room nor the echo. */
   reset() {
     this.frames = [];
+    this.runLength = 0;
   }
 
   push(mic: Float32Array, own: Float32Array | null, mode: DetectorMode, talking = false): Heard {
@@ -124,10 +148,13 @@ export class SpeechDetector {
     if (!talking && !ownHeard) this.learnRoom(rms);
     const sound = rms > Math.max(MIN_RMS, this.roomLevel * OVER_ROOM);
     const spectrum = sound || ownHeard ? powerSpectrum(mic) : null;
+    const pitch = sound ? pitchStrength(mic) : 0;
+    const open = sound && openness(spectrum!) > OPEN_DB;
     const frame: Frame = {
       sound,
-      voiced: sound && pitchStrength(mic) > 0.55,
-      open: sound && openness(spectrum!) > OPEN_DB,
+      voiced: pitch > VOICED,
+      open,
+      clear: open && pitch > CLEAR,
       rms,
       mic: spectrum ? bandLevels(spectrum) : SILENT,
       own: ownLoud ? bandLevels(powerSpectrum(own!)) : SILENT,
@@ -141,27 +168,38 @@ export class SpeechDetector {
       if (this.talk.length >= ECHO_KNOWN && this.count % 16 === 0) this.learnEcho();
     }
 
-    const heard: Heard = { rms, sound, voiced: frame.voiced, speech: false, since: 0, echo: false };
+    // How far back a sentence reaches, words too weak to confirm it included, but not InfoTrust's.
+    const theirs = sound && !(ownHeard && this.path && !this.beyondEcho(frame));
+    this.runQuiet = theirs ? 0 : this.runQuiet + 1;
+    if (this.runQuiet > PAUSE) this.runLength = 0;
+    else if (theirs || this.runLength) this.runLength = Math.min(LONGEST_RUN, this.runLength + 1);
+
+    const heard: Heard = { rms, sound, voiced: frame.voiced, speech: false, since: 0, echo: false, own: this.sinceOwn <= (this.path ? this.path.lag + 2 : MAX_LAG) };
     if (!sound || talking) return heard;
     const run = this.frames.slice(this.start());
     const need = NEED[mode];
     const enough = (list: Frame[]) =>
-      list.length >= need.voiced && list.filter((item) => item.open).length >= need.open;
+      (list.length >= need.voiced && list.filter((item) => item.open).length >= need.open) ||
+      // Not where InfoTrust's own voice comes back: a stray syllable of it is as short.
+      (!this.comesBack && list.filter((item) => item.clear).length >= CLEAR_FRAMES);
     const voiced = run.filter((item) => item.voiced);
     if (!enough(voiced)) return heard;
-    if (ownHeard) {
-      if (this.talk.length < ECHO_SETTLED) return { ...heard, echo: true };
+    const settled = this.talk.length >= ECHO_SETTLED;
+    if (ownHeard && !settled) return { ...heard, echo: true };
+    // The evidence may still hold the end of what InfoTrust said, after it has fallen silent.
+    if (voiced.some((item) => this.talk.includes(item))) {
       this.learnEcho();
-      if (this.path && !enough(voiced.filter((item) => this.beyondEcho(item)))) return { ...heard, echo: true };
+      const theirsOnly = voiced.filter((item) => !this.talk.includes(item) || (settled && this.beyondEcho(item)));
+      if (!enough(theirsOnly)) return { ...heard, echo: true };
     }
-    return { ...heard, speech: true, since: run.length };
+    return { ...heard, speech: true, since: Math.max(run.length, this.runLength) };
   }
 
-  /** Where the present run of sound began: gaps of up to 4 quiet frames belong to it. */
+  /** Where the sound to judge began. */
   private start(): number {
     let first = this.frames.length - 1;
     let quiet = 0;
-    for (let i = this.frames.length - 1; i >= 0 && quiet <= 4; i -= 1) {
+    for (let i = this.frames.length - 1; i >= 0 && quiet <= GAP; i -= 1) {
       if (this.frames[i].sound) {
         first = i;
         quiet = 0;
@@ -198,6 +236,7 @@ export class SpeechDetector {
     this.path = { lag, gain };
     const leak: number[] = [];
     for (let i = lag; i < talk.length; i += 1) if (talk[i - lag].ownLoud) leak.push(talk[i].rms);
+    if (leak.length >= ECHO_KNOWN && best > 0.4 && percentile(leak, 0.6) > MIN_RMS) this.comesBack = true;
     if (leak.length >= ECHO_CERTAIN && best > 0.5 && percentile(leak, 0.6) > LEAKY_RMS) this.tooLoud = true;
   }
 
@@ -230,7 +269,8 @@ export function loudness(samples: Float32Array): number {
   return Math.sqrt(sum / (samples.length || 1));
 }
 
-/** 0..1: how regular the wave is at the pitch of a human voice (75 to 400 Hz). */
+/** 0..1: how regular the wave is at the pitch of a human voice (68 to 400 Hz).
+ * Lower, and the hum of a generator would pass for a voice. */
 export function pitchStrength(samples: Float32Array): number {
   // Half the sampling rate is enough for pitch and a quarter of the work.
   const n = samples.length >> 1;
@@ -240,7 +280,7 @@ export function pitchStrength(samples: Float32Array): number {
   mean /= n;
   for (let i = 0; i < n; i += 1) x[i] -= mean;
   let best = 0;
-  for (let lag = 20; lag <= 107; lag += 1) {
+  for (let lag = 20; lag <= 118; lag += 1) {
     let both = 0;
     let first = 1e-9;
     let second = 1e-9;

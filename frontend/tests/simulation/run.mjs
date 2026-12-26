@@ -1,0 +1,149 @@
+/**
+ * Simulation A: many whole conversations, without a microphone, a browser, keys or network.
+ *
+ *   node tests/simulation/run.mjs                    seeds 1 to 240
+ *   node tests/simulation/run.mjs --seeds 1001-1240  other seeds
+ *   node tests/simulation/run.mjs --seeds 17 --log   one conversation, line by line
+ *   add --json results.json to keep the numbers
+ *
+ * Ends with code 1 if a pass mark is missed.
+ */
+import { writeFileSync } from 'node:fs';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { startBackend } from './backend.mjs';
+import { BREAK_INS, converse, LANGUAGES } from './conversation.mjs';
+
+const option = (name, otherwise) => {
+  const at = process.argv.indexOf(`--${name}`);
+  return at < 0 ? otherwise : process.argv[at + 1];
+};
+
+async function work(seeds, report) {
+  const backend = startBackend();
+  await backend.started;
+  for (const seed of seeds) {
+    try {
+      report(await converse(seed, backend));
+    } catch (error) {
+      report({ seed, crashed: String(error?.stack ?? error) });
+    }
+  }
+  backend.stop();
+}
+
+const middle = (list, share) => [...list].sort((x, y) => x - y)[Math.min(list.length - 1, Math.floor(list.length * share))];
+const percent = (part, whole) => (whole ? `${((100 * part) / whole).toFixed(1)}%` : '-');
+
+export function summarise(results) {
+  const ok = results.filter((item) => !item.crashed);
+  const all = (key) => ok.flatMap((item) => item[key]);
+  const sum = (key) => ok.reduce((total, item) => total + item[key], 0);
+  const problems = all('problems');
+  const count = (kind) => problems.filter((item) => item.kind === kind).length;
+  const switches = all('switches').filter((item) => item.from && item.from !== item.to);
+  const requests = all('requests');
+  const byVoice = all('breakIns').filter((item) => item.stopped !== undefined && !item.tap && !item.ended);
+  const stopped = byVoice.filter((item) => item.stopped);
+  const inTime = stopped.filter((item) => item.fromConfirm !== null && item.fromConfirm <= 300);
+  const marks = [
+    ['answers without an approved source', count('answer without source'), (value) => value === 0],
+    ['changed numbers, dates or negations', count('changed fact'), (value) => value === 0],
+    ['replies from cancelled turns', count('cancelled reply'), (value) => value === 0],
+    ['self-interruptions', count('self-interruption'), (value) => value === 0],
+    ['explicit language requests followed', requests.filter((item) => item.right).length / requests.length, (value) => value === 1],
+    ['correct automatic switches on clear sentences', switches.filter((item) => item.right).length / switches.length, (value) => value >= 0.95],
+    ['interruptions that stop playback within 300 ms of confirmed speech', inTime.length / byVoice.length, (value) => value >= 0.95],
+  ].map(([name, value, passes]) => ({ name, value, pass: passes(value) }));
+  const faults = {};
+  for (const item of ok) for (const [name, times] of Object.entries(item.faults)) faults[name] = (faults[name] ?? 0) + times;
+  const pairs = new Set([...all('switches'), ...all('requests').map((item) => ({ from: '*', to: item.lang }))].map((item) => `${item.from}>${item.to}`));
+  return {
+    conversations: ok.length, crashed: results.filter((item) => item.crashed), minutes: sum('minutes'), marks, problems,
+    turns: sum('asks'), answers: sum('answers'), refusals: sum('refusals'), courtesies: sum('courtesies'),
+    requests: requests.length, switches: switches.length, switchPairs: [...pairs].filter((pair) => !pair.startsWith('null') && !pair.startsWith('*')).length,
+    unclear: { total: all('unclear').length, stayed: all('unclear').filter((item) => item.right).length },
+    interruptions: {
+      byVoice: byVoice.length, stopped: stopped.length, missed: byVoice.length - stopped.length,
+      tapped: all('breakIns').filter((item) => item.tap).length,
+      confirmToStop: stopped.length ? { median: middle(stopped.map((item) => item.fromConfirm), 0.5), p95: middle(stopped.map((item) => item.fromConfirm), 0.95) } : null,
+      firstSoundToStop: stopped.length ? { median: middle(stopped.map((item) => item.fromOnset), 0.5), p95: middle(stopped.map((item) => item.fromOnset), 0.95) } : null,
+      noises: all('breakIns').filter((item) => item.kind === 'noise').length,
+      noisesWentOn: all('breakIns').filter((item) => item.kind === 'noise' && item.wentOn).length,
+      noisesIgnored: all('breakIns').filter((item) => item.kind === 'noise' && item.ignored).length,
+    },
+    byKind: Object.fromEntries(BREAK_INS.map((kind) => [kind, all('breakIns').filter((item) => item.kind === kind).length])),
+    perLanguage: Object.fromEntries(LANGUAGES.map((code) => {
+      const asked = all('switches').filter((item) => item.to === code);
+      const wanted = requests.filter((item) => item.lang === code);
+      const into = switches.filter((item) => item.to === code);
+      return [code, {
+        questions: asked.length, understoodIn: asked.filter((item) => item.right).length,
+        switchesInto: into.length, switchesRight: into.filter((item) => item.right).length,
+        requests: wanted.length, requestsFollowed: wanted.filter((item) => item.right).length,
+        conversationsSpokenIn: ok.filter((item) => item.languages.includes(code)).length,
+      }];
+    })),
+    missedInterruptions: all('missed'), notHeard: all('notHeard'), requestsMissed: requests.filter((item) => !item.right),
+    misread: [...all('switches'), ...all('unclear')].filter((item) => !item.right).map(({ from, to, got, text }) => ({ from, to, got, text })),
+    faults, tapModeConversations: ok.filter((item) => item.tapMode).length,
+    uploads: sum('uploads'), emptyUploads: sum('emptyUploads'), falseStops: sum('falseStops'), cutWords: sum('cutWords'),
+    repeats: sum('repeats'), ownWords: sum('ownWords'), unheard: sum('unheard'), wrongTopic: sum('wrongTopic'),
+  };
+}
+
+function print(summary, seconds) {
+  const s = summary;
+  console.log(`\n${s.conversations} conversations (${s.minutes.toFixed(0)} simulated minutes, ${s.turns} questions) in ${seconds.toFixed(0)} s`);
+  for (const { name, value, pass } of s.marks) {
+    console.log(`  ${pass ? 'pass' : 'FAIL'}  ${name}: ${Number.isInteger(value) && value !== 1 ? value : percent(value, 1)}`);
+  }
+  console.log(`\n  answers ${s.answers}, "no approved answer" replies ${s.refusals}, courtesies ${s.courtesies}, wrong topic ${s.wrongTopic}`);
+  console.log(`  language requests ${s.requests}, switches ${s.switches} over ${s.switchPairs} of 25 pairs, unclear words kept the language ${s.unclear.stayed}/${s.unclear.total}`);
+  console.log(`  interruptions by voice ${s.interruptions.byVoice} (missed ${s.interruptions.missed}), by tap ${s.interruptions.tapped}, noises ignored ${s.interruptions.noisesIgnored}/${s.interruptions.noises}, went on after a pause ${s.interruptions.noisesWentOn}`);
+  console.log('  confirmed speech to silence (ms)', s.interruptions.confirmToStop, ' first sound to silence (ms)', s.interruptions.firstSoundToStop);
+  console.log(`  recordings sent ${s.uploads}, without words ${s.emptyUploads}, first words cut ${s.cutWords}, had to repeat ${s.repeats}, own words in a recording ${s.ownWords}, never heard ${s.unheard}, stopped by a noise ${s.falseStops}, tap-only devices ${s.tapModeConversations}`);
+  console.log('  break-ins', s.byKind, '\n  service faults', s.faults);
+  console.table(s.perLanguage);
+  const misread = {};
+  for (const { got, text } of s.misread) misread[`${text} -> ${got}`] = (misread[`${text} -> ${got}`] ?? 0) + 1;
+  if (s.missedInterruptions.length) console.log('  missed interruptions', s.missedInterruptions.map((item) => JSON.stringify(item)));
+  if (s.notHeard.length) console.log('  never heard', s.notHeard.map((item) => JSON.stringify(item)));
+  if (s.requestsMissed.length) console.log('  requests missed', s.requestsMissed);
+  if (s.misread.length) console.log('  read in the wrong language', misread);
+  const kinds = {};
+  for (const item of s.problems) (kinds[item.kind] ??= []).push(item);
+  for (const [kind, items] of Object.entries(kinds)) {
+    console.log(`  ${kind}: ${items.length}`);
+    for (const item of items.slice(0, 6)) console.log('   ', JSON.stringify(item));
+  }
+  for (const item of s.crashed.slice(0, 5)) console.log(`  CRASHED seed ${item.seed}: ${item.crashed}`);
+}
+
+if (!isMainThread) {
+  await work(workerData.seeds, (result) => parentPort.postMessage({ ...result, log: undefined }));
+} else if (process.argv[1]?.endsWith('run.mjs')) {
+  const [from, to] = option('seeds', '1-240').split('-').map(Number);
+  const seeds = Array.from({ length: (to ?? from) - from + 1 }, (_, i) => from + i);
+  const began = performance.now();
+  const results = [];
+  if (process.argv.includes('--log')) {
+    await work(seeds, (result) => {
+      for (const { t, what, ...rest } of result.log ?? []) console.log(String((t / 1000).toFixed(2)).padStart(8), what, Object.keys(rest).length ? JSON.stringify(rest) : '');
+      results.push(result);
+    });
+  } else {
+    // Each worker also runs a Python process: four are enough for a laptop's memory.
+    const workers = Math.min(Number(option('workers', 4)), seeds.length);
+    await Promise.all(Array.from({ length: workers }, (_, w) => new Promise((resolve, reject) => {
+      const worker = new Worker(new URL(import.meta.url), { workerData: { seeds: seeds.filter((_, i) => i % workers === w) } });
+      worker.on('message', (result) => results.push(result));
+      worker.on('error', reject);
+      worker.on('exit', resolve);
+    })));
+  }
+  const summary = summarise(results);
+  print(summary, (performance.now() - began) / 1000);
+  const file = option('json', null);
+  if (file) writeFileSync(file, JSON.stringify({ seeds: [from, to ?? from], ...summary }, null, 2));
+  process.exitCode = summary.crashed.length || summary.marks.some((mark) => !mark.pass) ? 1 : 0;
+}

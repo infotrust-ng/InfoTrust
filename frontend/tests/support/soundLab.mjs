@@ -127,6 +127,43 @@ export function cough(rnd, db = -18) {
   return loudnessTo(join(parts), db);
 }
 
+/** A cough with some voice in it, as many have: a short rough "uh" inside the noise. */
+export function voicedCough(rnd, db = -18) {
+  const parts = [];
+  for (let i = rnd.int(1, 2); i > 0; i -= 1) {
+    const n = Math.round(rnd.between(0.18, 0.32) * RATE);
+    const filters = [resonator(rnd.between(450, 750), 200), resonator(rnd.between(1100, 1700), 400), resonator(2800, 900)];
+    const share = rnd.between(0.2, 0.8);
+    const from = Math.round(n * rnd.between(0.15, 0.35));
+    const to = from + Math.round(rnd.between(0.05, 0.13) * RATE);
+    let period = RATE / rnd.between(130, 320);
+    let next = from;
+    parts.push(Float32Array.from({ length: n }, (_, k) => {
+      let x = (rnd() - 0.5) * (k >= from && k < to ? 1 - share : 1);
+      if (k >= next && k < to) {
+        x += share * 6;
+        period *= rnd.between(0.94, 1.08); // rough, never quite regular
+        next += period;
+      }
+      return filters.reduce((sum, f) => sum + f(x), 0) * Math.min(1, k / 60) * Math.exp((-3 * k) / n);
+    }), new Float32Array(Math.round(rnd.between(0.08, 0.2) * RATE)));
+  }
+  return loudnessTo(join(parts), db);
+}
+
+/** InfoTrust's own "done" beep, as `voiceCue.ts` makes it. */
+export function beep(tones = [[740, 0], [494, 0.1]]) {
+  const out = new Float32Array(Math.round(0.21 * RATE));
+  for (const [freq, at] of tones) {
+    for (let k = 0; k < 0.09 * RATE; k += 1) {
+      const t = k / RATE;
+      const gain = t < 0.01 ? 0.0001 * 1500 ** (t / 0.01) : 0.15 * 1500 ** (-(t - 0.01) / 0.08);
+      out[Math.round(at * RATE) + k] += gain * Math.sin(2 * Math.PI * freq * t);
+    }
+  }
+  return out;
+}
+
 /** A door, a cup on a table. */
 export function knock(rnd, db = -16) {
   const n = Math.round(rnd.between(0.05, 0.11) * RATE);
