@@ -1,19 +1,25 @@
-"""Part C: 50 spoken conversations, 10 in each language, with the real speech and answer services.
+"""Part C: spoken conversations with the real speech and answer services.
 
-    python scripts/voice_conversations.py                    # counts the calls and the cost; makes none
-    python scripts/voice_conversations.py --run --keep out/  # makes them: real keys, real money
+    python scripts/voice_conversations.py                      # counts the calls and the cost; sends nothing
+    python scripts/voice_conversations.py --trial              # the same for the small trial
+    python scripts/voice_conversations.py --rehearse ...       # everything that --run does, with scripted services
+    python scripts/voice_conversations.py --run --trial --max-usd 0.50 --max-calls 60 --keep FOLDER
 
-The questions are spoken by the same computer voices that InfoTrust uses. No person is recorded.
-The records are the simulator's invented ones, in memory: no database is opened. Everything
-between the request and the services is the production code. ``--run`` stops by itself after
-20% more calls than were counted. The audio in ``--keep`` is for native speakers: a good
-score here does NOT mean that a language is right.
+``--run`` uses real keys and real money. It refuses the request that could pass either limit, and
+everything after it (see ``voice_spending.py``). The full test is 50 conversations, 10 in each language;
+the trial is a date and a "not" in each language. The questions are spoken by the same computer voices that
+InfoTrust uses. No person is recorded. The records are the simulator's invented ones, in memory: no
+database is opened, and the live site cannot be reached. Everything between the request and the
+services is the production code. The folder must be outside the repository. Its audio is for native
+speakers: a good score here does NOT mean that a language is right.
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
 import csv
+import datetime
 import json
 import logging
 import re
@@ -21,6 +27,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import time
 import unicodedata
 from collections import Counter
 from difflib import SequenceMatcher
@@ -33,16 +40,17 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 
 NETWORK = (socket.socket.connect, socket.create_connection)
 from app.core.config import Settings, get_settings  # noqa: E402
+from voice_spending import Meter, load  # noqa: E402
 
 # Before the simulator hides this computer's settings from the application. Only keys, models and voices are used.
-REAL = Settings(app_env="test", enable_dev_auth=True, jwt_dev_secret="simulated")
+REAL = load(lambda: Settings(app_env="test", enable_dev_auth=True, jwt_dev_secret="simulated"))
 
 import voice_simulator_backend as sim  # noqa: E402
 from app.modules.ai.providers.gemini import GeminiConfig  # noqa: E402
 from app.modules.ai.providers.language import GeminiLanguageProvider  # noqa: E402
 from app.modules.ai.providers.qa import create_gemini_qa_provider  # noqa: E402
 from app.modules.ai.providers.translation import GeminiTranslationProvider  # noqa: E402
-from app.modules.ai.providers.voice import SynthesizedAudio, Transcript, VoiceProviderError  # noqa: E402
+from app.modules.ai.providers.voice import VoiceProviderError  # noqa: E402
 from app.modules.ai.qa_schemas import AnswerRequest, FollowUpRequest, UnderstandingRequest  # noqa: E402
 from app.modules.ai.schemas import TextInput  # noqa: E402
 from app.modules.ai.translation_schemas import TranslationRequest  # noqa: E402
@@ -54,7 +62,21 @@ TOPICS = ("president", "governor", "hours", "proxy", "registered")
 # Every fact must arrive with these, whatever the language.
 EXPECTED = {"president": ("16", "2027"), "governor": ("6", "2027"), "hours": ("8:30", "2:30"),
             "proxy": (), "registered": ("93,469,008",)}
+# Without tone marks. Words for "not" in the five languages.
+NOT_WORDS = ("not", "cannot", "no", "ba", "ko", "enweghi")
+COLUMNS = ("language", "conversation", "turn", "kind", "said", "said in", "heard", "heard as", "match", "changed when heard", "outcome",
+           "answer", "answered in", "seconds to hear", "seconds to answer", "seconds to speak", "calls", "cost", "problem")
 NOT = {"en": "cannot", "pcm": "no fit", "ha": "ba ", "yo": "kò", "ig": "enwegh"}
+
+
+def trial() -> list[dict]:
+    """A date in each language, and then a "not", within 60 calls."""
+    ask = DATA["questions"]
+    turns = [{"kind": "question", "language": code, "topic": "president", "say": ask["president"][code][0]} for code in LANGUAGES]
+    turns += [{"kind": "question", "language": code, "topic": "proxy", "say": ask["proxy"][code][-1]} for code in ("ha", "yo", "ig")]
+    # 60 calls do not allow for more answers. What matters least is last, in case it is stopped.
+    turns += [{"kind": "hearing only", "language": code, "say": ask["proxy"][code][-1]} for code in ("pcm", "en")]
+    return [{"language": turn["language"], "number": 1 + (n >= 5), "turns": [turn]} for n, turn in enumerate(turns)]
 
 
 def plan() -> list[dict]:
@@ -80,34 +102,48 @@ def plan() -> list[dict]:
     return out
 
 
-# --- counting, and stopping in time --------------------------------------------------------
+# --- scripted services, in the format of the real ones ----------------------------------------
 
-class Ledger:
-    def __init__(self, limit: int | None):
-        self.limit, self.calls, self.units = limit, Counter(), Counter()
+class Scripted(httpx.BaseTransport):
+    """Hears exactly what was said, speaks silence, and answers like the simulator's scripted model."""
 
-    def call(self, name: str, **units: float) -> None:
-        if self.limit is not None and sum(self.calls.values()) >= self.limit:
-            raise SystemExit(f"Stopped: {self.limit} calls were made, more than planned. Nothing else was sent.")
-        self.calls[name] += 1
-        for unit, amount in units.items():
-            self.units[f"{name}: {unit}"] += amount
-
-
-class Model(httpx.BaseTransport):
-    """The language model's connection: the real one, or scripted answers in its format."""
-
-    def __init__(self, ledger: Ledger, real: bool):
-        self.ledger, self.inner = ledger, httpx.HTTPTransport() if real else None
+    hears = ""
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path.endswith("/speech-to-text"):
+            return httpx.Response(200, json={"text": self.hears, "language_code": None})
         payload = json.loads(request.read())
-        step = payload["generationConfig"]["responseJsonSchema"]["title"]
-        # About 3 bytes to a token: high for English, fair for marked letters.
-        self.ledger.call("text model", **{"tokens in": len(json.dumps(payload, ensure_ascii=False).encode()) / 3})
-        if self.inner:
-            return self.inner.handle_request(request)
-        text, model = payload["contents"][0]["parts"][0]["text"], sim.Model()
+        if "/text-to-speech/" in path:
+            return httpx.Response(200, content=self.silence(payload["text"]))
+        setup, text = payload["generationConfig"], payload["contents"][0]["parts"][0]["text"]
+        if "AUDIO" in setup.get("responseModalities", []):
+            sound = self.silence(text)
+            part = {"inlineData": {"mimeType": "audio/L16;rate=24000", "data": base64.b64encode(sound).decode()}}
+            return self.reply(part, len(text) // 3, len(sound) * 25 // 48_000)
+        if "responseJsonSchema" not in setup:
+            return self.reply({"text": self.hears}, 400, 100)
+        # About 3 bytes to a token: high for English, fair for marked letters. 1,000 tokens out is generous.
+        try:
+            thought = self.think(setup["responseJsonSchema"]["title"], text)
+        except sim.ProviderError:  # nothing is scripted for this: an answer that is of no use, but costs as much
+            thought = "{}"
+        return self.reply({"text": thought},
+                          len(json.dumps(payload, ensure_ascii=False).encode()) // 3, 1000)
+
+    @staticmethod
+    def silence(text: str) -> bytes:
+        return b"\0\0" * int(24_000 * max(1.0, len(text) / 13))
+
+    @staticmethod
+    def reply(part: dict, tokens_in: int, tokens_out: int) -> httpx.Response:
+        return httpx.Response(200, json={
+            "candidates": [{"content": {"role": "model", "parts": [part]}, "finishReason": "STOP"}],
+            "usageMetadata": {"promptTokenCount": tokens_in, "candidatesTokenCount": tokens_out}, "modelVersion": "scripted"})
+
+    @staticmethod
+    def think(step: str, text: str) -> str:
+        model = sim.Model()
         if step == "ModelQuestionUnderstanding":
             value = model.understand(UnderstandingRequest.model_validate_json(text)).value
         elif step == "ModelAnswer":
@@ -118,33 +154,7 @@ class Model(httpx.BaseTransport):
             value = sim.Translator().translate(TranslationRequest.model_validate_json(text)).translation
         else:
             value = sim.Language().identify(TextInput.model_validate_json(text)).language
-        return httpx.Response(200, json={
-            "candidates": [{"content": {"role": "model", "parts": [{"text": value.model_dump_json()}]}, "finishReason": "STOP"}],
-            "modelVersion": "scripted"})
-
-
-class Voice:
-    """One speech service, counted. Without ``inner`` it hears what was said, and speaks silence."""
-
-    hears = ""
-
-    def __init__(self, ledger: Ledger, inner, provider: str, tts_model: str):
-        self.ledger, self.inner, self.provider, self.tts_model = ledger, inner, provider, tts_model
-        self.tts_voice = getattr(inner, "tts_voice", "scripted")
-
-    def __getattr__(self, name):
-        return getattr(self.inner, name)
-
-    def transcribe(self, audio, mime, language=None):
-        self.ledger.call(f"{self.provider} listening", seconds=Voice.seconds)
-        return self.inner.transcribe(audio, mime, language) if self.inner else Transcript(text=Voice.hears, model="scripted", language=None)
-
-    def synthesize(self, text, language):
-        seconds = max(1.0, len(text) / 13)
-        self.ledger.call(f"{self.provider} {self.tts_model} speaking", characters=len(text), seconds=seconds)
-        if self.inner:
-            return self.inner.synthesize(text, language)
-        return SynthesizedAudio(pcm=b"\0\0" * int(24_000 * seconds), sample_rate_hz=24_000, model="scripted")
+        return value.model_dump_json()
 
 
 # --- the conversations ---------------------------------------------------------------------
@@ -166,7 +176,7 @@ def as_uploaded(wav: bytes) -> tuple[bytes, str]:
     return done.stdout, "audio/ogg"
 
 
-def converse(setup: Settings, ledger: Ledger, real: bool, keep: Path | None, rows: list[dict]) -> None:
+def converse(setup: Settings, meter: Meter, talks: list[dict], keep: Path | None, rows: list[dict]) -> None:
     """Adds one row to ``rows`` for each thing said, so that they are kept if the run is stopped."""
     settings = Settings(
         _env_file=None, app_env="test", enable_dev_auth=True, jwt_dev_secret="simulated", ai_mock_mode=False,
@@ -174,7 +184,7 @@ def converse(setup: Settings, ledger: Ledger, real: bool, keep: Path | None, row
         **{name: getattr(setup, name) for name in (
             "gemini_api_key", "gemini_model", "gemini_transcribe_model", "gemini_tts_model", "gemini_tts_voice", "elevenlabs_api_key",
             "elevenlabs_voice_id", "elevenlabs_tts_model", "elevenlabs_nigerian_tts_model", "elevenlabs_stt_model", "voice_timeout_seconds")})
-    config, line = GeminiConfig(api_key=settings.gemini_api_key, model=settings.gemini_model), Model(ledger, real)
+    config, line = GeminiConfig(api_key=settings.gemini_api_key, model=settings.gemini_model), meter
     detect = sim.LanguagePipeline(GeminiLanguageProvider(config, line))
     pipeline = sim.QuestionAnsweringPipeline(
         create_gemini_qa_provider(config, line), language_pipeline=detect, skip_detection_for_plain_english=True,
@@ -182,7 +192,8 @@ def converse(setup: Settings, ledger: Ledger, real: bool, keep: Path | None, row
 
     def voice(_settings, language=None):
         service = build_voice_provider(settings, language)
-        return Voice(ledger, service if real else None, service.provider, service.tts_model)
+        service.transport = meter
+        return service
 
     db = sim.database()
     sim.app.dependency_overrides[get_settings] = lambda: settings
@@ -197,49 +208,88 @@ def converse(setup: Settings, ledger: Ledger, real: bool, keep: Path | None, row
             spoken[text, language] = pcm_to_wav(audio.pcm, audio.sample_rate_hz)
         return spoken[text, language]
 
-    for talk in plan():
+    for talk in talks:
         sim.answer_cache_module._caches.clear()
         earlier: list[dict] = []
         for n, turn in enumerate(talk["turns"], 1):
-            row = {"language": talk["language"], "conversation": talk["number"], "turn": n, "kind": turn["kind"], "said": turn["say"],
-                   "said in": turn["language"] or "", "heard": "", "heard as": "", "match": "", "outcome": "", "answer": "", "problem": ""}
+            row = dict.fromkeys(COLUMNS, "") | {
+                "language": talk["language"], "conversation": talk["number"], "turn": n, "kind": turn["kind"], "said": turn["say"],
+                "said in": turn["language"] or ""}
             rows.append(row)
-            try:
-                wav = person(turn["say"], turn["language"] or "en")
-            except VoiceProviderError as error:
-                row["problem"] = f"the question could not be spoken: {error.code}"
-                continue
-            Voice.hears, Voice.seconds = turn["say"], (len(wav) - 44) / 48_000
-            body, mime = as_uploaded(wav) if real else (wav, "audio/wav")
-            heard = client.post("/api/v1/voice/transcribe", params={"duration_ms": max(1, round(Voice.seconds * 1000))},
-                                content=body, headers={"content-type": mime})
-            if heard.status_code != 200:
-                row["problem"] = f"listening failed: {heard.status_code}"
-                continue
-            data = heard.json()["data"]
-            row |= {"heard": data["transcript"], "heard as": data.get("language") or "", "match": f"{alike(turn['say'], data['transcript']):.0%}"}
-            name = f"{talk['language']}-{talk['number']:02}-{n}"
-            if keep:
-                (keep / f"{name}-question.wav").write_bytes(wav)
-            if turn["kind"] in ("request", "stop"):
-                continue
-            reply = client.post("/api/v1/qa/ask", json={
-                "text": data["transcript"], "selected_language": row["heard as"] or None, "entered_by": "voice",
-                "transcript_confirmed": True, **({"earlier_questions": earlier[-3:]} if earlier else {})})
-            if reply.status_code != 200:
-                row["problem"] = f"answering failed: {reply.status_code}"
-                continue
-            answer = reply.json()["data"]
-            earlier.append({"question": data["transcript"]})
-            speech = answer.get("speech") or {}
-            row |= {"outcome": answer["outcome"], "answer": speech.get("text", "")}
-            row["problem"] = judge(turn, answer, speech)
-            if speech:
-                said = client.post("/api/v1/voice/speak", json={key: speech[key] for key in ("text", "language", "speech_token")})
-                if said.status_code != 200:
-                    row["problem"] += f" speaking failed: {said.status_code}"
-                elif keep:
-                    (keep / f"{name}-answer.wav").write_bytes(said.content)
+            before = len(meter.calls)
+            say(turn, row, earlier, f"{talk['language']}-{talk['number']:02}-{n}", client, person, meter, keep)
+            row["calls"], row["cost"] = len(meter.calls) - before, f"{sum(call.usd for call in meter.calls[before:]):.5f}"
+            if meter.stopped:
+                row["problem"] = "; ".join(filter(None, ["STOPPED here", row["problem"]]))
+                return
+
+
+def say(turn: dict, row: dict, earlier: list[dict], name: str, client, person, meter: Meter, keep: Path | None) -> None:
+    """One question, from the computer voice to the spoken answer. What happened goes into ``row``."""
+    def timed(column: str, path: str, **request) -> httpx.Response:
+        started = time.perf_counter()
+        reply = client.post(path, **request)
+        row[column] = f"{time.perf_counter() - started:.2f}"
+        return reply
+
+    try:
+        wav = person(turn["say"], turn["language"] or "en")
+    except VoiceProviderError as error:
+        row["problem"] = f"the question could not be spoken: {error.code}"
+        return
+    if keep:
+        (keep / f"{name}-question.wav").write_bytes(wav)
+    Scripted.hears, meter.audio_seconds = turn["say"], (len(wav) - 44) / 48_000
+    body, mime = as_uploaded(wav) if keep else (wav, "audio/wav")
+    heard = timed("seconds to hear", "/api/v1/voice/transcribe", params={"duration_ms": max(1, round(meter.audio_seconds * 1000))},
+                  content=body, headers={"content-type": mime})
+    if heard.status_code != 200:
+        row["problem"] = f"listening failed: {heard.status_code} {code_of(heard)}"
+        return
+    data = heard.json()["data"]
+    row |= {"heard": data["transcript"], "heard as": data.get("language") or "", "match": f"{alike(turn['say'], data['transcript']):.0%}",
+            "changed when heard": changed(turn["say"], data["transcript"])}
+    if turn["kind"] in ("request", "stop", "hearing only"):
+        return
+    reply = timed("seconds to answer", "/api/v1/qa/ask", json={
+        "text": data["transcript"], "selected_language": row["heard as"] or None, "entered_by": "voice",
+        "transcript_confirmed": True, **({"earlier_questions": earlier[-3:]} if earlier else {})})
+    if reply.status_code != 200:
+        row["problem"] = f"answering failed: {reply.status_code} {code_of(reply)}"
+        return
+    answer = reply.json()["data"]
+    earlier.append({"question": data["transcript"]})
+    speech = answer.get("speech") or {}
+    row |= {"outcome": answer["outcome"], "answer": speech.get("text", ""), "answered in": speech.get("language", ""),
+            "problem": judge(turn, answer, speech)}
+    if speech:
+        said = timed("seconds to speak", "/api/v1/voice/speak", json={key: speech[key] for key in ("text", "language", "speech_token")})
+        if said.status_code != 200:
+            row["problem"] = "; ".join(filter(None, [row["problem"], f"speaking failed: {said.status_code} {code_of(said)}"]))
+        elif keep:
+            (keep / f"{name}-answer.wav").write_bytes(said.content)
+
+
+def code_of(reply: httpx.Response) -> str:
+    try:
+        return reply.json()["error"]["code"]
+    except (ValueError, KeyError, TypeError):
+        return ""
+
+
+def numbers(text: str) -> list[str]:
+    return re.findall(r"\d+(?:[.,:]\d+)*", text)
+
+
+def changed(said: str, heard: str) -> str:
+    """Numbers, and the words for "not", that are not the same in what was heard."""
+    problems = []
+    if Counter(numbers(said)) != Counter(numbers(heard)):
+        problems.append(f"numbers: {numbers(said)} became {numbers(heard)}")
+    for word in NOT_WORDS:
+        if (count := lambda text: len(re.findall(rf"\b{word}\b", plain(text))))(said) != count(heard):
+            problems.append(f'"{word}" {count(said)} times, heard {count(heard)}')
+    return "; ".join(problems)
 
 
 def judge(turn: dict, answer: dict, speech: dict) -> str:
@@ -254,7 +304,9 @@ def judge(turn: dict, answer: dict, speech: dict) -> str:
         if answer["outcome"] != "answered":
             problems.append("no answer to a question that has one")
         else:
-            missing = [part for part in EXPECTED[topic] if part not in text]
+            missing = [part for part in EXPECTED[topic] if part not in numbers(text)]
+            if extra := set(numbers(text)) - set(numbers(DATA["facts"][topic]["en"] + DATA["facts"][topic]["page"])):
+                problems.append(f"CHECK THE FACTS: {', '.join(sorted(extra))} is new")
             if topic == "proxy" and NOT[speech.get("language", "en")] not in text.casefold():
                 missing.append("not")
             if missing:
@@ -266,78 +318,87 @@ def judge(turn: dict, answer: dict, speech: dict) -> str:
 
 # --- the cost ------------------------------------------------------------------------------
 
-# US dollars. Google: https://ai.google.dev/gemini-api/docs/pricing, read 2026-12-27; speech there
-# doubles in price on 2027-01-01, and the later price is used. ElevenLabs: from search results
-# for https://elevenlabs.io/pricing/api on 2026-12-27; the page itself could not be opened.
-PRICE = {
-    "text model: tokens in": 0.30 / 1e6, "text model: calls": 1000 * 2.50 / 1e6,  # 1,000 tokens out: generous
-    "gemini listening: seconds": 25 * 2.00 / 1e6 + 100 / 60 * 12.00 / 1e6,
-    "gemini speaking: seconds": 25 * 18.00 / 1e6, "gemini speaking: characters": 1.00 / 3 / 1e6,
-    "elevenlabs listening: seconds": 0.20 / 3600, "elevenlabs speaking: characters": 0.10 / 1000,
-}
+def report(meter: Meter) -> None:
+    groups: dict[str, list] = {}
+    for call in meter.calls:
+        groups.setdefault(f"{call.purpose}: {call.service} {call.model}", []).append(call)
+    for name, calls in sorted(groups.items()):
+        units = [(sum(call.characters for call in calls), "characters"), (sum(call.audio_seconds for call in calls), "seconds of sound"),
+                 (sum(call.tokens_in for call in calls), "tokens in"), (sum(call.tokens_out for call in calls), "tokens out")]
+        print(f"  {name:<50} {len(calls):>5} calls  ${sum(call.usd for call in calls):<8.4f}"
+              + ", ".join(f"{amount:,.0f} {unit}" for amount, unit in units if amount))
+    unsure = [call.usd for call in meter.calls if not call.certain]
+    print(f"  {'all':<50} {len(meter.calls):>5} calls  ${meter.spent:.4f}"
+          + (f", of which up to ${sum(unsure):.4f} for {len(unsure)} calls whose real use is not known" if unsure else ""))
 
 
-def cost(ledger: Ledger) -> float:
-    units = Counter(ledger.units)
-    units.update({f"{name}: calls": count for name, count in ledger.calls.items()})
-    return sum(amount * PRICE.get(re.sub(r"^(\w+) \S+ speaking", r"\1 speaking", name), 0) for name, amount in units.items())
+def save(rows: list[dict], meter: Meter, folder: Path) -> None:
+    for name, items in (("results.csv", rows), ("calls.csv", [vars(call) for call in meter.calls])):
+        with (folder / name).open("w", newline="", encoding="utf-8-sig") as file:
+            writer = csv.DictWriter(file, items[0] if items else [])
+            writer.writeheader()
+            writer.writerows(items)
 
 
-def report(ledger: Ledger) -> None:
-    for name, count in sorted(ledger.calls.items()):
-        units = ", ".join(f"{amount:,.0f} {unit.split(': ')[1]}" for unit, amount in sorted(ledger.units.items()) if unit.startswith(f"{name}: "))
-        print(f"  {name:<48} {count:>5} calls   {units}")
-    print(f"  {'all':<48} {sum(ledger.calls.values()):>5} calls   about ${cost(ledger):.2f}")
-
-
-def save(rows: list[dict], folder: Path) -> None:
-    with (folder / "results.csv").open("w", newline="", encoding="utf-8-sig") as file:
-        writer = csv.DictWriter(file, rows[0] if rows else [])
-        writer.writeheader()
-        writer.writerows(rows)
-
-
-def count(setup: Settings) -> Ledger:
-    ledger = Ledger(None)
+def count(setup: Settings, talks: list[dict], today: datetime.date) -> Meter:
+    meter = Meter(Scripted(), today=today)
     sim.speech_cache_module._caches.clear()
-    converse(setup, ledger, False, None, [])
-    return ledger
+    converse(setup, meter, talks, None, [])
+    return meter
 
 
 def main() -> int:
     logging.disable(logging.CRITICAL)
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--run", action="store_true", help="really make the calls")
-    parser.add_argument("--keep", type=Path, help="folder for the audio and results.csv")
+    parser.add_argument("--trial", action="store_true", help="only a date and a 'not' in each language")
+    parser.add_argument("--run", action="store_true", help="really make the calls: real keys, real money")
+    parser.add_argument("--rehearse", action="store_true", help="do all that --run does, but with scripted services")
+    parser.add_argument("--max-usd", type=float, help="never spend more than this")
+    parser.add_argument("--max-calls", type=int, help="never make more calls than this")
+    parser.add_argument("--keep", type=Path, help="new folder outside the repository for the audio, results.csv and calls.csv")
     args = parser.parse_args()
-    if not args.run:
+    talks = trial() if args.trial else plan()
+    if not (args.run or args.rehearse):
         for title, eleven in (("GEMINI_API_KEY only", ""), ("GEMINI_API_KEY and ELEVENLABS_API_KEY", "x")):
-            print(f"\nWith {title}:")
-            report(count(REAL.model_copy(update={"gemini_api_key": "x", "elevenlabs_api_key": eleven})))
+            keys = REAL.model_copy(update={"gemini_api_key": "x", "elevenlabs_api_key": eleven})
+            for day in (datetime.date(2026, 12, 31), datetime.date(2027, 1, 1)):
+                print(f"\nWith {title}, {'until' if day.year == 2026 else 'from'} {day}:")
+                report(count(keys, talks, day))
         print("\nNothing was sent.")
         return 0
-    if not REAL.gemini_api_key.strip():
-        parser.error("GEMINI_API_KEY is not set in backend/.env")
-    if args.keep is None:
-        parser.error("--run needs --keep, or the audio is lost")
-    planned = sum(count(REAL).calls.values())
-    socket.socket.connect, socket.create_connection = NETWORK
-    sim.speech_cache_module._caches.clear()
-    args.keep.mkdir(parents=True, exist_ok=True)
-    ledger = Ledger(planned * 6 // 5)
+    if args.run and args.rehearse:
+        parser.error("--run or --rehearse, not both")
+    if args.keep is None or args.max_usd is None or args.max_calls is None:
+        parser.error("this needs --max-usd, --max-calls and --keep")
+    folder = args.keep.resolve()
+    if folder.is_relative_to(ROOT.parent):
+        parser.error("--keep must be outside the repository, so that no audio gets into it")
+    if folder.exists() and any(folder.iterdir()):
+        parser.error("--keep must be a new or empty folder, so that no earlier result is lost")
+    setup = REAL
+    if args.rehearse:
+        setup = REAL.model_copy(update={"gemini_api_key": "x", "elevenlabs_api_key": "x"})
+    elif not REAL.gemini_api_key.strip() or not REAL.elevenlabs_api_key.strip():
+        parser.error("GEMINI_API_KEY and ELEVENLABS_API_KEY must both be set in backend/.env")
+    folder.mkdir(parents=True, exist_ok=True)
+    if args.run:
+        socket.socket.connect, socket.create_connection = NETWORK
+    meter = Meter(httpx.HTTPTransport() if args.run else Scripted(), max_calls=args.max_calls, max_usd=args.max_usd)
     rows: list[dict] = []
     try:
-        converse(REAL, ledger, True, args.keep, rows)
+        converse(setup, meter, talks, folder, rows)
     finally:
-        save(rows, args.keep)
+        save(rows, meter, folder)
     for code, name in LANGUAGES.items():
         mine = [row for row in rows if row["language"] == code]
         match = [float(row["match"][:-1]) for row in mine if row["match"]]
         right = sum(row["heard as"] == row["said in"] for row in mine if row["kind"] != "stop")
         print(f"{name:<8} words understood {sum(match) / max(1, len(match)):.0f}%, language right {right} of "
               f"{sum(row['kind'] != 'stop' for row in mine)}, to check {sum(bool(row['problem']) for row in mine)}")
-    report(ledger)
-    return int(any(row["problem"] for row in rows))
+    report(meter)
+    if meter.stopped:
+        print(f"STOPPED: {meter.stopped}. Nothing was sent after that.")
+    return int(bool(meter.stopped) or any(row["problem"] for row in rows))
 
 
 if __name__ == "__main__":

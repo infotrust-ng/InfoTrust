@@ -1,6 +1,6 @@
 # Part C: the test with real speech services
 
-**Status: prepared, NOT RUN.** No call has been made. It needs your yes and one or two keys.
+**Status: prepared, NOT RUN.** No call has been made. A small trial comes first; the full test needs a separate yes.
 
 Parts A and B used scripted services. Part C is the first test of whether real services understand the
 five languages, answer correctly, and speak in voices people can follow.
@@ -13,29 +13,44 @@ five languages, answer correctly, and speak in voices people can follow.
    the language, asks for a date, follows up ("Governorship nko?"), asks about a fact, asks something that must
    not be answered, asks in another language, and says "stop" or "wait".
 
+**The trial** is a small part of the second script, at most 60 calls and $0.50: every language is asked for a date and
+answered; Hausa, Yoruba and Igbo are asked and answered something with a "not"; for Pidgin and English that second
+question is only listened to. 58 calls, about $0.16.
+
 All voices are computer voices. No person is recorded. The election facts are invented test records in the
 computer's memory: no database is opened, and nothing touches the live site.
 
 ## Number of calls and cost
 
-| | Gemini key only | Gemini and ElevenLabs keys |
-|---|---|---|
-| Round trip: speaking | 24 | 24 (18 ElevenLabs, 6 Gemini) |
-| Round trip: listening | 24 | 24 ElevenLabs |
-| Conversations: speaking | 130 | 130 (106 ElevenLabs, 24 Gemini) |
-| Conversations: listening | 350 | 350 ElevenLabs |
-| Conversations: understanding, answering, translating | 871 | 871 Gemini |
-| **All calls** | **1,399** | **1,399** |
-| **Estimated cost** | **about $2.90** | **about $3.20** |
+With both keys, until 31 December 2026. From 1 January it is about 2 cents more.
 
-The numbers are exact if every service answers at the first try and words its answers like the scripted
-ones. Real answers will differ a little, so a few more may be needed. **The conversations stop by themselves
-at 1,621 calls. The most this can cost is about $4.** The count can be repeated at any time without keys:
+| | Calls | Cost |
+|---|---|---|
+| Round trip: speaking and listening | 48 | $0.10 |
+| Conversations: speaking, ElevenLabs | 106 | $0.36 |
+| Conversations: speaking Igbo, Gemini | 24 | $0.02 |
+| Conversations: listening, ElevenLabs | 350 | $0.04 |
+| Conversations: understanding, answering, translating, Gemini | 871 | $2.56 |
+| **All** | **1,399** | **about $3.10** |
+
+The number of calls is exact if every service answers at the first try and words its answers like the scripted ones.
+Real answers will differ a little. The $2.56 assumes 1,000 tokens for every answer, which is generous; the trial
+will show the real number. Counting again needs no keys:
 
 ```
 cd backend
-python scripts/voice_conversations.py
+python scripts/voice_conversations.py            # or with --trial
 ```
+
+## The spending limit
+
+Every request passes one counter, retries too. Before a request leaves, the most it could cost is set
+aside. If that could pass the limit in dollars or in calls, it is not sent, and nothing after it is sent either.
+What cannot be known, such as the cost of a request that never got an answer, counts as the most it can be. The
+counter only lets requests through to Google and ElevenLabs, so the live site cannot be reached.
+
+It is tested without paid calls in `tests/unit/test_voice_spending.py`. It counts at the prices below; what the
+companies put on the bill can differ, so also set a limit of $10 in both accounts.
 
 ## Prices used
 
@@ -46,8 +61,9 @@ Read on **2026-12-27**, in US dollars, without tax.
 | Gemini 3.5 Flash-Lite (understanding, answering, translating) | $0.30 per million tokens in, $2.50 out | [Google's price page](https://ai.google.dev/gemini-api/docs/pricing) |
 | Gemini 3.5 Transcribe | $2.00 per million audio tokens in, $12.00 per million out; about $0.005 a minute | the same |
 | Gemini 3.8 Flash TTS | $1.00 per million tokens in, $18.00 per million audio tokens out. These are the prices **from 1 January 2027**; until then they are half | the same |
-| ElevenLabs Eleven v3 and Multilingual v2 | $0.10 per 1,000 characters | **To be confirmed** on [their price page](https://elevenlabs.io/pricing/api). It could not be opened from here; search results gave $0.08 and $0.10, and the higher one is used |
-| ElevenLabs Scribe v3 | $0.20 an hour | **To be confirmed**, the same page |
+| ElevenLabs Eleven v3 (Hausa, Yoruba) | $0.08 per 1,000 characters | Given by the owner |
+| ElevenLabs Multilingual v2 (English, Pidgin) | $0.10 per 1,000 characters | **To be confirmed** on [their price page](https://elevenlabs.io/pricing/api), which could not be opened from here |
+| ElevenLabs Scribe v3 | $0.20 an hour | Given by the owner |
 
 Estimates that make the total higher rather than lower: 3 bytes to a token, and 1,000 tokens for every
 answer from the text model.
@@ -58,26 +74,31 @@ In `backend/.env` on your own computer. That file is not in Git. Never paste a k
 
 | Name | Needed? | What for |
 |---|---|---|
-| `GEMINI_API_KEY` | **Yes** | Understanding, answering and translating; speaking Igbo; and all speech if there is no ElevenLabs key |
-| `ELEVENLABS_API_KEY` | Recommended | Listening, and speaking the other four languages. Set it if the live site uses ElevenLabs, or this tests something else than people will hear |
+| `GEMINI_API_KEY` | **Yes** | Understanding, answering and translating; speaking Igbo |
+| `ELEVENLABS_API_KEY` | **Yes** | Listening, and speaking the other four languages |
 
 `voice_roundtrip.py` also needs `ENABLE_DEV_AUTH=true` and any text for `JWT_DEV_SECRET`, as in
-`backend/.env.example`. No other key is used. Before the run, set a spending limit of $10 with both
-companies. A free Gemini key may be too slow for this many calls, and Google may use what is sent with it.
+`backend/.env.example`. No other key is used. A free Gemini key may be too slow for this many calls, and Google may use what is sent with it.
 
 ## Running it, after your yes
 
 ```
 cd backend
-python scripts/voice_roundtrip.py --keep out/roundtrip
-python scripts/voice_conversations.py --run --keep out/conversations
+python scripts/voice_conversations.py --run --trial --max-usd 0.50 --max-calls 60 --keep ~/infotrust-voice/trial
 ```
 
-The second script has only been tried in its counting mode, with scripted services. Its paying mode has never
-run. If something fails half-way, what was done so far is kept.
+and for the full test, after a second yes:
+
+```
+python scripts/voice_roundtrip.py --max-usd 0.50 --keep ~/infotrust-voice/roundtrip
+python scripts/voice_conversations.py --run --max-usd 4 --max-calls 1600 --keep ~/infotrust-voice/full
+```
+
+With `--rehearse` in place of `--run`, the second script does everything with scripted services. If something
+fails half-way, what was done so far is kept.
 
 The folders then hold every question and answer as sound, with `results.csv`: what was said, what was heard,
-the language, the answer, and anything to check. Give the sound to the native speakers together with
+the language, the answer, the delay, the cost, and anything to check. `calls.csv` lists every request. Give the sound to the native speakers together with
 [NATIVE_REVIEW.md](NATIVE_REVIEW.md). Do not add it to Git.
 
 ## What to look for

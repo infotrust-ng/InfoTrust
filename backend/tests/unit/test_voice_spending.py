@@ -1,0 +1,157 @@
+"""The spending limit must hold whatever the services do. Nothing here leaves the computer."""
+
+import csv
+import datetime
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import httpx
+import pytest
+from pydantic import BaseModel
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from voice_spending import Meter, load  # noqa: E402
+
+from app.modules.ai.providers.elevenlabs_voice import ElevenLabsVoiceProvider  # noqa: E402
+from app.modules.ai.providers.voice import GeminiVoiceProvider, VoiceProviderError  # noqa: E402
+
+BEFORE, AFTER = datetime.date(2026, 12, 31), datetime.date(2027, 1, 1)
+
+
+def service(answer, sent):
+    def handle(request):
+        sent.append(request)
+        reply = answer(request)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+    return httpx.MockTransport(handle)
+
+
+def eleven(meter, model="eleven_v3"):
+    return ElevenLabsVoiceProvider(api_key="x", tts_model=model, transport=meter)
+
+
+def gemini(meter, tts="gemini-3.8-flash-tts"):
+    return GeminiVoiceProvider(api_key="x", transcribe_model="gemini-3.5-transcribe", tts_model=tts, transport=meter)
+
+
+def spoken(tokens):
+    part = {"inlineData": {"mimeType": "audio/L16;rate=24000", "data": "AAAA"}}
+    body = {"candidates": [{"content": {"parts": [part]}}]}
+    return httpx.Response(200, json=body | ({"usageMetadata": {"promptTokenCount": 10, "candidatesTokenCount": tokens}} if tokens else {}))
+
+
+def test_characters_are_priced_before_they_are_sent_and_the_limit_is_never_passed():
+    sent = []
+    meter = Meter(service(lambda _: httpx.Response(200, content=b"\0\0", headers={"character-cost": "100"}), sent), max_usd=0.05)
+    voice = eleven(meter)
+    for _ in range(6):  # 100 characters are $0.008
+        voice.synthesize("a" * 100, "ha")
+    assert meter.spent == pytest.approx(0.048) and meter.calls[0].credits == "100" and meter.calls[0].certain
+    with pytest.raises(VoiceProviderError):
+        voice.synthesize("a" * 100, "ha")
+    assert len(sent) == len(meter.calls) == 6 and "limit of $0.05" in meter.stopped
+    # Once stopped, nothing is sent any more, not even what would still fit.
+    with pytest.raises(VoiceProviderError):
+        voice.synthesize("a", "ha")
+    assert len(sent) == 6
+
+
+def test_a_speech_answer_is_set_aside_at_its_longest_and_then_counted_as_it_was():
+    sent = []
+    meter = Meter(service(lambda _: spoken(250), sent), max_usd=0.149, today=BEFORE)
+    gemini(meter).synthesize("Kedu", "ig")
+    assert meter.spent == pytest.approx((10 * 0.50 + 250 * 9.00) / 1e6)
+    # The longest answer costs $0.1475: with what is spent, one more could pass the limit.
+    with pytest.raises(VoiceProviderError):
+        gemini(meter).synthesize("Kedu", "ig")
+    assert len(sent) == 1
+
+
+@pytest.mark.parametrize("answer", [
+    lambda _: spoken(None),
+    lambda _: httpx.Response(500),
+    lambda _: httpx.ReadTimeout("slow"),
+])
+def test_what_cannot_be_known_counts_as_the_most_it_can_have_cost(answer):
+    meter = Meter(service(answer, []), max_usd=1.0, today=BEFORE)
+    try:
+        gemini(meter).synthesize("Kedu", "ig")
+    except VoiceProviderError:
+        pass
+    assert meter.spent > 0.147 and not meter.calls[0].certain
+
+
+def test_a_refused_request_costs_nothing_but_counts_as_a_call():
+    sent = []
+    meter = Meter(service(lambda _: httpx.Response(429), sent), max_calls=2)
+    for _ in range(3):
+        with pytest.raises(VoiceProviderError):
+            eleven(meter).synthesize("Sannu", "ha")
+    assert len(sent) == 2 and meter.spent == 0 and "2 calls" in meter.stopped
+
+
+def test_listening_is_priced_by_the_length_of_the_recording():
+    sent = []
+    meter = Meter(service(lambda _: httpx.Response(200, json={"text": "Sannu"}), sent))
+    meter.audio_seconds = 36.0
+    eleven(meter).transcribe(b"x" * 100, "audio/ogg")
+    assert meter.spent == pytest.approx(0.002) and meter.calls[0].model == "scribe_v3"
+    meter.audio_seconds = None
+    with pytest.raises(VoiceProviderError):
+        eleven(meter).transcribe(b"x" * 100, "audio/ogg")
+    assert len(sent) == 1 and "length" in meter.stopped
+
+
+def test_google_costs_twice_as_much_from_january():
+    costs = []
+    for day in (BEFORE, AFTER):
+        meter = Meter(service(lambda _: spoken(1000), []), today=day)
+        gemini(meter).synthesize("Kedu", "ig")
+        costs.append(meter.spent)
+    assert costs[1] == pytest.approx(2 * costs[0])
+
+
+@pytest.mark.parametrize("address", ["https://api.infotrust.ng/api/v1/qa/ask", "http://api.elevenlabs.io/v1/speech-to-text",
+                                     "https://api.elevenlabs.io/v1/voices/add"])
+def test_no_other_address_can_be_reached(address):
+    sent = []
+    meter = Meter(service(lambda _: httpx.Response(200), sent), max_usd=1.0)
+    with httpx.Client(transport=meter) as client, pytest.raises(httpx.ConnectError):
+        client.post(address, content=json.dumps({"text": "x"}))
+    assert sent == [] and "not allowed" in meter.stopped
+
+
+def test_a_model_without_a_price_is_not_used():
+    sent = []
+    meter = Meter(service(lambda _: spoken(10), sent))
+    with pytest.raises(VoiceProviderError):
+        gemini(meter, tts="gemini-9-tts").synthesize("Kedu", "ig")
+    assert sent == [] and "no price" in meter.stopped
+
+
+def test_a_wrong_setting_is_named_without_its_value():
+    class Keys(BaseModel):
+        gemini_api_key: int
+
+    with pytest.raises(SystemExit) as stop:
+        load(lambda: Keys(gemini_api_key="a-secret"))
+    assert "gemini_api_key" in str(stop.value) and "a-secret" not in str(stop.value)
+    assert stop.value.__context__ is None and stop.value.__cause__ is None
+
+
+def test_a_whole_trial_stops_at_the_limit_and_keeps_its_results(tmp_path):
+    done = subprocess.run(
+        [sys.executable, "scripts/voice_conversations.py", "--rehearse", "--trial", "--max-usd", "0.03", "--max-calls", "60",
+         "--keep", str(tmp_path / "trial")], cwd=ROOT, capture_output=True, text=True, timeout=120, check=False)
+    assert done.returncode == 1 and "STOPPED" in done.stdout, done.stderr[-500:]
+    with (tmp_path / "trial/calls.csv").open(encoding="utf-8-sig") as file:
+        costs = [float(call["usd"]) for call in csv.DictReader(file)]
+    assert costs and sum(costs) <= 0.03
+    with (tmp_path / "trial/results.csv").open(encoding="utf-8-sig") as file:
+        assert "STOPPED" in list(csv.DictReader(file))[-1]["problem"]

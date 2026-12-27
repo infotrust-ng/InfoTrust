@@ -1,0 +1,188 @@
+"""The spending limit for tests with real speech and answer services.
+
+Every request to a paid service passes through ``Meter``, retries too. Before a request leaves,
+the most it could possibly cost is set aside. If that could pass a limit, the request is not
+sent, and neither is any later one. Afterwards the real use, as the service reports it, takes
+the place of what was set aside. Only the two speech services can be reached: any other
+address, such as the live site, is refused.
+"""
+
+from __future__ import annotations
+
+import datetime
+import json
+import re
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import TypeVar
+
+import httpx
+from pydantic import ValidationError
+
+HOSTS = {"generativelanguage.googleapis.com": "gemini", "api.elevenlabs.io": "elevenlabs"}
+
+# US dollars for a million tokens, in and out; the last pair is from 1 January 2027.
+# https://ai.google.dev/gemini-api/docs/pricing, read on 2026-12-27.
+GOOGLE = {
+    "gemini-3.5-flash-lite": ((0.30, 2.50), (0.30, 2.50)),
+    "gemini-3.8-flash": ((0.75, 3.75), (1.50, 7.50)),
+    "gemini-3.5-transcribe": ((2.00, 12.00), (2.00, 12.00)),
+    "gemini-transcribe-1": ((1.25, 7.50), (1.25, 7.50)),
+    "gemini-3.8-flash-tts": ((0.50, 9.00), (1.00, 18.00)),
+    "gemini-3.8-flash-lite-tts": ((0.50, 6.00), (1.00, 12.00)),
+}
+GOOGLE_RISE = datetime.date(2027, 1, 1)
+# The most Google lets a speech model answer with; the text requests carry their own limit.
+MOST_TOKENS_OUT = 16_384
+# Eleven v3 and Scribe: given by the owner on 2026-12-27. Multilingual v2: the higher figure from
+# search results on that day, not confirmed.
+A_CHARACTER = {"eleven_v3": 0.08 / 1000, "eleven_multilingual_v2": 0.10 / 1000}
+A_SECOND_HEARD = {"scribe_v3": 0.20 / 3600}
+
+
+T = TypeVar("T")
+
+
+def load(settings: Callable[[], T]) -> T:
+    """Reads the settings. The library's own error message would print the values, and they can be keys."""
+    try:
+        return settings()
+    except ValidationError as error:
+        names = [".".join(map(str, problem["loc"])) or "a combination of settings" for problem in error.errors()]
+    raise SystemExit(f"backend/.env has a setting that is not valid: {', '.join(names)}")
+
+
+@dataclass
+class Call:
+    service: str
+    purpose: str  # "listening", "speaking" or "text"
+    model: str
+    step: str = ""
+    characters: int = 0
+    audio_seconds: float = 0.0
+    tokens_in: int = 0
+    tokens_out: int = 0
+    credits: str = ""  # what ElevenLabs says it took, if it does
+    status: int | str = "no answer"
+    seconds: float = 0.0
+    usd: float = 0.0
+    certain: bool = False  # False: the most it can have cost, because the real use is not known
+
+
+class Meter(httpx.BaseTransport):
+    """Counts, limits and prices the requests, and hands them to ``inner``."""
+
+    def __init__(self, inner: httpx.BaseTransport, *, max_calls: int | None = None, max_usd: float | None = None,
+                 today: datetime.date | None = None):
+        self.inner, self.max_calls, self.max_usd = inner, max_calls, max_usd
+        self.after_rise = (today or datetime.datetime.now(datetime.UTC).date()) >= GOOGLE_RISE
+        self.calls: list[Call] = []
+        self.stopped = ""
+        self.audio_seconds: float | None = None  # how long the recording is that is sent next
+        self._lock = threading.Lock()
+
+    @property
+    def spent(self) -> float:
+        """Never less than the real cost at the prices above."""
+        return sum(call.usd for call in self.calls)
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        request.read()
+        with self._lock:
+            call = self._admit(request)
+            self.calls.append(call)
+        started = time.perf_counter()
+        try:
+            reply = self.inner.handle_request(request)
+            body = reply.read()
+        finally:
+            call.seconds = time.perf_counter() - started
+        call.status = reply.status_code
+        self._settle(call, reply, body)
+        headers = [(name, value) for name, value in reply.headers.multi_items()
+                   if name not in ("content-encoding", "content-length", "transfer-encoding")]
+        return httpx.Response(reply.status_code, headers=headers, content=body)
+
+    # --- before ---------------------------------------------------------
+
+    def _admit(self, request: httpx.Request) -> Call:
+        if not self.stopped:
+            call, why = self._most(request)
+            if why:
+                self.stopped = why
+            elif self.max_calls is not None and len(self.calls) >= self.max_calls:
+                self.stopped = f"the limit of {self.max_calls} calls was reached"
+            elif self.max_usd is not None and self.spent + call.usd > self.max_usd:
+                self.stopped = (f"the next call could cost up to ${call.usd:.4f}; with ${self.spent:.4f} spent, "
+                                f"that could pass the limit of ${self.max_usd:.2f}")
+            else:
+                return call
+        # The application takes this for a service that cannot be reached.
+        raise httpx.ConnectError("not sent", request=request)
+
+    def _most(self, request: httpx.Request) -> tuple[Call | None, str]:
+        """What is asked, with the most it can cost; or why it must not be sent."""
+        service = HOSTS.get(request.url.host) if request.url.scheme == "https" else None
+        path = request.url.path
+        if service == "gemini" and (found := re.fullmatch(r"/v1beta/models/([\w.-]+):generateContent", path)):
+            payload = json.loads(request.content)
+            setup, model = payload.get("generationConfig", {}), found[1]
+            if model not in GOOGLE:
+                return None, f"there is no price for {model}"
+            texts = [part.get("text", "") for block in (payload.get("systemInstruction", {}), *payload["contents"])
+                     for part in block.get("parts", [])]
+            call = Call(service, "text", model, step=setup.get("responseJsonSchema", {}).get("title", ""))
+            # A token is at least one byte.
+            most_in = len(("".join(texts) + json.dumps(setup, ensure_ascii=False)).encode())
+            if "AUDIO" in setup.get("responseModalities", []):
+                call.purpose, call.characters = "speaking", len("".join(texts))
+            elif not call.step:
+                if self.audio_seconds is None:
+                    return None, "the length of a recording was not known"
+                call.purpose, call.audio_seconds = "listening", self.audio_seconds
+                most_in += int(50 * self.audio_seconds) + 50  # twice Google's 25 tokens a second
+            call.usd = self._google(model, most_in, setup.get("maxOutputTokens", MOST_TOKENS_OUT))
+            return call, ""
+        if service == "elevenlabs" and re.fullmatch(r"/v1/text-to-speech/[\w-]+", path):
+            payload = json.loads(request.content)
+            call = Call(service, "speaking", payload["model_id"], characters=len(payload["text"]))
+            if call.model not in A_CHARACTER:
+                return None, f"there is no price for {call.model}"
+            call.usd = call.characters * A_CHARACTER[call.model]
+            return call, ""
+        if service == "elevenlabs" and path == "/v1/speech-to-text":
+            found = re.search(rb'name="model_id"\r\n\r\n([\w.-]+)\r\n', request.content)
+            model = found[1].decode() if found else "an unknown model"
+            if model not in A_SECOND_HEARD:
+                return None, f"there is no price for {model}"
+            if self.audio_seconds is None:
+                return None, "the length of a recording was not known"
+            call = Call(service, "listening", model, audio_seconds=self.audio_seconds)
+            call.usd = call.audio_seconds * A_SECOND_HEARD[model]
+            return call, ""
+        return None, f"a request to {request.url.host}{path} is not allowed"
+
+    def _google(self, model: str, tokens_in: int, tokens_out: int) -> float:
+        dollars_in, dollars_out = GOOGLE[model][self.after_rise]
+        return (tokens_in * dollars_in + tokens_out * dollars_out) / 1e6
+
+    # --- after ----------------------------------------------------------
+
+    def _settle(self, call: Call, reply: httpx.Response, body: bytes) -> None:
+        if 400 <= reply.status_code < 500:
+            call.usd, call.certain = 0.0, True  # refused: nothing was made
+        elif reply.status_code != 200:
+            return  # it may have been charged
+        elif call.service == "elevenlabs":
+            call.credits, call.certain = reply.headers.get("character-cost", ""), True
+        else:
+            try:
+                used = json.loads(body)["usageMetadata"]
+                counts = [used["promptTokenCount"], used.get("candidatesTokenCount", 0), used.get("thoughtsTokenCount", 0)]
+            except (ValueError, KeyError, TypeError):
+                return
+            if all(isinstance(count, int) and count >= 0 for count in counts):
+                call.tokens_in, call.tokens_out = counts[0], counts[1] + counts[2]
+                call.usd, call.certain = self._google(call.model, call.tokens_in, call.tokens_out), True

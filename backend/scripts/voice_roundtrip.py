@@ -1,5 +1,7 @@
 """Speak each fixed phrase, transcribe it back, and compare. Uses real keys and credits.
 
+It stops by itself before it could cost more than ``--max-usd`` (see ``voice_spending.py``).
+
     python scripts/voice_roundtrip.py            # every experimental language
     python scripts/voice_roundtrip.py ig ha      # only these
     python scripts/voice_roundtrip.py ig --keep out/   # also save the audio for native speakers
@@ -17,13 +19,16 @@ import unicodedata
 from difflib import SequenceMatcher
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import httpx
+
+sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
 
 from app.core.config import get_settings  # noqa: E402
 from app.modules.ai.local_phrases import PHRASES  # noqa: E402
 from app.modules.ai.providers.voice import VoiceProviderError  # noqa: E402
 from app.modules.ai.spoken_language import read_language  # noqa: E402
 from app.services.voice import build_voice_provider, pcm_to_wav  # noqa: E402
+from voice_spending import Meter, load  # noqa: E402
 
 KEYS = ("greeting", "switched", "headline.insufficient_evidence", "headline.under_review", "ask.location", "caveat.high_impact")
 
@@ -37,15 +42,19 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("languages", nargs="*", metavar="language", help="pcm, ha, yo or ig")
     parser.add_argument("--keep", type=Path)
+    parser.add_argument("--max-usd", type=float, default=0.50, help="never spend more than this (default 0.50)")
     args = parser.parse_args()
     if unknown := set(args.languages) - set(PHRASES):
         parser.error(f"unknown language: {', '.join(sorted(unknown))}")
-    settings, failed = get_settings(), False
+    settings, failed = load(get_settings), False
+    meter = Meter(httpx.HTTPTransport(), max_usd=args.max_usd)
     if args.keep:
         args.keep.mkdir(parents=True, exist_ok=True)
     listener = build_voice_provider(settings)
+    listener.transport = meter
     for language in args.languages or list(PHRASES):
         speaker = build_voice_provider(settings, language)
+        speaker.transport = meter
         print(f"\n{language}: spoken by {speaker.provider} {speaker.tts_model}")
         scores = []
         for key in KEYS:
@@ -53,8 +62,12 @@ def main() -> int:
             try:
                 audio = speaker.synthesize(text, language)
                 wav = pcm_to_wav(audio.pcm, audio.sample_rate_hz)
+                meter.audio_seconds = len(audio.pcm) / 2 / audio.sample_rate_hz
                 heard = listener.transcribe(wav, "audio/wav", None)
             except VoiceProviderError as error:
+                if meter.stopped:
+                    print(f"STOPPED: {meter.stopped}. {len(meter.calls)} calls were made, for ${meter.spent:.4f}.")
+                    return 1
                 print(f"  FAILED {key}: {error.code}")
                 failed = True
                 continue
@@ -66,6 +79,7 @@ def main() -> int:
             print(f"  {score:4.0%}  heard as {detected}\n        said:  {text}\n        heard: {heard.text}")
         if scores:
             print(f"  average {sum(scores) / len(scores):.0%} of words matched, tone marks ignored")
+    print(f"\n{len(meter.calls)} calls, ${meter.spent:.4f}")
     return int(failed)
 
 
