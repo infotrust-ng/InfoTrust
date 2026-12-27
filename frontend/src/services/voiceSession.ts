@@ -754,8 +754,8 @@ export class VoiceSession {
     const words = plainWords(text).split(' ');
     const its = new Set(plainWords(interrupted?.fixed ? interrupted.saying : '').split(' '));
     const notIts = words.filter((word) => !its.has(word)).length;
-    // Which language the whole recording is in says little when half of it may be InfoTrust.
-    const mixed = choosing && (theirs !== said || notIts * 2 <= words.length);
+    // Which language the whole recording is in says little when most of it may be InfoTrust.
+    const mixed = choosing && (theirs !== said || notIts * 2 <= words.length || (interrupted?.fixed === true && notIts < 3));
     const into = turnLanguage(text, asLanguage(language), mixed ? false : clear, this.snap.language);
     if (asksWhichLanguages(text, choosing)) {
       await this.offerLanguages(into);
