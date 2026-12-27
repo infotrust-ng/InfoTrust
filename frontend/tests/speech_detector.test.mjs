@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import { SpeechDetector } from '../src/services/speechDetector.ts';
 import { encodeWav } from '../src/services/wav.ts';
-import { background, beep, clip, cough, FRAME, knock, leak, loudnessTo, mmhmm, newVoice, random, RATE, speech, voicedCough, VOICES, word } from './support/soundLab.mjs';
+import { deepCough, background, beep, clip, cough, FRAME, knock, leak, loudnessTo, mmhmm, newVoice, random, RATE, speech, voicedCough, VOICES, word } from './support/soundLab.mjs';
 
 /** Milliseconds from the start of `person` (at 1.5 s) until speech is confirmed, or null; and whether it `paused` first. */
 function listen({ person, own = null, echoDb = -90, delay = 80, noise = 'quiet', noiseDb = -65, mode = 'interrupting', seed = 1 }) {
@@ -98,6 +98,18 @@ test('a cough or a hum seldom pauses InfoTrust, and a hum hardly ever counts as 
     assert.ok(paused <= pauses, `${make.name} pauses: ${paused}`);
     assert.ok(taken <= words, `${make.name} taken for a word: ${taken}`);
   }
+});
+
+// KNOWN FAULT, must be fixed before release: a third of these (three quarters in whole conversations)
+// still count as a word. The limits are those for the other cough. Marked `todo`, so that it is run
+// and shown as failing without hiding other failures.
+test('a cough built differently seldom pauses InfoTrust or counts as a word', { todo: 'most of them still do' }, () => {
+  const heard = Array.from({ length: 80 }, (_, i) => listen({
+    person: deepCough(random(900 + i)), own: speech(random(300 + (i % 9)), 5000, -20), echoDb: -35, noiseDb: -55, noise: 'hiss', seed: i + 1,
+  }));
+  const taken = heard.filter((item) => item.at !== null).length / heard.length;
+  assert.ok(taken <= 0.1, `taken for a word: ${taken}`);
+  assert.ok(heard.filter((item) => item.paused).length / heard.length <= 0.25);
 });
 
 test('a sentence reaches back to its first word, even one too weak to confirm it', () => {

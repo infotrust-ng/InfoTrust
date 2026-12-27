@@ -151,6 +151,41 @@ export function voicedCough(rnd, db = -18) {
   return loudnessTo(join(parts), db);
 }
 
+/**
+ * Another cough, built differently: a blast, a breathy middle and a voiced end whose voice fades
+ * towards the high tones. The detector was not tuned with it, and takes most of them for a word.
+ */
+export function deepCough(rnd, db = -18) {
+  const parts = [];
+  for (let i = rnd.int(1, 3); i > 0; i -= 1) {
+    const n = Math.round(rnd.between(0.2, 0.42) * RATE);
+    const filters = [resonator(rnd.between(350, 900), 180), resonator(rnd.between(1000, 1900), 300), resonator(rnd.between(2300, 3200), 500)];
+    const blast = rnd.between(0.02, 0.05) * RATE;
+    const from = n * rnd.between(0.35, 0.6);
+    const rough = rnd.between(0.02, 0.12);
+    const breath = rnd.between(0.15, 0.7);
+    const dull = rnd.between(0.2, 0.75);
+    let period = RATE / rnd.between(95, 280);
+    let next = from;
+    let voice = 0;
+    let air = 0;
+    parts.push(Float32Array.from({ length: n }, (_, k) => {
+      const noise = rnd() - 0.5;
+      if (k >= next) {
+        voice += 1;
+        period *= 1 + rnd.between(-rough, rough);
+        next += period;
+      }
+      voice *= 0.9;
+      air += (1 - dull) * (noise - air);
+      const loud = k < blast ? k / blast : k < from ? 0.45 + 0.55 * Math.exp(-(k - blast) / 700) : 0.6 * Math.exp((-2.5 * (k - from)) / (n - from));
+      const x = loud * (k < from ? air * 2 : breath * air * 2 + (1 - breath) * voice * 1.5);
+      return filters.reduce((sum, f) => sum + f(x), 0);
+    }), new Float32Array(Math.round(rnd.between(0.06, 0.25) * RATE)));
+  }
+  return loudnessTo(join(parts), db);
+}
+
 /** InfoTrust's own "done" beep, as `voiceCue.ts` makes it. */
 export function beep(tones = [[740, 0], [494, 0.1]]) {
   const out = new Float32Array(Math.round(0.21 * RATE));
