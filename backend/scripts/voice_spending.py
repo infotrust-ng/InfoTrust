@@ -61,6 +61,7 @@ class Call:
     purpose: str  # "listening", "speaking" or "text"
     model: str
     step: str = ""
+    language: str = ""  # the language a speech service was told, with the others that it may hear
     characters: int = 0
     audio_seconds: float = 0.0
     tokens_in: int = 0
@@ -152,7 +153,7 @@ class Meter(httpx.BaseTransport):
             return call, ""
         if service == "elevenlabs" and re.fullmatch(r"/v1/text-to-speech/[\w-]+", path):
             payload = json.loads(request.content)
-            call = Call(service, "speaking", payload["model_id"], characters=len(payload["text"]))
+            call = Call(service, "speaking", payload["model_id"], characters=len(payload["text"]), language=payload.get("language_code", ""))
             if call.model not in A_CHARACTER:
                 return None, f"there is no price for {call.model}"
             call.usd = call.characters * A_CHARACTER[call.model]
@@ -164,7 +165,8 @@ class Meter(httpx.BaseTransport):
                 return None, f"there is no price for {model}"
             if self.audio_seconds is None:
                 return None, "the length of a recording was not known"
-            call = Call(service, "listening", model, audio_seconds=self.audio_seconds)
+            told = re.findall(rb'name="(?:secondary_)?language_codes?"\r\n\r\n([\w-]+)\r\n', request.content)
+            call = Call(service, "listening", model, audio_seconds=self.audio_seconds, language=" ".join(code.decode() for code in told))
             call.usd = call.audio_seconds * A_SECOND_HEARD[model]
             return call, ""
         return None, f"a request to {request.url.host}{path} is not allowed"

@@ -1,11 +1,61 @@
 # Part C: the test with real speech services
 
-**Status: prepared, NOT RUN.** No call has been made. A small trial comes first; the full test needs a separate yes.
+| Step | Status |
+|---|---|
+| Small trial, 43 calls | **Run on 2026-12-27.** Known cost $0.056, at most $0.10. Results below |
+| Comparison with the new language settings, about 53 calls | **Prepared, NOT RUN.** Needs a yes |
+| Full test, about 1,250 calls | **NOT RUN.** Needs a separate yes |
 
-Parts A and B used scripted services. Part C is the first test of whether real services understand the
+Parts A and B used scripted services. Part C tests whether real services understand the
 five languages, answer correctly, and speak in voices people can follow.
 
-## What will run
+## What the trial showed
+
+Computer voices asked, one time each. Nine or ten sentences say little about how often something happens.
+
+| | Heard | Answered |
+|---|---|---|
+| English | word for word | right date; one more sentence only listened to |
+| Pidgin | word for word | right date; one more sentence only listened to |
+| Hausa | partly wrong: 33% and 76% of the words | “not found”, twice |
+| Yoruba | not at all: as Dutch and as Hebrew | “I can only help with questions about the election”, twice |
+| Igbo | right: 84% (a difference in spelling) and 100% | asked “which date?”, and “not found” |
+
+- No answer came without an approved source, and no number was changed.
+- **Yoruba, and part of Hausa:** it is not known whether the voice spoke badly or the service listened badly. The
+  comparison is meant to show that.
+- **The date question in Igbo and the “not” questions in Hausa and Igbo** were InfoTrust's own faults. They are fixed
+  and tested with scripted services only.
+- A reply took 7 to 22 seconds. See “Delay” in [VOICE_FIRST.md](VOICE_FIRST.md).
+- 4 of 18 text requests were answered “503, busy”.
+
+## The comparison
+
+`backend/scripts/voice_comparison.py`, at most 60 calls and $0.50; the script refuses higher limits.
+
+1. The trial's two Hausa and two Yoruba questions are listened to in three ways: Scribe without a hint, Scribe with
+   the hint that the app sends now, and Gemini. (12 calls)
+2. The same four questions are spoken again with `language_code`, and listened to in the same three ways. (16 calls)
+3. Two people change the language in the middle of a conversation: Hausa to Yoruba, and Yoruba to English. Their
+   first questions are the recordings above. The answers come from the whole app. (about 10 calls)
+4. One answer in each language with a date and a “not” is translated, checked, spoken and listened to. (14 calls)
+5. Gemini gets one recording in the small format that the app sends (Opus). Until then it gets WAV. (1 call)
+
+About **53 calls and $0.11**, or less. Requests that are tried again come on top. The first call tries the one setting that
+could not be checked beforehand: whether Scribe takes the list of other languages. If it is refused, everything
+stops there, and the exact message is shown without the key.
+
+```
+cd backend
+python scripts/voice_comparison.py                      # counts the calls and the cost; sends nothing
+python scripts/voice_comparison.py --run --max-usd 0.50 --max-calls 60 --keep ~/infotrust-voice/comparison
+```
+
+The folder then holds the sound, `results.csv`, `calls.csv` (with the language each request was told) and
+`what_to_listen_to.txt`: every file with the sentence it should be saying. Two examples or so for each language cannot
+prove that a setting is better. They can show that one clearly does not work.
+
+## What the full test will run
 
 1. **`voice_roundtrip.py`** speaks 6 fixed sentences in Pidgin, Hausa, Yoruba and Igbo, and has each one
    written down again.
@@ -13,16 +63,16 @@ five languages, answer correctly, and speak in voices people can follow.
    the language, asks for a date, follows up ("Governorship nko?"), asks about a fact, asks something that must
    not be answered, asks in another language, and says "stop" or "wait".
 
-**The trial** is a small part of the second script, at most 60 calls and $0.50: every language is asked for a date and
-answered; Hausa, Yoruba and Igbo are asked and answered something with a "not"; for Pidgin and English that second
-question is only listened to. 58 calls, about $0.16.
+**The trial** was a small part of the second script: every language was asked for a date and
+answered; Hausa, Yoruba and Igbo were asked and answered something with a "not"; for Pidgin and English that second
+question was only listened to. The second script now also sends the language hint, as the app does.
 
 All voices are computer voices. No person is recorded. The election facts are invented test records in the
 computer's memory: no database is opened, and nothing touches the live site.
 
 ## Number of calls and cost
 
-With both keys, until 31 December 2026. From 1 January it is about 2 cents more.
+The full test, with both keys, until 31 December 2026. From 1 January it is about 2 cents more.
 
 | | Calls | Cost |
 |---|---|---|
@@ -30,12 +80,12 @@ With both keys, until 31 December 2026. From 1 January it is about 2 cents more.
 | Conversations: speaking, ElevenLabs | 106 | $0.36 |
 | Conversations: speaking Igbo, Gemini | 24 | $0.02 |
 | Conversations: listening, ElevenLabs | 350 | $0.04 |
-| Conversations: understanding, answering, translating, Gemini | 871 | $2.56 |
-| **All** | **1,399** | **about $3.10** |
+| Conversations: understanding, answering, translating, Gemini | 721 | about $0.30 |
+| **All** | **1,249** | **about $0.80** |
 
-The number of calls is exact if every service answers at the first try and words its answers like the scripted ones.
-Real answers will differ a little. The $2.56 assumes 1,000 tokens for every answer, which is generous; the trial
-will show the real number. Counting again needs no keys:
+The $0.30 uses the trial's real average of $0.0004 a request. The script itself counts far more carefully: it
+assumes 1,000 tokens for every answer and says $2.53 for the conversations. Requests that are tried again come on top. Counting
+again needs no keys:
 
 ```
 cd backend
@@ -62,11 +112,11 @@ Read on **2026-12-27**, in US dollars, without tax.
 | Gemini 3.5 Transcribe | $2.00 per million audio tokens in, $12.00 per million out; about $0.005 a minute | the same |
 | Gemini 3.8 Flash TTS | $1.00 per million tokens in, $18.00 per million audio tokens out. These are the prices **from 1 January 2027**; until then they are half | the same |
 | ElevenLabs Eleven v3 (Hausa, Yoruba) | $0.08 per 1,000 characters | Given by the owner |
-| ElevenLabs Multilingual v2 (English, Pidgin) | $0.10 per 1,000 characters | **To be confirmed** on [their price page](https://elevenlabs.io/pricing/api), which could not be opened from here |
+| ElevenLabs Multilingual v2 (English, Pidgin) | $0.10 per 1,000 characters | A safe upper estimate. The owner found $0.08 on their price page |
 | ElevenLabs Scribe v3 | $0.20 an hour | Given by the owner |
 
-Estimates that make the total higher rather than lower: 3 bytes to a token, and 1,000 tokens for every
-answer from the text model.
+Estimates that make the script's own count higher rather than lower: 3 bytes to a token, and 1,000 tokens for
+every answer from the text model.
 
 ## Keys to add
 
@@ -80,14 +130,7 @@ In `backend/.env` on your own computer. That file is not in Git. Never paste a k
 `voice_roundtrip.py` also needs `ENABLE_DEV_AUTH=true` and any text for `JWT_DEV_SECRET`, as in
 `backend/.env.example`. No other key is used. A free Gemini key may be too slow for this many calls, and Google may use what is sent with it.
 
-## Running it, after your yes
-
-```
-cd backend
-python scripts/voice_conversations.py --run --trial --max-usd 0.50 --max-calls 60 --keep ~/infotrust-voice/trial
-```
-
-and for the full test, after a second yes:
+## Running the full test, after a separate yes
 
 ```
 python scripts/voice_roundtrip.py --max-usd 0.50 --keep ~/infotrust-voice/roundtrip
@@ -105,8 +148,8 @@ the language, the answer, the delay, the cost, and anything to check. `calls.csv
 
 - **Must never happen:** `NO APPROVED SOURCE` or `INVENTED RESULT` in the last column.
 - **Check by hand:** every `CHECK THE FACTS`. A right answer in other words can end up there too.
-- **Recordings in the new, smaller format.** Google's list of sound formats names "OGG Vorbis", not Opus. If
-  Gemini refuses it, the app has to send WAV to Gemini.
+- **Recordings in the new, smaller format.** Scribe took them in the trial. Google's list of sound formats names "OGG
+  Vorbis", not Opus. If Gemini refuses it, the app has to send WAV to Gemini. The comparison tries it once, at the end.
 - **One known gap:** "Is it true that I cannot vote for another person?" gets "no approved answer" already with
   the scripted services. That is safe, but not helpful.
 

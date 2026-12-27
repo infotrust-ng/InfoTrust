@@ -48,6 +48,7 @@ REAL = load(lambda: Settings(app_env="test", enable_dev_auth=True, jwt_dev_secre
 import voice_simulator_backend as sim  # noqa: E402
 from app.modules.ai.providers.gemini import GeminiConfig  # noqa: E402
 from app.modules.ai.providers.language import GeminiLanguageProvider  # noqa: E402
+from app.modules.ai.providers.promptly import SLOW_TEXT, SecondChanceLanguage, SecondChanceTranslation  # noqa: E402
 from app.modules.ai.providers.qa import create_gemini_qa_provider  # noqa: E402
 from app.modules.ai.providers.translation import GeminiTranslationProvider  # noqa: E402
 from app.modules.ai.providers.voice import VoiceProviderError  # noqa: E402
@@ -176,8 +177,12 @@ def as_uploaded(wav: bytes) -> tuple[bytes, str]:
     return done.stdout, "audio/ogg"
 
 
-def converse(setup: Settings, meter: Meter, talks: list[dict], keep: Path | None, rows: list[dict]) -> None:
-    """Adds one row to ``rows`` for each thing said, so that they are kept if the run is stopped."""
+def application(setup: Settings, meter: Meter):
+    """The production application with the simulator's records. Every request it makes passes ``meter``.
+
+    Also returns the translation step, and the function that gives the service for speaking a language or, without
+    one, for listening.
+    """
     settings = Settings(
         _env_file=None, app_env="test", enable_dev_auth=True, jwt_dev_secret="simulated", ai_mock_mode=False,
         rate_limit_enabled=False, retrieval_mode="fts", voice_token_secret="part-c", groq_api_key="",
@@ -185,10 +190,11 @@ def converse(setup: Settings, meter: Meter, talks: list[dict], keep: Path | None
             "gemini_api_key", "gemini_model", "gemini_transcribe_model", "gemini_tts_model", "gemini_tts_voice", "elevenlabs_api_key",
             "elevenlabs_voice_id", "elevenlabs_tts_model", "elevenlabs_nigerian_tts_model", "elevenlabs_stt_model", "voice_timeout_seconds")})
     config, line = GeminiConfig(api_key=settings.gemini_api_key, model=settings.gemini_model), meter
-    detect = sim.LanguagePipeline(GeminiLanguageProvider(config, line))
+    detect = sim.LanguagePipeline(SecondChanceLanguage(GeminiLanguageProvider(config, line)))
+    translation = sim.TranslationPipeline(SecondChanceTranslation(GeminiTranslationProvider(config, line)), detect)
     pipeline = sim.QuestionAnsweringPipeline(
-        create_gemini_qa_provider(config, line), language_pipeline=detect, skip_detection_for_plain_english=True,
-        translation_pipeline=sim.TranslationPipeline(GeminiTranslationProvider(config, line), detect))
+        create_gemini_qa_provider(config, line, slow_after=SLOW_TEXT), language_pipeline=detect,
+        skip_detection_for_plain_english=True, translation_pipeline=translation)
 
     def voice(_settings, language=None):
         service = build_voice_provider(settings, language)
@@ -200,7 +206,13 @@ def converse(setup: Settings, meter: Meter, talks: list[dict], keep: Path | None
     sim.app.dependency_overrides[sim.get_db] = lambda: (yield db)
     sim.qa_api.get_qa_pipeline = lambda _settings: pipeline
     sim.voice_api.get_voice_provider = sim.voice_api.get_speech_provider = voice
-    client, spoken = sim.TestClient(sim.app, raise_server_exceptions=False), {}
+    return sim.TestClient(sim.app, raise_server_exceptions=False), translation, voice
+
+
+def converse(setup: Settings, meter: Meter, talks: list[dict], keep: Path | None, rows: list[dict]) -> None:
+    """Adds one row to ``rows`` for each thing said, so that they are kept if the run is stopped."""
+    client, _, voice = application(setup, meter)
+    spoken = {}
 
     def person(text: str, language: str) -> bytes:
         if (text, language) not in spoken:
@@ -211,20 +223,24 @@ def converse(setup: Settings, meter: Meter, talks: list[dict], keep: Path | None
     for talk in talks:
         sim.answer_cache_module._caches.clear()
         earlier: list[dict] = []
+        expected = None  # the language asked for or clearly spoken, as the app sends it
         for n, turn in enumerate(talk["turns"], 1):
             row = dict.fromkeys(COLUMNS, "") | {
                 "language": talk["language"], "conversation": talk["number"], "turn": n, "kind": turn["kind"], "said": turn["say"],
                 "said in": turn["language"] or ""}
             rows.append(row)
             before = len(meter.calls)
-            say(turn, row, earlier, f"{talk['language']}-{talk['number']:02}-{n}", client, person, meter, keep)
+            say(turn, row, earlier, f"{talk['language']}-{talk['number']:02}-{n}", client, person, meter, keep, expected)
+            if turn["kind"] == "request" or (row["heard as"] and not row["problem"].startswith("not understood")):
+                expected = turn["language"] if turn["kind"] == "request" else row["heard as"]
             row["calls"], row["cost"] = len(meter.calls) - before, f"{sum(call.usd for call in meter.calls[before:]):.5f}"
             if meter.stopped:
                 row["problem"] = "; ".join(filter(None, ["STOPPED here", row["problem"]]))
                 return
 
 
-def say(turn: dict, row: dict, earlier: list[dict], name: str, client, person, meter: Meter, keep: Path | None) -> None:
+def say(turn: dict, row: dict, earlier: list[dict], name: str, client, person, meter: Meter, keep: Path | None,
+        expected: str | None = None) -> None:
     """One question, from the computer voice to the spoken answer. What happened goes into ``row``."""
     def timed(column: str, path: str, **request) -> httpx.Response:
         started = time.perf_counter()
@@ -241,7 +257,8 @@ def say(turn: dict, row: dict, earlier: list[dict], name: str, client, person, m
         (keep / f"{name}-question.wav").write_bytes(wav)
     Scripted.hears, meter.audio_seconds = turn["say"], (len(wav) - 44) / 48_000
     body, mime = as_uploaded(wav) if keep else (wav, "audio/wav")
-    heard = timed("seconds to hear", "/api/v1/voice/transcribe", params={"duration_ms": max(1, round(meter.audio_seconds * 1000))},
+    heard = timed("seconds to hear", "/api/v1/voice/transcribe", params={"duration_ms": max(1, round(meter.audio_seconds * 1000))}
+                  | ({"hint": expected} if expected else {}),
                   content=body, headers={"content-type": mime})
     if heard.status_code != 200:
         row["problem"] = f"listening failed: {heard.status_code} {code_of(heard)}"
@@ -250,6 +267,9 @@ def say(turn: dict, row: dict, earlier: list[dict], name: str, client, person, m
     row |= {"heard": data["transcript"], "heard as": data.get("language") or "", "match": f"{alike(turn['say'], data['transcript']):.0%}",
             "changed when heard": changed(turn["say"], data["transcript"])}
     if turn["kind"] in ("request", "stop", "hearing only"):
+        return
+    if not data["understood"]:
+        row["problem"] = "not understood: the app asks the person to say it again"
         return
     reply = timed("seconds to answer", "/api/v1/qa/ask", json={
         "text": data["transcript"], "selected_language": row["heard as"] or None, "entered_by": "voice",
