@@ -778,6 +778,12 @@ test('nodding along and InfoTrust’s own words are told from a turn', () => {
   assert.equal(isOwnVoice('the governorship election is on', saying, false), false);
   assert.equal(withoutOwnWords('presidential election is on, speak Hausa', saying), 'speak Hausa');
   assert.equal(withoutOwnWords('INEC, speak Hausa', saying), 'INEC, speak Hausa');
+  // Numbers are words too: a date in the answer must not hide what follows it, or a different date.
+  const dated = 'According to INEC, the 2027 presidential election will hold on 16 January 2027.';
+  assert.equal(withoutOwnWords('the 2027 presidential election Wait', dated), 'Wait');
+  assert.equal(withoutOwnWords('will hold on 16 January 2027. Stop', dated), 'Stop');
+  assert.equal(isOwnVoice('will hold on 16 January 2027', dated, false), true);
+  assert.equal(isOwnVoice('the presidential election will hold on 16 January 2031', dated, false), false);
 });
 
 test('closing voice forgets the conversation', async () => {

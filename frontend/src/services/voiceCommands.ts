@@ -67,9 +67,13 @@ export function onlyNodding(text: string): boolean {
   return words.length <= 4 && words.every((word) => NODS.has(word));
 }
 
+/** One word, for comparing. `plainWords` drops numbers, and answers are full of dates. */
+const plainWord = (word: string) => (/\d/.test(word) ? word.toLowerCase().replace(/[^a-z0-9]/g, '') : plainWords(word));
+const wordsOf = (text: string) => text.split(/\s+/).flatMap((word) => plainWord(word).split(' ')).filter(Boolean);
+
 /** How many words at the start of `heard` are a stretch of `saying`. */
 function ownStart(heard: string[], saying: string): number {
-  const own = plainWords(saying).split(' ');
+  const own = wordsOf(saying);
   let length = 0;
   for (let from = 0; from < own.length; from += 1) {
     let same = 0;
@@ -86,7 +90,7 @@ function ownStart(heard: string[], saying: string): number {
  */
 export function withoutOwnWords(heard: string, saying: string, fewest = 3): string {
   const words = heard.split(/\s+/).filter(Boolean);
-  const length = ownStart(words.map(plainWords), saying);
+  const length = ownStart(words.map(plainWord), saying);
   return length >= fewest ? words.slice(length).join(' ') : heard;
 }
 
@@ -101,9 +105,9 @@ export function onlyHumming(text: string): boolean {
  * presidential one), so unless this phone is known to hear itself, every word has to match.
  */
 export function isOwnVoice(heard: string, saying: string, hearsItself: boolean): boolean {
-  const words = plainWords(heard).split(' ').filter(Boolean);
+  const words = wordsOf(heard);
   if (words.length < 4) return false;
-  const own = plainWords(saying).split(' ');
+  const own = wordsOf(saying);
   let best = 0;
   for (let from = 0; from < own.length; from += 1) {
     let same = 0;
