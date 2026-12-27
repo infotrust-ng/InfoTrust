@@ -277,6 +277,8 @@ interface Take {
   unvoiced: number;
   /** Set once it has been sent. More speech takes it back and adds to it. */
   sent: AbortController | null;
+  /** It reached the longest length, or "Send now" was pressed: more speech is not added to it. */
+  closed?: boolean;
 }
 
 export class VoiceSession {
@@ -543,7 +545,7 @@ export class VoiceSession {
     const recording = this.take !== null && !this.take.sent;
     const playing = this.playback !== null && !this.turn?.hold;
     this.recent.push(sound);
-    this.take?.frames.push(sound);
+    if (!this.take?.closed) this.take?.frames.push(sound);
     // While someone may be interrupting, or once they have, only the pre-roll is worth keeping.
     const keep = phase === 'listening' && !this.take ? RECENT_FRAMES : LONGEST_RUN + PRE_ROLL_FRAMES;
     if (this.recent.length > keep) this.recent.splice(0, this.recent.length - keep);
@@ -558,11 +560,8 @@ export class VoiceSession {
       const take = this.take!;
       take.quiet = heard.sound ? 0 : take.quiet + 1;
       take.unvoiced = heard.voiced ? 0 : take.unvoiced + 1;
-      if (
-        take.quiet * FRAME_MS > this.deps.silenceMs ||
-        take.unvoiced * FRAME_MS > UNVOICED_MS ||
-        take.frames.length * FRAME_MS > this.deps.maxTurnMs
-      ) void this.send(take);
+      take.closed = take.frames.length * FRAME_MS > this.deps.maxTurnMs;
+      if (take.closed || take.quiet * FRAME_MS > this.deps.silenceMs || take.unvoiced * FRAME_MS > UNVOICED_MS) void this.send(take);
       return;
     }
     // A short sound paused InfoTrust, and it is still being judged here on the device.
@@ -601,6 +600,8 @@ export class VoiceSession {
 
   /** Speech is confirmed. Be silent at once, and keep listening until it ends. */
   private record(since: number) {
+    // Somebody who never stops, or a television: first hear what was sent of it.
+    if (this.take?.closed) return;
     if (this.take) {
       // They paused and went on: the same sentence. What was sent of it no longer counts.
       this.take.sent?.abort();
@@ -656,6 +657,7 @@ export class VoiceSession {
       this.take = { frames: this.recent, quiet: 0, unvoiced: 0, sent: null };
       this.recent = [];
     }
+    this.take.closed = true;
     if (!this.take.sent) void this.send(this.take);
   }
 

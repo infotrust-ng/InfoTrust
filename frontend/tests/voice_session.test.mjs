@@ -961,6 +961,44 @@ test('the compressed recording is sent, and WAV where there is none', async () =
   }
 });
 
+test('somebody who never stops talking is cut off once, and what they said is sent once', async () => {
+  const sent = [];
+  const h = harness({ answerMs: 1000 });
+  h.session.deps.transcribe = async (recording) => {
+    sent.push(recording.durationMs);
+    await new Promise((resolve) => h.phone.setTimer(resolve, 1000)); // as a real service, while they talk on
+    return { transcript: 'When is the election?', language: 'en', language_clear: true };
+  };
+  await h.session.init();
+  await h.session.start();
+  await h.phone.advance(100);
+  h.phone.sound(speech(h.rnd, 45_000, -22, { name: 'awb', rate: 1 }));
+  await h.phone.until(() => h.calls.ask.length === 1, 40_000);
+  assert.equal(h.calls.ask.length, 1, `not answered; sent ${sent.length} times`);
+  assert.equal(sent.length, 1, `sent ${sent.length} times`);
+  assert.ok(sent[0] <= 31_000, `${sent[0]} ms`);
+  h.session.dispose();
+});
+
+test('"Send now" sends what there is, also when a voice goes on in the background', async () => {
+  const sent = [];
+  const h = harness({ answerMs: 1000 });
+  h.session.deps.transcribe = async (recording) => {
+    sent.push(recording.durationMs);
+    await new Promise((resolve) => h.phone.setTimer(resolve, 1000));
+    return { transcript: 'When is the election?', language: 'en', language_clear: true };
+  };
+  await h.session.init();
+  await h.session.start();
+  await h.phone.advance(100);
+  h.phone.sound(speech(h.rnd, 12_000, -22, { name: 'awb', rate: 1 }));
+  await h.phone.advance(3000);
+  h.session.finish();
+  await h.phone.until(() => h.calls.ask.length === 1, 2000);
+  assert.deepEqual([h.calls.ask.length, sent.length], [1, 1]);
+  h.session.dispose();
+});
+
 test('a recording that is given up while it is being compressed is never sent', async () => {
   let sent = 0;
   let finish;
