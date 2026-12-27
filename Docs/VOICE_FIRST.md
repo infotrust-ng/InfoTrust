@@ -131,19 +131,18 @@ what InfoTrust is playing ─────────┘      → speechDetector
 ```
 
 - **What counts as speech** (`speechDetector.ts`): louder than the room, with a pitch, open-
-  mouthed at some point, and lasting. Knocks, steady noise, hums (“mm-hmm”) and most coughs do
-  not. A cough with a lot of voice in it can pause InfoTrust; it goes on by itself when nothing
-  was said.
+  mouthed at some point, and lasting. Knocks and steady noise do not, and hums (“mm-hmm”) rarely.
+  A cough that is mostly breath does not either: breath is almost as strong above 3 kHz as below.
+  **Known fault: a cough that ends in more voice usually still counts as a word.** It stops
+  InfoTrust for about 2 seconds and is uploaded. See “Must be fixed before release” in
+  `VOICE_SIMULATION_REPORT.md`.
 - **Two steps for short words** (“stop”, “wait”, “no”). A short sound that could be a word pauses
   the answer after about 0.1 to 0.35 s, and the device listens for at most 0.64 s more. It is a
-  word if it lasts, has a steady pitch where the mouth is open, and is mostly voice. Only then
-  is anything recorded for upload. Of the coughs that pause it, most still pass for a word, and so
-  do some people's “mm-hmm”; very deep voices are still often missed.
+  word if it is voice and the mouth is open, opens or closes; in “mm-hmm” it stays shut. Only
+  then is anything recorded for upload. If the device cannot tell, the answer goes on and nothing
+  is sent. Very deep and some very quick voices are still missed at times; see the report.
 - **Its own voice.** The detector is given what InfoTrust is playing, learns how late and how
-  loudly it comes back, and ignores sound that this explains. A language named over the greeting
-  is told from InfoTrust's own list by the order of the words and by how much voice the person
-  added; said at the very moment InfoTrust says the same name, it can be lost.
-  A “mm-hmm” over the greeting can make InfoTrust take its own list for a request (known fault). If it comes back too loudly, or
+  loudly it comes back, and ignores sound that this explains. If it comes back too loudly, or
   the browser reports no echo cancellation, only a tap on the orb interrupts, and the screen
   says so.
 - **Nothing is lost at the start.** Sound from just before speech is confirmed (up to 2.4 s
@@ -163,13 +162,24 @@ two. Results: [VOICE_SIMULATION_REPORT.md](VOICE_SIMULATION_REPORT.md).
 ### Languages
 
 Voice accepts and speaks English, Pidgin, Hausa, Yoruba and Igbo. The voice screen has no
-language buttons. The first tap makes InfoTrust introduce itself and offer the languages.
+language buttons. The first tap makes InfoTrust say: “Hi, I'm InfoTrust. Which language would
+you like to speak?”
+
+- **No greeting and no confirmation names a language,** in any language. On a phone that hears
+  itself, InfoTrust's own “Pidgin” cannot be told from a person's.
+- **The list of languages is read out only when asked for** (“What languages do you speak?”), or
+  after 6 seconds of silence, once. The microphone is closed for as long as the list lasts, and
+  then opens again. A tap skips the list.
+- **InfoTrust does not guess.** If it is unclear which language someone wants, it asks again; the
+  next time it reads out the list. A longer question in no clear language is kept, and answered
+  as soon as the language is known.
+
 After that:
 
 - each question is answered in the language it was spoken in. Nothing is locked: a later clear
   sentence in another language switches;
 - “Speak Yoruba”, “Make we talk Pidgin” or just “Hausa” switches at once. InfoTrust confirms
-  in that language. Said in the middle of an answer, that answer is given again in it;
+  in that language, without naming it. Said in the middle of an answer, that answer is given again in it;
 - one to three unclear words, names, places and numbers (“Lagos”, “INEC”, “okay”) never
   switch. In a mixed sentence the main language counts;
 - the speech service always detects the language itself and is never told the previous one. It
