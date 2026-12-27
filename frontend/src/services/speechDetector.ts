@@ -74,12 +74,12 @@ const WORD_MOMENTS = 3;
 /** if they are voice: a pitch, and this much less energy above 3 kHz than below, in dB. */
 const PITCH = 0.7;
 const FADES_DB = 9;
-/** A voice may be rougher where even less of it is breath. */
+/** A voice may be rougher the less of it is breath, down to this pitch and this little breath. */
 const ROUGH_PITCH = 0.4;
 const ROUGH_FADES_DB = 16;
 /** The mouth is open (see `openness` and `shape`), */
 const OPEN_DB = -7;
-const MOUTH_DB = -12;
+const MOUTH_DB = -11;
 /** or open enough for the "o" in "no", which has little above 1 kHz, */
 const ROUND_DB = -18;
 const ROUND_OVER_DB = 3;
@@ -493,9 +493,10 @@ const fading = ({ low, mid, high }: ReturnType<typeof shape>) => Math.max(0, low
 function moment(samples: Float32Array, pitch: number, spectrum: Float32Array): Moment {
   const tones = shape(spectrum);
   const fades = fading(tones);
+  const rough = Math.max(0, (PITCH - pitch) / (PITCH - ROUGH_PITCH));
   const open = openness(spectrum);
   return {
-    voice: (pitch > PITCH && fades > FADES_DB) || (pitch > ROUGH_PITCH && fades > ROUGH_FADES_DB),
+    voice: pitch > ROUGH_PITCH && fades > FADES_DB + (ROUGH_FADES_DB - FADES_DB) * rough,
     open: open > OPEN_DB || tones.low > MOUTH_DB || (tones.low > ROUND_DB && tones.low - tones.mid > ROUND_OVER_DB),
     openness: open,
     power: loudness(samples) ** 2,
