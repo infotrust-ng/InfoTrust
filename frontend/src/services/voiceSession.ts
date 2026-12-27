@@ -735,12 +735,14 @@ export class VoiceSession {
       return;
     }
     const text = withoutInterjection(theirs);
-    const command = conversationCommand(text);
+    // Where even a faint echo may be written down, what is left without it may be all they said.
+    const alone = interrupted && (interrupted.fixed || echoes) ? left : '';
+    const command = conversationCommand(text) ?? conversationCommand(alone);
     if (command) {
       await this.follow(command, text, interrupted !== null);
       return;
     }
-    const request = languageRequest(text) ?? (interrupted?.fixed ? languageRequest(left) : null);
+    const request = languageRequest(text) ?? languageRequest(alone);
     // The answer itself named this language, and that is all there was: it may have been the echo.
     const itself = interrupted && echoes && languagesNamed(interrupted.saying).includes(request?.language as QALanguage);
     if (request && !(itself && !asksToSpeak(left))) {

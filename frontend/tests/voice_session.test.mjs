@@ -968,6 +968,21 @@ test('a short sound pauses the answer; if it was no word, it goes on from the sa
   assert.ok(seen.sent <= 3, `${seen.sent} of 150 were sent`);
 });
 
+test('a command or a language is followed when a faint echo of the answer was written down with it', async () => {
+  for (const [said, language, phase] of [['Wait', 'en', 'listening'], ['Stop.', 'en', 'listening'], ['Speak Hausa', 'ha', null]]) {
+    const h = await midAnswer({ seed: 5, after: 3000, phone: { echoDb: -34 } });
+    // Loud enough to be heard by the speech service, too faint for this phone to be known for it.
+    assert.deepEqual([h.session.detector.echoes, h.session.detector.hearsItself], [true, false]);
+    h.heard.push(`to When is the election ${said}`);
+    h.over();
+    await h.phone.until(() => h.log.signals.length === 2, 6000);
+    await h.phone.advance(1000);
+    assert.equal(h.session.getSnapshot().language, language, said);
+    if (phase) assert.deepEqual([h.log.asked.length, h.phone.playing, h.session.getSnapshot().phase], [1, false, phase], said);
+    h.session.dispose();
+  }
+});
+
 test('a short word stops the answer and is sent once', async () => {
   for (const text of ['stop', 'wait', 'no']) {
     const h = await midAnswer({ seed: 77 });
