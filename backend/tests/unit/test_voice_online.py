@@ -21,6 +21,7 @@ from app.modules.ai.providers.voice import GeminiVoiceProvider, speak_prompt
 from app.modules.ai.qa import QuestionAnsweringPipeline
 from app.modules.ai.qa_schemas import QuestionInput
 from app.modules.ai.spoken_answer import spoken_answer
+from app.modules.ai.spoken_language import words_of
 from app.services import voice as voice_service
 from app.services.speech_cache import SpeechCache, speech_key
 
@@ -205,9 +206,9 @@ def test_the_wake_greeting_is_signed_and_speakable(client_with):
 
 def test_there_is_no_spoken_reply_without_voice():
     replies = voice_service.voice_status(_settings(gemini_api_key=""))["replies"]
-    assert replies.pop("by_language") == {
-        code: {"greeting": None, "thanks": None, "switched": None} for code in ("pcm", "ha", "yo", "ig")}
-    assert replies == {"greeting": None, "thanks": None, "switched": None}
+    nothing = dict.fromkeys(("greeting", "thanks", "switched", "which_language", "languages"))
+    assert replies.pop("by_language") == {code: nothing for code in ("pcm", "ha", "yo", "ig")}
+    assert replies == nothing
 
 
 @pytest.mark.parametrize("status,code", [
@@ -451,10 +452,22 @@ def test_fixed_replies_are_signed_in_every_language():
     replies = replies["by_language"]
     assert set(replies) == {"pcm", "ha", "yo", "ig"}
     for code, pair in replies.items():
-        assert set(pair) == {"greeting", "thanks", "switched"}
+        assert set(pair) == {"greeting", "thanks", "switched", "which_language", "languages"}
         for binding in pair.values():
             assert binding["language"] == code
             assert voice_service.verify_speech_token(binding["text"], code, binding["speech_token"], settings)
+
+
+def test_only_the_list_names_a_language():
+    """InfoTrust may hear itself. What it says with the microphone open must not sound like a request."""
+    replies = voice_service.voice_status(_settings())["replies"]
+    versions = [*replies.pop("by_language").values(), replies]
+    names = {"english", "turanci", "bekee", "oyinbo", "geesi", "pidgin", "hausa", "yoruba", "yarbanci", "igbo"}
+    for version in versions:
+        for key, binding in version.items():
+            named = names & set(words_of(binding["text"]))
+            assert len(named) == 5 if key == "languages" else not named, binding["text"]
+    assert replies["greeting"]["text"] == "Hi, I'm InfoTrust. Which language would you like to speak?"
 
 
 # --- reusing spoken audio ------------------------------------------------------------

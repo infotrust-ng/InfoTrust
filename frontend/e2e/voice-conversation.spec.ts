@@ -94,7 +94,7 @@ test('asking for a language, then simply speaking another one; no language contr
     await phase(page, 'speaking')
   }
   await turn(0)
-  await expect.poll(() => log.spoken.at(-1)).toBe('Yoruba reply')
+  await expect.poll(() => log.spoken.at(-1)).toBe('yo reply')
   await turn(1)
   await turn(2)
   await turn(3)
@@ -103,6 +103,29 @@ test('asking for a language, then simply speaking another one; no language contr
   await expect(screen.getByRole('combobox')).toHaveCount(0)
   await expect(screen.getByRole('radio')).toHaveCount(0)
   await expect(screen.getByRole('button', { name: /English|Pidgin|Hausa|Yor[uù]b[aá]|Igbo/i })).toHaveCount(0)
+}))
+
+test('the languages are read out after a silence with the microphone closed, then it opens again', () => withMic(FILES.silence, {}, async (page, context) => {
+  test.setTimeout(90_000)
+  const errors = watchConsole(page)
+  const log = await scriptApi(context, [{ transcript: 'Hausa', language: 'en', language_clear: false }])
+  await givePerson(page, { leakDb: -20 }) // it would hear itself
+  await openVoice(page)
+  expect((await inPage(page)).micOpen).toBe(true)
+  const greeted = (await inPage(page)).own.length
+  // Nobody speaks. The microphone is closed for as long as the list is read out.
+  await expect.poll(async () => (await inPage(page)).own.slice(greeted).at(-1)?.[1], { timeout: 15_000 }).toBe('on')
+  await expect(page.getByText('Tap the orb to interrupt.')).toBeVisible()
+  for (let i = 0; i < 4; i++) {
+    expect((await inPage(page)).micOpen).toBe(false)
+    await page.waitForTimeout(300)
+  }
+  await phase(page, 'listening')
+  expect(await inPage(page)).toMatchObject({ micOpen: true, requests: 2 })
+  expect(log.transcribed).toBe(0)
+  await say(page, 'stop') // "Hausa", as the scripted service hears it
+  await expect.poll(() => log.spoken.at(-1), { timeout: 15_000 }).toBe('ha reply')
+  expect(errors).toEqual([])
 }))
 
 test('it does not interrupt itself, and coughs and "mm-hmm" do not stop it', () => withMic(FILES.silence, {}, async (page, context) => {

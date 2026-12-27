@@ -3,11 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert';
 import {
   VoiceSession, shownAnswer, stripWakePhrase, VOICE_UNAVAILABLE, NO_SPEECH, NOT_CAUGHT, MIC_FAILED, voiceFailureMessage,
-  voiceFailureIsRetryable, NOTHING_TO_REPEAT, STOPPED, WELCOME, GREETING, MAX_KEPT_AUDIO,
+  voiceFailureIsRetryable, NOTHING_TO_REPEAT, STOPPED, WELCOME, GREETING, WHICH_LANGUAGE, LANGUAGES_OFFERED, MAX_KEPT_AUDIO,
 } from '../src/services/voiceSession.ts';
-import { commandOverOwnVoice, onlyItsWords, onlyHumming, conversationCommand, isOwnVoice, onlyNodding, withoutInterjection, withoutOwnWords, wordsReached } from '../src/services/voiceCommands.ts';
+import { onlyHumming, conversationCommand, isOwnVoice, onlyNodding, withoutInterjection, withoutOwnWords } from '../src/services/voiceCommands.ts';
 import { SpeechDetector } from '../src/services/speechDetector.ts';
-import { languageRequest, plainWords, turnLanguage } from '../src/services/voiceLanguage.ts';
+import { asksWhichLanguages, languageRequest, languagesNamed, turnLanguage, unclearRequest } from '../src/services/voiceLanguage.ts';
 import { defaultApiClient } from '../src/services/api.ts';
 import { cough, FRAME, mmhmm, random, speech, voicedCough, word } from './support/soundLab.mjs';
 import { fakePhone, settle } from './support/fakePhone.mjs';
@@ -233,8 +233,12 @@ const REPLIES = {
     greeting: { text: `greeting ${code}`, language: code, speech_token: `v1.1.${code}` },
     thanks: { text: `thanks ${code}`, language: code, speech_token: `v1.2.${code}` },
     switched: { text: `switched ${code}`, language: code, speech_token: `v1.4.${code}` },
+    which_language: { text: `which ${code}`, language: code, speech_token: `v1.5.${code}` },
+    languages: { text: `list ${code}`, language: code, speech_token: `v1.6.${code}` },
   }])),
   switched: { text: 'switched en', language: 'en', speech_token: 'v1.4.en' },
+  which_language: { text: WHICH_LANGUAGE, language: 'en', speech_token: 'v1.5.en' },
+  languages: { text: LANGUAGES_OFFERED, language: 'en', speech_token: 'v1.6.en' },
 };
 
 /** A person says each line in turn; the service hears it in the given language. */
@@ -356,7 +360,7 @@ test('only a clear sentence moves the conversation to another language', () => {
   assert.equal(turnLanguage('Lagos', 'en', false, 'ig'), 'ig');
   assert.equal(turnLanguage('When is the election?', 'en', true, 'ig'), 'en');
   assert.equal(turnLanguage('Wetin be PVC', 'pcm', true, 'en'), 'pcm');
-  assert.equal(turnLanguage('Lagos', 'yo', false, null), 'en');
+  assert.equal(turnLanguage('Lagos', 'yo', false, null), null); // nobody can tell yet: it is asked for
   assert.equal(turnLanguage('Something else entirely here', null, false, 'ha'), 'ha');
   assert.equal(turnLanguage('Something else entirely here', null, false, null), null);
   // An older API does not say whether it is clear: more than three words are.
@@ -377,6 +381,119 @@ test('the first tap introduces InfoTrust with the microphone already open, once'
   await h.session.start();
   assert.equal(h.sent.spoken.length, 1);
   h.session.dispose();
+});
+
+/** Greeted, and the greeting is over. */
+async function greeted(deps = {}) {
+  const h = multilingual({ introduce: true, noSpeechMs: 30_000, ...deps });
+  void h.session.start();
+  await h.phone.until(() => h.session.getSnapshot().phase === 'listening', 5000);
+  assert.deepEqual([h.session.getSnapshot().phase, h.sent.spoken], ['listening', [GREETING]]);
+  return h;
+}
+
+test('someone who stays silent after the greeting hears the languages with the microphone closed, once', async () => {
+  const h = await greeted();
+  assert.ok(await h.phone.until(() => h.phone.playing, 10_000));
+  assert.deepEqual([h.sent.spoken.at(-1), h.phone.micOpen, h.session.getSnapshot().micOpen], [LANGUAGES_OFFERED, false, false]);
+  const before = h.sent.transcribe;
+  await h.phone.until(() => h.session.getSnapshot().phase === 'listening', 5000);
+  assert.deepEqual([h.phone.micOpen, h.session.getSnapshot().micOpen, h.phone.opened, h.sent.transcribe], [true, true, 2, before]);
+  await h.phone.advance(20_000); // not again and again
+  assert.equal(h.sent.spoken.length, 2);
+  await h.speak('Yoruba', 'en', false);
+  assert.deepEqual([h.session.getSnapshot().language, h.sent.spoken.at(-1)], ['yo', 'switched yo']);
+  h.session.dispose();
+});
+
+test('asking what is available reads out the languages, in the language of the question', async () => {
+  for (const [text, heard, clear, list] of [
+    ['What languages do you speak?', 'en', true, LANGUAGES_OFFERED], ["What's available?", 'en', false, LANGUAGES_OFFERED],
+    ['Waɗanne harsuna kuke ji?', 'ha', true, 'list ha'], ['Wetin be the languages wey you sabi?', 'pcm', true, null],
+  ]) {
+    const h = await greeted();
+    await h.speak(text, heard, clear);
+    if (list) assert.deepEqual([h.sent.spoken.at(-1), h.sent.ask, h.session.getSnapshot().language], [list, [], null], text);
+    h.session.dispose();
+  }
+  // In the middle of a conversation too, which stays in its language.
+  const h = await greeted();
+  await h.speak('Hausa', 'en', false);
+  await h.speak('What languages do you speak?', 'en', true);
+  assert.equal(h.session.getSnapshot().language, 'ha');
+  h.session.dispose();
+  for (const text of ['Which languages are there?', 'Èdè wo ni ẹ lè sọ?', 'Kedu asụsụ ị na-asụ?', 'Wetin una get?']) assert.equal(asksWhichLanguages(text, true), true, text);
+  for (const text of ['Which language is on the ballot paper?', 'What can you do?', 'What are the options for voting?', 'Speak Hausa', GREETING]) {
+    assert.equal(asksWhichLanguages(text, true), false, text);
+  }
+  assert.equal(asksWhichLanguages('What are the options?', false), false);
+});
+
+test('a tap skips the list of languages, and InfoTrust listens', async () => {
+  const h = await greeted({ play: () => h.phone.play(speech(h.rnd, h.sent.spoken.length > 1 ? 6000 : 700, -20)) });
+  await h.phone.until(() => h.phone.playing, 10_000);
+  await h.phone.advance(500);
+  h.session.tap();
+  await settle();
+  await h.phone.advance(100);
+  assert.deepEqual([h.phone.playing, h.phone.micOpen, h.session.getSnapshot().phase], [false, true, 'listening']);
+  await h.speak('Igbo', 'en', false);
+  assert.equal(h.session.getSnapshot().language, 'ig');
+  h.session.dispose();
+});
+
+test('voice closed while the languages are read out does not open the microphone again', async () => {
+  const h = await greeted();
+  await h.phone.until(() => h.phone.playing, 10_000);
+  h.session.endConversation();
+  await h.phone.advance(3000);
+  assert.deepEqual([h.phone.micOpen, h.phone.playing, h.session.getSnapshot().phase], [false, false, 'idle']);
+  h.session.dispose();
+});
+
+test('a microphone that cannot be opened again after the list is reported', async () => {
+  const h = await greeted();
+  await h.phone.until(() => h.phone.playing, 10_000);
+  h.phone.refuse = Object.assign(new Error('no'), { name: 'NotAllowedError' });
+  await h.phone.advance(2000);
+  assert.deepEqual([h.session.getSnapshot().phase, h.session.getSnapshot().micOpen], ['error', false]);
+  h.session.dispose();
+});
+
+test('an unclear language is asked for again and then the list is read, never guessed', async () => {
+  const h = await greeted();
+  await h.speak('Igo', 'en', false);
+  assert.deepEqual([h.sent.spoken.at(-1), h.session.getSnapshot().language, h.sent.ask], [WHICH_LANGUAGE, null, []]);
+  await h.speak('Lagos', 'yo', false);
+  assert.deepEqual([h.sent.spoken.at(-1), h.session.getSnapshot().language, h.sent.ask], [LANGUAGES_OFFERED, null, []]);
+  await h.speak('Hausa', 'yo', false);
+  assert.deepEqual([h.sent.spoken.at(-1), h.sent.ask], ['switched ha', []]); // neither of the two was a question
+  await h.speak('Speak Igo', 'en', true);
+  assert.deepEqual([h.sent.spoken.at(-1), h.session.getSnapshot().language, h.sent.ask], ['which ha', 'ha', []]);
+  h.session.dispose();
+});
+
+test('a question in no clear language is kept, and answered in the language they then name', async () => {
+  const h = await greeted();
+  await h.speak('INEC chairman Lagos governorship result', 'fr', false);
+  assert.deepEqual([h.sent.spoken.at(-1), h.sent.ask], [WHICH_LANGUAGE, []]);
+  await h.speak('Pidgin', 'en', false);
+  assert.deepEqual([h.sent.texts, h.sent.ask], [['INEC chairman Lagos governorship result'], ['pcm']]);
+  h.session.dispose();
+});
+
+test('a clear question right after the greeting is answered in its own language', async () => {
+  const h = await greeted();
+  await h.speak('Yaushe ake buɗe rumfunan zaɓe?', 'ha', true);
+  assert.deepEqual([h.sent.ask, h.session.getSnapshot().language], [['ha'], 'ha']);
+  h.session.dispose();
+});
+
+test('unclear requests for a language are told from other sentences', () => {
+  for (const text of ['Speak Igo', 'Hausa or Yoruba, speak', 'Make we talk Pigin']) assert.equal(unclearRequest(text, false), true, text);
+  for (const text of ['Say that again', 'Tell me more', 'Speak Hausa people', 'Who is talking?', 'Hausa']) assert.equal(unclearRequest(text, false), false, text);
+  assert.equal(unclearRequest('I want to hear Hausa', true), true);
+  assert.equal(unclearRequest('When do Hausa people vote?', true), false);
 });
 
 test('closing voice forgets the language, so the introduction asks again', async () => {
@@ -620,10 +737,13 @@ test('no greeting is spoken when voice is unavailable', async () => {
   h.session.dispose();
 });
 
-test('the greeting shown on screen is the one the API signs to be spoken', async () => {
+test('the fixed replies shown on screen are the ones the API signs to be spoken', async () => {
   const { readFile } = await import('node:fs/promises');
   const source = await readFile(new URL('../../backend/app/services/voice.py', import.meta.url), 'utf8');
-  assert.equal(source.match(/^GREETING_REPLY = "(.*)"$/m)?.[1], GREETING);
+  for (const [name, text] of [['GREETING', GREETING], ['WHICH_LANGUAGE', WHICH_LANGUAGE], ['LANGUAGES', LANGUAGES_OFFERED]]) {
+    assert.equal(source.match(new RegExp(`^${name}_REPLY = "(.*)"$`, 'm'))?.[1], text);
+  }
+  assert.deepEqual([languagesNamed(GREETING), languagesNamed(WHICH_LANGUAGE), languagesNamed(LANGUAGES_OFFERED).length], [[], [], 5]);
 });
 
 test('only a whole short phrase is a command, in every language', () => {
@@ -651,14 +771,6 @@ test('nodding along and InfoTrust’s own words are told from a turn', () => {
     assert.equal(isOwnVoice('when is the governorship election', saying, hearsItself), false);
     assert.equal(isOwnVoice('INEC', saying, hearsItself), false);
   }
-  const greeting = "Hi, I'm InfoTrust. Which language would you like: English, Pidgin, Hausa, Yoruba or Igbo?";
-  assert.equal(commandOverOwnVoice("Hi, I'm InfoTrust. Which language would you Speak Igbo", greeting, 0, true), 'Speak Igbo');
-  // InfoTrust was not about to say "Igbo". It was about to say "English": only the sound can tell.
-  assert.equal(commandOverOwnVoice("Hi, I'm InfoTrust. Which language would you Igbo", greeting, 3, true), 'Igbo');
-  assert.equal(commandOverOwnVoice("Hi, I'm InfoTrust. Which language would you like English", greeting, 7, true), null);
-  assert.equal(commandOverOwnVoice("Hi, I'm InfoTrust. Which language would you like English", greeting, 8, true), 'English');
-  assert.equal(commandOverOwnVoice('Which language would you like', greeting, 20, true), null);
-  assert.equal(commandOverOwnVoice('Which language would you liked English Pidgin', greeting, 0, true), null);
   for (const text of ['Mm.', 'Mm-hmm', 'Hmm', 'Uh-huh', 'Mhm']) assert.equal(onlyHumming(text), true, text);
   for (const text of ['No', 'Yes', 'Okay', 'Ha', 'Hausa', 'Em']) assert.equal(onlyHumming(text), false, text);
   // One word misheard is still an echo, but only on a phone that has one.
@@ -974,50 +1086,24 @@ test('tapping the orb interrupts, whether InfoTrust speaks or thinks', async () 
 
 const REQUESTS = JSON.parse(readFileSync(new URL('./simulation/scenarios.json', import.meta.url))).requests;
 
-test('over its greeting, a request is followed wherever it begins, and its own list of languages never is', () => {
+test('over its greeting, a request is followed wherever it begins, and its own words never ask for a language', () => {
   const words = GREETING.split(' ');
   for (let from = 0; from < words.length; from += 1) {
     for (let to = from + 1; to <= words.length; to += 1) {
       const own = words.slice(from, to).join(' ');
-      // InfoTrust alone, heard rightly, or with any one word wrong or lost. No person was heard.
-      const wrong = Array.from({ length: to - from }, (_, i) => ['in', 'pigeon', 'ibo', ''].map((word) => words.slice(from, to).with(i, word).join(' ').trim())).flat();
-      for (const heard of [own, ...wrong]) {
-        for (const hearsItself of [true, false]) assert.equal(commandOverOwnVoice(heard, GREETING, 0, hearsItself), null, heard);
-      }
-      assert.equal(onlyItsWords(own, GREETING, 0, true), true, own);
-      // "Or" comes twice: what InfoTrust was about to say is judged by the first.
-      const at = words.findIndex((_, i) => plainWords(words.slice(i, i + to - from).join(' ')) === plainWords(own));
-      const coming = words.slice(at + to - from).slice(0, 2).map((word) => languageRequest(word)?.language);
+      assert.equal(withoutOwnWords(own, GREETING, 1), '', own);
+      // InfoTrust alone, heard rightly, or with any one word wrong or lost.
+      const wrong = Array.from({ length: to - from }, (_, i) => ['in', 'lie', ''].map((word) => words.slice(from, to).with(i, word).join(' ').trim())).flat();
+      for (const heard of [own, ...wrong]) for (const text of [heard, withoutOwnWords(heard, GREETING, 1)]) assert.equal(languageRequest(text), null, heard);
       for (const [language, texts] of Object.entries(REQUESTS)) {
-        for (const text of texts) {
-          const asked = (voiced) => {
-            const command = commandOverOwnVoice(`${own} ${text}`, GREETING, voiced, true);
-            return command && languageRequest(command)?.language;
-          };
-          assert.equal(asked(8), language, `${own} + ${text}`);
-          // A trace of a voice is enough, unless it is the bare name of a language that InfoTrust was about to say.
-          if (text.includes(' ') || !coming.includes(language)) assert.equal(asked(3), language, `${own} + ${text}`);
-        }
+        for (const text of texts) assert.equal(languageRequest(withoutOwnWords(`${own} ${text}`, GREETING, 1))?.language, language, `${own} + ${text}`);
       }
     }
   }
 });
 
-test('InfoTrust can only have been heard naming a language that it had already come to', () => {
-  // 2.9 s into the greeting it has not come to "Yoruba" (simulation seed 5069).
-  const after = (ms) => wordsReached(GREETING, ms);
-  assert.equal(onlyItsWords('Yoruba', GREETING, 3, true, after(2900)), false);
-  assert.equal(onlyItsWords('Yoruba', GREETING, 3, true, after(5000)), true);
-  assert.equal(commandOverOwnVoice('Which language would you like: English', GREETING, 3, true, after(2200)), 'English');
-  assert.equal(commandOverOwnVoice('Which language would you like: English', GREETING, 3, true, after(4000)), null);
-  // Which words are its own does not depend on the time (seed 5166).
-  const both = commandOverOwnVoice('you like: English, Pidgin, Hausa, Can you answer in English?', GREETING, 9, true, after(2900));
-  assert.equal(languageRequest(both).language, 'en');
-  assert.deepEqual([after(0), after(60_000)], [0, 21]);
-});
-
 /** The greeting on a phone that hears itself. `over` breaks in; the service hears all of it. */
-async function greetingWithEcho(seed, over, theirs) {
+async function greetingWithEcho(seed, over, theirs, wrong = false) {
   const rnd = random(9000 + seed);
   const words = GREETING.split(' ');
   const lasts = 7000;
@@ -1030,9 +1116,11 @@ async function greetingWithEcho(seed, over, theirs) {
       play: () => { began = h.phone.now(); return h.phone.play(speech(rnd, lasts, -20, { name: 'slt', rate: 1 })); },
       transcribe: async () => {
         h.uploads += 1;
-        // As far as InfoTrust had come: from the start of the list, every language in turn is the last word.
-        const said = Math.max(6, Math.ceil(((h.brokeInAt - began) / lasts) * words.length));
-        return { transcript: [...words.slice(3, said), ...theirs].join(' '), language: 'en', language_clear: true };
+        // As far as InfoTrust had come. The service may also get one of its words wrong.
+        const said = Math.max(4, Math.ceil(((h.brokeInAt - began) / lasts) * words.length));
+        const own = words.slice(rnd.int(0, 3), said);
+        if (wrong) own[rnd.int(0, own.length - 1)] = rnd.pick(['in', 'lie', 'who']);
+        return { transcript: [...own, ...theirs].join(' '), language: 'en', language_clear: true };
       },
     },
   });
@@ -1046,7 +1134,7 @@ async function greetingWithEcho(seed, over, theirs) {
   await h.phone.advance(over ? 6500 : lasts);
   const snap = h.session.getSnapshot();
   h.session.dispose();
-  return { language: snap.language, uploads: h.uploads, tap: snap.tapToInterrupt };
+  return { language: snap.language, uploads: h.uploads, tap: snap.tapToInterrupt, asked: h.calls.ask.length };
 }
 
 test('a language asked for over the greeting is followed on a phone that hears itself', async () => {
@@ -1062,9 +1150,9 @@ test('a language asked for over the greeting is followed on a phone that hears i
   assert.ok(interrupted >= 30, `${interrupted} of 36 were heard`);
 });
 
-test('its own list of languages never switches the language, alone or with a cough or a hum over it', async () => {
+test('its own greeting never sets the language or asks a question, alone or with a cough or a hum over it', async () => {
   const recorded = { nobody: 0, voicedCough: 0, mmhmm: 0 };
-  // The worst case: everything that might be a word is taken for one, as few coughs and hums are.
+  // The worst case: everything that might be a word is taken for one.
   const { push } = SpeechDetector.prototype;
   SpeechDetector.prototype.push = function credulous(...args) {
     const heard = push.apply(this, args);
@@ -1073,10 +1161,9 @@ test('its own list of languages never switches the language, alone or with a cou
   try {
     for (let seed = 1; seed <= 100; seed += 1) {
       const over = [null, voicedCough, voicedCough, voicedCough, mmhmm][seed % 5];
-      // The service hears only InfoTrust, and what it hears may end with any of the languages.
-      const { language, uploads } = await greetingWithEcho(100 + seed, over, []);
+      const { language, uploads, asked } = await greetingWithEcho(100 + seed, over, [], seed % 2 === 0);
       recorded[over?.name ?? 'nobody'] += uploads;
-      assert.equal(language, null, `seed ${seed}, ${over?.name}`);
+      assert.deepEqual([language, asked], [null, 0], `seed ${seed}, ${over?.name}`);
     }
   } finally {
     SpeechDetector.prototype.push = push;

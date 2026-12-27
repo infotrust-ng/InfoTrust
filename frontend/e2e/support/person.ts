@@ -1,5 +1,6 @@
 import type { BrowserContext, Page } from '@playwright/test'
 import { loudnessTo, random, speech, cough, mmhmm, word } from '../../tests/support/soundLab.mjs'
+import { GREETING, LANGUAGES_OFFERED, WHICH_LANGUAGE } from '../../src/services/voiceSession'
 import { stubVoiceApi } from './fakeMic'
 
 /**
@@ -131,7 +132,7 @@ export const inPage = (page: Page) => page.evaluate(() => {
 })
 
 const REPLY: Record<string, string> = {
-  en: 'Okay, English. Go ahead.', pcm: 'Pidgin reply', ha: 'Hausa reply', yo: 'Yoruba reply', ig: 'Igbo reply',
+  en: 'Okay. Go ahead.', pcm: 'pcm reply', ha: 'ha reply', yo: 'yo reply', ig: 'ig reply',
 }
 
 export interface Heard { transcript: string; language: string; language_clear?: boolean }
@@ -145,7 +146,8 @@ export async function scriptApi(context: BrowserContext, lines: Heard[], { askMs
     available: true, mode: 'online_only', provider: 'elevenlabs', code: null, message: null,
     speech_languages: Object.keys(REPLY), max_upload_bytes: 5_000_000, wake_phrase: 'hey infotrust',
     replies: {
-      greeting: sign("Hi, I'm InfoTrust.", 'en'), thanks: null, switched: sign(REPLY.en, 'en'),
+      greeting: sign(GREETING, 'en'), thanks: null, switched: sign(REPLY.en, 'en'),
+      which_language: sign(WHICH_LANGUAGE, 'en'), languages: sign(LANGUAGES_OFFERED, 'en'),
       by_language: Object.fromEntries(Object.entries(REPLY).map(([code, text]) => [code, { switched: sign(text, code) }])),
     },
   } } }))
@@ -172,7 +174,7 @@ export async function scriptApi(context: BrowserContext, lines: Heard[], { askMs
   await context.route('**/api/v1/voice/speak', (route) => {
     const { text } = route.request().postDataJSON()
     log.spoken.push(text)
-    return route.fulfill({ status: 200, contentType: 'audio/wav', body: reply(text.startsWith('Answer') ? replySeconds : 1) })
+    return route.fulfill({ status: 200, contentType: 'audio/wav', body: reply(text.startsWith('Answer') ? replySeconds : text === LANGUAGES_OFFERED ? 3 : 1) })
   })
   return log
 }

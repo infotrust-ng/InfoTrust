@@ -49,6 +49,11 @@ function pausesBy(list) {
   };
 }
 
+/** Requests followed the first time they were said, and with repeats. */
+const once = (list) => ({
+  total: list.length, saidOnce: list.filter((item) => item.right && item.tries === 1).length, withRepeats: list.filter((item) => item.right).length,
+});
+
 export function summarise(results) {
   const ok = results.filter((item) => !item.crashed);
   const all = (key) => ok.flatMap((item) => item[key]);
@@ -77,6 +82,9 @@ export function summarise(results) {
     conversations: ok.length, crashed: results.filter((item) => item.crashed), minutes: sum('minutes'), marks, problems,
     turns: sum('asks'), answers: sum('answers'), refusals: sum('refusals'), courtesies: sum('courtesies'),
     requests: requests.length, switches: switches.length, switchPairs: [...pairs].filter((pair) => !pair.startsWith('null') && !pair.startsWith('*')).length,
+    requestsOnce: once(requests), requestsOverGreeting: once(requests.filter((item) => item.greeting)),
+    openings: Object.fromEntries([...new Set(all('opening'))].map((kind) => [kind ?? 'other', all('opening').filter((item) => item === kind).length])),
+    askedWhich: sum('askedWhich'),
     unclear: { total: all('unclear').length, stayed: all('unclear').filter((item) => item.right).length },
     interruptions: {
       byVoice: byVoice.length, stopped: stopped.length, missed: byVoice.length - stopped.length,
@@ -117,6 +125,10 @@ function print(summary, seconds) {
   }
   console.log(`\n  answers ${s.answers}, "no approved answer" replies ${s.refusals}, courtesies ${s.courtesies}, wrong topic ${s.wrongTopic}`);
   console.log(`  language requests ${s.requests}, switches ${s.switches} over ${s.switchPairs} of 25 pairs, unclear words kept the language ${s.unclear.stayed}/${s.unclear.total}`);
+  for (const [where, { total, saidOnce, withRepeats }] of [['all', s.requestsOnce], ['over the greeting', s.requestsOverGreeting]]) {
+    console.log(`  requests followed, ${where}: said once ${saidOnce}/${total} (${percent(saidOnce, total)}), with repeats ${withRepeats}/${total}`);
+  }
+  console.log('  openings', s.openings, ` had to ask for the language of a question ${s.askedWhich}`);
   console.log(`  interruptions by voice ${s.interruptions.byVoice} (missed ${s.interruptions.missed}), by tap ${s.interruptions.tapped}, noises ignored ${s.interruptions.noisesIgnored}/${s.interruptions.noises}, went on after a pause ${s.interruptions.noisesWentOn}`);
   console.log('  confirmed speech to silence (ms)', s.interruptions.confirmToStop, ' first sound to silence (ms)', s.interruptions.firstSoundToStop);
   console.log('  paused and went on (ms)', JSON.stringify(s.interruptions.pauses));

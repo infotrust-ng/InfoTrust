@@ -162,7 +162,7 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
         <p className="voice-caption" aria-live="polite">
           {/* The orb shows this phase by itself; only screen readers need the words. */}
           {caption || <span className="sr-only">Checking</span>}
-          {snap.phase === 'speaking' && snap.tapToInterrupt && ' Tap the orb to interrupt.'}
+          {snap.phase === 'speaking' && (snap.tapToInterrupt || !snap.micOpen) && ' Tap the orb to interrupt.'}
         </p>
 
         <div className="w-full max-w-2xl space-y-3">

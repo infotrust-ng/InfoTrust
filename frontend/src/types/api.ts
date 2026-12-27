@@ -530,6 +530,24 @@ export interface QASpeechBinding {
   speech_token: string;
 }
 
+interface SignedReply {
+  text: string;
+  language: QALanguage;
+  speech_token: string;
+}
+
+interface FixedReplies {
+  /** Spoken when voice opens. */
+  greeting?: SignedReply | null;
+  thanks?: SignedReply | null;
+  /** "Okay" after someone asked for a language. */
+  switched?: SignedReply | null;
+  /** The language question again, when the reply was unclear. */
+  which_language?: SignedReply | null;
+  /** The list of languages, the only reply that names any. */
+  languages?: SignedReply | null;
+}
+
 export interface VoiceStatus {
   available: boolean;
   mode: 'online_only';
@@ -542,18 +560,9 @@ export interface VoiceStatus {
   provider?: 'elevenlabs' | 'gemini' | null;
   wake_phrase?: string;
   /** Fixed replies that are not answers, signed for /voice/speak. Absent on older deployments. */
-  replies?: {
-    /** Spoken when "InfoTrust" opens voice, before it listens. */
-    greeting?: { text: string; language: QALanguage; speech_token: string } | null;
-    thanks?: { text: string; language: QALanguage; speech_token: string } | null;
-    /** "Okay, English." after someone asked for the language. */
-    switched?: { text: string; language: QALanguage; speech_token: string } | null;
+  replies?: FixedReplies & {
     /** The same replies in Pidgin, Hausa, Yoruba and Igbo. */
-    by_language?: Partial<Record<QALanguage, {
-      greeting?: { text: string; language: QALanguage; speech_token: string } | null;
-      thanks?: { text: string; language: QALanguage; speech_token: string } | null;
-      switched?: { text: string; language: QALanguage; speech_token: string } | null;
-    }>>;
+    by_language?: Partial<Record<QALanguage, FixedReplies>>;
   };
   agent?: {
     available: boolean;

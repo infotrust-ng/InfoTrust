@@ -124,6 +124,14 @@
     "yo": ["Yoruba", "Speak Yoruba", "Ẹ sọ Yorùbá", "Abeg speak Yoruba", "Let us use Yoruba"],
     "ig": ["Igbo", "Speak Igbo", "Biko kwuo Igbo", "I prefer Igbo", "Make we talk Igbo"]
   },
+  "available": {
+    "en": ["What languages do you speak?", "Which languages are available?", "What are my options?"],
+    "pcm": ["Which languages you sabi speak?", "Wetin dey available?"],
+    "ha": ["Waɗanne harsuna kuke ji?"],
+    "yo": ["Èdè wo ni ẹ lè sọ?"],
+    "ig": ["Kedu asụsụ ị na-asụ?"]
+  },
+  "unclearLanguage": ["Igo", "Speak Ego", "Umm", "Lagos", "Hausa or Yoruba", "Okay", "I want to hear Hausa"],
   "unclear": ["Lagos", "INEC", "Okay", "Kano", "2027", "Akwa Ibom", "Yes"],
   "stops": ["Stop", "Wait", "Abeg wait", "Hold on", "Dakata", "Ẹ dúró", "Chere"],
   "nods": ["Mm-hmm.", "Okay.", "Yes, yes.", "Ehn."]

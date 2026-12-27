@@ -5,6 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { SpeechDetector } from '../../src/services/speechDetector.ts';
+import { languagesNamed } from '../../src/services/voiceLanguage.ts';
 import { VoiceSession } from '../../src/services/voiceSession.ts';
 import { fakePhone, settle } from '../support/fakePhone.mjs';
 import { beep, cough, knock, mmhmm, newVoice, random, speech, voicedCough, word } from '../support/soundLab.mjs';
@@ -47,7 +48,7 @@ export async function converse(seed, backend) {
   const out = {
     seed, device, problems: [], languages: new Set(), switches: [], requests: [], unclear: [], breakIns: [], pauses: [],
     answers: 0, refusals: 0, courtesies: 0, faults: {}, missed: [], notHeard: [], ownWords: 0, falseStops: 0, emptyUploads: 0, uploads: 0, repeats: 0,
-    unheard: 0, cutWords: 0, wrongTopic: 0, tapMode: false, services: 0,
+    unheard: 0, cutWords: 0, wrongTopic: 0, tapMode: false, services: 0, askedWhich: 0, opening: null,
   };
   const problem = (kind, detail) => {
     out.problems.push({ kind, seed, t: Math.round(phone.now()), ...detail });
@@ -129,9 +130,18 @@ export async function converse(seed, backend) {
     return { text: parts.join(' '), language };
   };
 
+  const prompts = new Set(); // "Which language?" and the list, in every language
+  const lists = new Set();
   const heardBefore = new WeakMap();
   const session = new VoiceSession({
-    checkStatus: () => delayed(rnd.between(60, 300), () => call({ kind: 'status' })),
+    checkStatus: () => delayed(rnd.between(60, 300), async () => {
+      const status = await call({ kind: 'status' });
+      for (const replies of [status.replies, ...Object.values(status.replies.by_language)]) {
+        prompts.add(replies.which_language.text).add(replies.languages.text);
+        lists.add(replies.languages.text);
+      }
+      return status;
+    }),
     createMic: phone.createMic,
     transcribe: async (recording) => {
       out.uploads += 1;
@@ -175,6 +185,9 @@ export async function converse(seed, backend) {
       plays.push(play);
       note('says', { ask: ask?.id, text: binding.text });
       judgeSpoken(play, binding);
+      if (!ask && phone.micOpen && languagesNamed(binding.text).length) {
+        problem('named a language with the microphone open', { text: binding.text });
+      }
       const ms = Math.max(900, Math.min(6000, binding.text.length * 60));
       const playback = phone.play(speech(rnd, ms, -20, { name: 'slt', rate: 1 }), { onEnd: () => { play.endedAt ??= phone.now(); } });
       const { pause, resume } = playback;
@@ -243,8 +256,16 @@ export async function converse(seed, backend) {
     judgeText(binding.text, play.ask, 'spoken');
   }
   let shown = '';
+  let caption = null;
+  let asked = 0; // times InfoTrust asked for the language again, or read out the list
+  let offered = 0;
   session.subscribe(() => {
     const snap = session.getSnapshot();
+    if (snap.message !== caption) {
+      caption = snap.message;
+      if (prompts.has(caption)) asked += 1;
+      if (lists.has(caption)) offered += 1;
+    }
     if (snap.tapToInterrupt) out.tapMode = true;
     if (snap.answer === shown) return;
     shown = snap.answer;
@@ -343,8 +364,17 @@ export async function converse(seed, backend) {
   async function question(text, lang, about, { over = false, clear = true } = {}) {
     const from = language;
     const count = asks.length;
+    const before = asked;
     const line = await speakUp(text, lang, { over });
     const ask = line && await askedAfter(count);
+    if (!ask && asked > before) {
+      // InfoTrust could not tell the language, and asked for it. It has kept the question.
+      out.askedWhich += 1;
+      if (clear) out.switches.push({ from, to: lang, got: null, right: false, text });
+      await request(lang);
+      if (about && asks.length > count) topic = about;
+      return asks.length > count ? asks.at(-1) : null;
+    }
     if (!ask) { note('no question reached the API', { text }); return null; }
     if (clear) {
       out.switches.push({ from, to: lang, got: ask.language, right: ask.language === lang, text });
@@ -361,18 +391,21 @@ export async function converse(seed, backend) {
     const text = rnd.pick(S.requests[lang]);
     const count = asks.length;
     const pending = over && asks.length ? asks.at(-1) : null;
-    const line = await speakUp(text, language ?? 'en', { over });
-    if (!line) { out.requests.push({ lang, text, right: false, why: 'not heard' }); return; }
+    const greeting = language === null && over;
+    const lines = said.length;
+    const failed = () => ['error', 'unavailable'].includes(phase());
     const done = () => session.getSnapshot().language === lang && phase() !== 'thinking';
-    await phone.until(() => done() || ['error', 'unavailable'].includes(phase()), 40_000);
-    if (['error', 'unavailable'].includes(phase())) {
-      // The service failed and the screen says to try again, so the person does.
-      out.repeats += 1;
-      await speakUp(text, language ?? 'en');
-      await phone.until(done, 40_000);
+    for (let time = 0; time < 3 && !(time && done()); time += 1) {
+      const before = asked;
+      const line = await speakUp(text, language ?? 'en', { over: over && !time });
+      if (!line) { out.requests.push({ lang, text, right: false, over, greeting, tries: said.length - lines, why: 'not heard' }); return; }
+      await phone.until(() => done() || failed() || asked > before, 40_000);
+      // The service failed and the screen says to try again, or InfoTrust asked again: so the person does.
+      if (failed() || asked > before) out.repeats += 1;
+      else break;
     }
     const right = session.getSnapshot().language === lang;
-    out.requests.push({ lang, text, right, over });
+    out.requests.push({ lang, text, right, over, greeting, tries: said.length - lines });
     if (!right) problem('request not followed', { lang, text, got: session.getSnapshot().language });
     language = lang;
     if (pending && over) {
@@ -482,6 +515,30 @@ export async function converse(seed, backend) {
     }
   }
 
+  /** Before any language is known: silence, a question about the choice, or something unclear. */
+  async function begin(kind, lang) {
+    out.opening = kind;
+    await phone.until(() => resting(), 20_000);
+    if (kind === 'silent' || kind === 'skip') {
+      if (!await phone.until(() => offered > 0, 12_000)) { problem('languages not offered', {}); return; }
+      if (kind === 'skip' && await phone.until(() => phone.playing || resting(), 20_000) && phone.playing) {
+        await phone.advance(rnd.between(100, 1500));
+        session.tap();
+        note('taps to skip the list');
+        if (phone.playing) problem('tap did not interrupt', {});
+      }
+    } else {
+      const count = asks.length;
+      await speakUp(rnd.pick(kind === 'available' ? S.available[lang] : S.unclearLanguage), lang);
+      await phone.until(() => (kind === 'available' ? offered : asked) > 0 || ['error', 'unavailable'].includes(phase()), 20_000);
+      const wrong = asks.length > count || session.getSnapshot().language !== null;
+      if (wrong) problem('guessed a language', { got: session.getSnapshot().language });
+    }
+    await ready();
+    if (!phone.micOpen) problem('microphone not opened again', {});
+    await request(lang);
+  }
+
   async function extra(kind) {
     const lang = rnd.pick(LANGUAGES);
     if (kind === 'ask') return void await askSomething(lang);
@@ -518,11 +575,14 @@ export async function converse(seed, backend) {
     await phone.advance(200);
     const a = LANGUAGES[n % 5];
     const b = LANGUAGES[Math.floor(n / 5) % 5];
-    // Speak over the introduction, or let it finish.
-    if (rnd.chance(0.35)) {
+    // Speak over the introduction, or let it finish. Its own dice, so that the rest stays as it was.
+    const opening = random(seed * 104_729 + 5)();
+    const kind = opening < 0.15 ? 'silent' : opening < 0.25 ? 'skip' : opening < 0.4 ? 'available' : opening < 0.55 ? 'unclear' : null;
+    if (kind) await begin(kind, a);
+    else if (rnd.chance(0.35)) {
       await phone.until(() => phone.playing, 6000);
-      await phone.advance(rnd.between(1200, 4000));
-      if (rnd.chance(0.5)) await request(a, { over: phone.playing && !session.getSnapshot().tapToInterrupt });
+      await phone.advance(rnd.between(1000, 3200));
+      if (rnd.chance(0.7)) await request(a, { over: phone.playing && !session.getSnapshot().tapToInterrupt });
     }
     await ready();
     await askSomething(a);

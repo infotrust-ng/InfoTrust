@@ -35,7 +35,7 @@ const NAMES: Record<string, QALanguage> = {
 };
 // Words that ask for speech in a language. One of these must be there, unless the
 // language name stands alone. Pidgin, Hausa, Yoruba and Igbo need native review.
-export const SPEAKING = new Set(
+const SPEAKING = new Set(
   ('speak speaking talk use answer reply respond switch change continue tell explain say yarn prefer want wan like '
     + 'yi magana amsa koma so soro so fun da dahun lo sun suo asu zaa kwuo gwa').split(' ')
 );
@@ -55,8 +55,12 @@ export interface LanguageRequest {
   rest: string;
 }
 
-/** The language that this one word names, as people or a transcript may spell it. */
-export const languageNamed = (word: string): QALanguage | null => (Object.hasOwn(NAMES, word) ? NAMES[word] : null);
+/** The languages that a text names, once each. */
+export const languagesNamed = (text: string): QALanguage[] =>
+  [...new Set(plainWords(text).split(' ').filter((word) => Object.hasOwn(NAMES, word)).map((word) => NAMES[word]))];
+
+/** Whether a text asks for speech, and not only names a language: "speak", "talk". */
+export const asksToSpeak = (text: string): boolean => plainWords(text).split(' ').some((word) => SPEAKING.has(word));
 
 /** The language a whole short phrase asks for, or null. */
 function requested(phrase: string): QALanguage | null {
@@ -100,10 +104,59 @@ export function languageRequest(text: string): LanguageRequest | null {
   return null;
 }
 
+/** How many letters differ between two words. */
+function lettersApart(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    const next = [i];
+    for (let k = 1; k <= b.length; k += 1) {
+      next.push(Math.min(row[k] + 1, next[k - 1] + 1, row[k - 1] + (a[i - 1] === b[k - 1] ? 0 : 1)));
+    }
+    row = next;
+  }
+  return row[b.length];
+}
+const almostNamed = (word: string) =>
+  ['english', 'pidgin', 'hausa', 'yoruba', 'igbo'].some((name) => lettersApart(word, name) <= (name.length > 4 ? 2 : 1));
+
+/**
+ * "Speak Igo", "talk Hausa or Yoruba": a language was asked for, but not one that can be made
+ * out. While they are `choosing` a language, any short phrase that names one is a request too.
+ */
+export function unclearRequest(text: string, choosing: boolean): boolean {
+  const words = plainWords(text).split(' ').filter(Boolean);
+  const named = languagesNamed(text).length;
+  if (choosing && named && words.length <= 6 && !text.includes('?')) return true;
+  const others = words.filter((word) => !Object.hasOwn(NAMES, word) && !SPEAKING.has(word) && !AROUND.has(word) && word !== 'or');
+  return asksToSpeak(text) && others.every(almostNamed) && (named > 1 || others.length > 0);
+}
+
+// "What languages do you speak?" These also need native review.
+const ASKING = new Set(
+  ("what what's whats which how wetin list tell show read name wane wadanne wace wanne mene menene wo ewo kini kedu olee gini").split(' ')
+);
+const LANGUAGE = new Set('language languages harshe harsuna harsunan yare yaruka ede asusu'.split(' '));
+const CHOICE = new Set('available options option choices choice choose pick select have get got dey one ones offer'.split(' '));
+const ABOUT_THEM = new Set(
+  ('many the a all are is there of in me us i we my to can could do does you your una please abeg say speak talk speaking know '
+    + 'support understand use hear fit sabi other else different and '
+    + 'kuke kake ku ka ki ne na da shi su ji iya yi magana akwai suke nan zan zabi '
+    + 'awon ni lo le e o so wa gbo ti mo yan '
+    + 'ndi di asu nwere ike unu ga ahoro m puru').split(' ')
+);
+
+/** They want to know which languages there are. "What are the options?" only while they are `choosing` one. */
+export function asksWhichLanguages(text: string, choosing: boolean): boolean {
+  const words = plainWords(text).split(' ').filter(Boolean);
+  return words.some((word) => ASKING.has(word))
+    && words.some((word) => LANGUAGE.has(word) || (choosing && CHOICE.has(word)))
+    && words.every((word) => ASKING.has(word) || LANGUAGE.has(word) || CHOICE.has(word) || ABOUT_THEM.has(word));
+}
+
 /**
  * The language to answer in. A clear sentence in another language switches; names, places,
  * numbers and a few unclear words stay in the language the conversation is already in.
- * `clear` comes with the transcript; an older API does not send it.
+ * `clear` comes with the transcript; an older API does not send it. Null if nobody can tell yet.
  */
 export function turnLanguage(
   text: string,
@@ -114,5 +167,5 @@ export function turnLanguage(
   // Pidgin is reported only when its own words were heard, however short.
   const sure = clear ?? (heard === 'pcm' || text.split(/\s+/).filter(Boolean).length > 3);
   if (heard && sure) return heard;
-  return current ?? (heard ? 'en' : null);
+  return current;
 }

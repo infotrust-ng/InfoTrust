@@ -5,7 +5,9 @@ statements that the translation pipeline accepted.
 
 NOT YET NATIVE-REVIEWED. Each language needs a native speaker to read this file before
 it stops being listed in ``voice_experimental_languages``. Change wording here only.
-``{by}`` is the publisher's name. "switched" confirms a language the person asked for.
+``{by}`` is the publisher's name. "switched" confirms a language the person asked for,
+"which_language" asks again when that was unclear, and "languages" lists them. Only
+"languages" may name one: it is the only reply read with the microphone closed.
 """
 
 from __future__ import annotations
@@ -13,7 +15,9 @@ from __future__ import annotations
 PHRASES: dict[str, dict[str, str]] = {
     "pcm": {
         "greeting": "How you dey! I be InfoTrust. Wetin you wan know about the election?",
-        "switched": "Okay, make we talk Pidgin. I dey hear you.",
+        "switched": "Okay. I dey hear you.",
+        "which_language": "Abeg, which language you wan make we talk?",
+        "languages": "I fit talk English, Pidgin, Hausa, Yoruba and Igbo. Which one you want?",
         "thanks": "You welcome. You fit ask another question anytime.",
         "according_to": "{by} talk say: ",
         "our_report": "The report wey we publish",
@@ -44,7 +48,9 @@ PHRASES: dict[str, dict[str, str]] = {
     },
     "ha": {
         "greeting": "Sannu! Ni ne InfoTrust. Me kake so ka sani game da zaɓe?",
-        "switched": "To, mu yi magana da Hausa. Ina sauraro.",
+        "switched": "To. Ina sauraro.",
+        "which_language": "Yi haƙuri, da wane harshe kake so mu yi magana?",
+        "languages": "Ina jin Turanci, Pidgin, Hausa, Yarbanci da Igbo. Wanne kake so?",
         "thanks": "Babu komai. Kana iya sake yin wata tambaya a kowane lokaci.",
         "according_to": "A cewar {by}: ",
         "our_report": "rahoton da muka wallafa",
@@ -79,7 +85,9 @@ PHRASES: dict[str, dict[str, str]] = {
     },
     "yo": {
         "greeting": "Ẹ káàbọ̀! Èmi ni InfoTrust. Kí ni ẹ fẹ́ mọ̀ nípa ìdìbò?",
-        "switched": "Ó dára, ẹ jẹ́ ká sọ Yorùbá. Mò ń gbọ́.",
+        "switched": "Ó dára. Mò ń gbọ́.",
+        "which_language": "Ẹ jọ̀ọ́, èdè wo ni ẹ fẹ́ ká sọ?",
+        "languages": "Mo lè sọ Gẹ̀ẹ́sì, Pidgin, Hausa, Yorùbá àti Igbo. Èwo ni ẹ fẹ́?",
         "thanks": "Kò tọ́pẹ́. Ẹ lè béèrè ìbéèrè míràn nígbàkígbà.",
         "according_to": "Gẹ́gẹ́ bí {by} ṣe sọ: ",
         "our_report": "ìròyìn tí a tẹ̀ jáde",
@@ -113,7 +121,9 @@ PHRASES: dict[str, dict[str, str]] = {
     },
     "ig": {
         "greeting": "Nnọọ! Abụ m InfoTrust. Gịnị ka ị chọrọ ịma gbasara ntuli aka?",
-        "switched": "Ọ dị mma, ka anyị sụọ Igbo. Ana m ege ntị.",
+        "switched": "Ọ dị mma. Ana m ege ntị.",
+        "which_language": "Biko, kedu asụsụ ị chọrọ ka anyị sụọ?",
+        "languages": "Enwere m ike ịsụ Bekee, Pidgin, Hausa, Yoruba na Igbo. Kedu nke ị chọrọ?",
         "thanks": "Ọ dị mma. Ị nwere ike ịjụ ajụjụ ọzọ mgbe ọ bụla.",
         "according_to": "Dịka {by} si kwuo: ",
         "our_report": "akụkọ anyị bipụtara",

@@ -40,10 +40,22 @@ from app.services.speech_cache import speech_cache, speech_key
 
 UNAVAILABLE_MESSAGE = "Voice is unavailable — online service required."
 # The only things the voice says that are not answers: the greeting that opens a
-# conversation, the reply to "thank you", and "okay" to a language the person asked for.
-GREETING_REPLY = "Hi, I'm InfoTrust. Which language would you like: English, Pidgin, Hausa, Yoruba or Igbo? Or just ask me about the elections."
+# conversation, the reply to "thank you", "okay" to a language the person asked for, the
+# question again when that was unclear, and the list of languages.
+# Only the list may name a language: it is read with the microphone closed. In anything said
+# with it open, InfoTrust could hear itself name one and take that for a request.
+GREETING_REPLY = "Hi, I'm InfoTrust. Which language would you like to speak?"
 THANKS_REPLY = "You're welcome. Ask another question any time."
-SWITCHED_REPLY = "Okay, English. Go ahead."
+SWITCHED_REPLY = "Okay. Go ahead."
+WHICH_LANGUAGE_REPLY = "Sorry, which language would you like to speak?"
+LANGUAGES_REPLY = "I speak English, Pidgin, Hausa, Yoruba and Igbo. Which one would you like?"
+FIXED_REPLIES = {
+    "greeting": GREETING_REPLY,
+    "thanks": THANKS_REPLY,
+    "switched": SWITCHED_REPLY,
+    "which_language": WHICH_LANGUAGE_REPLY,
+    "languages": LANGUAGES_REPLY,
+}
 VOICE_LANGUAGES = ("en", "pcm", "ha", "yo", "ig")
 TOKEN_VERSION = "v1"
 
@@ -193,12 +205,9 @@ def voice_status(settings: Settings) -> dict:
         },
         # Fixed wording, signed here like any answer, so /speak still refuses free text.
         "replies": {
-            "greeting": _binding(GREETING_REPLY, "en", settings),
-            "thanks": _binding(THANKS_REPLY, "en", settings),
-            "switched": _binding(SWITCHED_REPLY, "en", settings),
+            **{key: _binding(text, "en", settings) for key, text in FIXED_REPLIES.items()},
             "by_language": {
-                code: {key: _binding(phrase(code, key), code, settings) for key in ("greeting", "thanks", "switched")}
-                for code in PHRASES
+                code: {key: _binding(phrase(code, key), code, settings) for key in FIXED_REPLIES} for code in PHRASES
             },
         },
         "tts": {"available": available, "provider": provider, "model": tts_model},

@@ -43,8 +43,6 @@ export interface Heard {
   echo: boolean;
   /** InfoTrust's voice or a beep may be reaching the microphone at this moment. */
   own: boolean;
-  /** A voice that InfoTrust's own does not explain, also while a person is being recorded. */
-  person: boolean;
   /** This short sound may be a word, or turn out to be a cough or a hum. False once it has ended. */
   maybe: boolean;
 }
@@ -204,6 +202,11 @@ export class SpeechDetector {
     this.runLength = 0;
   }
 
+  /** InfoTrust has just stopped talking, unheard: the last of its voice may still be on its way. */
+  ownEnded() {
+    this.sinceOwn = 0;
+  }
+
   /** What may have been a word has gone on too long for one: no `maybe` again before it ends. */
   dismiss() {
     this.dismissed = true;
@@ -249,9 +252,8 @@ export class SpeechDetector {
     if (this.runQuiet > PAUSE) this.runLength = 0;
     else if (theirs || this.runLength) this.runLength = Math.min(LONGEST_RUN, this.runLength + 1);
 
-    const heard: Heard = { rms, sound, voiced: frame.voiced, speech: false, since: 0, echo: false, own: this.sinceOwn <= (this.path ? this.path.lag + 2 : MAX_LAG), person: false, maybe: false };
+    const heard: Heard = { rms, sound, voiced: frame.voiced, speech: false, since: 0, echo: false, own: this.sinceOwn <= (this.path ? this.path.lag + 2 : MAX_LAG), maybe: false };
     const theirSound = sound && (!heard.own || (this.path !== null && this.beyondEcho(frame, this.past)));
-    heard.person = heard.voiced && theirSound;
     this.follow(mic, theirSound && !talking, heard.own, pitch, spectrum);
     heard.maybe = mode === 'interrupting' && !this.dismissed && this.inARow(MAYBE_PITCH) >= MAYBE_MOMENTS;
     if (!sound || talking) return heard;
