@@ -115,7 +115,8 @@ def requests(text: str) -> tuple[FactRequest, ...]:
             if unit in q:
                 return (FactRequest("total", "count", unit),)
         return ()
-    if has(r"elections?|poll", q) and (has(r"when|date|schedule|held|take place|hold", q) or dates):
+    if has(r"elections?|poll", q) and (has(
+            r"when|date|schedule|held|take place|hold|(?:what|which) (?:day|week|month)", q) or dates):
         # Keep dates of other activities out of the election-day frame.
         if has(r"candidates?|publish|list|registration|accreditation|collection|campaign|first|why|release|results?|announc\w*|cancel\w*", q):
             return ()

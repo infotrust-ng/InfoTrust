@@ -36,7 +36,8 @@ You do not need to know anything about computers. Allow about half an hour for o
 | May we name you as a reviewer? (yes or no) | |
 
 **Not in these tables:** the answers themselves, which are translated by a computer each time and
-need to be heard in use, and the words InfoTrust listens for, such as “stop” and “wait”.
+need to be heard in use, and commands such as “stop” and “wait”. The words InfoTrust knows for
+elections and days are in the last section. Please check those too.
 
 *For the team: the sentences are in `backend/app/modules/ai/local_phrases.py`. Change them only there.*
 
@@ -186,3 +187,36 @@ changed so that they suit everyone? How?
 | 29 | Kedu ntuli aka ị na-ekwu maka ya? | Which election do you mean? | Spoken and on screen. When it could be more than one election | | |
 | 30 | Kedu ihe kpọmkwem ị na-ekwu maka ya? | What exactly do you mean? | Spoken and on screen. When “it” or “that” is unclear | | |
 | 31 | Ndo, anụghị m gị nke ọma. Biko jụọ m ọzọ. | Sorry, I did not hear you well. Please ask me again. | Spoken. When InfoTrust could not make out what the person said | | |
+
+## Words that InfoTrust listens for
+
+InfoTrust never says these words. It uses them to understand which election or which day a person
+means. They are written here without tone marks and dots, because that is how they are compared.
+Please cross out what is wrong, and add other words that people really use.
+
+**Which election**
+
+| Meaning | Hausa | Yoruba | Igbo |
+|---|---|---|---|
+| President | shugaban kasa, shugabancin kasa | aare | onye isi ala, onyeisi ala |
+| Governor | gwamna, gwamnan, gwamnoni | gomina | govano |
+| Senate | majalisar dattawa, sanata, sanatoci | ile igbimo asofin agba, seneto | ulo ome iwu ukwu, sineti |
+| House of Representatives | majalisar wakilai | ile igbimo asoju | ulo ome iwu nke ndi nnochite anya |
+| State House of Assembly | majalisar jiha, majalisar dokokin jiha | ile igbimo asofin ipinle | ulo ome iwu steeti |
+| General election | babban zabe, manyan zabuka | idibo gbogbogbo | ntuli aka izugbe, ntuli aka zuru oke |
+| Local government | karamar hukuma, kananan hukumomi | ijoba ibile | ochichi ime obodo, okpuru ochichi |
+| Bye-election | zaben cike gurbi | atundi ibo, atundi idibo | ntuli aka mmeju, ntuli aka mweghachi |
+
+**Which day**
+
+| Meaning | Hausa | Yoruba | Igbo |
+|---|---|---|---|
+| Today, tomorrow, the day after | yau, gobe, jibi | oni, ola, otunla | taa, echi, nwanne echi |
+| Yesterday, the day before | jiya, shekaranjiya | ana, ijeta | unyaahu, nnyaafu |
+| Next week, month, year | mako mai zuwa, wata mai kamawa, badi | ose to n bo, osu to n bo | izu na-abia, onwa na-abia, afo ozo |
+| Days of the week | litinin, talata, laraba, alhamis, juma'a, asabar, lahadi | aje, isegun, ojoru, ojobo, eti, abameta, aiku; also monde, tusde, wesde, tosde, fraide, satide, sonde | monde, tuzdee, wenezdee, toozdee, fraidee, satodee, sondee |
+| Months | janairu, fabrairu, maris, afrilu, mayu, yuni, yuli, agusta, satumba, oktoba, nuwamba, disamba | seere, erele, erena, igbe, ebibi, okudu, agemo, ogun, owere (or owewe), owara, belu, ope | jenuwari, februari, machi, eprel, mee, jun, julai, ogost, septemba, oktoba, novemba, disemba |
+
+**“Not”.** InfoTrust checks that a “not” in a question is still there after translation. It looks for
+Hausa “ba … ba” (also ban, bai, baka, bazan, bazai), Yoruba “kò”, “kì í”, “má” and “mi ò”, and
+Igbo words that end in “-ghị” or “-ghi”. Which other ways of saying “not” do people use?

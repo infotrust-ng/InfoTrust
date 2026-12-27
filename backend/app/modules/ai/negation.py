@@ -14,6 +14,14 @@ _CLAUSE_BREAK = re.compile(r"[.,!?;:\n]")
 _TONES = str.maketrans("", "", "\u0300\u0301\u0304")
 
 
+# How Hausa opens "ba … ba". People and speech services also write "ba zan" as "bazan". Some of
+# these are ordinary words as well ("baki", mouth), so they count only with the closing "ba".
+_HAUSA_OPENINGS = frozenset(
+    "ba bà bai bài ban baka baki bata bamu baku basu ba'a "
+    "bazan bazaka bazaki bazai bazata baza bazaa bazamu bazaku bazasu".split())
+_YORUBA_PRONOUNS = frozenset("mi o a ẹ wọn".split())
+
+
 def _hausa_frames(words: list[str]) -> int:
     opening = None
     frames = 0
@@ -21,7 +29,7 @@ def _hausa_frames(words: list[str]) -> int:
         if opening is not None and index > opening + 1 and word == "ba":
             frames += 1
             opening = None
-        elif word in {"ba", "bà", "bai", "bài"}:
+        elif word in _HAUSA_OPENINGS and (opening is None or word in ("ba", "bà")):
             opening = index
     return frames
 
@@ -42,11 +50,14 @@ def negation_markers(text: str, languages: Collection[str]) -> Counter[str]:
             for word in words:
                 toneless = unicodedata.normalize("NFD", word).translate(_TONES)
                 form = unicodedata.normalize("NFC", toneless)
-                if len(form) > 3 and form.endswith("ghị") and form[-4] in "aeiouịọụ":
+                # "-ghi" follows e, i, o and u, and is written after the other vowels too.
+                if len(form) > 4 and form.endswith(("ghị", "ghi")) and form[-4] in "aeiouịọụ":
                     markers["ig:" + form] += 1
         if "yo" in languages:
             markers.update(word for word in words if word in {"kò", "má", "kìí"})
             markers.update("kì í" for pair in zip(words, words[1:]) if pair == ("kì", "í"))
+            # "mi ò lè" is the everyday form of "mi kò lè".
+            markers.update("ò" for pair in zip(words, words[1:]) if pair[0] in _YORUBA_PRONOUNS and pair[1] == "ò")
         if "pcm" in languages:
             markers.update(word for word in words if word in {"neva", "ne̱va"})
     return markers
