@@ -29,17 +29,30 @@ _VOTES_IN = re.compile(r"\bvot(?:e|es|ing)\s+(?:in|at|during)\s+(?=(?:\w+\s+){0,
 # it?" does not, and neither does a question about a date that was changed.
 _IS_THERE_A_DATE = re.compile(
     r"^\W*(?:has|have|did|is|are)\b(?=.*\b(?:day|date)s?\b)(?=.*\belections?\b)"
-    r"(?!.*\b(?:chang|mov|postpon|cancel|shift|reschedul|results?|campaign|registration|primar|list|before|after)\w*)", re.IGNORECASE)
+    r"(?!.*\b(?:chang|mov|postpon|cancel|shift|reschedul|results?|campaign|registration|primar|list|before|after|petition|tribunal"
+    r"|court|same|new)\w*)"
+    # A question that names a day itself keeps its words: the day may be wrong.
+    r"(?!.*\b(?:\d{1,2}(?:st|nd|rd|th)?|(?:mon|tues|wednes|thurs|fri|satur|sun)day|today|tonight|tomorrow|yesterday"
+    r"|(?:this|next|last)\s+\w+|january|february|march|april|may|june|july|august|september|october|november|december)\b)",
+    re.IGNORECASE)
 _SETS_A_DATE = re.compile(
     r"\b(?:been\s+)?(?:announc(?:ed?|ing)|chosen|choose|fix(?:ed)?|set|decided?|picked|pick|released?|scheduled?|confirmed|given|got)\b",
     re.IGNORECASE)
+
+
+# A party choosing somebody, a governor who becomes a minister and the Senate's president are
+# not elections by voters.
+_NOT_BY_VOTERS = re.compile(
+    r"\bpart(?:y|ies)\b|\bdelegates?\b|\bprimar(?:y|ies)\b|\bcandidates?\b|\bflag\s*bearers?\b|\bnomin\w+|\bappoint\w*"
+    r"|\b(?:chosen|picked|elected|choose|pick|elect)\b.*\bas\b|\bministers?\b|\bcourts?\b|\btribunals?\b"
+    r"|\b(?:president|governor)s?\s+of\s+(?:the\s+)?(?!nigeria|federa|country|nation|state|\w+\s+state)\w+", re.IGNORECASE)
 
 
 def usual_words(text: str) -> str:
     text = _HOW_SOON.sub("when", _CASTS.sub("vote", text))
     if _IS_THERE_A_DATE.search(text) and _SETS_A_DATE.search(text):
         text = "When: " + _SETS_A_DATE.sub(" ", text)
-    if _ASKS_WHICH_DAY.search(text):
+    if _ASKS_WHICH_DAY.search(text) and not _NOT_BY_VOTERS.search(text):
         for pattern in (_ELECTS, _IS_ELECTED):
             text = pattern.sub(lambda m: f"hold the {_OFFICES[m[1].casefold()]} election", text)
         text = _VOTES_IN.sub("hold ", text)

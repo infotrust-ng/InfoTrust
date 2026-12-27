@@ -22,14 +22,21 @@ def test_asking_for_the_date_of_an_election(text):
     "How do we elect a president?", "Who will choose the president?", "When will INEC announce the result of the election?",
     "Has INEC changed the date of the campaign?", "Did INEC announce the election result on that date?",
     "Has INEC announced a date for the election primaries?", "When does registration for the election close?",
-    "Has INEC published the date of the candidates list for the election?"])
+    "Has INEC published the date of the candidates list for the election?", "When will the governor be picked as minister?",
+    "Which day will the president be chosen by the party?", "When will the party choose a president?",
+    "When do senators elect the president of the Senate?", "When will delegates vote for a governor?",
+    "When will the court choose the governor?", "Has INEC announced a new date for the presidential election?",
+    "Did INEC pick Saturday as the day of the governorship election?", "Has INEC announced that the election date is 6 March?",
+    "Are the elections scheduled on the same day?"])
 def test_other_questions_are_not_taken_for_it(text):
     assert not date_wanted(text)
 
 
 @pytest.mark.parametrize("text", [
     "Has INEC changed the date of the presidential election?", "Was the election postponed to a new date?",
-    "Has the election date been moved?", "How do we elect a president?", "I voted for a president."])
+    "Has the election date been moved?", "Has the tribunal set a date for the election petition?",
+    "Has INEC fixed 20 February 2027 as the date for the presidential election?",
+    "Is the governorship election date set for next month?", "How do we elect a president?", "I voted for a president."])
 def test_a_question_about_a_change_keeps_its_words(text):
     assert usual_words(text) == text
 
