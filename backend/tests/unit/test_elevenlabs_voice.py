@@ -170,7 +170,7 @@ def test_stt_says_how_much_its_guess_is_worth(reported, odds, language, foreign,
 
 @pytest.mark.parametrize(("model", "language", "sent"), [
     ("eleven_v3", "ha", "ha"),
-    ("eleven_v3", "yo", "yo"),
+    ("eleven_v3", "yo", None),  # refused by the live service, whatever its documentation says
     ("eleven_v3", "ig", None),  # not in v3's list
     ("eleven_v3", "en", None),
     ("eleven_multilingual_v2", "ha", None),  # does not support the setting
@@ -192,7 +192,7 @@ def test_the_configured_voices_get_the_right_language_setting(language):
     provider.synthesize("Sannu.", language)
     assert (seen[0]["model_id"], seen[0].get("language_code")) == {
         "en": ("eleven_multilingual_v2", None), "pcm": ("eleven_multilingual_v2", None),
-        "ha": ("eleven_v3", "ha"), "yo": ("eleven_v3", "yo"), "ig": ("eleven_v3", None)}[language]
+        "ha": ("eleven_v3", "ha"), "yo": ("eleven_v3", None), "ig": ("eleven_v3", None)}[language]
 
 
 @pytest.mark.parametrize(

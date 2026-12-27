@@ -32,9 +32,11 @@ import httpx
 from .connections import client_for
 from .voice import SynthesizedAudio, Transcript, VoiceProviderError
 
-# Told which language to speak, v3 pronounces it as that language. Its list has Hausa and
-# Yoruba but not Igbo, and eleven_multilingual_v2 does not accept the setting for them.
-_SPOKEN_AS = {"eleven_v3": frozenset({"ha", "yo"})}
+# Told which language to speak, v3 pronounces it as that language. Only what the live service
+# has accepted is listed: its documentation also names Yoruba, but on 2026-12-27 it refused
+# "yo" with HTTP 400 (unsupported_language), and then nothing is spoken at all. Igbo is on
+# neither list, and eleven_multilingual_v2 does not accept the setting for these languages.
+_SPOKEN_AS = {"eleven_v3": frozenset({"ha"})}
 # Scribe has no Pidgin of its own and writes it down as English.
 _LISTENED_FOR_AS = {"pcm": "en"}
 # Only these models can be told about more than one language.

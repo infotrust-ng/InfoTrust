@@ -3,13 +3,15 @@
     python scripts/voice_comparison.py                 # counts the calls and the cost; sends nothing
     python scripts/voice_comparison.py --rehearse --keep FOLDER    # everything that --run does, with scripted services
     python scripts/voice_comparison.py --run --max-usd 0.50 --max-calls 60 --keep FOLDER
+    ... --rest-of EARLIER_FOLDER       # only what a comparison that was stopped had not done yet
 
 In the trial of 2026-12-27 spoken Hausa was partly misheard, and Yoruba came back as Dutch and as Hebrew. That can be the
 voice that spoke, or the service that listened. So, in this order:
 
 1. the trial's two Hausa and two Yoruba questions are listened to in three ways: Scribe without a hint, Scribe with the
    hint that the app sends now, and Gemini;
-2. the same four questions are spoken again with ``language_code``, and listened to in the same three ways;
+2. the two Hausa questions are spoken again with ``language_code``, and listened to in the same three ways. ElevenLabs
+   refused that setting for Yoruba on 2026-12-27, which stopped the first run, so Yoruba keeps the trial's recordings;
 3. two people change the language in the middle of a conversation: Hausa to Yoruba, and Yoruba to English;
 4. one answer in each language with a date and a "not" is translated, checked, spoken and listened to;
 5. Gemini gets one recording in the small format that the app sends (Opus), which is not on Google's list. A refusal
@@ -75,8 +77,8 @@ class Rehearsal(Scripted):
 
 
 class Comparison:
-    def __init__(self, setup, meter: Meter, old: Path, keep: Path | None):
-        self.meter, self.old, self.keep = meter, old, keep
+    def __init__(self, setup, meter: Meter, old: Path, keep: Path | None, earlier: Path | None = None):
+        self.meter, self.old, self.keep, self.earlier = meter, old, keep, earlier
         self.rows: list[dict] = []
         self.client, self.translation, self.voice = part_c.application(setup, meter)
         only_gemini = setup.model_copy(update={"elevenlabs_api_key": ""})
@@ -145,31 +147,38 @@ class Comparison:
         def recording(name: str) -> bytes:
             return (self.old / name).read_bytes()
 
-        self.questions("old", [(code, about, name, said, recording(name)) for code, about, name, said in OLD])
+        if self.earlier is None:
+            self.questions("old", [(code, about, name, said, recording(name)) for code, about, name, said in OLD])
         new = []
         for code, about, _, said in OLD:
             if self.meter.stopped:
                 return
+            if code != "ha":
+                continue
             name = f"new-{code}-{about}-question.wav"
-            if wav := self.speak(said, code, name, part="question", about=about, audio="new", file=name):
+            if self.earlier and (self.earlier / name).is_file():
+                wav = (self.earlier / name).read_bytes()
+                self.write(name, wav)
+            else:
+                wav = self.speak(said, code, name, part="question", about=about, audio="new", file=name)
+            if wav:
                 new.append((code, about, name, said, wav))
         self.questions("new", new)
-        made = {(code, about): (said, wav) for code, about, _, said, wav in new}
-        self.switches(made, (ENGLISH[1], recording(ENGLISH[0])))
+        self.switches((OLD[2][3], recording(OLD[2][2])), (ENGLISH[1], recording(ENGLISH[0])))
         self.answers()
         if not self.meter.stopped:
             self.listen(recording(ENGLISH[0]), ENGLISH[1], "en", "Gemini, Opus", part="format", about="date", audio="old", file=ENGLISH[0])
 
-    def switches(self, made: dict, english: tuple[str, bytes]) -> None:
+    def switches(self, yoruba: tuple[str, bytes], english: tuple[str, bytes]) -> None:
         """The first question is only listened to, above. Its language is the one the app expects next."""
-        for first, second, topic, turn in (("ha", "yo", "proxy", made.get(("yo", "not"))), ("yo", "en", "president", english)):
-            if self.meter.stopped or turn is None:
+        for first, second, topic, turn in (("ha", "yo", "president", yoruba), ("yo", "en", "president", english)):
+            if self.meter.stopped:
                 return
             sim.answer_cache_module._caches.clear()
             said, wav = turn
             row = dict.fromkeys(part_c.COLUMNS, "") | {"problem": ""}
             name = f"switch-{first}-to-{second}"
-            say({"kind": "switch", "say": said, "language": second, "topic": topic}, row, [{"question": ASK["president"][first][0]}],
+            say({"kind": "switch", "say": said, "language": second, "topic": topic}, row, [{"question": ASK["proxy"][first][-1]}],
                 name, self.client, lambda *_, wav=wav: wav, self.meter, self.keep, expected=first)
             problems = [row["problem"]]
             if row["heard"] and row["heard as"] != second:
@@ -244,6 +253,7 @@ def main() -> int:
     parser.add_argument("--max-usd", type=float, default=MOST_USD, help="never spend more than this")
     parser.add_argument("--max-calls", type=int, default=MOST_CALLS, help="never make more calls than this")
     parser.add_argument("--old", type=Path, default=TRIAL, help="the folder of the trial; it is only read")
+    parser.add_argument("--rest-of", type=Path, help="the folder of a comparison that was stopped; it is only read, and nothing in it is done again")
     parser.add_argument("--keep", type=Path, help="new folder outside the repository for the audio and the results")
     args = parser.parse_args()
     if not 0 < args.max_usd <= MOST_USD or not 0 < args.max_calls <= MOST_CALLS:
@@ -253,13 +263,16 @@ def main() -> int:
     old = args.old.expanduser().resolve()
     if missing := [name for name in (*(item[2] for item in OLD), ENGLISH[0]) if not (old / name).is_file()]:
         parser.error(f"not found in {old}: {', '.join(missing)}")
+    earlier = args.rest_of and args.rest_of.expanduser().resolve()
+    if earlier and not (earlier / "results.csv").is_file():
+        parser.error(f"no results.csv in {earlier}")
     scripted = REAL.model_copy(update={"gemini_api_key": "x", "elevenlabs_api_key": "x"})
     if not (args.run or args.rehearse):
         for day in (datetime.date(2026, 12, 31), datetime.date(2027, 1, 1)):
             meter = Meter(Rehearsal(), today=day)
             sim.speech_cache_module._caches.clear()
             sim.kept_translations.clear()
-            Comparison(scripted, meter, old, None).run()
+            Comparison(scripted, meter, old, None, earlier).run()
             print(f"\n{'Until' if day.year == 2026 else 'From'} {day}:")
             report(meter)
         print("\nNothing was sent.")
@@ -277,7 +290,7 @@ def main() -> int:
     if args.run:
         socket.socket.connect, socket.create_connection = NETWORK
     meter = Meter(httpx.HTTPTransport() if args.run else Rehearsal(), max_calls=args.max_calls, max_usd=args.max_usd)
-    test = Comparison(REAL if args.run else scripted, meter, old, keep)
+    test = Comparison(REAL if args.run else scripted, meter, old, keep, earlier)
     try:
         test.run()
     finally:

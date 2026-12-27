@@ -116,6 +116,9 @@ class Scripted(httpx.BaseTransport):
             return httpx.Response(200, json={"text": self.hears, "language_code": None})
         payload = json.loads(request.read())
         if "/text-to-speech/" in path:
+            if (code := payload.get("language_code")) not in (None, "ha"):  # as the real one did on 2026-12-27
+                return httpx.Response(400, json={"detail": {
+                    "status": "unsupported_language", "message": f"Model '{payload['model_id']}' does not support language_code '{code}'."}})
             return httpx.Response(200, content=self.silence(payload["text"]))
         setup, text = payload["generationConfig"], payload["contents"][0]["parts"][0]["text"]
         if "AUDIO" in setup.get("responseModalities", []):

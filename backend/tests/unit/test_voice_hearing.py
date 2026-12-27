@@ -77,6 +77,22 @@ def test_nonsense_is_listened_to_once_more_with_a_hint(nonsense):
     assert service.told == [(None, ()), ("yo", ("en", "pcm", "ha", "ig"))]
 
 
+@pytest.mark.parametrize(("without", "with_hint", "language", "understood"), [
+    # What Scribe wrote down for the trial's four recordings on 2026-12-27, first without a hint and then with one.
+    (("Yauchen ezayan sugoban kasa.", "eus"), ("Yaushe ne za a yi shugaban ƙasa?", "ha"), "ha", True),
+    (("Shin bazan iya yin zai a madadin wani mutum ba?", "fil"), None, "ha", True),
+    ((DUTCH, "nld"), ("Igba wo ni idibo aare?", "yo"), "yo", True),
+    # The "not" was lost here. The person is asked to say it again.
+    (("שמי קולדי בופון אלומירן.", "heb"), ("¿Qué me cole dibofun elomiran?", "yo"), None, False),
+])
+def test_what_the_real_service_heard_is_put_right_or_asked_again(without, with_hint, language, understood):
+    service = Service(without, *([with_hint] if with_hint else []))
+    heard = _hear(service)
+    assert heard.understood is understood and len(service.told) == (2 if with_hint else 1)
+    if understood:
+        assert (heard.language, heard.transcript) == (language, (with_hint or without)[0])
+
+
 def test_the_few_words_that_were_heard_choose_the_hint():
     service = Service(("Yau shi ne zan shuga ban ƙasa.", "spa"), (HAUSA, "ha"))
     assert _hear(service).transcript == HAUSA

@@ -58,15 +58,16 @@ def test_the_whole_comparison_fits_the_limits_and_sends_the_right_languages(old,
     done = compare("--rehearse", "--old", old, "--keep", keep)
     assert done.returncode == 0 and "STOPPED" not in done.stdout, done.stderr[-800:]
     calls, rows = table(keep / "calls.csv"), table(keep / "results.csv")
-    assert 45 <= len(calls) <= 55 and sum(float(call["usd"]) for call in calls) < 0.15  # room for retries
+    assert 40 <= len(calls) <= 50 and sum(float(call["usd"]) for call in calls) < 0.15  # room for retries
     # A refusal stops everything. The setting that has never been tried goes first, when little has been spent.
     assert (calls[0]["model"], calls[0]["language"]) == ("scribe_v3", "ha en yo ig")
     speaking = {(call["model"], call["language"]) for call in calls if call["purpose"] == "speaking" and call["service"] == "elevenlabs"}
-    assert speaking == {("eleven_v3", "ha"), ("eleven_v3", "yo"), ("eleven_multilingual_v2", "")}
+    # The stand-in refuses "yo", as the live service did: that stopped the first run.
+    assert speaking == {("eleven_v3", "ha"), ("eleven_v3", ""), ("eleven_multilingual_v2", "")}
     # What Google may refuse goes last, when there is nothing left to lose.
     assert (rows[-1]["part"], rows[-1]["way"], calls[-1]["service"]) == ("format", "Gemini, Opus", "gemini")
     questions = [row for row in rows if row["part"] == "question"]
-    assert len({(row["language"], row["about"], row["audio"], row["way"]) for row in questions}) == len(questions) == 24
+    assert len({(row["language"], row["about"], row["audio"], row["way"]) for row in questions}) == len(questions) == 18
     assert [row["heard as"] for row in rows if row["part"] == "switch"] == ["yo", "en"]
     answers = [row for row in rows if row["part"] == "answer"]
     assert {row["language"] for row in answers} == {"en", "pcm", "ha", "yo", "ig"} and not any(row["problem"] for row in rows)
@@ -81,13 +82,30 @@ def test_a_limit_stops_it_and_what_was_done_is_kept(old, tmp_path):
     assert len(table(tmp_path / "new/calls.csv")) == 9 and len(table(tmp_path / "new/results.csv")) >= 9
 
 
+def test_the_rest_of_a_stopped_comparison_repeats_nothing(old, tmp_path):
+    stopped, keep = tmp_path / "stopped", tmp_path / "rest"
+    first = compare("--rehearse", "--max-calls", 14, "--old", old, "--keep", stopped)
+    assert first.returncode == 1 and (stopped / "new-ha-not-question.wav").exists(), first.stderr[-800:]
+    before = {path.name: path.read_bytes() for path in stopped.iterdir()}
+    done = compare("--rehearse", "--old", old, "--keep", keep, "--rest-of", stopped)
+    assert done.returncode == 0 and "STOPPED" not in done.stdout, done.stderr[-800:]
+    calls, rows = table(keep / "calls.csv"), table(keep / "results.csv")
+    assert 25 <= len(calls) <= 35 and not any(row["problem"] for row in rows)
+    assert {row["audio"] for row in rows if row["part"] == "question"} == {"new"}  # the old ones were done
+    assert calls[0]["purpose"] == "listening"  # and so were the new recordings
+    assert [row["heard as"] for row in rows if row["part"] == "switch"] == ["yo", "en"]
+    assert len([row for row in rows if row["part"] == "answer"]) == 5
+    assert before == {path.name: path.read_bytes() for path in stopped.iterdir()}
+
+
 def test_what_it_refuses(old, tmp_path):
     keep = tmp_path / "new"
     cases = [(start("--old", folder, *arguments), why) for folder, arguments, why in (
         (old, ["--run", "--max-usd", "0.51"], "at most 60 calls"), (old, ["--run", "--max-calls", "61"], "at most 60 calls"),
         (old, ["--rehearse", "--keep", ROOT / "never"], "outside the repository"), (old, ["--rehearse"], "needs --keep"),
         (old, ["--rehearse", "--keep", old], "new or empty folder"), (old, ["--run", "--keep", keep], "must both be set"),
-        (tmp_path, ["--rehearse", "--keep", keep], "not found"))]
+        (tmp_path, ["--rehearse", "--keep", keep], "not found"),
+        (old, ["--rehearse", "--keep", keep, "--rest-of", tmp_path], "no results.csv"))]
     for process, why in cases:
         done = finish(process)
         assert done.returncode == 2 and why in done.stderr, (why, done.stderr[-300:])
