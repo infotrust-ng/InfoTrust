@@ -87,13 +87,27 @@ def test_what_cannot_be_known_counts_as_the_most_it_can_have_cost(answer):
     assert meter.spent > 0.147 and not meter.calls[0].certain
 
 
-def test_a_refused_request_costs_nothing_but_counts_as_a_call():
+@pytest.mark.parametrize("status", [400, 401, 402, 403, 404, 429])
+def test_a_refusal_stops_everything_and_is_told_without_the_key(status):
+    sent, key = [], "sk_0123456789abcdef0123456789abcdef"
+    body = {"detail": {"status": "refused", "message": f"The key {key} (…{key[-8:]}) cannot use this voice."}}
+    meter = Meter(service(lambda _: httpx.Response(status, json=body), sent))
+    voice = ElevenLabsVoiceProvider(api_key=key, tts_model="eleven_v3", transport=meter)
+    for _ in range(3):
+        with pytest.raises(VoiceProviderError):
+            voice.synthesize("Sannu", "ha")
+    assert len(sent) == 1 and meter.spent == 0
+    assert f"HTTP {status}" in meter.stopped and "cannot use this voice" in meter.stopped
+    assert "eleven_v3" in meter.stopped and not any(key[n:n + 6] in meter.stopped + meter.calls[0].returned for n in range(len(key) - 5))
+
+
+def test_the_number_of_calls_is_limited_when_a_service_is_down():
     sent = []
-    meter = Meter(service(lambda _: httpx.Response(429), sent), max_calls=2)
+    meter = Meter(service(lambda _: httpx.Response(503), sent), max_calls=2)
     for _ in range(3):
         with pytest.raises(VoiceProviderError):
             eleven(meter).synthesize("Sannu", "ha")
-    assert len(sent) == 2 and meter.spent == 0 and "2 calls" in meter.stopped
+    assert len(sent) == 2 and "2 calls" in meter.stopped
 
 
 def test_listening_is_priced_by_the_length_of_the_recording():

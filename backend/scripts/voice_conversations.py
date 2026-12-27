@@ -260,6 +260,9 @@ def say(turn: dict, row: dict, earlier: list[dict], name: str, client, person, m
     answer = reply.json()["data"]
     earlier.append({"question": data["transcript"]})
     speech = answer.get("speech") or {}
+    if keep:
+        shown = answer | {"speech": {key: value for key, value in speech.items() if key != "speech_token"}}
+        (keep / f"{name}-answer.json").write_text(json.dumps(shown, ensure_ascii=False, indent=1), encoding="utf-8")
     row |= {"outcome": answer["outcome"], "answer": speech.get("text", ""), "answered in": speech.get("language", ""),
             "problem": judge(turn, answer, speech)}
     if speech:

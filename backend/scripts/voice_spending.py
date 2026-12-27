@@ -3,7 +3,8 @@
 Every request to a paid service passes through ``Meter``, retries too. Before a request leaves,
 the most it could possibly cost is set aside. If that could pass a limit, the request is not
 sent, and neither is any later one. Afterwards the real use, as the service reports it, takes
-the place of what was set aside. Only the two speech services can be reached: any other
+the place of what was set aside. A request that a service refuses (a wrong key, a plan without that
+voice, a quota that is used up) also stops everything, with the service's own words. Only the two speech services can be reached: any other
 address, such as the live site, is refused.
 """
 
@@ -68,6 +69,7 @@ class Call:
     status: int | str = "no answer"
     seconds: float = 0.0
     usd: float = 0.0
+    returned: str = ""  # the words a service heard or wrote, with the language it reported; or its error
     certain: bool = False  # False: the most it can have cost, because the real use is not known
 
 
@@ -101,6 +103,9 @@ class Meter(httpx.BaseTransport):
             call.seconds = time.perf_counter() - started
         call.status = reply.status_code
         self._settle(call, reply, body)
+        call.returned = self._words(call, reply.status_code, body, request)
+        if 400 <= reply.status_code < 500 and reply.status_code != 408:
+            self.stopped = f"{call.service} refused {call.purpose} with {call.model}: HTTP {reply.status_code} {call.returned}"
         headers = [(name, value) for name, value in reply.headers.multi_items()
                    if name not in ("content-encoding", "content-length", "transfer-encoding")]
         return httpx.Response(reply.status_code, headers=headers, content=body)
@@ -169,6 +174,26 @@ class Meter(httpx.BaseTransport):
         return (tokens_in * dollars_in + tokens_out * dollars_out) / 1e6
 
     # --- after ----------------------------------------------------------
+
+    @staticmethod
+    def _words(call: Call, status: int, body: bytes, request: httpx.Request) -> str:
+        if status != 200:
+            text = " ".join(body[:2000].decode("utf-8", "replace").split())
+            for name in ("x-goog-api-key", "xi-api-key"):  # never the key, whole or in part
+                key = request.headers.get(name, "")
+                for size in range(len(key), 5, -1):
+                    for start in range(len(key) - size + 1):
+                        text = text.replace(key[start:start + size], "[key]")
+            return text
+        if call.purpose == "speaking":
+            return ""
+        try:
+            data = json.loads(body)
+            if call.service == "elevenlabs":
+                return json.dumps({name: data.get(name) for name in ("text", "language_code", "language_probability")}, ensure_ascii=False)
+            return "".join(part.get("text", "") for part in data["candidates"][0]["content"]["parts"])
+        except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+            return "not readable"
 
     def _settle(self, call: Call, reply: httpx.Response, body: bytes) -> None:
         if 400 <= reply.status_code < 500:
