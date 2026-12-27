@@ -1,13 +1,14 @@
 # InfoTrust Voice: simulation report
 
-Written 2026-12-27, for branch `feat/voice-five-languages` at commit `3738f52`, based on `b21aeef`.
-Nothing has been merged or deployed.
+Written 2026-12-27, for branch `feat/voice-five-languages` at commit `41006e4`, based on `b21aeef`.
+Nothing has been merged or deployed. **The draft pull request has the code up to `3d80770`.** The later commits
+are local: smaller recordings, the 20-second microphone limit and one fix, marked “local” below.
 
 | Part | Status |
 |---|---|
-| A. Conversation simulator, no keys | **Run.** 2,880 conversations, every pass mark met. The simulator does not contain the faults below |
+| A. Conversation simulator, no keys | **Run.** 3,360 conversations, every pass mark met. The simulator does not contain the faults below |
 | B. Browser, synthetic microphone | **Run.** All tests pass; some had to be repeated, see part B |
-| C. Real speech and answer services | **NOT RUN.** No call was made to a real service |
+| C. Real speech and answer services | **NOT RUN.** No call was made to a real service. It is prepared: [VOICE_PART_C.md](VOICE_PART_C.md) |
 
 **No language is declared ready.** The Pidgin, Hausa, Yoruba and Igbo wording, word lists and
 follow-up patterns still need a native speaker's review. Everything below was measured with
@@ -23,7 +24,7 @@ recognition understands real people, or how real phones behave.
    about 2 seconds and then goes on. The test for it is in `speech_detector.test.mjs`, marked as a known fault.
 2. **Some voices still cannot stop InfoTrust with one short word.** Very deep voices (about 80 Hz and
    lower) and some very quick ones; see "Short words". A tap always works.
-3. **InfoTrust can still interrupt itself.** Never in the 2,880 conversations below, but once in 1,920 with
+3. **InfoTrust can still interrupt itself.** Never in the 3,360 conversations below, but once in 1,920 with
    the eSpeak voices, when somebody had cut its greeting short.
 4. **Quick voices are sometimes missed over the greeting:** “English” and “Pidgin” above all. The person must
    say it again. One “mm-hmm” in 384 from unseen voices was still taken for a word.
@@ -32,6 +33,11 @@ recognition understands real people, or how real phones behave.
 
 **Fixed since the last version of this report:** InfoTrust setting the language by itself after an
 “mm-hmm” over the greeting, and dropping a language name said at the same moment as its own list.
+
+**Fixed in the local commits, still in the draft pull request:** somebody who talked for more than 30 seconds without
+a pause was never answered, and the same recording was uploaded again and again: 40 times in 10 seconds with a
+service that needs one second. Seen with computer voices; a television in the room could probably do the same.
+This fix should go out with the next push.
 
 ## An earlier claim that was wrong
 
@@ -54,30 +60,30 @@ node tests/simulation/run.mjs --seeds 9202 --log                # one, line by l
 
 ### Pass marks
 
-The first ten sets are the old seeds. **10001–10240 and 11001–11240 are new** and were first run after
-the last change to the detector. The conversations now also begin with silence, with “What languages do you speak?”, with an
+The first ten sets are the old seeds. **10001–10240 and 11001–11240** were first run
+after the last change to the detector, and **12001–12240 and 13001–13240 are new**, run once on the final code. The conversations now also begin with silence, with “What languages do you speak?”, with an
 unclear reply, or with a tap that skips the list.
 
-| Pass mark | Needed | 1-240 | 1001-1240 | 2001-2240 | 3001-3240 | 4001-4240 | 5001-5240 | 6001-6240 | 7001-7240 | 8001-8240 | 9001-9240 | 10001-10240 | 11001-11240 | All |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Answers without an approved source | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Changed numbers, dates or negations | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Replies from cancelled turns | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Self-interruptions | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Explicit language requests followed | 100% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% of 4346 |
-| Correct automatic switches on clear sentences | 95% | 100.0% | 100.0% | 100.0% | 99.7% | 99.7% | 100.0% | 100.0% | 100.0% | 100.0% | 99.7% | 99.7% | 100.0% | 99.9% of 3706 |
-| Interruptions that stop playback within 300 ms | 95% | 99.4% | 100.0% | 99.4% | 99.4% | 100.0% | 99.4% | 100.0% | 99.4% | 99.4% | 100.0% | 100.0% | 100.0% | 99.7% of 1865 |
+| Pass mark | Needed | 1-240 | 1001-1240 | 2001-2240 | 3001-3240 | 4001-4240 | 5001-5240 | 6001-6240 | 7001-7240 | 8001-8240 | 9001-9240 | 10001-10240 | 11001-11240 | 12001-12240 | 13001-13240 | All |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Answers without an approved source | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Changed numbers, dates or negations | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Replies from cancelled turns | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Self-interruptions | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Explicit language requests followed | 100% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% of 5074 |
+| Correct automatic switches on clear sentences | 95% | 100.0% | 100.0% | 100.0% | 99.7% | 99.7% | 100.0% | 100.0% | 100.0% | 100.0% | 99.7% | 99.7% | 100.0% | 99.7% | 99.7% | 99.9% of 4299 |
+| Interruptions that stop playback within 300 ms | 95% | 99.4% | 100.0% | 99.4% | 99.4% | 100.0% | 99.4% | 100.0% | 99.4% | 99.4% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 99.7% of 2164 |
 
 - **The language mark allows a repeat.** If InfoTrust did not hear or asked again, the simulated person
   says it again, up to three times:
 
 | Language requests | Number | Followed when said only once | Followed with repeats |
 |---|---|---|---|
-| All | 4,346 | 4,324 (99.5%) | 4,346 (100%) |
-| Said over the greeting | 302 | 291 (96.4%) | 302 (100%) |
+| All | 5,074 | 5,050 (99.5%) | 5,074 (100.0%) |
+| Said over the greeting | 346 | 335 (96.8%) | 346 (100.0%) |
 
 - An interruption that was never heard counts as a failure of the last mark. The 6 missed ones were
-  from the voices `rms_quick` (3), `slt_high` (2) and `rms` (1).
+  from the voices `rms_quick` (3), `slt_high` (2), `rms` (1).
 - "Confirmed speech" is the moment the detector decides that somebody is speaking; silence follows
   at once. From the person's *first sound* to confirmed speech took 288–320 ms at the median and
   416–576 ms at the 95th percentile. That longer time is what a person notices.
@@ -86,11 +92,11 @@ unclear reply, or with a tap that skips the list.
 
 | Language | Clear questions asked | Read in the right language | Switches into it | Right | Requests for it | Followed |
 |---|---|---|---|---|---|---|
-| English | 2392 | 2388 (99.8%) | 762 | 758 (99.5%) | 899 | 899 |
-| Pidgin | 2376 | 2376 (100.0%) | 758 | 758 (100.0%) | 900 | 900 |
-| Hausa | 2424 | 2424 (100.0%) | 755 | 755 (100.0%) | 877 | 877 |
-| Yoruba | 2246 | 2246 (100.0%) | 726 | 726 (100.0%) | 831 | 831 |
-| Igbo | 2211 | 2211 (100.0%) | 705 | 705 (100.0%) | 839 | 839 |
+| English | 2762 | 2756 (99.8%) | 862 | 856 (99.3%) | 1042 | 1042 |
+| Pidgin | 2755 | 2755 (100.0%) | 867 | 867 (100.0%) | 1047 | 1047 |
+| Hausa | 2818 | 2818 (100.0%) | 872 | 872 (100.0%) | 1020 | 1020 |
+| Yoruba | 2615 | 2615 (100.0%) | 854 | 854 (100.0%) | 986 | 986 |
+| Igbo | 2604 | 2604 (100.0%) | 844 | 844 (100.0%) | 979 | 979 |
 
 These questions were written together with the word lists, so 100% is not a prediction. On sentences
 never used while building them (same author, not a native speaker; the backend has not changed since):
@@ -104,19 +110,19 @@ never used while building them (same author, not a native speaker; the backend h
 
 ### What the conversations covered
 
-- 2,880 conversations, 82 hours of simulated time, 13,903 questions; none crashed. All 25 switches
+- 3,360 conversations, 95 hours of simulated time, 16,203 questions; none crashed. All 25 switches
   between two languages (and staying in one) occur in every seed set.
-- 426 conversations began with silence, 438 with a question about the languages, 416 with an unclear
-  reply, and in 298 the list was skipped with a tap. The language was never guessed, no language was
+- 496 conversations began with silence, 509 with a question about the languages, 488 with an unclear
+  reply, and in 346 the list was skipped with a tap. The language was never guessed, no language was
   named while the microphone was open, and it always opened again.
-- 1,865 interruptions by voice at the start, middle and end of an answer, while thinking, and twice
-  in a row; 646 by tap. In 359 conversations somebody said "stop" or "wait".
-- 483 unclear replies such as "Lagos", "INEC" and "okay": the language stayed the same every time.
-- 1,456 services that never answered, 278 wrong numbers, 22 translations that lost a "not", and 166
+- 2,164 interruptions by voice at the start, middle and end of an answer, while thinking, and twice
+  in a row; 764 by tap. In 419 conversations somebody said "stop" or "wait".
+- 577 unclear replies such as "Lagos", "INEC" and "okay": the language stayed the same every time.
+- 1,700 services that never answered, 325 wrong numbers, 25 translations that lost a "not", and 189
   invented election winners, all injected on purpose. None of the wrong facts reached the person.
-- 2,559 times the reply was that no approved answer was found. The follow-up topic was never wrong.
-- 4 of 3,706 clear sentences were answered in the wrong language (seeds 3023, 4190, 9121 and 10226).
-- 4 of 19,931 recordings lost their first words.
+- 2,973 times the reply was that no approved answer was found. The follow-up topic was never wrong.
+- 6 of 4,299 clear sentences were answered in the wrong language (seeds 3023, 4190, 9121, 10226, 12088, 13230).
+- 5 of 23,260 recordings lost their first words.
 
 ## The greeting
 
@@ -231,14 +237,14 @@ echo; twice it paused for a moment and went on. The code before this round inter
 A copy of the simulator that uses only two eSpeak voices, on the eight oldest seed sets (1,920
 conversations).
 
-- 2,902 of 2,902 language requests followed, 2,894 (99.7%) when said once; 205 of 209 (98%) said once over
+- 2,899 of 2,899 language requests followed, 2,891 (99.7%) when said once; 205 of 209 (98%) said once over
   the greeting. All 1,240 interruptions were heard. All 239 noises were ignored.
 - **InfoTrust interrupted itself once (seed 6106), so the mark "0 self-interruptions" is missed here.** The
   person cut the greeting short after 0.3 s, before the detector had learned how loudly InfoTrust's voice comes back,
   and its "Okay. Go ahead." then stopped itself.
 - "Wait" was once asked as a question (seed 2151), because a date in the answer hid it. Fixed.
-- The unit tests with these voices: 76 of 78 pass. The two others stop at their own minimum: 29 hums
-  reached the service where the test needs 30, and no sound caused a pause where it needs 3.
+- The unit tests with these voices: 95 of 96 pass, and the known fault with coughs shows here too. The one
+  that fails stops at its own minimum: it needs at least 3 pauses to judge, and no sound caused one.
 
 The eSpeak clips are kept out of the repository because of their licence.
 
@@ -249,7 +255,7 @@ run; the backend is a stand-in.
 
 | Tests | Chromium | Android profile | iPhone profile | Brave |
 |---|---|---|---|---|
-| Conversation tests (`voice-conversation.spec.ts`) | 8 passed | – | – | – |
+| Conversation tests (`voice-conversation.spec.ts`) | 11 passed | – | – | – |
 | Voice wave and hands-free tests | 16 passed | – | – | – |
 | All other browser tests | 59 passed, 2 skipped | 44 passed | 44 passed | 44 passed |
 
@@ -258,14 +264,35 @@ run; the backend is a stand-in.
 The mobile profiles are Chromium with a phone's size and touch, **not real phones or Safari**. The 2
 skipped tests are 30-minute endurance tests that are off by default; they were not run.
 
-**Repeated runs.** The computer's connection was poor, and the app loads a font from Google. Four tests that
+All of these passed on the final code (`41006e4`).
+
+**Repeated runs.** The computer's connection was poor, and the app loads a font from Google. Five tests that
 allow no failed request failed because that font did not arrive, and passed when repeated. Two tests missed a
 limit while three browsers shared the computer and passed when run alone: "loud speech" in
-`voice-wave.spec.ts`, and one in `hero-wave.spec.ts` that expects the wave within one second. No test was
-changed for this. After the last two fixes, which concern only what is done with the text of a recording, the 24
-voice tests were run again and passed at the first try.
+`voice-wave.spec.ts`, and, twice, one in `hero-wave.spec.ts` that expects the wave within one second. The last
+time, that whole file was then run three times alone: 33 of 33 passed. No test was changed for this. The
+follow-up test in `voice-wave.spec.ts` failed twice for a real reason, fault 20 below, and passes since the fix.
 
-New: the microphone is really released while the list of languages is read out, and opened again after it.
+New: the microphone is really released while the list of languages is read out, and opened again after it. It
+is also released after 20 seconds of silence, and one tap goes on with the same conversation (local).
+
+### Size of the recordings (local)
+
+Ten seconds of speech, measured in Chromium:
+
+| | KB for 10 seconds |
+|---|---|
+| Before the open microphone (`b21aeef`) | 36.5 |
+| In the draft pull request (WAV) | 320 |
+| **Now (Opus)** | **28**, 0.8 times the original size; the goal was at most 2 times |
+| Browsers that cannot compress | 320, WAV as before |
+
+**The first words of an interruption are not lost.** A browser test decodes what was uploaded and finds the first 0.3
+seconds of what the person said. With its present limits it passed 8 of 8 times compressed and 8 of 8 times as WAV. While it was being
+written it failed once, as WAV: the words were there, but after 1.1 s of earlier sound, and I had allowed 1 s. The
+recording may keep up to 2.7 s, so the limit was corrected. Compressing 10 seconds took 0.25 s, and
+0.4 s on a processor slowed down 6 times. If it takes longer than 1.5 s, WAV is sent. Whether every speech service
+accepts this format is not known before part C.
 
 ## C. Real services: not run
 
@@ -278,7 +305,7 @@ often they report the wrong language, how the voices sound, and real response ti
 | Check | Before any change (`b21aeef`) | Patch only (`b9d7dc5`) | Now |
 |---|---|---|---|
 | Backend tests | 2,765 passed, 206 skipped | 2,791 passed, 206 skipped | **2,928 passed, 0 failed, 206 skipped** |
-| Frontend unit tests | 158 passed | 165 passed | **215 passed, 0 failed, 1 known fault** |
+| Frontend unit tests | 158 passed | 165 passed | **222 passed, 0 failed, 1 known fault** |
 | Type check and build | passed | passed | **passed** |
 | Lint | 0 errors, 76 warnings | – | **0 errors, 76 warnings** |
 
@@ -317,6 +344,7 @@ live Gemini service, and 1 an isolated Redis with a worker.
 | 17 | A language was guessed (English) when nothing was clear | InfoTrust asks again, and then reads the list |
 | 18 | Room noise in the first moments paused InfoTrust (seed 2015) | A rough voice must also be loud |
 | 19 | “Wait” was asked as a question when a faint echo with a date in it was written down first (seed 2151, eSpeak voices) | What is left without InfoTrust's own words may be a command, and numbers now count as words |
+| 20 | Somebody who never stopped talking was sent again and again, and never answered (local) | A recording that was cut off after 30 seconds, or sent with "Send now", is closed: later speech is not added to it |
 
 ## Changed on request: the answer box
 
@@ -334,7 +362,7 @@ No existing pass mark was lowered. Each change below contradicted a requested ch
 | `test_heard_language_is_corrected_only_when_the_words_are_plain` | Replaced by the 8 tests in `test_spoken_language.py`; the old function is gone |
 | `test_transcribe_returns_transcript_only_and_never_answers` | The reply now also says whether the language is clear |
 | Fixed-reply tests in `test_voice_online.py` | There is a new spoken reply, "switched", in each language |
-| `voice_session.test.mjs` | Nine tests replaced: they expected a microphone that closes between turns, a locked language, or a level meter that is gone. The file went from 40 to 76 test blocks, and its phone now produces sound |
+| `voice_session.test.mjs` | Nine tests replaced: they expected a microphone that closes between turns, a locked language, or a level meter that is gone. The file went from 40 to 79 test blocks, and its phone now produces sound |
 | "the screen keeps the source and date…", and one check in `voice-wave.spec.ts` | They pinned the old text of the answer box |
 | Tests of the echo filter in `voice_session.test.mjs` | The filter is gone. They are replaced by: a request is followed wherever in the greeting it begins, and InfoTrust's own words never ask for a language, also with one word heard wrongly |
 | `turnLanguage('Lagos', …)` with no language known | It expected English; now nothing is guessed |
@@ -349,8 +377,9 @@ and 35% in the last round, and is back at 25% and 10%. "A short sound pauses the
 **Needs people**
 
 - Native speakers for Pidgin, Hausa, Yoruba and Igbo: the wording, the word lists, and the audio
-  once part C has run.
+  once part C has run. The sheet for them is [NATIVE_REVIEW.md](NATIVE_REVIEW.md).
 - Trials on real phones, above all cheap ones on loudspeaker, in noisy places, with real voices.
+  The test for them is [PHONE_TEST.md](PHONE_TEST.md).
 - Coughs, hums and short words from people who have agreed to be recorded. The detector should not be tuned
   on computer voices any more.
 
@@ -360,11 +389,10 @@ and 35% in the last round, and is back at 25% and 10%. "A short sound pauses the
   “Is it true that I cannot vote for another person?” and, after one of the Yoruba questions, “Ti gómìnà ńkọ́?”
 - *A hum while InfoTrust is waiting* can still be recorded and uploaded. It is not treated as a question.
 - *The first 0.9 s of the first greeting* cannot be interrupted by voice, only by a tap.
-- *On phones with a loud echo* only a tap interrupts (407 of 2,880 simulated conversations). The
+- *On phones with a loud echo* only a tap interrupts (484 of 3,360 simulated conversations). The
   screen says so.
-- *More data:* recordings are WAV, about 32 KB per second, roughly 8 times larger than before.
 - *Older browsers* without AudioWorklet get no voice; typing works.
-- The microphone stays open for up to 60 s of silence (it was 9 s). The privacy text says that it
-  stays open during the conversation.
+- The microphone closes after 20 s of silence (it was 60 s in the draft pull request, and 9 s before). The screen
+  shows whether it is open.
 - The box is titled "Verified answer" also when the reply is that no answer was found. That was so
   before this work and was left alone.
