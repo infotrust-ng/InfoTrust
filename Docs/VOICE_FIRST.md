@@ -217,7 +217,9 @@ that include a date, a number and a "not". Switch a language that fails off with
   indicator; a website cannot open the mic silently.
 - It then stays open until voice is closed, “Stop listening” is pressed, or nobody has spoken
   for a minute. Sound is checked on the device; a recording is uploaded only after speech is
-  confirmed or “Send now” is pressed. Recordings are 16 kHz WAV, about 32 KB per second.
+  confirmed or “Send now” is pressed. The recording is made
+  smaller on the device first (`opus.ts`: Opus, about 28 KB for 10 seconds). A browser that
+  cannot do this, or takes longer than 1.5 s, sends 16 kHz WAV, 320 KB for 10 seconds.
 - `VoiceSession.start()` acquires `getUserMedia` **before** it awaits
   `/voice/status`. This is deliberate: Safari only honours the request while the
   click's transient activation is alive, and an awaited network call consumed it.

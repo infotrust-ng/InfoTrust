@@ -920,6 +920,43 @@ async function midAnswer(options = {}) {
   return { ...h, heard, log, over };
 }
 
+test('the compressed recording is sent, and WAV where there is none', async () => {
+  const small = new Blob(['small'], { type: 'audio/ogg' });
+  for (const [compress, type] of [[async () => small, 'audio/ogg'], [async () => null, 'audio/wav'], [async () => { throw new Error('no'); }, 'audio/wav'], [undefined, 'audio/wav']]) {
+    const sent = [];
+    let given = 0;
+    const h = harness({ deps: {
+      compress: compress && ((frames) => { given = frames.length; return compress(); }),
+      transcribe: async (recording) => { sent.push(recording); return { transcript: 'When is the election?', language: 'en', language_clear: true }; },
+    } });
+    await h.session.init();
+    await h.talk();
+    await h.phone.until(() => sent.length === 1, 6000);
+    assert.deepEqual([sent[0].mimeType, sent[0].audio.type], [type, type]);
+    // The length that is declared is that of the same sound.
+    if (compress) assert.equal(sent[0].durationMs, given * 32);
+    else assert.equal(sent[0].durationMs, (sent[0].audio.size - 44) / 32);
+    h.session.dispose();
+  }
+});
+
+test('a recording that is given up while it is being compressed is never sent', async () => {
+  let sent = 0;
+  let finish;
+  const h = harness({ deps: {
+    compress: () => new Promise((resolve) => { finish = resolve; }),
+    transcribe: async () => { sent += 1; return { transcript: 'When is the election?', language: 'en', language_clear: true }; },
+  } });
+  await h.session.init();
+  await h.talk();
+  await h.phone.until(() => finish, 6000);
+  h.session.endConversation();
+  finish(new Blob(['small'], { type: 'audio/ogg' }));
+  await h.phone.advance(1000);
+  assert.equal(sent, 0);
+  h.session.dispose();
+});
+
 test('talking over an answer stops it at once, and its question can be followed up', async () => {
   const h = await midAnswer();
   h.heard.push('And in Lagos?');

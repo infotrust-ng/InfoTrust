@@ -1,7 +1,7 @@
 import { devices, expect, test, type Page } from '@playwright/test'
 import { setHost } from './support/helpers'
 import { FILES, watchConsole, withMic } from './support/fakeMic'
-import { givePerson, inPage, say, scriptApi } from './support/person'
+import { SOUND, givePerson, inPage, say, scriptApi } from './support/person'
 
 /**
  * Simulation B: whole conversations in a real Chromium, with a synthetic person who can
@@ -62,6 +62,55 @@ test('talking over an answer stops it at once, and the new question is answered'
   expect((await inPage(page)).requests).toBe(1)
   expect(errors).toEqual([])
 }))
+
+/** What is really in an upload: the browser's own decoder, back to 16 kHz. */
+const decoded = (page: Page, body: Buffer) => page.evaluate(async (b64) => {
+  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+  const sound = await new OfflineAudioContext(1, 16000, 16000).decodeAudioData(bytes.buffer)
+  return Array.from(sound.getChannelData(0))
+}, body.toString('base64'))
+
+/** Where `part` is in `whole`, in samples, and how alike the two are there (1 is the same). */
+function find(part: Float32Array, whole: number[]) {
+  let best = { at: 0, alike: 0 }
+  const power = part.reduce((sum, v) => sum + v * v, 0)
+  for (let at = 0; at + part.length <= whole.length; at += 1) {
+    let both = 0
+    let there = 0
+    for (let i = 0; i < part.length; i += 1) { both += part[i] * whole[at + i]; there += whole[at + i] ** 2 }
+    const alike = both / Math.sqrt(power * there || 1)
+    if (alike > best.alike) best = { at, alike }
+  }
+  return best
+}
+
+for (const small of [true, false]) {
+  test(`the ${small ? 'compressed' : 'uncompressed'} recording of an interruption has its first words`, () => withMic(FILES.silence, {}, async (page, context) => {
+    const log = await scriptApi(context, ['When is the presidential election?', 'When is the governorship election?'].map((transcript) => ({ transcript, language: 'en' })))
+    if (!small) await page.addInitScript(() => { delete (window as unknown as { AudioEncoder?: unknown }).AudioEncoder }) // an older browser
+    await givePerson(page)
+    await openVoice(page)
+    await say(page, 'question')
+    await phase(page, 'speaking')
+    await expect.poll(async () => (await inPage(page)).own.at(-1)?.[1]).toBe('on')
+    await page.waitForTimeout(1500)
+    const words = SOUND.question()
+    await say(page, words)
+    await expect(answer(page)).toContainText('Answer 2 to: When is the governorship election?', { timeout: 15_000 })
+    expect(log.uploads.map((upload) => upload.type)).toEqual(small ? ['audio/ogg', 'audio/ogg'] : ['audio/wav', 'audio/wav'])
+    const { body, ms } = log.uploads[1]
+    const sound = await decoded(page, body)
+    expect(Math.abs(sound.length / 16 - ms)).toBeLessThan(100) // nothing is cut off, at either end
+    // Their first 0.3 s are there, after what is kept from before them (2.7 s at the most).
+    const begins = words.findIndex((v) => Math.abs(v) > 0.02)
+    const { at, alike } = find(words.slice(begins, begins + 4800), sound.slice(0, 48_000))
+    const perTen = (body.length / ms) * 10
+    console.log(small ? 'compressed' : 'uncompressed', JSON.stringify({ ms, kbPer10s: +perTen.toFixed(1), firstWordsAtMs: Math.round(at / 16), alike: +alike.toFixed(2) }))
+    expect(alike).toBeGreaterThan(0.8)
+    expect(at / 16).toBeLessThan(2700)
+    if (small) expect(perTen).toBeLessThanOrEqual(73) // twice the 36.5 KB of the recordings before
+  }))
+}
 
 test('talking while it thinks: the late answer is neither shown nor spoken', () => withMic(FILES.silence, {}, async (page, context) => {
   const log = await scriptApi(context, [{ transcript: 'When is the presidential election?', language: 'en' }, { transcript: 'When is the governorship election?', language: 'en' }], { askMs: [6000, 200] })

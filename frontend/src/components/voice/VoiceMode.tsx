@@ -4,6 +4,7 @@ import { useApi } from '../../context/ApiContext';
 import { defaultApiClient } from '../../services/api';
 import { loadVoiceStatus } from '../../services/voiceStatus';
 import { createConversationMic } from '../../services/conversationMic';
+import { encodeOpus } from '../../services/opus';
 import { playAudio } from '../../services/voiceRecorder';
 import { makeCuePlayer } from '../../services/voiceCue';
 import { VoiceSession, VoicePhase } from '../../services/voiceSession';
@@ -51,6 +52,7 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
       new VoiceSession({
         checkStatus: () => loadVoiceStatus(),
         createMic: createConversationMic,
+        compress: encodeOpus,
         transcribe: async (recording, signal) =>
           (await defaultApiClient.transcribeVoice(recording.audio, recording.mimeType, recording.durationMs, null, { signal })).data,
         ask: (text, language, earlier, signal) =>

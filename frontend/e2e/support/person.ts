@@ -124,8 +124,8 @@ export async function givePerson(page: Page, { leakDb = -90, cancels = true } = 
   }, { gain: 10 ** (leakDb / 20), cancels })
 }
 
-export const say = (page: Page, what: keyof typeof SOUND) =>
-  page.evaluate((b64) => (window as unknown as InPage).__say(b64), pcm16(SOUND[what]()).toString('base64'))
+export const say = (page: Page, what: keyof typeof SOUND | Float32Array) =>
+  page.evaluate((b64) => (window as unknown as InPage).__say(b64), pcm16(typeof what === 'string' ? SOUND[what]() : what).toString('base64'))
 export const inPage = (page: Page) => page.evaluate(() => {
   const { __own, __phases, __requests, __tracks } = window as unknown as InPage
   return { own: __own, phases: __phases, requests: __requests, micOpen: __tracks.some((t) => t.readyState === 'live') }
@@ -140,7 +140,10 @@ export interface Heard { transcript: string; language: string; language_clear?: 
 /** The API, scripted: each recording is "heard" as the next line of `lines`. */
 export async function scriptApi(context: BrowserContext, lines: Heard[], { askMs = [] as number[], replySeconds = 6 } = {}) {
   await stubVoiceApi(context)
-  const log = { transcribed: 0, asked: [] as Array<Record<string, unknown>>, spoken: [] as string[] }
+  const log = {
+    transcribed: 0, asked: [] as Array<Record<string, unknown>>, spoken: [] as string[],
+    uploads: [] as Array<{ type: string; ms: number; body: Buffer }>,
+  }
   const sign = (text: string, language: string) => ({ text, language, speech_token: 'v1.9999999999.sig' })
   await context.route('**/api/v1/voice/status**', (route) => route.fulfill({ json: { data: {
     available: true, mode: 'online_only', provider: 'elevenlabs', code: null, message: null,
@@ -153,6 +156,11 @@ export async function scriptApi(context: BrowserContext, lines: Heard[], { askMs
   } } }))
   await context.route('**/api/v1/voice/transcribe**', (route) => {
     const line = lines[Math.min(log.transcribed++, lines.length - 1)]
+    const request = route.request()
+    log.uploads.push({
+      type: request.headers()['content-type'], ms: Number(new URL(request.url()).searchParams.get('duration_ms')),
+      body: request.postDataBuffer() ?? Buffer.alloc(0),
+    })
     return route.fulfill({ json: { data: { language_clear: true, clarification_reasons: [], requires_confirmation: true, model: 'stub', ...line } } })
   })
   await context.route('**/api/v1/qa/ask', async (route) => {

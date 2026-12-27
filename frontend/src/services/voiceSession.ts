@@ -83,6 +83,8 @@ export interface Transcript {
 export interface VoiceSessionDeps {
   checkStatus: () => Promise<VoiceSessionStatus>;
   createMic: () => ConversationMic | null;
+  /** Makes the recording smaller for the upload; null where this browser cannot, and WAV is sent. */
+  compress?: (frames: Float32Array[]) => Promise<Blob | null>;
   /** The service always works out the language by itself. */
   transcribe: (rec: Recording, signal: AbortSignal) => Promise<Transcript>;
   ask: (text: string, language: QALanguage | null, earlier: EarlierQuestion[], signal: AbortSignal) => Promise<VoiceAnswer>;
@@ -276,7 +278,7 @@ interface Take {
 }
 
 export class VoiceSession {
-  private deps: Required<Omit<VoiceSessionDeps, 'cue'>> & Pick<VoiceSessionDeps, 'cue'>;
+  private deps: Required<Omit<VoiceSessionDeps, 'cue' | 'compress'>> & Pick<VoiceSessionDeps, 'cue' | 'compress'>;
   private snap: VoiceSessionSnapshot;
   private listeners = new Set<() => void>();
   /** Changes whenever the conversation starts, stops or fails. */
@@ -683,10 +685,13 @@ export class VoiceSession {
     this.detector.reset();
     this.deps.cue?.('done');
     this.set({ phase: 'thinking', level: 0, message: 'Transcribing…' });
-    const audio = encodeWav(take.frames);
+    const frames = take.frames.slice(); // it goes on growing while they speak
+    const small = this.deps.compress ? await this.deps.compress(frames).catch(() => null) : null;
+    if (this.take !== take || take.sent !== sent) return;
+    const audio = small ?? encodeWav(frames);
     let result: Transcript;
     try {
-      const recording = { audio, mimeType: audio.type, durationMs: take.frames.length * FRAME_MS };
+      const recording = { audio, mimeType: audio.type, durationMs: frames.length * FRAME_MS };
       result = await this.twice(sent, (signal) => this.deps.transcribe(recording, signal));
     } catch (error) {
       if (this.take !== take || take.sent !== sent) return;
