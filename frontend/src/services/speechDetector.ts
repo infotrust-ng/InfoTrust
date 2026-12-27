@@ -7,10 +7,10 @@
  *
  * A word as short as "stop" cannot last. While InfoTrust talks it is therefore judged in two
  * steps: the first 50 ms that could be a word (`maybe`) only pause InfoTrust, and the sound is
- * followed to its end in steps of 16 ms. A word opens the mouth on a steady pitch where it is
- * loudest, and most of its sound is voice. A cough is mostly breath with a rough pitch. In a hum
- * the mouth stays shut, and where "mm-hmm" opens a little it is quieter.
- * This adds to the rule above and never overrules it: some voices are as rough as a cough.
+ * followed to its end in steps of 16 ms. Where a word is loudest, the mouth is open or opens, and
+ * the sound is voice: it fades towards the high tones. A cough is mostly breath, which does not,
+ * however much voice is in it. In a hum the mouth stays shut, or hardly moves.
+ * If the sound ends and was not clearly a word, InfoTrust goes on and nothing is uploaded.
  *
  * While InfoTrust talks, its own voice may leak from the loudspeaker into the microphone
  * when echo cancellation is weak. Each frame therefore comes with what InfoTrust was
@@ -58,38 +58,38 @@ const MAX_LAG = 14;
 const ROOM_FRAMES = 94;
 const FLOOR_DB = -75;
 
-interface Need {
-  /** Voiced frames that must be present, */
-  voiced: number;
-  /** of which open-mouthed, */
-  open: number;
-  /** which means at least this much energy above the lowest tones, in dB. */
-  openDb: number;
-}
-const NEED: Record<DetectorMode, Need> = {
-  // A deep voice saying one short word must be heard. A hum may get through: nothing is cut off.
-  listening: { voiced: 3, open: 1, openDb: -11.5 },
-  // Hums stay below this; most spoken words reach above it.
-  interrupting: { voiced: 4, open: 2, openDb: -8.5 },
-};
-/** Two open frames this regular are enough: "stop". The pitch of a cough is rougher. */
+/** Speech InfoTrust is waiting for: this many voiced frames, one of them this open-mouthed (in dB,
+ * see `openness`). One short word in a deep voice must be heard. A hum may pass: nothing is cut off. */
+const VOICED_FRAMES = 3;
+const PARTED_DB = -11.5;
 const VOICED = 0.55;
+/** Two frames this open and regular are enough as well: "stop". */
 const CLEAR = 0.65;
+const CLEAR_DB = -8.5;
 const CLEAR_FRAMES = 2;
 /** A short sound, 16 ms at a time: this many moments in a row may be a word, */
 const MAYBE_MOMENTS = 2;
 /** and this many are one, */
 const WORD_MOMENTS = 3;
-/** if the pitch is as steady as this (a cough reaches the first, hardly ever the second), */
-const MAYBE_PITCH = 0.7;
-const WORD_PITCH = 0.8;
-/** the mouth opens at least as far as in "no" (either measure: see `mouth` and `openness`), */
-const MOUTH_DB = -18;
-const OPEN_DB = -12;
-/** while the sound is within 6 dB of its loudest so far, */
+/** if they are voice: a pitch, and this much less energy above 3 kHz than below, in dB. */
+const PITCH = 0.7;
+const FADES_DB = 9;
+/** A voice may be rougher where even less of it is breath. */
+const ROUGH_PITCH = 0.4;
+const ROUGH_FADES_DB = 16;
+/** The mouth is open (see `openness` and `shape`), */
+const OPEN_DB = -7;
+const MOUTH_DB = -12;
+/** or open enough for the "o" in "no", which has little above 1 kHz, */
+const ROUND_DB = -18;
+const ROUND_OVER_DB = 3;
+/** or it has opened during the sound, as in "wait": to here, by this much. */
+const OPENING_DB = -12;
+const OPENED_DB = 8;
+/** This holds while the sound is within 6 dB of its loudest so far, */
 const NEAR_PEAK = 0.25;
-/** and this much of the sound is voice. */
-const WORD_VOICE = 0.5;
+/** and this much of the whole sound is voice. */
+const WORD_VOICE = 0.35;
 /** Sound this far below its loudest moment, 18 dB, is no longer part of it. */
 const FADED = 0.016;
 /** Below this the frame is silence whatever the room is like. */
@@ -121,6 +121,8 @@ interface Frame {
   at: number;
   sound: boolean;
   voiced: boolean;
+  /** Mostly breath, voiced or not: it may be a cough. */
+  breath: boolean;
   /** In dB; see `openness`. */
   open: number;
   /** Open, and with the steady pitch of a word. */
@@ -133,8 +135,12 @@ interface Frame {
 
 /** 32 ms of a short sound; the next one begins 16 ms later. */
 interface Moment {
-  pitch: number;
+  /** Voice rather than breath. */
+  voice: boolean;
+  /** The mouth is open. */
   open: boolean;
+  /** In dB; see `openness`. */
+  openness: number;
   power: number;
 }
 
@@ -227,8 +233,9 @@ export class SpeechDetector {
       at: this.count,
       sound,
       voiced: pitch > VOICED,
+      breath: sound && fading(shape(spectrum)) < FADES_DB,
       open,
-      clear: open > NEED.interrupting.openDb && pitch > CLEAR,
+      clear: open > CLEAR_DB && pitch > CLEAR,
       rms,
       mic: bandLevels(spectrum),
       own: ownLoud ? bandLevels(powerSpectrum(own!)) : SILENT,
@@ -255,17 +262,17 @@ export class SpeechDetector {
     const heard: Heard = { rms, sound, voiced: frame.voiced, speech: false, since: 0, echo: false, own: this.sinceOwn <= (this.path ? this.path.lag + 2 : MAX_LAG), maybe: false };
     const theirSound = sound && (!heard.own || (this.path !== null && this.beyondEcho(frame, this.past)));
     this.follow(mic, theirSound && !talking, heard.own, pitch, spectrum);
-    heard.maybe = mode === 'interrupting' && !this.dismissed && this.inARow(MAYBE_PITCH) >= MAYBE_MOMENTS;
+    heard.maybe = mode === 'interrupting' && !this.dismissed && this.inARow() >= MAYBE_MOMENTS;
     if (!sound || talking) return heard;
     const run = this.frames.slice(this.start());
-    const need = NEED[mode];
     const enough = (list: Frame[]) =>
-      (list.length >= need.voiced && list.filter((item) => item.open > need.openDb).length >= need.open) ||
+      (list.length >= VOICED_FRAMES && list.some((item) => item.open > PARTED_DB)) ||
       // Not where InfoTrust's own voice comes back: a stray syllable of it is as short.
       (!this.comesBack && list.filter((item) => item.clear).length >= CLEAR_FRAMES);
-    const voiced = run.filter((item) => item.voiced);
+    const voiced = run.filter((item) => item.voiced && !item.breath);
     const word = theirSound && this.isWord();
-    if (!word && !enough(voiced)) return heard;
+    // While InfoTrust talks, only a word will do.
+    if (!word && (mode === 'interrupting' || !enough(voiced))) return heard;
     const settled = this.path !== null || this.talk.length >= ECHO_SETTLED;
     if (!word && ownHeard && !settled) return { ...heard, echo: true };
     // The evidence may still hold the end of what InfoTrust said, after it has fallen silent.
@@ -308,28 +315,26 @@ export class SpeechDetector {
     if (this.moments.length > 2 * LONGEST_RUN) this.moments.splice(0, 2);
   }
 
-  /** The most moments in a row with an open mouth and a pitch at least this steady. */
-  private inARow(pitch: number): number {
+  /** The most moments in a row of voice with an open mouth. */
+  private inARow(): number {
     let most = 0;
     let now = 0;
     let peak = 0;
+    let shut = Infinity; // how far the mouth was shut before
     for (const item of this.moments) {
       peak = Math.max(peak, item.power);
-      now = item.open && item.pitch > pitch && item.power > NEAR_PEAK * peak ? now + 1 : 0;
+      const open = item.open || (item.openness > OPENING_DB && item.openness - shut > OPENED_DB);
+      now = open && item.voice && item.power > NEAR_PEAK * peak ? now + 1 : 0;
       most = Math.max(most, now);
+      if (item.voice) shut = Math.min(shut, item.openness);
     }
     return most;
   }
 
   private isWord(): boolean {
-    if (this.inARow(WORD_PITCH) < WORD_MOMENTS) return false;
-    let voice = 0;
-    let all = 0;
-    for (const { pitch, power } of this.moments) {
-      all += power;
-      if (pitch > MAYBE_PITCH) voice += power;
-    }
-    return voice > WORD_VOICE * all;
+    if (this.inARow() < WORD_MOMENTS) return false;
+    const power = (list: Moment[]) => list.reduce((sum, item) => sum + item.power, 0);
+    return power(this.moments.filter((item) => item.voice)) > WORD_VOICE * power(this.moments);
   }
 
   /** Where the sound to judge began. */
@@ -480,27 +485,33 @@ export function openness(power: Float32Array): number {
   return 10 * Math.log10(mid / low);
 }
 
-const NOTHING: Moment = { pitch: 0, open: false, power: 0 };
+const NOTHING: Moment = { voice: false, open: false, openness: Infinity, power: 0 };
+
+/** How much weaker the tones above 3 kHz are than the strongest below, in dB. */
+const fading = ({ low, mid, high }: ReturnType<typeof shape>) => Math.max(0, low, mid) - high;
 
 function moment(samples: Float32Array, pitch: number, spectrum: Float32Array): Moment {
+  const tones = shape(spectrum);
+  const fades = fading(tones);
+  const open = openness(spectrum);
   return {
-    pitch,
-    open: mouth(spectrum) > MOUTH_DB || openness(spectrum) > OPEN_DB,
+    voice: (pitch > PITCH && fades > FADES_DB) || (pitch > ROUGH_PITCH && fades > ROUGH_FADES_DB),
+    open: open > OPEN_DB || tones.low > MOUTH_DB || (tones.low > ROUND_DB && tones.low - tones.mid > ROUND_OVER_DB),
+    openness: open,
     power: loudness(samples) ** 2,
   };
 }
 
-/**
- * Energy at 500 to 1000 Hz against 125 to 400 Hz, in dB: where "no" and "mm" differ most. The
- * vowel in "no" is so closed that `openness` alone takes it for a hum.
- */
-function mouth(power: Float32Array): number {
+/** Energy at 500 to 1000 Hz, 1 to 3 kHz and above 3 kHz, against that at 125 to 400 Hz, in dB. */
+function shape(power: Float32Array) {
   const sum = (from: number, to: number) => {
     let total = 1e-12;
     for (let i = Math.round(from / BIN_HZ); i <= Math.round(to / BIN_HZ); i += 1) total += power[i];
     return total;
   };
-  return 10 * Math.log10(sum(500, 1000) / sum(125, 400));
+  const base = sum(125, 400);
+  const over = (from: number, to: number) => 10 * Math.log10(sum(from, to) / base);
+  return { low: over(500, 1000), mid: over(1000, 3000), high: over(3000, 7500) };
 }
 
 const BIN_HZ = SAMPLE_RATE / FRAME_SIZE;

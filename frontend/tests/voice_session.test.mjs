@@ -956,7 +956,7 @@ test('a short sound pauses the answer; if it was no word, it goes on from the sa
     };
     h.over([mmhmm, voicedCough, scrap, scrap, scrap][seed % 5](h.rnd));
     await h.phone.advance(3500);
-    if (h.log.signals.length > uploads) seen.sent += 1; // as rough as some voices: the service finds no words in it
+    if (h.log.signals.length > uploads) seen.sent += 1; // the service would find no words in it
     else if (longest) {
       seen.paused += 1;
       assert.ok(longest * 32 <= 700, `silent for ${longest * 32} ms, seed ${seed}`);
@@ -965,7 +965,7 @@ test('a short sound pauses the answer; if it was no word, it goes on from the sa
     h.session.dispose();
   }
   assert.ok(seen.paused >= 3, `only ${seen.paused} paused at all`);
-  assert.ok(seen.sent <= 30, `${seen.sent} of 150 were sent`);
+  assert.ok(seen.sent <= 3, `${seen.sent} of 150 were sent`);
 });
 
 test('a short word stops the answer and is sent once', async () => {
@@ -1103,7 +1103,7 @@ test('over its greeting, a request is followed wherever it begins, and its own w
 });
 
 /** The greeting on a phone that hears itself. `over` breaks in; the service hears all of it. */
-async function greetingWithEcho(seed, over, theirs, wrong = false) {
+async function greetingWithEcho(seed, over, theirs, { wrong = false, taken = false } = {}) {
   const rnd = random(9000 + seed);
   const words = GREETING.split(' ');
   const lasts = 7000;
@@ -1131,7 +1131,19 @@ async function greetingWithEcho(seed, over, theirs, wrong = false) {
   await h.phone.advance(rnd.between(1500, 5500));
   h.brokeInAt = h.phone.now();
   if (over) h.phone.sound(over(rnd));
-  await h.phone.advance(over ? 6500 : lasts);
+  const { push } = SpeechDetector.prototype;
+  if (taken) { // the detector is wrong: whatever it hears now, it takes for speech
+    SpeechDetector.prototype.push = function wrong(...args) {
+      const heard = push.apply(this, args);
+      const now = h.phone.now() - h.brokeInAt;
+      return heard.sound && now > 100 && now < 500 ? { ...heard, speech: true, since: 4 } : heard;
+    };
+  }
+  try {
+    await h.phone.advance(over ? 6500 : lasts);
+  } finally {
+    SpeechDetector.prototype.push = push;
+  }
   const snap = h.session.getSnapshot();
   h.session.dispose();
   return { language: snap.language, uploads: h.uploads, tap: snap.tapToInterrupt, asked: h.calls.ask.length };
@@ -1152,24 +1164,15 @@ test('a language asked for over the greeting is followed on a phone that hears i
 
 test('its own greeting never sets the language or asks a question, alone or with a cough or a hum over it', async () => {
   const recorded = { nobody: 0, voicedCough: 0, mmhmm: 0 };
-  // The worst case: everything that might be a word is taken for one.
-  const { push } = SpeechDetector.prototype;
-  SpeechDetector.prototype.push = function credulous(...args) {
-    const heard = push.apply(this, args);
-    return heard.maybe && !heard.speech ? { ...heard, speech: true, since: 6 } : heard;
-  };
-  try {
-    for (let seed = 1; seed <= 100; seed += 1) {
-      const over = [null, voicedCough, voicedCough, voicedCough, mmhmm][seed % 5];
-      const { language, uploads, asked } = await greetingWithEcho(100 + seed, over, [], seed % 2 === 0);
-      recorded[over?.name ?? 'nobody'] += uploads;
-      assert.deepEqual([language, asked], [null, 0], `seed ${seed}, ${over?.name}`);
-    }
-  } finally {
-    SpeechDetector.prototype.push = push;
+  for (let seed = 1; seed <= 100; seed += 1) {
+    const over = [null, voicedCough, voicedCough, mmhmm, mmhmm][seed % 5];
+    const { language, uploads, asked } = await greetingWithEcho(100 + seed, over, [], { wrong: seed % 2 === 0, taken: over !== null });
+    recorded[over?.name ?? 'nobody'] += uploads;
+    assert.deepEqual([language, asked], [null, 0], `seed ${seed}, ${over?.name}`);
   }
   assert.equal(recorded.nobody, 0);
-  assert.ok(recorded.voicedCough >= 5, `only ${recorded.voicedCough} coughs got as far as the service`);
+  // Not because the detector kept them out: here they did reach the service.
+  assert.ok(recorded.voicedCough >= 30 && recorded.mmhmm >= 30, JSON.stringify(recorded));
 });
 
 test('InfoTrust does not interrupt itself, and asks for a tap where it hears itself too loudly', async () => {

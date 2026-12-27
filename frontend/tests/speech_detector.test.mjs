@@ -89,7 +89,7 @@ test('"stop", "wait" and "no" get through while InfoTrust talks, in every voice'
 });
 
 test('a cough or a hum seldom pauses InfoTrust, and a hum hardly ever counts as a word', () => {
-  for (const [make, pauses, words] of [[cough, 0, 0], [knock, 0, 0], [voicedCough, 0.4, 0.35], [mmhmm, 0.15, 0.05]]) {
+  for (const [make, pauses, words] of [[cough, 0, 0], [knock, 0, 0], [voicedCough, 0.25, 0.1], [mmhmm, 0.15, 0.05]]) {
     const heard = Array.from({ length: 80 }, (_, i) => listen({
       person: make(random(900 + i)), own: speech(random(300 + (i % 9)), 5000, -20), echoDb: -35, noiseDb: -55, noise: 'hiss', seed: i + 1,
     }));
