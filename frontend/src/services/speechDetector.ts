@@ -69,12 +69,15 @@ const CLEAR_DB = -8.5;
 const CLEAR_FRAMES = 2;
 /** A short sound, 16 ms at a time: this many moments in a row may be a word, */
 const MAYBE_MOMENTS = 2;
-/** and this many are one, */
+/** and this many are one, or this many with breaks: "Pidgin". */
 const WORD_MOMENTS = 3;
+const BROKEN_MOMENTS = 4;
 /** if they are voice: a pitch, and this much less energy above 3 kHz than below, in dB. */
 const PITCH = 0.7;
 const FADES_DB = 9;
-/** A voice may be rougher the less of it is breath, down to this pitch and this little breath. */
+/** A voice may be rougher the less of it is breath, down to this pitch and this little breath.
+ * Quieter than this, a room that has only just been switched on sounds the same. */
+const ROUGH_RMS = 0.012;
 const ROUGH_PITCH = 0.4;
 const ROUGH_FADES_DB = 16;
 /** The mouth is open (see `openness` and `shape`), */
@@ -83,11 +86,11 @@ const MOUTH_DB = -11;
 /** or open enough for the "o" in "no", which has little above 1 kHz, */
 const ROUND_DB = -18;
 const ROUND_OVER_DB = 3;
-/** or it has opened during the sound, as in "wait": to here, by this much. */
-const OPENING_DB = -12;
-const OPENED_DB = 8;
-/** This holds while the sound is within 6 dB of its loudest so far, */
-const NEAR_PEAK = 0.25;
+/** or it moves during the sound, as in "wait": this far open, and this much more than at its most shut. */
+const PART_OPEN_DB = -13;
+const MOVED_DB = 10;
+/** This holds while the sound is within 8 dB of its loudest so far, */
+const NEAR_PEAK = 0.16;
 /** and this much of the whole sound is voice. */
 const WORD_VOICE = 0.35;
 /** Sound this far below its loudest moment, 18 dB, is no longer part of it. */
@@ -262,7 +265,7 @@ export class SpeechDetector {
     const heard: Heard = { rms, sound, voiced: frame.voiced, speech: false, since: 0, echo: false, own: this.sinceOwn <= (this.path ? this.path.lag + 2 : MAX_LAG), maybe: false };
     const theirSound = sound && (!heard.own || (this.path !== null && this.beyondEcho(frame, this.past)));
     this.follow(mic, theirSound && !talking, heard.own, pitch, spectrum);
-    heard.maybe = mode === 'interrupting' && !this.dismissed && this.inARow() >= MAYBE_MOMENTS;
+    heard.maybe = mode === 'interrupting' && !this.dismissed && inARow(this.openMoments()) >= MAYBE_MOMENTS;
     if (!sound || talking) return heard;
     const run = this.frames.slice(this.start());
     const enough = (list: Frame[]) =>
@@ -315,24 +318,21 @@ export class SpeechDetector {
     if (this.moments.length > 2 * LONGEST_RUN) this.moments.splice(0, 2);
   }
 
-  /** The most moments in a row of voice with an open mouth. */
-  private inARow(): number {
-    let most = 0;
-    let now = 0;
+  /** Which moments are voice with an open mouth, where the sound is about as loud as it gets. */
+  private openMoments(): boolean[] {
+    const loudest = Math.max(...this.moments.map((item) => item.power));
+    const shut = Math.min(...this.moments.filter((item) => item.voice && item.power > NEAR_PEAK * loudest).map((item) => item.openness));
     let peak = 0;
-    let shut = Infinity; // how far the mouth was shut before
-    for (const item of this.moments) {
+    return this.moments.map((item) => {
       peak = Math.max(peak, item.power);
-      const open = item.open || (item.openness > OPENING_DB && item.openness - shut > OPENED_DB);
-      now = open && item.voice && item.power > NEAR_PEAK * peak ? now + 1 : 0;
-      most = Math.max(most, now);
-      if (item.voice) shut = Math.min(shut, item.openness);
-    }
-    return most;
+      const open = item.open || (item.openness > PART_OPEN_DB && item.openness > shut + MOVED_DB);
+      return open && item.voice && item.power > NEAR_PEAK * peak;
+    });
   }
 
   private isWord(): boolean {
-    if (this.inARow() < WORD_MOMENTS) return false;
+    const open = this.openMoments();
+    if (inARow(open) < WORD_MOMENTS && open.filter(Boolean).length < BROKEN_MOMENTS) return false;
     const power = (list: Moment[]) => list.reduce((sum, item) => sum + item.power, 0);
     return power(this.moments.filter((item) => item.voice)) > WORD_VOICE * power(this.moments);
   }
@@ -437,6 +437,11 @@ function percentile(values: number[], share: number): number {
   return [...values].sort((a, b) => a - b)[Math.floor(values.length * share)];
 }
 
+function inARow(list: boolean[]): number {
+  let now = 0;
+  return list.reduce((most, item) => Math.max(most, (now = item ? now + 1 : 0)), 0);
+}
+
 const SILENT = new Float32Array(BANDS).fill(FLOOR_DB);
 
 export function loudness(samples: Float32Array): number {
@@ -494,12 +499,13 @@ function moment(samples: Float32Array, pitch: number, spectrum: Float32Array): M
   const tones = shape(spectrum);
   const fades = fading(tones);
   const rough = Math.max(0, (PITCH - pitch) / (PITCH - ROUGH_PITCH));
+  const rms = loudness(samples);
   const open = openness(spectrum);
   return {
-    voice: pitch > ROUGH_PITCH && fades > FADES_DB + (ROUGH_FADES_DB - FADES_DB) * rough,
+    voice: pitch > (rms > ROUGH_RMS ? ROUGH_PITCH : PITCH) && fades > FADES_DB + (ROUGH_FADES_DB - FADES_DB) * rough,
     open: open > OPEN_DB || tones.low > MOUTH_DB || (tones.low > ROUND_DB && tones.low - tones.mid > ROUND_OVER_DB),
     openness: open,
-    power: loudness(samples) ** 2,
+    power: rms ** 2,
   };
 }
 
