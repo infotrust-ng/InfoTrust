@@ -4,7 +4,13 @@
  *
  * Speech has to be louder than the room, voiced (a pitch), open-mouthed at some point,
  * and last. That leaves out knocks, steady noise, most coughs, and hums like "mm-hmm".
- * A word as short as "stop" cannot last, so it needs a steadier pitch than a cough has.
+ *
+ * A word as short as "stop" cannot last. While InfoTrust talks it is therefore judged in two
+ * steps: the first 50 ms that could be a word (`maybe`) only pause InfoTrust, and the sound is
+ * followed to its end in steps of 16 ms. A word opens the mouth on a steady pitch where it is
+ * loudest, and most of its sound is voice. A cough is mostly breath with a rough pitch. In a hum
+ * the mouth stays shut, and where "mm-hmm" opens a little it is quieter.
+ * This adds to the rule above and never overrules it: some voices are as rough as a cough.
  *
  * While InfoTrust talks, its own voice may leak from the loudspeaker into the microphone
  * when echo cancellation is weak. Each frame therefore comes with what InfoTrust was
@@ -39,6 +45,8 @@ export interface Heard {
   own: boolean;
   /** A voice that InfoTrust's own does not explain, also while a person is being recorded. */
   person: boolean;
+  /** This short sound may be a word, or turn out to be a cough or a hum. False once it has ended. */
+  maybe: boolean;
 }
 
 const BANDS = 14;
@@ -70,6 +78,22 @@ const NEED: Record<DetectorMode, Need> = {
 const VOICED = 0.55;
 const CLEAR = 0.65;
 const CLEAR_FRAMES = 2;
+/** A short sound, 16 ms at a time: this many moments in a row may be a word, */
+const MAYBE_MOMENTS = 2;
+/** and this many are one, */
+const WORD_MOMENTS = 3;
+/** if the pitch is as steady as this (a cough reaches the first, hardly ever the second), */
+const MAYBE_PITCH = 0.7;
+const WORD_PITCH = 0.8;
+/** the mouth opens at least as far as in "no" (either measure: see `mouth` and `openness`), */
+const MOUTH_DB = -18;
+const OPEN_DB = -12;
+/** while the sound is within 6 dB of its loudest so far, */
+const NEAR_PEAK = 0.25;
+/** and this much of the sound is voice. */
+const WORD_VOICE = 0.5;
+/** Sound this far below its loudest moment, 18 dB, is no longer part of it. */
+const FADED = 0.016;
 /** Below this the frame is silence whatever the room is like. */
 export const MIN_RMS = 0.004;
 /** Quiet frames inside a run of sound: between the parts of a word, and between words. */
@@ -109,6 +133,13 @@ interface Frame {
   ownLoud: boolean;
 }
 
+/** 32 ms of a short sound; the next one begins 16 ms later. */
+interface Moment {
+  pitch: number;
+  open: boolean;
+  power: number;
+}
+
 interface EchoPath {
   lag: number;
   /** What each band of InfoTrust's voice loses on its way to the microphone, in dB. */
@@ -122,6 +153,11 @@ export class SpeechDetector {
   private talk: Frame[] = [];
   /** The very last frames, a person's included: as many as the latest echo needs. */
   private past: Frame[] = [];
+  /** The present short sound, without what InfoTrust's voice explains, and frames since it was last heard. */
+  private moments: Moment[] = [];
+  private hush = 0;
+  private dismissed = false;
+  private half = new Float32Array(FRAME_SIZE / 2);
   private count = 0;
   /** Frames since the first sound of what may become speech, and since the last one. */
   private runLength = 0;
@@ -129,6 +165,9 @@ export class SpeechDetector {
   private sinceOwn = Infinity;
   private room: number[] = [];
   private roomLevel = 0;
+  /** What each band of the microphone falls back to between words: the room, and any steady echo. */
+  private bands: Float32Array[] = [];
+  private readonly floor = new Float32Array(BANDS).fill(FLOOR_DB);
   private path: EchoPath | null = null;
   /** For each delay, how closely the microphone has followed InfoTrust's voice so far. */
   private readonly likeness = new Float32Array(MAX_LAG + 1);
@@ -161,7 +200,13 @@ export class SpeechDetector {
   /** Forget the sound so far, but neither the room nor the echo. */
   reset() {
     this.frames = [];
+    this.moments = [];
     this.runLength = 0;
+  }
+
+  /** What may have been a word has gone on too long for one: no `maybe` again before it ends. */
+  dismiss() {
+    this.dismissed = true;
   }
 
   push(mic: Float32Array, own: Float32Array | null, mode: DetectorMode, talking = false): Heard {
@@ -172,9 +217,9 @@ export class SpeechDetector {
     const ownHeard = this.sinceOwn <= MAX_LAG;
     if (!talking && !ownHeard) this.learnRoom(rms);
     const sound = rms > Math.max(MIN_RMS, this.roomLevel * OVER_ROOM);
-    const spectrum = sound || ownHeard ? powerSpectrum(mic) : null;
+    const spectrum = powerSpectrum(mic);
     const pitch = sound ? pitchStrength(mic) : 0;
-    const open = sound ? openness(spectrum!) : -Infinity;
+    const open = sound ? openness(spectrum) : -Infinity;
     const frame: Frame = {
       at: this.count,
       sound,
@@ -182,10 +227,11 @@ export class SpeechDetector {
       open,
       clear: open > NEED.interrupting.openDb && pitch > CLEAR,
       rms,
-      mic: spectrum ? bandLevels(spectrum) : SILENT,
+      mic: bandLevels(spectrum),
       own: ownLoud ? bandLevels(powerSpectrum(own!)) : SILENT,
       ownLoud,
     };
+    if (!talking) this.learnFloor(frame.mic);
     this.frames.push(frame);
     if (this.frames.length > WINDOW) this.frames.shift();
     this.past.push(frame);
@@ -203,8 +249,11 @@ export class SpeechDetector {
     if (this.runQuiet > PAUSE) this.runLength = 0;
     else if (theirs || this.runLength) this.runLength = Math.min(LONGEST_RUN, this.runLength + 1);
 
-    const heard: Heard = { rms, sound, voiced: frame.voiced, speech: false, since: 0, echo: false, own: this.sinceOwn <= (this.path ? this.path.lag + 2 : MAX_LAG), person: false };
-    heard.person = heard.voiced && (!heard.own || (this.path !== null && this.beyondEcho(frame, this.past)));
+    const heard: Heard = { rms, sound, voiced: frame.voiced, speech: false, since: 0, echo: false, own: this.sinceOwn <= (this.path ? this.path.lag + 2 : MAX_LAG), person: false, maybe: false };
+    const theirSound = sound && (!heard.own || (this.path !== null && this.beyondEcho(frame, this.past)));
+    heard.person = heard.voiced && theirSound;
+    this.follow(mic, theirSound && !talking, heard.own, pitch, spectrum);
+    heard.maybe = mode === 'interrupting' && !this.dismissed && this.inARow(MAYBE_PITCH) >= MAYBE_MOMENTS;
     if (!sound || talking) return heard;
     const run = this.frames.slice(this.start());
     const need = NEED[mode];
@@ -213,11 +262,12 @@ export class SpeechDetector {
       // Not where InfoTrust's own voice comes back: a stray syllable of it is as short.
       (!this.comesBack && list.filter((item) => item.clear).length >= CLEAR_FRAMES);
     const voiced = run.filter((item) => item.voiced);
-    if (!enough(voiced)) return heard;
+    const word = theirSound && this.isWord();
+    if (!word && !enough(voiced)) return heard;
     const settled = this.path !== null || this.talk.length >= ECHO_SETTLED;
-    if (ownHeard && !settled) return { ...heard, echo: true };
+    if (!word && ownHeard && !settled) return { ...heard, echo: true };
     // The evidence may still hold the end of what InfoTrust said, after it has fallen silent.
-    if (voiced.some((item) => this.talk.includes(item))) {
+    if (!word && voiced.some((item) => this.talk.includes(item))) {
       this.learnEcho();
       const theirsOnly = voiced.filter((item) => !this.talk.includes(item) || (settled && this.beyondEcho(item)));
       if (!enough(theirsOnly)) return { ...heard, echo: true };
@@ -225,6 +275,59 @@ export class SpeechDetector {
     const since = Math.max(run.length, this.runLength);
     this.talk = this.talk.filter((item) => item.at <= this.count - since); // that was a person
     return { ...heard, speech: true, since };
+  }
+
+  /** Take a closer look at a short sound, 16 ms at a time. */
+  private follow(mic: Float32Array, theirs: boolean, own: boolean, pitch: number, spectrum: Float32Array) {
+    const before = this.half;
+    this.half = mic.slice(FRAME_SIZE / 2);
+    // The room may stay just loud enough to count as sound: far below its peak, the sound is over.
+    const peak = this.moments.reduce((most, { power }) => Math.max(most, power), 0);
+    const goesOn = theirs && loudness(mic) ** 2 > FADED * peak;
+    const began = this.hush > 0 || !this.moments.length;
+    this.hush = goesOn ? 0 : this.hush + 1;
+    if (this.hush > GAP) {
+      this.moments = [];
+      this.dismissed = false;
+    }
+    if (!goesOn) {
+      if (this.moments.length) this.moments.push(NOTHING, NOTHING);
+      return;
+    }
+    // For a single frame its echo may be louder than expected: that alone must not look like a word.
+    if (began && own) this.moments.push(NOTHING);
+    else {
+      const between = new Float32Array(FRAME_SIZE);
+      between.set(before);
+      between.set(mic.subarray(0, FRAME_SIZE / 2), FRAME_SIZE / 2);
+      this.moments.push(moment(between, pitchStrength(between), powerSpectrum(between)));
+    }
+    this.moments.push(moment(mic, pitch, spectrum));
+    if (this.moments.length > 2 * LONGEST_RUN) this.moments.splice(0, 2);
+  }
+
+  /** The most moments in a row with an open mouth and a pitch at least this steady. */
+  private inARow(pitch: number): number {
+    let most = 0;
+    let now = 0;
+    let peak = 0;
+    for (const item of this.moments) {
+      peak = Math.max(peak, item.power);
+      now = item.open && item.pitch > pitch && item.power > NEAR_PEAK * peak ? now + 1 : 0;
+      most = Math.max(most, now);
+    }
+    return most;
+  }
+
+  private isWord(): boolean {
+    if (this.inARow(WORD_PITCH) < WORD_MOMENTS) return false;
+    let voice = 0;
+    let all = 0;
+    for (const { pitch, power } of this.moments) {
+      all += power;
+      if (pitch > MAYBE_PITCH) voice += power;
+    }
+    return voice > WORD_VOICE * all;
   }
 
   /** Where the sound to judge began. */
@@ -245,6 +348,15 @@ export class SpeechDetector {
     if (this.room.length > ROOM_FRAMES) this.room.shift();
     // The quieter part of the last seconds: steady noise raises it, a few words do not.
     if (this.room.length >= 8) this.roomLevel = percentile(this.room, 0.2);
+  }
+
+  private learnFloor(levels: Float32Array) {
+    this.bands.push(levels);
+    if (this.bands.length > ROOM_FRAMES) this.bands.shift();
+    if (this.bands.length < 8 || this.count % 8) return;
+    for (let band = 0; band < BANDS; band += 1) {
+      this.floor[band] = percentile(this.bands.map((item) => item[band]), 0.2);
+    }
   }
 
   private learnEcho() {
@@ -293,7 +405,10 @@ export class SpeechDetector {
     if (leak.length >= ECHO_CERTAIN && best > 0.5 && percentile(leak, 0.6) > LEAKY_RMS) this.tooLoud = true;
   }
 
-  /** Louder than InfoTrust's own voice would be at this moment. */
+  /**
+   * Louder than InfoTrust's own voice would be at this moment. Of the `past` frames, also louder
+   * than the room: the pitch of an echo and the hiss of a fan together resemble a voice.
+   */
   private beyondEcho(frame: Frame, among = this.talk): boolean {
     const at = among.indexOf(frame);
     if (at < 0) return true;
@@ -304,7 +419,8 @@ export class SpeechDetector {
       for (let late = Math.max(0, lag - 1); late <= lag + 2; late += 1) {
         if (at - late >= 0) own = Math.max(own, among[at - late].own[band]);
       }
-      if (frame.mic[band] > Math.max(own + gain[band], -60) + OVER_ECHO_DB) over += 1;
+      const room = among === this.past ? this.floor[band] : FLOOR_DB;
+      if (frame.mic[band] > Math.max(own + gain[band], room, -60) + OVER_ECHO_DB) over += 1;
     }
     return over >= OVER_ECHO_BANDS;
   }
@@ -362,6 +478,30 @@ export function openness(power: Float32Array): number {
   return 10 * Math.log10(mid / low);
 }
 
+const NOTHING: Moment = { pitch: 0, open: false, power: 0 };
+
+function moment(samples: Float32Array, pitch: number, spectrum: Float32Array): Moment {
+  return {
+    pitch,
+    open: mouth(spectrum) > MOUTH_DB || openness(spectrum) > OPEN_DB,
+    power: loudness(samples) ** 2,
+  };
+}
+
+/**
+ * Energy at 500 to 1000 Hz against 125 to 400 Hz, in dB: where "no" and "mm" differ most. The
+ * vowel in "no" is so closed that `openness` alone takes it for a hum.
+ */
+function mouth(power: Float32Array): number {
+  const sum = (from: number, to: number) => {
+    let total = 1e-12;
+    for (let i = Math.round(from / BIN_HZ); i <= Math.round(to / BIN_HZ); i += 1) total += power[i];
+    return total;
+  };
+  return 10 * Math.log10(sum(500, 1000) / sum(125, 400));
+}
+
+const BIN_HZ = SAMPLE_RATE / FRAME_SIZE;
 const EDGES = Array.from({ length: BANDS + 1 }, (_, i) =>
   Math.round((LOW_HZ * (HIGH_HZ / LOW_HZ) ** (i / BANDS)) / (SAMPLE_RATE / FRAME_SIZE))
 );

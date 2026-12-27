@@ -29,6 +29,8 @@ export function fakePhone({
     opened: 0,
     refuse: null,
     get micOpen() { return listener !== null; },
+    /** What is being said, or was paused, and how far it has got. */
+    get answer() { return [...playing].find((item) => item.answer) ?? null; },
     get playing() { return [...playing].some((item) => item.answer && !item.paused); },
     now: () => now,
     setTimer(fn, ms) {

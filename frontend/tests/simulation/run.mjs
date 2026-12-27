@@ -40,6 +40,15 @@ const middle = (list, share) => [...list].sort((x, y) => x - y)[Math.min(list.le
 const ratio = (part, whole) => (whole.length ? part.length / whole.length : 1);
 const percent = (part, whole) => (whole ? `${((100 * part) / whole).toFixed(1)}%` : '-');
 
+/** Pauses after which InfoTrust went on by itself, and how long it was silent, in ms. */
+function pausesBy(list) {
+  const ms = list.map((item) => item.ms);
+  return {
+    times: list.length, onDevice: list.filter((item) => item.onDevice).length,
+    median: ms.length ? Math.round(middle(ms, 0.5)) : null, longest: ms.length ? Math.round(Math.max(...ms)) : null,
+  };
+}
+
 export function summarise(results) {
   const ok = results.filter((item) => !item.crashed);
   const all = (key) => ok.flatMap((item) => item[key]);
@@ -76,6 +85,7 @@ export function summarise(results) {
       firstSoundToStop: stopped.length ? { median: middle(stopped.map((item) => item.fromOnset), 0.5), p95: middle(stopped.map((item) => item.fromOnset), 0.95) } : null,
       noises: all('breakIns').filter((item) => item.kind === 'noise').length,
       noisesWentOn: all('breakIns').filter((item) => item.kind === 'noise' && item.wentOn).length,
+      pauses: Object.fromEntries(['noise', 'person', 'self'].map((by) => [by, pausesBy(all('pauses').filter((item) => item.by === by))])),
       noisesIgnored: all('breakIns').filter((item) => item.kind === 'noise' && item.ignored).length,
     },
     byKind: Object.fromEntries(BREAK_INS.map((kind) => [kind, all('breakIns').filter((item) => item.kind === kind).length])),
@@ -109,6 +119,7 @@ function print(summary, seconds) {
   console.log(`  language requests ${s.requests}, switches ${s.switches} over ${s.switchPairs} of 25 pairs, unclear words kept the language ${s.unclear.stayed}/${s.unclear.total}`);
   console.log(`  interruptions by voice ${s.interruptions.byVoice} (missed ${s.interruptions.missed}), by tap ${s.interruptions.tapped}, noises ignored ${s.interruptions.noisesIgnored}/${s.interruptions.noises}, went on after a pause ${s.interruptions.noisesWentOn}`);
   console.log('  confirmed speech to silence (ms)', s.interruptions.confirmToStop, ' first sound to silence (ms)', s.interruptions.firstSoundToStop);
+  console.log('  paused and went on (ms)', JSON.stringify(s.interruptions.pauses));
   console.log(`  recordings sent ${s.uploads}, without words ${s.emptyUploads}, first words cut ${s.cutWords}, had to repeat ${s.repeats}, own words in a recording ${s.ownWords}, never heard ${s.unheard}, stopped by a noise ${s.falseStops}, tap-only devices ${s.tapModeConversations}`);
   console.log('  break-ins', s.byKind, '\n  service faults', s.faults);
   console.table(s.perLanguage);

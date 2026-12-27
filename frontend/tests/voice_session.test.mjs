@@ -6,9 +6,10 @@ import {
   voiceFailureIsRetryable, NOTHING_TO_REPEAT, STOPPED, WELCOME, GREETING, MAX_KEPT_AUDIO,
 } from '../src/services/voiceSession.ts';
 import { commandOverOwnVoice, onlyItsWords, onlyHumming, conversationCommand, isOwnVoice, onlyNodding, withoutInterjection, withoutOwnWords, wordsReached } from '../src/services/voiceCommands.ts';
+import { SpeechDetector } from '../src/services/speechDetector.ts';
 import { languageRequest, plainWords, turnLanguage } from '../src/services/voiceLanguage.ts';
 import { defaultApiClient } from '../src/services/api.ts';
-import { cough, mmhmm, random, speech, voicedCough, word } from './support/soundLab.mjs';
+import { cough, FRAME, mmhmm, random, speech, voicedCough, word } from './support/soundLab.mjs';
 import { fakePhone, settle } from './support/fakePhone.mjs';
 
 const ANSWER_MS = 700;
@@ -808,12 +809,64 @@ test('talking over an answer stops it at once, and its question can be followed 
   h.over();
   await h.phone.until(() => !h.phone.playing);
   assert.ok(h.phone.now() - from < 600, `${h.phone.now() - from} ms after the first sound`);
-  assert.equal(h.session.getSnapshot().phase, 'listening');
+  // It may have paused at the first sign of a word. A moment later it is sure, and shows it.
+  await h.phone.advance(200);
+  assert.deepEqual([h.phone.playing, h.session.getSnapshot().phase], [false, 'listening']);
   await h.phone.until(() => h.phone.playing, 6000);
   assert.deepEqual(h.log.asked, ['When is the election?', 'And in Lagos?']);
   assert.deepEqual(h.log.earlier[1], ['When is the election?']);
   assert.equal(h.session.getSnapshot().answer, 'Answer to And in Lagos?');
   h.session.dispose();
+});
+
+test('a short sound pauses the answer; if it was no word, it goes on from the same place and nothing is sent', async () => {
+  // 20 ms from the middle of a vowel: how a word begins, but then nothing follows.
+  const scrap = () => {
+    const whole = word(() => 0.5, 'wait', -20, { name: 'slt', rate: 1 });
+    const from = Math.floor(whole.length / 2);
+    return whole.slice(from, from + 320).map((v, i) => v * Math.min(1, i / 60, (320 - i) / 60));
+  };
+  const seen = { paused: 0, sent: 0 };
+  for (let seed = 1; seed <= 150; seed += 1) {
+    const h = await midAnswer({ seed: 400 + seed, phone: { echoDb: -35 } });
+    const uploads = h.log.signals.length;
+    let playback = null;
+    let silent = 0; // frames of the present pause
+    let longest = 0;
+    let jumped = false;
+    let was = null;
+    h.phone.onFrame = () => {
+      playback = h.phone.answer;
+      silent = playback.paused ? silent + 1 : 0;
+      longest = Math.max(longest, silent);
+      if (was !== null && playback.at - was > FRAME) jumped = true; // skipped, or began again
+      was = playback.at;
+    };
+    h.over([mmhmm, voicedCough, scrap, scrap, scrap][seed % 5](h.rnd));
+    await h.phone.advance(3500);
+    if (h.log.signals.length > uploads) seen.sent += 1; // as rough as some voices: the service finds no words in it
+    else if (longest) {
+      seen.paused += 1;
+      assert.ok(longest * 32 <= 700, `silent for ${longest * 32} ms, seed ${seed}`);
+      assert.deepEqual([h.phone.playing, h.session.getSnapshot().phase, jumped, h.log.asked.length], [true, 'speaking', false, 1], `seed ${seed}`);
+    }
+    h.session.dispose();
+  }
+  assert.ok(seen.paused >= 3, `only ${seen.paused} paused at all`);
+  assert.ok(seen.sent <= 30, `${seen.sent} of 150 were sent`);
+});
+
+test('a short word stops the answer and is sent once', async () => {
+  for (const text of ['stop', 'wait', 'no']) {
+    const h = await midAnswer({ seed: 77 });
+    const uploads = h.log.signals.length;
+    h.over(word(h.rnd, text, -21, { name: 'awb', rate: 1 }));
+    await h.phone.advance(600);
+    assert.deepEqual([h.phone.playing, h.log.signals.length, h.session.getSnapshot().phase], [false, uploads, 'listening'], text);
+    await h.phone.until(() => h.log.signals.length > uploads, 3000);
+    assert.equal(h.log.signals.length, uploads + 1, text);
+    h.session.dispose();
+  }
 });
 
 test('the recording of an interruption starts before its first word', async () => {
@@ -1010,13 +1063,23 @@ test('a language asked for over the greeting is followed on a phone that hears i
 });
 
 test('its own list of languages never switches the language, alone or with a cough or a hum over it', async () => {
-  const recorded = { nobody: 0, cough: 0, voicedCough: 0, mmhmm: 0 };
-  for (let seed = 1; seed <= 100; seed += 1) {
-    const over = [null, voicedCough, cough, voicedCough, mmhmm][seed % 5];
-    // The service hears only InfoTrust, and what it hears may end with any of the languages.
-    const { language, uploads } = await greetingWithEcho(100 + seed, over, []);
-    recorded[over?.name ?? 'nobody'] += uploads;
-    assert.equal(language, null, `seed ${seed}, ${over?.name}`);
+  const recorded = { nobody: 0, voicedCough: 0, mmhmm: 0 };
+  // The worst case: everything that might be a word is taken for one, as few coughs and hums are.
+  const { push } = SpeechDetector.prototype;
+  SpeechDetector.prototype.push = function credulous(...args) {
+    const heard = push.apply(this, args);
+    return heard.maybe && !heard.speech ? { ...heard, speech: true, since: 6 } : heard;
+  };
+  try {
+    for (let seed = 1; seed <= 100; seed += 1) {
+      const over = [null, voicedCough, voicedCough, voicedCough, mmhmm][seed % 5];
+      // The service hears only InfoTrust, and what it hears may end with any of the languages.
+      const { language, uploads } = await greetingWithEcho(100 + seed, over, []);
+      recorded[over?.name ?? 'nobody'] += uploads;
+      assert.equal(language, null, `seed ${seed}, ${over?.name}`);
+    }
+  } finally {
+    SpeechDetector.prototype.push = push;
   }
   assert.equal(recorded.nobody, 0);
   assert.ok(recorded.voicedCough >= 5, `only ${recorded.voicedCough} coughs got as far as the service`);

@@ -4,13 +4,14 @@ import { SpeechDetector } from '../src/services/speechDetector.ts';
 import { encodeWav } from '../src/services/wav.ts';
 import { background, beep, clip, cough, FRAME, knock, leak, loudnessTo, mmhmm, newVoice, random, RATE, speech, voicedCough, VOICES, word } from './support/soundLab.mjs';
 
-/** Milliseconds from the start of `person` (at 1.5 s) until speech is confirmed, or null. */
+/** Milliseconds from the start of `person` (at 1.5 s) until speech is confirmed, or null; and whether it `paused` first. */
 function listen({ person, own = null, echoDb = -90, delay = 80, noise = 'quiet', noiseDb = -65, mode = 'interrupting', seed = 1 }) {
   const detector = new SpeechDetector();
   const room = background(random(seed), noise, noiseDb);
   const echo = leak(echoDb, delay);
   const from = 1.5 * RATE;
   const total = own ? own.length : from + person.length + RATE / 2;
+  let paused = false;
   for (let at = 0; at + FRAME <= total; at += FRAME) {
     const mic = new Float32Array(FRAME);
     const out = new Float32Array(FRAME);
@@ -20,9 +21,11 @@ function listen({ person, own = null, echoDb = -90, delay = 80, noise = 'quiet',
     }
     room(mic);
     echo(out, mic);
-    if (detector.push(mic, out, mode).speech) return { at: ((at + FRAME - from) / RATE) * 1000, leaky: detector.leaky };
+    const heard = detector.push(mic, out, mode);
+    paused ||= heard.maybe;
+    if (heard.speech) return { at: ((at + FRAME - from) / RATE) * 1000, leaky: detector.leaky, paused };
   }
-  return { at: null, leaky: detector.leaky };
+  return { at: null, leaky: detector.leaky, paused };
 }
 /** Without the silence that a clip begins and ends with. */
 const spoken = (samples) => {
@@ -71,6 +74,32 @@ test('a lone "stop" gets through while InfoTrust talks; a cough with voice in it
   assert.ok(coughs <= 0.35, `coughs: ${coughs}`);
 });
 
+test('"stop", "wait" and "no" get through while InfoTrust talks, in every voice', () => {
+  // Each voice by itself, so that an average cannot hide one that fails.
+  for (const name of VOICES) {
+    for (const text of ['stop', 'wait', 'no']) {
+      const heard = share(20, (seed) => {
+        const rnd = random(700 + seed);
+        const person = word(rnd, text, rnd.between(-25, -18), { name, rate: rnd.between(0.88, 1.15) });
+        return listen({ person, own: speech(random(300 + (seed % 9)), 5000, -20), echoDb: -35, noiseDb: -55, noise: 'hiss', seed }).at !== null;
+      });
+      assert.ok(heard >= 0.9, `${name}, "${text}": ${heard}`);
+    }
+  }
+});
+
+test('a cough or a hum seldom pauses InfoTrust, and a hum hardly ever counts as a word', () => {
+  for (const [make, pauses, words] of [[cough, 0, 0], [knock, 0, 0], [voicedCough, 0.4, 0.35], [mmhmm, 0.15, 0.05]]) {
+    const heard = Array.from({ length: 80 }, (_, i) => listen({
+      person: make(random(900 + i)), own: speech(random(300 + (i % 9)), 5000, -20), echoDb: -35, noiseDb: -55, noise: 'hiss', seed: i + 1,
+    }));
+    const paused = heard.filter((item) => item.paused).length / heard.length;
+    const taken = heard.filter((item) => item.at !== null).length / heard.length;
+    assert.ok(paused <= pauses, `${make.name} pauses: ${paused}`);
+    assert.ok(taken <= words, `${make.name} taken for a word: ${taken}`);
+  }
+});
+
 test('a sentence reaches back to its first word, even one too weak to confirm it', () => {
   const hum = spoken(loudnessTo(clip('slt', 'hum_mmhmm'), -22));
   const gap = new Float32Array(0.2 * RATE);
@@ -105,7 +134,7 @@ test('neither the end of what InfoTrust said nor its beep is a person, however l
         room(mic);
         echo(own.slice(at, at + FRAME), mic);
         const heard = detector.push(mic, own.slice(at, at + FRAME), 'interrupting');
-        if (heard.speech && !heard.own) return true;
+        if ((heard.speech && !heard.own) || heard.maybe) return true;
       }
       return false;
     });
@@ -117,8 +146,9 @@ test('InfoTrust’s own voice is never a person, at any loudness and delay', () 
   for (const echoDb of [-60, -30, -25, -20, -10, -3]) {
     for (let seed = 1; seed <= 6; seed += 1) {
       const own = speech(random(seed), 7000, -20);
-      const { at, leaky } = listen({ own, echoDb, delay: [20, 120, 300][seed % 3], noiseDb: -50, noise: 'hiss', seed });
+      const { at, leaky, paused } = listen({ own, echoDb, delay: [20, 120, 300][seed % 3], noiseDb: -50, noise: 'hiss', seed });
       assert.equal(at, null, `${echoDb} dB, seed ${seed}`);
+      assert.equal(paused, false, `paused itself at ${echoDb} dB, seed ${seed}`);
       if (echoDb >= -10) assert.equal(leaky, true);
       if (echoDb <= -25) assert.equal(leaky, false);
     }
@@ -144,8 +174,8 @@ test('InfoTrust does not interrupt itself after people have interrupted it', () 
         out.set(own.slice(at, at + FRAME));
         room(mic);
         echo(out, mic);
-        const { speech: heard } = detector.push(mic, out, 'interrupting', talking);
-        if (heard && !talking && !detector.leaky) itself.push(`seed ${seed}, ${echoDb.toFixed(0)} dB`);
+        const { speech: heard, maybe } = detector.push(mic, out, 'interrupting', talking);
+        if ((heard || maybe) && !talking && !detector.leaky) itself.push(`seed ${seed}, ${echoDb.toFixed(0)} dB`);
       }
     };
     for (let turn = 0; turn < 5; turn += 1) {

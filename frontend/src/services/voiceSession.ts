@@ -229,6 +229,8 @@ const LATE_TAP_MS = 700;
 const RECENT_FRAMES = Math.ceil(10_000 / FRAME_MS);
 /** Sound without a voice in it (a generator starting up) does not keep a recording going. */
 const UNVOICED_MS = 2500;
+/** A short sound that has not become a word after this long, 0.64 s, is a hum. */
+const CHECK_FRAMES = 20;
 /** After this much quiet, 0.64 s, a voice is another utterance. */
 const VOICE_PAUSE = 20;
 /** No sound at all from the microphone for this long means that it has failed. */
@@ -246,7 +248,14 @@ interface Turn {
   /** What is being said aloud. */
   saying: string;
   /** Set while the person may be interrupting: nothing goes on until it is settled. */
-  hold: { settled: Promise<void>; settle: () => void; phase: VoicePhase; message: string | null } | null;
+  hold: {
+    settled: Promise<void>;
+    settle: () => void;
+    phase: VoicePhase;
+    message: string | null;
+    /** Frames for which a short sound has been judged on the device; 0 once it is a word. */
+    checking: number;
+  } | null;
 }
 
 /** A recording of the person, from just before their first word. */
@@ -537,6 +546,21 @@ export class VoiceSession {
       ) void this.send(take);
       return;
     }
+    // A short sound paused InfoTrust, and it is still being judged here on the device.
+    const { turn } = this;
+    if (turn?.hold?.checking) {
+      turn.hold.checking += 1;
+      if (heard.speech) this.record(heard.since);
+      else if (!heard.maybe || turn.hold.checking > CHECK_FRAMES) {
+        this.detector.dismiss();
+        this.carryOn(turn);
+      }
+      return;
+    }
+    if (heard.maybe && !heard.speech && playing && !this.snap.tapToInterrupt) {
+      this.hold(true);
+      return;
+    }
     // A beep, or the last of InfoTrust's voice, may still be coming back: wait until it has passed.
     // Where only a tap may interrupt, that goes for all it says.
     if (heard.speech && !(playing ? this.snap.tapToInterrupt : heard.own)) {
@@ -564,16 +588,20 @@ export class VoiceSession {
     this.set({ phase: 'listening', message: null });
   }
 
-  /** Pause what InfoTrust is doing until it is known what the person said. */
-  private hold() {
+  /** Pause what InfoTrust is doing until it is known what the person said, or whether they said a word at all. */
+  private hold(checking = false) {
     const { turn } = this;
-    if (!turn || turn.hold) return;
+    if (!turn) return;
+    if (turn.hold) {
+      turn.hold.checking = 0; // it was a word
+      return;
+    }
     this.playback?.pause();
     let settle = () => {};
     const settled = new Promise<void>((resolve) => {
       settle = resolve;
     });
-    turn.hold = { settled, settle, phase: this.snap.phase, message: this.snap.message };
+    turn.hold = { settled, settle, phase: this.snap.phase, message: this.snap.message, checking: checking ? 1 : 0 };
   }
 
   /** It was only a noise, or "mm-hmm": go on from where InfoTrust stopped. */

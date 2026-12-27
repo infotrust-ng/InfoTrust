@@ -45,7 +45,7 @@ export async function converse(seed, backend) {
   const log = [];
   const note = (what, detail = {}) => log.push({ t: Math.round(phone.now()), what, ...detail });
   const out = {
-    seed, device, problems: [], languages: new Set(), switches: [], requests: [], unclear: [], breakIns: [],
+    seed, device, problems: [], languages: new Set(), switches: [], requests: [], unclear: [], breakIns: [], pauses: [],
     answers: 0, refusals: 0, courtesies: 0, faults: {}, missed: [], notHeard: [], ownWords: 0, falseStops: 0, emptyUploads: 0, uploads: 0, repeats: 0,
     unheard: 0, cutWords: 0, wrongTopic: 0, tapMode: false, services: 0,
   };
@@ -179,8 +179,23 @@ export async function converse(seed, backend) {
       const playback = phone.play(speech(rnd, ms, -20, { name: 'slt', rate: 1 }), { onEnd: () => { play.endedAt ??= phone.now(); } });
       const { pause, resume } = playback;
       return Object.assign(playback, {
-        pause() { play.stoppedAt = phone.now(); note('quiet'); pause(); },
-        resume() { play.stoppedAt = null; play.resumed = true; note('goes on'); resume(); },
+        pause() {
+          play.stoppedAt = phone.now();
+          note('quiet');
+          // Not confirmed: a short sound that is still being judged on the device.
+          checking = !sure;
+          play.pausedBy = heardFrom();
+          if (checking && play.pausedBy === 'self') problem('self-interruption', { echoDb: device.echoDb, onlyPaused: true });
+          pause();
+        },
+        resume() {
+          out.pauses.push({ by: play.pausedBy, ms: phone.now() - play.stoppedAt, onDevice: checking });
+          checking = false;
+          play.stoppedAt = null;
+          play.resumed = true;
+          note('goes on');
+          resume();
+        },
       });
     },
     cue: (cue) => void phone.play(beep({ listen: [[880, 0]], error: [[220, 0]] }[cue]), { answer: false }),
@@ -242,15 +257,23 @@ export async function converse(seed, backend) {
     } else judgeText(shown, live, 'shown');
   });
 
+  let sure = false; // speech was confirmed in this very frame
+  let checking = false; // InfoTrust is paused, but not yet sure of a word
+  /** Who may have caused what the detector just heard. */
+  function heardFrom() {
+    const now = phone.now();
+    const near = (item) => item.at < now && item.end > now - 700;
+    return said.some(near) ? 'person' : sounds.some(near) ? 'noise' : 'self';
+  }
   const { push } = SpeechDetector.prototype;
   const confirmed = []; // when speech was confirmed while InfoTrust was talking
   SpeechDetector.prototype.push = function spied(...args) {
     const heard = push.apply(this, args);
-    if (heard.speech && phone.playing && !session.getSnapshot().tapToInterrupt) {
-      const now = phone.now();
-      const near = (item) => item.at < now && item.end > now - 700;
-      const by = said.some(near) ? 'person' : sounds.some(near) ? 'noise' : 'self';
-      confirmed.push({ at: now, by });
+    sure = heard.speech;
+    if (heard.speech && (phone.playing || checking) && !session.getSnapshot().tapToInterrupt) {
+      const by = heardFrom();
+      checking = false;
+      confirmed.push({ at: phone.now(), by });
       if (by === 'noise') out.falseStops += 1;
       if (by === 'self') problem('self-interruption', { echoDb: device.echoDb });
     }
@@ -411,15 +434,16 @@ export async function converse(seed, backend) {
       const count = asks.length;
       const line = utter(text, lang);
       if (wasPlaying) {
-        await phone.until(() => play.stoppedAt !== null || play.endedAt !== null || phone.now() > line.end + 600, 8000);
+        // Only pausing is not enough: it has to know that this was a person.
+        await phone.until(() => confirmed.length > heardBefore || play.endedAt !== null || phone.now() > line.end + 600, 8000);
         const confirm = confirmed[heardBefore];
         const ended = play.stoppedAt === null && play.endedAt !== null;
         out.breakIns.push({
-          kind, ended, stopped: play.stoppedAt !== null,
-          fromConfirm: play.stoppedAt !== null && confirm ? play.stoppedAt - confirm.at : null,
+          kind, ended, stopped: play.stoppedAt !== null && confirm !== undefined,
+          fromConfirm: play.stoppedAt !== null && confirm ? Math.max(0, play.stoppedAt - confirm.at) : null,
           fromOnset: play.stoppedAt !== null ? play.stoppedAt - onset : null,
         });
-        if (!ended && play.stoppedAt === null) {
+        if (!ended && !(play.stoppedAt !== null && confirm)) {
           note('MISSED interruption', { text });
           out.missed.push({ seed, voice: person.voice, db: person.db, device });
         }
@@ -447,9 +471,9 @@ export async function converse(seed, backend) {
           const secondCount = asks.length;
           const secondConfirm = confirmed.length;
           const second = utter(other, lang);
-          await phone.until(() => was.stoppedAt !== null || was.endedAt !== null || phone.now() > second.end + 600, 8000);
-          if (was.stoppedAt !== null) {
-            out.breakIns.push({ kind, stopped: true, fromConfirm: was.stoppedAt - (confirmed[secondConfirm]?.at ?? was.stoppedAt), fromOnset: was.stoppedAt - again });
+          await phone.until(() => confirmed.length > secondConfirm || was.endedAt !== null || phone.now() > second.end + 600, 8000);
+          if (was.stoppedAt !== null && confirmed.length > secondConfirm) {
+            out.breakIns.push({ kind, stopped: true, fromConfirm: Math.max(0, was.stoppedAt - confirmed[secondConfirm].at), fromOnset: was.stoppedAt - again });
           } else if (was.endedAt === null) out.breakIns.push({ kind, stopped: false, ended: false });
           await phone.until(() => second.heard, 6000);
           if (second.heard) { await askedAfter(secondCount); topic = 'governor'; }
