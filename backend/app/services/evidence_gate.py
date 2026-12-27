@@ -16,7 +16,12 @@ from datetime import datetime, timezone
 from app.modules.ai.qa_schemas import QAEvidence, SourceAuthority
 from app.services.fact_grounding import UNCERTAIN, assess_facts, document_change_notice
 from app.services.query_analysis import NIGERIAN_STATES, PARTIES, PARTY_ALIASES, QueryAnalysis
-from app.services.question_wording import SOMEBODY_ELSE_WORDS, about_somebody_else
+from app.services.question_wording import (
+    SOMEBODY_ELSE_WORDS,
+    about_somebody_else,
+    asks_to_vote_for_another,
+    settles_voting_for_another,
+)
 from app.services.source_authority import authority_weight, classify_source
 from app.services.text_terms import content_terms, contains_term
 
@@ -627,6 +632,10 @@ def _relationship_reasons(analysis: QueryAnalysis, evidence: QAEvidence) -> list
         if not re.search(pattern, text, re.IGNORECASE):
             reasons.extend(("instrument_mismatch", "entity_mismatch"))
             break
+    if asks_to_vote_for_another(analysis.analysis_text) and not settles_voting_for_another(text):
+        # "Can my friend vote for me?" shares "vote" and "polling unit" with the page about
+        # opening hours, and was once answered with it.
+        reasons.extend(("voting_for_another_missing", "requested_fact_missing"))
     if analysis.requires_history:
         return reasons
     if analysis.focus_terms:

@@ -61,15 +61,18 @@ def usual_words(text: str) -> str:
 
 # "In my name" is about voting for somebody, not about what somebody is called.
 _WHOSE = r"(?:my|his|her|their|your|our|the|(?:some|any)(?:one|body)(?:\s+else)?(?:['’]s)?|another\s+\w+(?:['’]s)?)"
+_AN_ADDRESS = r"\s+(?:residence|birth|work|origin|abode|registration|business)"
 # "My brother who is abroad" does not ask who somebody is.
 WHO_DESCRIBES = re.compile(
     r"\b(?:(?:my|our|his|her|their|your|an?|the)\s+(?:\w+\s+){1,2}|(?:some|any)(?:one|body)\s+|person\s+|people\s+|those\s+)who\b",
     re.IGNORECASE)
 IN_THE_NAME_OF = re.compile(rf"\b(?:in|with|use|uses|using|under)\s+{_WHOSE}\s+name\b", re.IGNORECASE)
+# "In my place", but not "in my place of residence".
+_INSTEAD_OF = (rf"(?:(?:on|in)\s+(?:{_WHOSE}\s+)?(?:behalf|stead)|(?:on|in)\s+(?:{_WHOSE}\s+)?place\s+of(?!{_AN_ADDRESS})"
+               rf"|in\s+{_WHOSE}\s+place\b(?!\s+of{_AN_ADDRESS}))")
 _SOMEBODY_ELSE = re.compile(
     r"\b(?:(?:(?:some|any|every|no)(?:one|body)|no\s+one)\s+else|(?:an)?other\s+(?:person|people|persons|voters?|individuals?"
-    rf"|citizens?)|(?:on|in)\s+(?:{_WHOSE}\s+)?(?:behalf|stead)\b|(?:on|in)\s+(?:{_WHOSE}\s+)?(?:behalf|place|stead)\s+of"
-    rf"|in\s+{_WHOSE}\s+place\b|by\s+proxy|proxy|proxies)\b", re.IGNORECASE)
+    rf"|citizens?)|{_INSTEAD_OF}|by\s+proxy|proxy|proxies)\b", re.IGNORECASE)
 _MAY_THEY = re.compile(
     r"\b(?:can|could|may|might|cannot|allow\w*|permit\w*|possible|able|let|lawful|legal|illegal|against|wrong|right|okay|ok|crime|offen[cs]e|unable"
     r"|barred|banned|forbid\w*|prevent\w*)\b|\bcan['’]t\b",
@@ -78,7 +81,7 @@ _VOTES_FOR_THEM = re.compile(
     r"\b(?:send|represent)\b.{1,40}\bvot(?:e|ing)\b"
     r"|\bvot(?:e|es|ing)\s+for\s+(?:me|us|him|her|them"
     r"|(?:my|his|her|their|your|our|an?)\s+(?!(?:\w+\s+)?(?:candidate|party|president|governor|senator|councillor|chairman|woman"
-    r"|man|leader|government)\b)\w+)\b"
+    r"|man|leader|government)\b)\w+)\b(?!['’]s\s+(?:party|candidate)\b)"
     r"|\b(?:with|using|use|uses)\s+(?:my|his|her|their|your|our|an?|the|some(?:one|body)|another)\s*(?:\w+\s*)?['’]s?\s+"
     r"(?:voter['’]?s?\s+)?(?:card|pvc|name|identity)\b", re.IGNORECASE)
 SOMEBODY_ELSE_WORDS = frozenset(
@@ -90,3 +93,30 @@ def about_somebody_else(text: str) -> bool:
     """Whether this is about one person doing something, such as voting, for another."""
     return bool(_SOMEBODY_ELSE.search(text) or IN_THE_NAME_OF.search(text)
                 or (_MAY_THEY.search(text) and _VOTES_FOR_THEM.search(text)))
+
+
+_VOTING = re.compile(r"\b(?:vot(?:e|es|ing)|ballots?|poll(?:s|ing)?|elections?)\b", re.IGNORECASE)
+_PROXY = re.compile(r"\bprox(?:y|ies)\b", re.IGNORECASE)
+_ANYBODY = re.compile(r"\b(?:(?:some|any|no)(?:one|body)|another|other|else)\b", re.IGNORECASE)
+_VOTES_FOR_ANOTHER = re.compile(
+    r"\bvot(?:e|es|ing)\s+(?:for|as)\s+(?:(?:some|any)(?:one|body)\s+else|(?:an)?other\s+(?:person|people|persons|voters?|citizens?))\b",
+    re.IGNORECASE)
+_INSTEAD = re.compile(rf"\b{_INSTEAD_OF}", re.IGNORECASE)
+# "Every voter must vote in person" settles it without naming anybody else. So does the rule
+# about the person who may help a blind voter.
+_ONESELF = re.compile(
+    r"\b(?:in\s+person|personally|(?:your|him|her|one)self|themsel(?:f|ves)|(?:assisted|accompanied|helped)\s+by)\b", re.IGNORECASE)
+
+
+def asks_to_vote_for_another(text: str) -> bool:
+    """Whether the question is if one person may vote for another. Narrower than the above."""
+    if not _VOTING.search(text):
+        return False
+    return bool(_PROXY.search(text) or _INSTEAD.search(text) or _VOTES_FOR_ANOTHER.search(text)
+                or (IN_THE_NAME_OF.search(text) and _ANYBODY.search(text))
+                or (_MAY_THEY.search(text) and _VOTES_FOR_THEM.search(text)))
+
+
+def settles_voting_for_another(text: str) -> bool:
+    """Whether a page can answer that. Sharing "vote" or "polling unit" with it is not enough."""
+    return about_somebody_else(text) or bool(_ONESELF.search(text))

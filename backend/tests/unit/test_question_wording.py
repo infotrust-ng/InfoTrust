@@ -3,7 +3,7 @@
 import pytest
 
 from app.services.query_analysis import analyze_question
-from app.services.question_wording import about_somebody_else, usual_words
+from app.services.question_wording import about_somebody_else, asks_to_vote_for_another, settles_voting_for_another, usual_words
 
 
 def date_wanted(text):
@@ -55,6 +55,29 @@ def test_voting_for_somebody_else(text):
     "In what place do I vote?", "Can I vote without a card?", "Which candidate can I vote for?"])
 def test_voting_for_oneself_or_for_a_candidate(text):
     assert not about_somebody_else(text)
+
+
+@pytest.mark.parametrize("text", [
+    "Are proxies accepted at polling units?", "if I do not go can my friend vote for me", "is it illegal to vote for another voter",
+    "why can I not vote for my husband", "can anyone vote in my name", "Can I vote in place of my husband?"])
+def test_a_question_that_only_a_page_about_voting_for_others_can_answer(text):
+    assert asks_to_vote_for_another(text)
+
+
+@pytest.mark.parametrize("text", [
+    "Can someone else see who I vote for?", "Can I vote with my name misspelled on the register?", "Can I vote in my place of residence?",
+    "What happens if another voter photographs my ballot?", "Can someone else collect my PVC?", "Can I vote in another state?",
+    "Can another person be with me when I vote?", "Can I vote for my father's party?", "Can my mother vote for the president?"])
+def test_other_questions_about_people_who_vote_keep_their_pages(text):
+    assert not asks_to_vote_for_another(text)
+
+
+@pytest.mark.parametrize(("text", "settles"), [
+    ("A voter cannot vote for another person.", True), ("Every voter must vote in person.", True),
+    ("A blind voter may be accompanied by a person of their choice.", True),
+    ("Polling units open at 8:30 am and close at 2:30 pm.", False), ("INEC has 176,846 polling units.", False)])
+def test_sharing_the_word_vote_does_not_settle_it(text, settles):
+    assert settles_voting_for_another(text) is settles
 
 
 def test_who_is_and_the_month_of_may():

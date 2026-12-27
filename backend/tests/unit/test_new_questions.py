@@ -15,6 +15,7 @@ The wording is NOT NATIVE-REVIEWED. It is only ever read by these tests.
 """
 
 import json
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -80,8 +81,20 @@ class Translator:
             model_version="scripted")
 
 
-@pytest.fixture(scope="module")
-def pages():
+# Pages that share words with the questions and answer none of them.
+LOOK_ALIKES = {
+    "campaign": "Campaigns for the 2027 presidential election. Campaigns start on 19 August 2026.",
+    "primaries": "Party primaries. Parties choose their presidential candidate between 23 April 2026 and 30 May 2026.",
+    "ekiti": "Ekiti governorship election 2026. The Ekiti governorship election was held on 20 June 2026.",
+    "2023": "Earlier presidential elections. The 2023 presidential election was held on 25 February 2023.",
+    "accreditation": "At the polling unit. A voter without a card cannot vote.",
+    "offences": "Election offences. A person who votes twice can go to prison.",
+    "registration": "Voter registration dates. Voter registration ended on 30 August 2026.",
+    "units": "Polling units. INEC has 176,846 polling units in Nigeria. Voters vote only at their own polling unit.",
+}
+
+
+def _database(texts):
     engine = create_engine("sqlite+pysqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)
     with sessionmaker(bind=engine, expire_on_commit=False)() as db:
@@ -91,15 +104,25 @@ def pages():
                         crawl_method="http", is_enabled=True, approved_at=before)
         db.add_all([reviewer, source])
         db.flush()
-        for number, (topic, fact) in enumerate(FACTS.items()):
+        for number, (topic, text) in enumerate(texts.items()):
             db.add(Document(
-                source_id=source.id, title=fact["page"].split(".")[0], text_content=fact["page"], language="en",
-                content_hash=f"{number}" * 64, canonical_url=f"https://inec.example.invalid/{topic}", publisher="INEC",
+                source_id=source.id, title=text.split(".")[0], text_content=text, language="en",
+                content_hash=f"{number:x}" * 64, canonical_url=f"https://inec.example.invalid/{topic}", publisher="INEC",
                 normalisation_version="t", retrieved_at=before, created_at=before, published_at=before,
                 reviewed_by=reviewer.id, reviewed_at=before, is_public=True))
         db.commit()
         yield db
     engine.dispose()
+
+
+@pytest.fixture(scope="module")
+def pages():
+    yield from _database({topic: fact["page"] for topic, fact in FACTS.items()})
+
+
+@pytest.fixture(scope="module")
+def look_alikes():
+    yield from _database({"hours": FACTS["hours"]["page"]} | LOOK_ALIKES)
 
 
 # Not found although a page answers them. Strict, so that a fix cannot go unnoticed.
@@ -129,3 +152,35 @@ def test_a_new_question(pages, monkeypatch, language, question, want, english, k
     assert said["text"]["text"] == FACTS[want]["en"] and data["sources"]
     if language != "en":
         assert said["translation"]["text"] == FACTS[want][language]
+
+
+class QuotesAnything(Reader):
+    """The worst model there can be: it quotes sentence number ``turn`` of whatever it is offered."""
+
+    turn = offered = 0
+
+    def answer(self, request):
+        sentences = [(page.source_id, text) for page in request.evidence for text in re.split(r"(?<=[.])\s+(?=[A-Z])", page.excerpt)]
+        self.offered = len(sentences)
+        source, text = sentences[self.turn]
+        return ProviderReply(ModelAnswer(
+            outcome="answered", statements=[{"text": text, "source_ids": [source]}], conflicts=[],
+            instructions_in_evidence=False, uncertain=False), model_version="scripted")
+
+
+# In English only: the other languages reach the search as these same English questions.
+@pytest.mark.parametrize("want,english", sorted({(want, english[0]) for _, _, want, english, *_ in QUESTIONS if want in ("president", "governor", "proxy")}
+                                                | {("closing time", "until what time can we vote")}))
+def test_without_the_right_page_a_similar_one_is_never_the_answer(look_alikes, monkeypatch, want, english):
+    model = QuotesAnything(want, [english], None, None)
+    monkeypatch.setattr(qa, "get_qa_pipeline", lambda _settings: QuestionAnsweringPipeline(model))
+    settings = Settings(app_env="test", enable_dev_auth=True, jwt_dev_secret="x", gemini_api_key="unused",
+                        qa_trace_enabled=False, qa_answer_reuse_seconds=0)
+    said = []
+    while not model.turn or model.turn < model.offered:
+        data = qa.answer_for_voice(look_alikes, settings, english, language="en", correlation_id="c")["data"]
+        said += [statement["text"]["text"] for statement in data["statements"]]
+        model.turn += 1
+    if want == "closing time":
+        said = [text for text in said if "registration" in text]  # the page about opening hours does answer it
+    assert said == []

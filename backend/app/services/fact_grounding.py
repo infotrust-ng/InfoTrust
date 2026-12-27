@@ -8,7 +8,7 @@ from __future__ import annotations
 import calendar
 import re
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -110,13 +110,17 @@ def requests(text: str) -> tuple[FactRequest, ...]:
     if has(r"polling|polls?|voting", q) and has(r"hours?|time|open|close", q):
         prop = "open" if has("open", q) else "close" if has("close", q) else "hours"
         return (FactRequest("polls." + prop, "time"),)
+    if has("vote", q) and has(r"(?:what|which) time|how late", q):
+        # "Until what time can we vote?" is not answered by the day registration ended.
+        return (FactRequest("polls." + ("close" if has(r"until|till|latest|late|stop", q) else "hours"), "time"),)
     if has(r"how many|number of", q):
         for unit in ("polling units", "registered voters", "ballots"):
             if unit in q:
                 return (FactRequest("total", "count", unit),)
         return ()
     if has(r"elections?|poll", q) and (has(
-            r"when|date|schedule|held|take place|hold|(?:what|which) (?:day|week|month)", q) or dates):
+            r"when|date|schedule|held|take place|hold|(?:what|which) (?:day|week|month)"
+            r"|time of (?:the |a )?(?:[\w-]+ ){0,3}elections?", q) or dates):
         # Keep dates of other activities out of the election-day frame.
         if has(r"candidates?|publish|list|registration|accreditation|collection|campaign|first|why|release|results?|announc\w*|cancel\w*", q):
             return ()
@@ -443,6 +447,29 @@ def _other(sentence: str, req: FactRequest):
     return [("", m[1].strip().casefold()) for m in re.finditer(pattern, sentence, re.I)]
 
 
+# "When did it take place?" does; "What date did INEC pick?" does not.
+_ASKS_ABOUT_THE_PAST = re.compile(
+    r"\b(?:was|were|took place|last|previous|past|ago)\b|\bdid\b.*\b(?:hold|take place|happen|occur|vote)\b", re.I)
+
+
+def _long_ago(value: str, a: QueryAnalysis, sentence: str) -> bool:
+    """Whether this is an earlier election than the one that "when is the election?" asks about.
+
+    For a year after an election, "it was held on ..." is still the answer. A date from an
+    earlier round never is, unless the question names a year or speaks of the past. Nor is one
+    state's election that is over, when no state was named.
+    """
+    from app.services.query_analysis import NIGERIAN_STATES
+    if a.requires_history or a.clock.mode != "current" or a.target_years or a.upper_bound_year or _ASKS_ABOUT_THE_PAST.search(a.analysis_text):
+        return False
+    try:
+        day, today = date.fromisoformat(value), a.clock.valid_at.date()
+    except ValueError:
+        return False
+    one_state = not a.states and any(has(re.escape(state), sentence) for state in NIGERIAN_STATES)
+    return day < today - timedelta(days=0 if one_state else 366)
+
+
 def assess_facts(a: QueryAnalysis, e: QAEvidence) -> tuple[list[Binding], list[str]]:
     if not a.fact_requests:
         return [], []
@@ -461,6 +488,8 @@ def assess_facts(a: QueryAnalysis, e: QAEvidence) -> tuple[list[Binding], list[s
             if req.predicate == "election.date":
                 history = a.requires_history or a.clock.mode == "previous"
                 pairs = _schedule(sentence, req, history) or _schedule_rows(sentence, req, a, e, history)
+                if not req.supplied:
+                    pairs = [pair for pair in pairs if not _long_ago(pair[1], a, sentence)]
             elif req.predicate == "registration.close":
                 pairs = _registration(sentence, req, a, body)
             elif req.predicate in ("candidate", "votes", "winner", "officeholder"):
