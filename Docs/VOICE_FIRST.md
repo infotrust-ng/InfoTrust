@@ -108,15 +108,76 @@ all orb animation and keeps the state legible through text and colour.
 Accessibility: the orb is a real `<button>` with a state-bearing `aria-label`,
 the caption and answer are `aria-live="polite"`, focus is trapped in the dialog,
 and cues are short non-speech tones for blind users. A **“Send now”** button ends
-the turn manually for anyone who prefers push-to-talk (and for browsers where the
-voice-activity detector is slow to adapt); it is the same transcribe → RAG → speak
-path.
+the turn manually for anyone who prefers push-to-talk, or in a room too noisy for the
+speech detector; it is the same transcribe → RAG → speak path. In silence it sends
+nothing.
+
+The answer box shows the answer first. Notes (undated, replaced or partial sources) are
+smaller below it, and each source appears once, as a button with its date.
+
+### Talking over InfoTrust
+
+The microphone stays open for the whole conversation, so a person can speak at any moment,
+also while InfoTrust thinks or talks.
+
+```
+microphone (echo cancellation on) ─┐
+                                   ├→ AudioWorklet, 16 kHz, 32 ms frames
+what InfoTrust is playing ─────────┘      → speechDetector.ts, on this device
+                                          → perhaps a word → playback pauses at once
+                                          → a word → recording starts
+                                            not a word → goes on from the same place, nothing sent
+                                          → a pause of 1.2 s → upload → transcribe → answer
+```
+
+- **What counts as speech** (`speechDetector.ts`): louder than the room, with a pitch, open-
+  mouthed at some point, and lasting. Knocks, steady noise, hums (“mm-hmm”) and most coughs do
+  not. A cough with a lot of voice in it can pause InfoTrust; it goes on by itself when nothing
+  was said.
+- **Two steps for short words** (“stop”, “wait”, “no”). A short sound that could be a word pauses
+  the answer after about 0.1 to 0.35 s, and the device listens for at most 0.64 s more. It is a
+  word if it lasts, has a steady pitch where the mouth is open, and is mostly voice. Only then
+  is anything recorded for upload. Of the coughs that pause it, most still pass for a word, and so
+  do some people's “mm-hmm”; very deep voices are still often missed.
+- **Its own voice.** The detector is given what InfoTrust is playing, learns how late and how
+  loudly it comes back, and ignores sound that this explains. A language named over the greeting
+  is told from InfoTrust's own list by the order of the words and by how much voice the person
+  added; said at the very moment InfoTrust says the same name, it can be lost.
+  A “mm-hmm” over the greeting can make InfoTrust take its own list for a request (known fault). If it comes back too loudly, or
+  the browser reports no echo cancellation, only a tap on the orb interrupts, and the screen
+  says so.
+- **Nothing is lost at the start.** Sound from just before speech is confirmed (up to 2.4 s
+  plus 0.3 s) is kept in memory and becomes the beginning of the recording.
+- **Until it is known what was said,** the answer is paused, not dropped: after a cough or
+  “mm-hmm” it continues. “Stop”, “wait” and “abeg wait” end it.
+- **A cancelled turn is dead.** Its requests are aborted, and a late reply is neither shown
+  nor spoken (`mayGoOn` in `voiceSession.ts`, checked after every wait).
+- The first 0.9 s that InfoTrust speaks in a conversation cannot be interrupted by voice: the
+  detector does not know the phone's echo yet. A tap works.
+
+Code: `conversationMic.ts` and `conversation.worklet.js` (microphone), `speechDetector.ts`
+(speech or not), `voiceSession.ts` (the conversation), `voiceCommands.ts` (short commands),
+`voiceLanguage.ts` (which language). None of it needs a browser to be tested except the first
+two. Results: [VOICE_SIMULATION_REPORT.md](VOICE_SIMULATION_REPORT.md).
 
 ### Languages
 
-Voice accepts and speaks English, Pidgin, Hausa, Yoruba and Igbo. The first tap makes
-InfoTrust introduce itself and offer the languages. After that each question is answered in
-the language it was spoken in. Saying a language's name, or tapping it, keeps to that one.
+Voice accepts and speaks English, Pidgin, Hausa, Yoruba and Igbo. The voice screen has no
+language buttons. The first tap makes InfoTrust introduce itself and offer the languages.
+After that:
+
+- each question is answered in the language it was spoken in. Nothing is locked: a later clear
+  sentence in another language switches;
+- “Speak Yoruba”, “Make we talk Pidgin” or just “Hausa” switches at once. InfoTrust confirms
+  in that language. Said in the middle of an answer, that answer is given again in it;
+- one to three unclear words, names, places and numbers (“Lagos”, “INEC”, “okay”) never
+  switch. In a mixed sentence the main language counts;
+- the speech service always detects the language itself and is never told the previous one. It
+  often reports Pidgin as English, so `app/modules/ai/spoken_language.py` reads the words too
+  and has the last say;
+- the topic is kept across a switch.
+
+In typed search the language is still asked for, but only when it cannot be detected.
 
 | Language | Spoken by (first key that is set) | On that service's own language list |
 |---|---|---|
@@ -144,6 +205,9 @@ that include a date, a number and a "not". Switch a language that fails off with
 - The microphone is requested **only from an explicit Start/click**, never on
   page load. Browsers show a permission prompt and a persistent recording
   indicator; a website cannot open the mic silently.
+- It then stays open until voice is closed, “Stop listening” is pressed, or nobody has spoken
+  for a minute. Sound is checked on the device; a recording is uploaded only after speech is
+  confirmed or “Send now” is pressed. Recordings are 16 kHz WAV, about 32 KB per second.
 - `VoiceSession.start()` acquires `getUserMedia` **before** it awaits
   `/voice/status`. This is deliberate: Safari only honours the request while the
   click's transient activation is alive, and an awaited network call consumed it.
@@ -221,8 +285,9 @@ The whole question then goes through normal search, checks and answer reuse, and
 returned as `understood_as`, which the browser remembers but does not show. If completion fails or is doubtful, the
 words are taken as heard. Earlier questions are never evidence, and the API does not
 store or log them. When trace text is enabled, the completed question is recorded like
-any other question. Follow-ups are completed in English only; in the other languages each
-question is taken as a whole question.
+any other question. Follow-ups work in and across all five languages: “When is the
+presidential election?”, then “Governorship nko?”. The words that mark a follow-up in Pidgin,
+Hausa, Yoruba and Igbo **have not been checked by native speakers.**
 
 “Repeat that”, “thank you” and “stop” are handled in the browser without a search.
 “Thank you” is answered aloud. That wording is fixed and signed by the API
@@ -306,7 +371,9 @@ pytest tests/unit/test_elevenlabs_voice.py tests/unit/test_voice_online.py \
        tests/api/test_qa_api.py tests/api/test_qa_language_translation.py -q
 
 # Frontend (from frontend/)
-npm run build && npm run lint && node --test tests/voice_session.test.mjs
+npm run build && npm run lint && node --test tests/voice_session.test.mjs tests/speech_detector.test.mjs
+npm run test:voice-simulation                      # 240 whole conversations, no keys needed
+npx playwright test --project=chromium e2e/voice-conversation.spec.ts e2e/voice-wave.spec.ts
 ```
 
 Results on 2026-12-13: 62 backend tests passed (voice, ElevenLabs transport,
@@ -320,9 +387,9 @@ suites were also run and are reported in the pull request.
   speech stream), misses about 1 in 4 wakes, works only while the page is on screen, and
   the licence of the two openWakeWord feature models must be confirmed before a public
   launch. The orb, the Talk button and `V` remain the main way in.
-- **No automatic barge-in yet.** Speaking over the answer does not stop it; use
-  “Microphone off”, “End voice” or Escape. The controller exposes a single
-  `stop()` path so barge-in can be added without changing the UI contract.
+- **Interruption has only been tested with synthetic voices and simulated echo.** Real phones,
+  loudspeakers, rooms and coughs differ. Try it on the phones people actually use.
+- **Browsers without AudioWorklet get no voice.** Typing still works.
 - **Live ElevenLabs behaviour is unverified here** (no key/budget): model names,
   voice permission and latency must be checked on the deployment that holds the
   credential. 402/403 are classified as `VOICE_FORBIDDEN` rather than a generic
