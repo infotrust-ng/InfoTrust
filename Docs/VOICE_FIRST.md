@@ -317,6 +317,47 @@ Hausa, Yoruba and Igbo **have not been checked by native speakers.**
 (`replies.thanks` in `/voice/status`), so `/voice/speak` still refuses any other text. If
 it cannot be spoken, it is shown and listening continues.
 
+### Delay
+
+In the paid trial of 2026-12-27 a reply took 7 to 22 seconds. Usual times: hearing 0.7 s, one
+text step 2 to 3 s (there are up to three: understand, answer, translate), speech about 4 s.
+In both Igbo questions half of the time or more was one unusually slow reply of a speech
+service: 11.3 s to hear one question, 12.0 s to speak one answer. Four of 18 text requests were
+answered “503, busy”, and the next request worked.
+
+What the server does about it (`app/modules/ai/providers/promptly.py`):
+
+- **one quick second try** after a “busy” reply, 0.2 s later. There are never more than two
+  requests for one step, and a refused key, a used-up plan or a limit is never tried again;
+- **a second request beside a slow one:** after 2 s for hearing and 5 s for a text step or
+  speech. The first good reply is used. Both may be charged, so this costs a little more on the
+  few slow ones;
+- **side by side:** the question is translated while it is being understood, and all sentences
+  of an answer are translated at the same time;
+- **open connections are kept** for a minute (`connections.py`);
+- **reuse:** other wordings of “when is this national election” share one checked answer
+  (`same_question_key`). The approved sources are searched again each time, and another source,
+  date or election is another answer. A translated answer sentence that passed the checks on
+  numbers, names and negation is kept in memory for a day (`kept_translations.py`). Questions are
+  not kept there. An English answer given because a translation failed is no longer kept.
+
+Estimate, in seconds: the times measured in the trial, drawn at random, through the old and the new
+code with stand-in services. It rests on 43 real calls and is **not** a measurement of the live
+services.
+
+| | Nobody asked it before: typical | 9 in 10 are under | A date somebody already asked in this language: typical |
+|---|---|---|---|
+| English | 8.9 → 9.6 (no real change) | 25.4 → 18.3 | 6.7 → 4.6 |
+| Pidgin | 18.6 → 13.6 | 33.4 → 20.3 | 11.7 → 7.9 |
+| Hausa | 17.9 → 16.8 | 25.0 → 22.1 | 11.0 → 5.0 |
+| Yoruba | 18.0 → 17.4 | 25.0 → 21.4 | 13.1 → 5.9 |
+| Igbo | 18.2 → 16.5 | 29.9 → 21.8 | 11.1 → 5.8 |
+
+**The aim of 6 seconds is met only for a date that was asked before, and not in Pidgin.** A new
+question still needs three text steps and then the whole recording. Two things would shorten it,
+and both need a decision: playing the speech while it is still being made (it can then no longer be
+checked for length before it is heard), or preparing the answers to common questions beforehand.
+
 ### Reusing spoken audio
 
 Speech costs voice credits on every call, so words that were already spoken are reused.
@@ -413,9 +454,9 @@ suites were also run and are reported in the pull request.
 - **Interruption has only been tested with synthetic voices and simulated echo.** Real phones,
   loudspeakers, rooms and coughs differ. Try it on the phones people actually use.
 - **Browsers without AudioWorklet get no voice.** Typing still works.
-- **Live ElevenLabs behaviour is unverified here** (no key/budget): model names,
-  voice permission and latency must be checked on the deployment that holds the
-  credential. 402/403 are classified as `VOICE_FORBIDDEN` rather than a generic
-  failure.
+- **The live speech services were tried with 43 calls only** (2026-12-27, computer-made voices).
+  Hausa was partly misheard and Yoruba was taken for other languages. The language settings
+  made since then have not been tried on the live services. 402/403 are classified as
+  `VOICE_FORBIDDEN` rather than a generic failure.
 - **Agent mode is untested against a real agent**; pipeline mode is the supported
   default.

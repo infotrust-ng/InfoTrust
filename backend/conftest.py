@@ -16,7 +16,10 @@ os.environ["APP_ENV"] = "test"
 for _name in ("GEMINI_API_KEY", "ELEVENLABS_API_KEY", "GROQ_API_KEY"):
     os.environ.pop(_name, None)
 
+import pytest  # noqa: E402
+
 from app.core.config import Settings  # noqa: E402
+from app.modules.ai import kept_translations  # noqa: E402
 
 Settings.model_config["env_file"] = None
 
@@ -46,3 +49,9 @@ def _connect_here(self, address):
 
 
 socket.getaddrinfo, socket.socket.connect = _look_up_here, _connect_here
+
+
+@pytest.fixture(autouse=True)
+def _no_kept_translations():
+    """What one test had translated is not known to the next."""
+    kept_translations.clear()

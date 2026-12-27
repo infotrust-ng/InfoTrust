@@ -52,12 +52,16 @@ from app.core.config import Settings, get_settings  # noqa: E402
 from app.db.base import Base  # noqa: E402
 from app.db.models import Document, Source, User  # noqa: E402
 from app.main import app  # noqa: E402
+from app.modules.ai import kept_translations  # noqa: E402
 from app.modules.ai.language import LanguagePipeline  # noqa: E402
 from app.modules.ai.providers.base import ProviderError  # noqa: E402
 from app.modules.ai.language_schemas import LanguageIdentification, LanguageProviderResponse  # noqa: E402
 from app.modules.ai.providers.qa import ProviderReply  # noqa: E402
 from app.modules.ai.providers.translation import TranslationProviderResponse  # noqa: E402
 from app.modules.ai.providers.voice import SynthesizedAudio, Transcript, VoiceProviderError  # noqa: E402
+from app.modules.ai.providers import promptly  # noqa: E402
+from app.modules.ai.providers.promptly import SecondChanceLanguage, SecondChanceTranslation  # noqa: E402
+import app.modules.ai.qa as qa_steps  # noqa: E402
 from app.modules.ai.qa import QuestionAnsweringPipeline  # noqa: E402
 from app.modules.ai.qa_schemas import ModelAnswer, ModelFollowUp, ModelQuestionUnderstanding  # noqa: E402
 from app.modules.ai.translation import TranslationPipeline  # noqa: E402
@@ -95,6 +99,13 @@ def fault(name: str) -> bool:
         USED.append(name)
         return True
     return False
+
+
+def busy_once(name: str) -> None:
+    """A 503 that is over by the next request."""
+    if name in FAULTS and name not in USED:
+        USED.append(name)
+        raise ProviderError("PROVIDER_UNAVAILABLE", True)
 
 
 def wrong_number(text: str) -> str:
@@ -165,6 +176,7 @@ class Translator:
     provider, model, mock = "gemini", "scripted", False
 
     def translate(self, request):
+        busy_once("translation_busy")
         if fault("translation_timeout"):
             raise ProviderError("TIMEOUT", True)
         source, target = request.source_language, request.target_language
@@ -190,6 +202,7 @@ class Language:
     provider, model, mock = "gemini", "scripted", False
 
     def identify(self, request):
+        busy_once("language_busy")
         _, language = KNOWN.get(key(request.text), (None, "en"))
         return LanguageProviderResponse(language=LanguageIdentification(
             primary=language, languages=[language], mixed=False, confidence=0.95, uncertain=False),
@@ -270,9 +283,13 @@ def main() -> None:
     db = database()
     app.dependency_overrides[get_settings] = lambda: settings
     app.dependency_overrides[get_db] = lambda: (yield db)
-    language = LanguagePipeline(Language())
+    promptly.PAUSE = 0.0
+    # Steps that run beside each other in production run one after the other here, in the
+    # order in which their results are used. So the same seed always gives the same story.
+    qa_steps.beside = lambda step: step
+    language = LanguagePipeline(SecondChanceLanguage(Language()))
     qa_api.get_qa_pipeline = lambda _settings: QuestionAnsweringPipeline(
-        Model(), language_pipeline=language, translation_pipeline=TranslationPipeline(Translator(), language),
+        Model(), language_pipeline=language, translation_pipeline=TranslationPipeline(SecondChanceTranslation(Translator()), language),
         skip_detection_for_plain_english=True)
     voice_api.get_voice_provider = lambda _settings: Voice()
     voice_api.get_speech_provider = lambda _settings, _language: Voice()
@@ -288,6 +305,7 @@ def main() -> None:
         if job.get("fresh"):  # a new conversation: nothing reused from the last one
             answer_cache_module._caches.clear()
             speech_cache_module._caches.clear()
+            kept_translations.clear()
         kind = job["kind"]
         if kind == "status":
             reply = client.get("/api/v1/voice/status")

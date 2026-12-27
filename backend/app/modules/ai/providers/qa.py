@@ -34,6 +34,7 @@ from ..qa_schemas import (
 )
 from .base import ProviderError
 from .gemini import GeminiProvider, GeminiProviderError, GeminiUsage
+from .promptly import second_chance
 
 logger = logging.getLogger("app.modules.ai.qa")
 T = TypeVar("T")
@@ -114,6 +115,7 @@ class ResilientQAProvider:
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
         jitter: Callable[[], float] = random.random,
+        slow_after: float | None = None,
     ):
         if not 1 <= max_attempts <= 5:
             raise ValueError("max_attempts must be between 1 and 5")
@@ -127,6 +129,8 @@ class ResilientQAProvider:
         self.acquire_timeout = acquire_timeout
         self._slots = threading.BoundedSemaphore(max_concurrency)
         self._sleep, self._clock, self._jitter = sleep, clock, jitter
+        # After this many seconds the first attempt is sent a second time, and the first reply counts.
+        self.slow_after = slow_after
 
     def understand(self, request: UnderstandingRequest) -> ProviderReply:
         return self._run("understand", lambda: self.inner.understand(request))
@@ -145,7 +149,9 @@ class ResilientQAProvider:
             start = self._clock()
             for attempt in range(1, self.max_attempts + 1):
                 try:
-                    return replace(call(), attempts=attempt)
+                    reply = (second_chance(call, slow_after=self.slow_after, after_failure=False)
+                             if attempt == 1 and self.slow_after else call())
+                    return replace(reply, attempts=attempt)
                 except ProviderError as error:
                     if not error.retryable or attempt == self.max_attempts:
                         raise

@@ -18,6 +18,7 @@ from dataclasses import dataclass
 import httpx
 
 from .base import ProviderError
+from .connections import client_for
 
 GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta"
 
@@ -171,17 +172,13 @@ class GeminiVoiceProvider:
             raise VoiceProviderError("CONFIGURATION_ERROR")
         status: int | str = "error"
         try:
-            with httpx.Client(
-                transport=self.transport,
-                timeout=self.timeout_seconds,
-                follow_redirects=False,
-                trust_env=False,
-            ) as client:
+            with client_for(self.transport, self.timeout_seconds) as (client, seconds):
                 with client.stream(
                     "POST",
                     f"{GEMINI_ENDPOINT}/models/{model}:generateContent",
                     headers={"x-goog-api-key": self._api_key},
                     json=payload,
+                    timeout=seconds,
                 ) as response:
                     status = response.status_code
                     if response.status_code == 429:

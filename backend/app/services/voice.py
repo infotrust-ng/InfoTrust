@@ -30,6 +30,7 @@ from app.core.config import Settings
 from app.modules.ai.local_answer import local_spoken_answer
 from app.modules.ai.local_phrases import PHRASES, phrase
 from app.modules.ai.providers.elevenlabs_voice import ElevenLabsVoiceProvider
+from app.modules.ai.providers.promptly import SLOW_LISTENING, SLOW_SPEAKING, second_chance
 from app.modules.ai.providers.voice import GeminiVoiceProvider, Transcript, VoiceProviderError
 from app.modules.ai.qa_schemas import QAResponse
 from app.modules.ai.qa_validation import clarification
@@ -391,7 +392,8 @@ def _listen(
     """
     def expecting(language: str | None) -> Transcript:
         others = tuple(code for code in VOICE_LANGUAGES if code != language) if language else ()
-        return provider.transcribe(audio, mime, language, others)
+        return second_chance(lambda: provider.transcribe(audio, mime, language, others),
+                             slow_after=SLOW_LISTENING, after_failure=False)
 
     first = expecting(hint)
     if not first.text.strip() or _sense_in(first, hint):
@@ -429,7 +431,8 @@ def transcribe(
     started = perf_counter()
     try:
         if language:
-            result, understood = provider.transcribe(audio, mime, language), True
+            result, understood = second_chance(
+                lambda: provider.transcribe(audio, mime, language), slow_after=SLOW_LISTENING, after_failure=False), True
         else:
             result, understood = _listen(provider, audio, mime, hint)
     except VoiceProviderError as error:
@@ -527,7 +530,7 @@ def synthesize(
         sample_rate_hz=24000,
     )
     try:
-        audio = provider.synthesize(text, language)
+        audio = second_chance(lambda: provider.synthesize(text, language), slow_after=SLOW_SPEAKING, after_failure=False)
     except VoiceProviderError as error:
         raise _unavailable(error) from None
     if not plausible_speech_duration(text, len(audio.pcm) / 2 / audio.sample_rate_hz):

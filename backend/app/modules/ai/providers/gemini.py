@@ -10,6 +10,7 @@ from ..config import GeminiConfig
 from ..prompts import SYSTEM
 from ..schemas import ModelTriage, TextInput
 from .base import ProviderError
+from .connections import client_for
 
 TokenCount = Annotated[int, Field(ge=0, strict=True)]
 
@@ -150,18 +151,14 @@ class GeminiProvider:
             },
         }
         try:
-            with httpx.Client(
-                transport=self.transport,
-                timeout=self.config.timeout_seconds,
-                follow_redirects=False,
-                trust_env=False,
-            ) as client:
+            with client_for(self.transport, self.config.timeout_seconds) as (client, seconds):
                 url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent"
                 with client.stream(
                     "POST",
                     url,
                     headers={"x-goog-api-key": self.config.api_key.get_secret_value()},
                     json=payload,
+                    timeout=seconds,
                 ) as response:
                     if response.status_code == 429:
                         raise GeminiProviderError("RATE_LIMIT", True)

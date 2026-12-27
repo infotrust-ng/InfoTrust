@@ -52,7 +52,7 @@ export async function converse(seed, backend) {
   const note = (what, detail = {}) => log.push({ t: Math.round(phone.now()), what, ...detail });
   const out = {
     seed, device, problems: [], languages: new Set(), switches: [], requests: [], unclear: [], breakIns: [], pauses: [],
-    answers: 0, refusals: 0, courtesies: 0, faults: {}, missed: [], notHeard: [], ownWords: 0, falseStops: 0, emptyUploads: 0, uploads: 0, repeats: 0,
+    answers: 0, refusals: 0, courtesies: 0, faults: {}, missed: [], notHeard: [], ownWords: 0, falseStops: 0, emptyUploads: 0, busy: 0, uploads: 0, repeats: 0,
     unheard: 0, cutWords: 0, wrongTopic: 0, tapMode: false, services: 0, askedWhich: 0, opening: null,
     misheard: 0, askedToRepeat: 0, expected: 0,
   };
@@ -69,6 +69,7 @@ export async function converse(seed, backend) {
   let online = true;
   let first = true;
   const ears = random(seed * 86_028_121 + 29); // its own dice, so that the rest stays as it was
+  const lines = random(seed * 49_979_687 + 31); // the same, for a service that is busy for a moment
 
   const delayed = (ms, work) => {
     out.services += 1;
@@ -196,7 +197,16 @@ export async function converse(seed, backend) {
         text, selected_language: language, entered_by: 'voice', transcript_confirmed: true,
         ...(earlier.length ? { earlier_questions: earlier } : {}),
       };
-      ask.data = await delayed(latency(500, 2500), () => call({ kind: 'ask', body, faults: some('ask') }));
+      const wrong = some('ask');
+      const busy = lines() < 0.3 ? [lines() < 0.7 ? 'translation_busy' : 'language_busy'] : [];
+      ask.data = await delayed(latency(500, 2500), () => call({ kind: 'ask', body, faults: [...wrong, ...busy] }));
+      if (busy.length && !wrong.length) {
+        out.busy += 1;
+        // One failed request must not cost the person their language.
+        if (ask.data.statements?.some((item) => item.translation === null) && ask.data.original_language !== 'en') {
+          problem('English after one short failure', { text, language });
+        }
+      }
       return ask.data;
     },
     synthesize: async (binding) => {

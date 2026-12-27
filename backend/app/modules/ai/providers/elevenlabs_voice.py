@@ -29,6 +29,7 @@ from dataclasses import dataclass
 
 import httpx
 
+from .connections import client_for
 from .voice import SynthesizedAudio, Transcript, VoiceProviderError
 
 # Told which language to speak, v3 pronounces it as that language. Its list has Hausa and
@@ -272,12 +273,7 @@ class ElevenLabsVoiceProvider:
             raise VoiceProviderError("CONFIGURATION_ERROR")
         status: int | str = "error"
         try:
-            with httpx.Client(
-                transport=self.transport,
-                timeout=self.timeout_seconds,
-                follow_redirects=False,
-                trust_env=False,
-            ) as client:
+            with client_for(self.transport, self.timeout_seconds) as (client, seconds):
                 request = client.build_request(
                     method,
                     f"{self._base_url}{path}",
@@ -286,6 +282,7 @@ class ElevenLabsVoiceProvider:
                     json=json_body,
                     files=files,
                     data=data,
+                    timeout=seconds,
                 )
                 response = client.send(request, stream=True)
                 try:
