@@ -101,7 +101,7 @@ export interface VoiceSessionDeps {
   wakePhrase?: string;
   /** A pause this long after the last word ends the turn. */
   silenceMs?: number;
-  /** If nobody speaks for this long, close the microphone. */
+  /** If nobody speaks for this long, close the microphone. One tap opens it again. */
   noSpeechMs?: number;
   /** Hard cap on one recording. */
   maxTurnMs?: number;
@@ -124,6 +124,8 @@ export const GREETING = "Hi, I'm InfoTrust. Which language would you like to spe
 export const WHICH_LANGUAGE = 'Sorry, which language would you like to speak?';
 export const LANGUAGES_OFFERED = 'I speak English, Pidgin, Hausa, Yoruba and Igbo. Which one would you like?';
 export const NOTHING_TO_REPEAT = 'There is no answer to repeat yet. Ask a question first.';
+/** After an answer, silence is not a mistake. */
+export const NOBODY_SPOKE = 'Nobody spoke, so I stopped listening. Tap the orb to talk again.';
 export const STOPPED = 'Okay, I have stopped listening. Tap the orb to start again.';
 
 /** How many earlier questions are kept. The API accepts no more than this. */
@@ -316,7 +318,7 @@ export class VoiceSession {
       setTimer: deps.setTimer ?? ((fn, ms) => setTimeout(fn, ms)),
       clearTimer: deps.clearTimer ?? ((id) => clearTimeout(id as ReturnType<typeof setTimeout>)),
       silenceMs: deps.silenceMs ?? 1200,
-      noSpeechMs: deps.noSpeechMs ?? 60_000,
+      noSpeechMs: deps.noSpeechMs ?? 20_000,
       maxTurnMs: deps.maxTurnMs ?? 30_000,
       requestMs: deps.requestMs ?? 45_000,
       wakePhrase: deps.wakePhrase || DEFAULT_WAKE,
@@ -588,7 +590,13 @@ export class VoiceSession {
     this.quietFrames += 1;
     const quiet = this.quietFrames * FRAME_MS;
     if (quiet > OFFER_AFTER_MS && this.choosing && !this.offered) void this.offerLanguages();
-    else if (quiet > this.deps.noSpeechMs) this.fail(NO_SPEECH, true);
+    else if (quiet > this.deps.noSpeechMs) {
+      if (!this.snap.turns) this.fail(NO_SPEECH, true);
+      else {
+        this.stop();
+        this.set({ message: NOBODY_SPOKE });
+      }
+    }
   }
 
   /** Speech is confirmed. Be silent at once, and keep listening until it ends. */

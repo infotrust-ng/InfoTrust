@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Mic, RotateCcw, X } from 'lucide-react';
+import { Mic, MicOff, RotateCcw, X } from 'lucide-react';
 import { useApi } from '../../context/ApiContext';
 import { defaultApiClient } from '../../services/api';
 import { loadVoiceStatus } from '../../services/voiceStatus';
@@ -167,6 +167,12 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
           {snap.phase === 'speaking' && (snap.tapToInterrupt || !snap.micOpen) && ' Tap the orb to interrupt.'}
         </p>
 
+        {/* Not read out by itself: a screen reader would be talking into the open microphone. */}
+        <p className="voice-mic" data-open={snap.micOpen} data-testid="voice-mic">
+          {snap.micOpen ? <Mic className="h-3.5 w-3.5" aria-hidden="true" /> : <MicOff className="h-3.5 w-3.5" aria-hidden="true" />}
+          <span>{snap.micOpen ? 'Microphone open' : `Microphone off${snap.phase === 'idle' && !snap.message ? '. Tap the orb to talk.' : ''}`}</span>
+        </p>
+
         <div className="w-full max-w-2xl space-y-3">
           {snap.transcript && (
             <p className="voice-transcript" aria-label="You said" lang={snap.language ?? undefined}>
@@ -252,7 +258,7 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
           <p>
             The microphone stays open during the whole conversation, also while InfoTrust is speaking, so that
             you can interrupt. It closes when you close this screen, press “Stop listening” or say nothing for
-            a minute.
+            about 20 seconds. The screen always shows whether it is open, and one tap opens it again.
           </p>
           <p>
             The sound is checked on this device. Only when it hears you speak, or you press “Send now”, is that

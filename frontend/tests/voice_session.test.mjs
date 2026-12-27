@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert';
 import {
-  VoiceSession, shownAnswer, stripWakePhrase, VOICE_UNAVAILABLE, NO_SPEECH, NOT_CAUGHT, MIC_FAILED, voiceFailureMessage,
+  VoiceSession, shownAnswer, stripWakePhrase, VOICE_UNAVAILABLE, NOBODY_SPOKE, NO_SPEECH, NOT_CAUGHT, MIC_FAILED, voiceFailureMessage,
   voiceFailureIsRetryable, NOTHING_TO_REPEAT, STOPPED, WELCOME, GREETING, WHICH_LANGUAGE, LANGUAGES_OFFERED, MAX_KEPT_AUDIO,
 } from '../src/services/voiceSession.ts';
 import { onlyHumming, conversationCommand, isOwnVoice, onlyNodding, withoutInterjection, withoutOwnWords } from '../src/services/voiceCommands.ts';
@@ -124,6 +124,27 @@ test('silence closes the microphone instead of holding it open', async () => {
   assert.equal(snap.message, NO_SPEECH);
   assert.deepEqual([phone.micOpen, calls.transcribe.length], [false, 0]);
   session.dispose();
+});
+
+test('after 20 seconds of silence the microphone closes, and one tap goes on with the same conversation', async () => {
+  const h = multilingual({ noSpeechMs: undefined });
+  const mic = () => [h.phone.micOpen, h.session.getSnapshot().micOpen];
+  await h.session.init();
+  await h.speak('Yaushe ake buɗe rumfunan zaɓe?', 'ha');
+  assert.equal(h.session.getSnapshot().phase, 'listening');
+  await h.phone.advance(19_000);
+  assert.deepEqual(mic(), [true, true]);
+  await h.phone.advance(2_000);
+  assert.deepEqual([...mic(), h.sent.transcribe], [false, false, 1]);
+  assert.deepEqual([h.session.getSnapshot().phase, h.session.getSnapshot().message], ['idle', NOBODY_SPOKE]);
+  const said = h.sent.spoken.length;
+  h.session.tap();
+  await h.phone.advance(200);
+  assert.deepEqual([...mic(), h.session.getSnapshot().phase], [true, true, 'listening']);
+  assert.equal(h.sent.spoken.length, said, 'no second greeting');
+  await h.speak('A Kano fa?', 'ha');
+  assert.deepEqual([h.sent.ask, h.sent.earlier.at(-1)], [['ha', 'ha'], ['Yaushe ake buɗe rumfunan zaɓe?']]);
+  h.session.dispose();
 });
 
 test('unavailable status fails closed with the service message', async () => {

@@ -196,6 +196,35 @@ test('it does not interrupt itself, and coughs and "mm-hmm" do not stop it', () 
   expect(log.transcribed).toBe(1) // and nothing but the question was uploaded
 }))
 
+test('the screen shows whether the microphone is open; 20 seconds of silence close it, and one tap opens it', () => withMic(FILES.silence, {}, async (page, context) => {
+  test.setTimeout(90_000)
+  const log = await scriptApi(context, [{ transcript: 'When do polls open?', language: 'en' }], { replySeconds: 2 })
+  await givePerson(page)
+  const sign = page.getByTestId('voice-mic')
+  await page.goto('/')
+  await page.getByRole('button', { name: /Talk to InfoTrust/ }).click()
+  await expect(sign).toHaveText('Microphone off. Tap the orb to talk.')
+  await page.getByRole('button', { name: 'Start listening' }).click()
+  await expect(sign).toHaveText('Microphone open')
+  await expect.poll(async () => (await inPage(page)).own.at(-1)?.[1], { timeout: 15_000 }).toBe('off') // the greeting
+  await say(page, 'question')
+  await phase(page, 'speaking')
+  await expect(sign).toHaveText('Microphone open') // so that it can be interrupted
+  await phase(page, 'listening')
+  const quiet = Date.now()
+  await expect(sign).toHaveText('Microphone off', { timeout: 30_000 })
+  await expect(page.getByText('Nobody spoke, so I stopped listening. Tap the orb to talk again.')).toBeVisible()
+  expect(Date.now() - quiet).toBeGreaterThan(17_000)
+  expect(Date.now() - quiet).toBeLessThan(24_000)
+  expect((await inPage(page)).micOpen).toBe(false)
+  await expect(answer(page)).toContainText('Answer 1 to: When do polls open?') // it can still be read
+  await orb(page).click()
+  await expect(sign).toHaveText('Microphone open')
+  await phase(page, 'listening')
+  expect(await inPage(page)).toMatchObject({ micOpen: true, requests: 2 })
+  expect([log.transcribed, log.spoken.length]).toEqual([1, 2]) // one greeting, one answer
+}))
+
 test('nothing is uploaded before speech, and closing releases the microphone and stops the voice', () => withMic(FILES.silence, {}, async (page, context) => {
   const log = await scriptApi(context, [{ transcript: 'When do polls open?', language: 'en' }])
   await givePerson(page)

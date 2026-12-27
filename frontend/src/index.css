@@ -510,6 +510,18 @@ html.reduced-motion ::after {
   text-decoration: none;
 }
 
+.voice-mic {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid rgba(167, 243, 208, 0.25);
+  border-radius: 9999px;
+  font-size: 0.8rem;
+  color: #a7f3d0;
+}
+.voice-mic[data-open="true"] { border-color: #6ee7b7; background: #6ee7b7; color: #022c22; font-weight: 600; }
+
 .voice-control {
   display: inline-flex;
   align-items: center;
