@@ -9,6 +9,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.modules.ai.language import LanguagePipeline
+from app.modules.ai.local_answer import local_spoken_answer
 from app.modules.ai.providers.language import MockLanguageProvider
 from app.modules.ai.providers.qa import MockQAProvider
 from app.modules.ai.providers.translation import MockTranslationProvider
@@ -412,6 +413,27 @@ def test_unconfirmed_voice_transcript_requires_confirmation():
     assert response.outcome == "needs_clarification"
     confirmed, _, _ = run(q=question(entered_by="voice", transcript_confirmed=True))
     assert confirmed.status == "ready"
+
+
+@pytest.mark.parametrize(("text", "language", "asks"), [
+    ("Ik bouw niet in die boare.", None, "Sorry, I didn't hear you well."),  # a Yoruba question, as it was written down
+    ("Ik bouw niet in die boare.", "yo", "Ẹ jọ̀ọ́, mi ò gbọ́ yín dáadáa."),
+    ("What is the best jollof rice recipe?", None, None),
+    ("Yaya ake dafa shinkafa?", "ha", None),
+])
+def test_speech_that_was_not_understood_is_never_called_off_topic(text, language, asks):
+    off_topic = understanding(intent="not_electoral", topics=["unrelated"], entities=[], search_queries_en=[text])
+    for entered_by in ("voice", "keyboard"):
+        q = question(text, selected_language=language, entered_by=entered_by,
+                     transcript_confirmed=True if entered_by == "voice" else None)
+        plan, response, _ = run(text, und=off_topic, q=q)
+        if asks and entered_by == "voice":
+            assert (plan.status, plan.retrieval) == ("needs_clarification", None)
+            assert [c.kind for c in response.clarifications] == ["say_again"]
+            assert "speech_not_understood" in response.diagnostics.codes
+            assert (local_spoken_answer(response) or spoken_answer(response)).startswith(asks)
+        else:
+            assert response.outcome == "out_of_scope"
 
 
 def test_voice_flag_is_required_only_for_voice():

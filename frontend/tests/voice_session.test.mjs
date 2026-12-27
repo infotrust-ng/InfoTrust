@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import {
   VoiceSession, shownAnswer, stripWakePhrase, VOICE_UNAVAILABLE, NOBODY_SPOKE, NO_SPEECH, NOT_CAUGHT, MIC_FAILED, voiceFailureMessage,
-  voiceFailureIsRetryable, NOTHING_TO_REPEAT, STOPPED, WELCOME, GREETING, WHICH_LANGUAGE, LANGUAGES_OFFERED, MAX_KEPT_AUDIO,
+  voiceFailureIsRetryable, NOTHING_TO_REPEAT, STOPPED, WELCOME, GREETING, WHICH_LANGUAGE, LANGUAGES_OFFERED, MAX_KEPT_AUDIO, SAY_AGAIN,
 } from '../src/services/voiceSession.ts';
 import { onlyHumming, conversationCommand, isOwnVoice, onlyNodding, withoutInterjection, withoutOwnWords } from '../src/services/voiceCommands.ts';
 import { SpeechDetector } from '../src/services/speechDetector.ts';
@@ -256,23 +256,26 @@ const REPLIES = {
     switched: { text: `switched ${code}`, language: code, speech_token: `v1.4.${code}` },
     which_language: { text: `which ${code}`, language: code, speech_token: `v1.5.${code}` },
     languages: { text: `list ${code}`, language: code, speech_token: `v1.6.${code}` },
+    say_again: { text: `again ${code}`, language: code, speech_token: `v1.7.${code}` },
   }])),
   switched: { text: 'switched en', language: 'en', speech_token: 'v1.4.en' },
   which_language: { text: WHICH_LANGUAGE, language: 'en', speech_token: 'v1.5.en' },
   languages: { text: LANGUAGES_OFFERED, language: 'en', speech_token: 'v1.6.en' },
+  say_again: { text: SAY_AGAIN, language: 'en', speech_token: 'v1.7.en' },
 };
 
 /** A person says each line in turn; the service hears it in the given language. */
 function multilingual(deps = {}, options = {}) {
   const lines = [];
-  const sent = { transcribe: 0, ask: [], texts: [], earlier: [], spoken: [] };
+  const sent = { transcribe: 0, expected: [], ask: [], texts: [], earlier: [], spoken: [] };
   const h = harness({ ...options, deps: {
     checkStatus: async () => ({ available: true, replies: REPLIES }),
-    transcribe: async (...args) => {
+    transcribe: async (_recording, signal, expected) => {
       sent.transcribe += 1;
-      assert.ok(args[1] instanceof AbortSignal && args.length === 2, 'no language is ever sent');
-      const [transcript, heard, clear] = lines.shift();
-      return { transcript, language: heard, language_clear: clear };
+      assert.ok(signal instanceof AbortSignal);
+      sent.expected.push(expected);
+      const [transcript, heard, clear, understood] = lines.shift();
+      return { transcript, language: heard, language_clear: clear, understood };
     },
     ask: async (text, language, earlier) => {
       sent.ask.push(language);
@@ -287,9 +290,9 @@ function multilingual(deps = {}, options = {}) {
     synthesize: async (binding) => { sent.spoken.push(binding.text); return new Blob(['wav']); },
     ...deps,
   } });
-  /** `clear` as the API reports it; left out, as an older API would. */
-  const speak = async (transcript, heard, clear) => {
-    lines.push([transcript, heard, clear]);
+  /** `clear` and `understood` as the API reports them; left out, as an older API would. */
+  const speak = async (transcript, heard, clear, understood) => {
+    lines.push([transcript, heard, clear, understood]);
     await h.turn();
   };
   return { ...h, lines, sent, speak };
@@ -305,6 +308,69 @@ test('each question is answered in the language it was spoken in', async () => {
   assert.equal(h.sent.transcribe, 5);
   assert.deepEqual(h.sent.ask, ['pcm', 'ha', 'yo', 'ig', 'en']);
   assert.deepEqual(h.sent.spoken, ['pcm', 'ha', 'yo', 'ig', 'en'].map((code) => `answer in ${code}`));
+  h.session.dispose();
+});
+
+test('the language of the conversation is expected next time, and another one still switches', async () => {
+  const h = multilingual();
+  await h.speak('Yaushe ake buɗe rumfunan zaɓe?', 'ha', true);
+  await h.speak('Lagos', 'en', false);
+  await h.speak('When do the polling units open?', 'en', true);
+  await h.speak('Speak Yoruba, please.', 'en', true);
+  await h.speak('Kedu mgbe a na-emepe ebe ịtụ vootu?', 'ig', true);
+  await h.speak('Biko, INEC?', 'ig', false);
+  // Nothing at first; then what was clearly spoken or asked for, never a single place name.
+  assert.deepEqual(h.sent.expected, [null, 'ha', 'ha', 'en', 'yo', 'ig']);
+  assert.deepEqual(h.sent.ask, ['ha', 'ha', 'en', 'ig', 'ig']);
+  h.session.dispose();
+});
+
+const NONSENSE = 'Ik bouw niet in die boare.'; // what a speech service wrote down for a Yoruba question
+
+test('speech that was not understood is asked for again in their language, and never becomes a question', async () => {
+  const h = multilingual();
+  await h.speak('Speak Hausa, please.', 'en', true);
+  await h.speak(NONSENSE, null, false, false);
+  assert.deepEqual([h.sent.ask, h.sent.spoken], [[], ['switched ha', 'again ha']]);
+  assert.deepEqual([h.session.getSnapshot().phase, h.session.getSnapshot().language], ['listening', 'ha']);
+  await h.speak('Yaushe ake buɗe rumfunan zaɓe?', 'ha', true, true);
+  assert.deepEqual([h.sent.ask, h.sent.earlier], [['ha'], [[]]], 'the nonsense is not remembered either');
+  h.session.dispose();
+});
+
+test('before any language is known, speech that was not understood is asked for again in English', async () => {
+  const h = multilingual();
+  await h.speak(NONSENSE, null, false, false);
+  assert.deepEqual([h.sent.ask, h.sent.spoken], [[], [SAY_AGAIN]]);
+  h.session.dispose();
+});
+
+test('a command or a language is followed even where the service was not sure what it heard', async () => {
+  const h = multilingual();
+  await h.speak('Hausa', null, false, false);
+  await h.speak('Na gode', null, false, false);
+  await h.speak('Speak Igo', null, false, false);
+  assert.deepEqual([h.sent.spoken, h.sent.ask], [['switched ha', 'thanks ha', 'which ha'], []]);
+  h.session.dispose();
+});
+
+test('asking to repeat is not a command or a request, whichever part of it InfoTrust hears of itself', () => {
+  const words = SAY_AGAIN.split(' ');
+  for (let from = 0; from < words.length; from += 1) {
+    for (let to = from + 1; to <= words.length; to += 1) {
+      const part = words.slice(from, to).join(' ');
+      assert.deepEqual([conversationCommand(part), languageRequest(part)], [null, null], part);
+    }
+  }
+});
+
+test('an answer that only asks to repeat is not an earlier question', async () => {
+  const h = multilingual();
+  const { ask } = h.session.deps;
+  h.session.deps.ask = async (...args) => ({ ...await ask(...args), outcome: 'needs_clarification', clarifications: [{ kind: 'say_again' }] });
+  await h.speak('Ìgbà wo ni ìdìbò ààrẹ?', 'yo', true);
+  await h.speak('Ìgbà wo ni ìdìbò gómìnà?', 'yo', true);
+  assert.deepEqual(h.sent.earlier, [[], []]);
   h.session.dispose();
 });
 
@@ -412,6 +478,16 @@ async function greeted(deps = {}) {
   assert.deepEqual([h.session.getSnapshot().phase, h.sent.spoken], ['listening', [GREETING]]);
   return h;
 }
+
+test('nonsense in reply to "which language?" is not kept as the question to answer', async () => {
+  const h = await greeted();
+  await h.speak(NONSENSE, null, false, false);
+  assert.deepEqual([h.sent.spoken.at(-1), h.sent.ask], [WHICH_LANGUAGE, []]);
+  await h.speak('Yoruba', 'en', false, true);
+  assert.deepEqual([h.sent.spoken.at(-1), h.sent.ask], ['switched yo', []]);
+  assert.deepEqual(h.sent.expected, [null, null]);
+  h.session.dispose();
+});
 
 test('someone who stays silent after the greeting hears the languages with the microphone closed, once', async () => {
   const h = await greeted();

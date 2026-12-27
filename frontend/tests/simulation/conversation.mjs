@@ -21,6 +21,11 @@ const FAULTS = {
     'answer_timeout', 'understand_timeout', 'follow_up_adds_place'],
   speak: ['speak_timeout'],
 };
+/** What the speech service wrote down instead, and the language it took it for (null: the one it was told). */
+const NONSENSE = [
+  ['Ik bouw niet in die boare.', 'nld'], ['\u05e9\u05de\u05d9 \u05e7\u05d5\u05dc\u05d3\u05d9 \u05d1\u05d5\u05e4\u05d5\u05df.', 'heb'],
+  ['Mi bodu wanle furuka simado.', null], ['Cuando pasa la vida entera.', 'spa'],
+];
 const numbersIn = (text) => (text.match(/\d+(?:[.,:]\d+)*/g) ?? []).join(' ');
 const plain = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const topicOf = new Map();
@@ -49,6 +54,7 @@ export async function converse(seed, backend) {
     seed, device, problems: [], languages: new Set(), switches: [], requests: [], unclear: [], breakIns: [], pauses: [],
     answers: 0, refusals: 0, courtesies: 0, faults: {}, missed: [], notHeard: [], ownWords: 0, falseStops: 0, emptyUploads: 0, uploads: 0, repeats: 0,
     unheard: 0, cutWords: 0, wrongTopic: 0, tapMode: false, services: 0, askedWhich: 0, opening: null,
+    misheard: 0, askedToRepeat: 0, expected: 0,
   };
   const problem = (kind, detail) => {
     out.problems.push({ kind, seed, t: Math.round(phone.now()), ...detail });
@@ -62,6 +68,7 @@ export async function converse(seed, backend) {
   const plays = []; // {ask, text, at, stoppedAt, endedAt}
   let online = true;
   let first = true;
+  const ears = random(seed * 86_028_121 + 29); // its own dice, so that the rest stays as it was
 
   const delayed = (ms, work) => {
     out.services += 1;
@@ -88,6 +95,7 @@ export async function converse(seed, backend) {
     return reply.body.data ?? reply.body;
   };
 
+  let latest = null; // the sentence that was last recorded
   /** What the speech service hears in the last `ms`: only words whose sound was recorded. */
   const heardIn = (ms) => {
     const to = phone.now();
@@ -104,6 +112,7 @@ export async function converse(seed, backend) {
       if (gone) out.cutWords += 1;
       parts.push(words.slice(gone).join(' '));
       line.heard = true;
+      latest = line;
       lang = line.lang;
     }
     // With hardly any echo cancellation the service also hears what InfoTrust was saying.
@@ -127,11 +136,12 @@ export async function converse(seed, backend) {
     }
     // Services often report Pidgin as English, and are sometimes simply wrong.
     const language = rnd.chance(0.12) ? rnd.pick([...LANGUAGES, null]) : lang === 'pcm' && rnd.chance(0.7) ? 'en' : lang;
-    return { text: parts.join(' '), language };
+    return { text: parts.join(' '), language, spoken: lang, nonsense: ears.pick(NONSENSE) };
   };
 
   const prompts = new Set(); // "Which language?" and the list, in every language
   const lists = new Set();
+  const repeats = new Set(); // "Could you ask me once more?", in every language
   const heardBefore = new WeakMap();
   const session = new VoiceSession({
     checkStatus: () => delayed(rnd.between(60, 300), async () => {
@@ -139,25 +149,40 @@ export async function converse(seed, backend) {
       for (const replies of [status.replies, ...Object.values(status.replies.by_language)]) {
         prompts.add(replies.which_language.text).add(replies.languages.text);
         lists.add(replies.languages.text);
+        repeats.add(replies.say_again.text);
       }
       return status;
     }),
     createMic: phone.createMic,
-    transcribe: async (recording) => {
+    transcribe: async (recording, _signal, expected) => {
       out.uploads += 1;
+      if (expected) out.expected += 1;
+      if (expected && expected !== session.getSnapshot().language) problem('wrong language expected', { expected });
       // The same recording sent again holds the same words.
       const again = heardBefore.get(recording.audio);
       const heard = again ?? heardIn(recording.durationMs);
+      const line = latest;
       heardBefore.set(recording.audio, heard);
       note(again ? 'heard again' : 'heard', heard);
       const ms = latency(300, 1300);
       const faults = some('transcribe');
+      // Yoruba is what the real service misheard most, when it was not told what to expect.
+      if (!again && heard.spoken && ears() < (heard.spoken === 'yo' ? 0.3 : 0.08)) {
+        faults.push(ears() < 0.8 ? 'misheard' : 'unintelligible');
+        line.garbled = true;
+      }
       const connected = online;
       // Everything random is drawn, and the timer set, before any real waiting: the same
       // seed must give the same conversation however busy the computer is.
       return delayed(ms, async () => {
         const audio = Buffer.from(await recording.audio.arrayBuffer()).toString('base64');
-        return call({ kind: 'transcribe', duration_ms: Math.round(recording.durationMs), audio, heard, faults }, connected);
+        const reply = await call({ kind: 'transcribe', duration_ms: Math.round(recording.durationMs), audio, heard, faults, hint: expected }, connected);
+        if (reply.transcript !== heard.text && NONSENSE.some(([text]) => text === reply.transcript)) {
+          out.misheard += 1;
+          if (reply.understood) problem('nonsense taken for a sentence', { transcript: reply.transcript });
+        }
+        if (line?.garbled) line.understood = reply.understood;
+        return reply;
       });
     },
     // Deliberately deaf to `signal`: a cancelled request still replies, late.
@@ -165,6 +190,7 @@ export async function converse(seed, backend) {
       const ask = { id: asks.length, text, language, earlier: earlier.map((item) => item.question), cancelled: false, at: phone.now() };
       asks.push(ask);
       note('ask', { id: ask.id, text, language });
+      if (NONSENSE.some(([words]) => text.includes(words))) problem('nonsense was asked', { text });
       signal.addEventListener('abort', () => { ask.cancelled = true; });
       const body = {
         text, selected_language: language, entered_by: 'voice', transcript_confirmed: true,
@@ -265,6 +291,7 @@ export async function converse(seed, backend) {
       caption = snap.message;
       if (prompts.has(caption)) asked += 1;
       if (lists.has(caption)) offered += 1;
+      if (repeats.has(caption)) out.askedToRepeat += 1;
     }
     if (snap.tapToInterrupt) out.tapMode = true;
     if (snap.answer === shown) return;
@@ -338,12 +365,25 @@ export async function converse(seed, backend) {
 
   /** Say it, and again if InfoTrust plainly did not hear. Returns the line that got through. */
   async function speakUp(text, lang, { over = false } = {}) {
+    let garbled = 0;
     for (let attempt = 0; attempt < 3; attempt += 1) {
       if (!over || attempt) await ready();
       if (!over) await phone.advance(rnd.between(250, 1800));
       const uploads = out.uploads;
       const line = utter(text, lang);
       await phone.until(() => out.uploads > uploads && line.heard, line.end - phone.now() + 3500);
+      if (line.heard && line.garbled) {
+        await phone.until(() => line.understood !== undefined || ['error', 'unavailable'].includes(phase()), 40_000);
+        if (line.understood === false && garbled < 4) {
+          // InfoTrust could not make it out and asks for it again: so the person says it again.
+          const asks = out.askedToRepeat + asked;
+          await phone.until(() => out.askedToRepeat + asked > asks || resting(), 20_000);
+          garbled += 1;
+          attempt -= 1;
+          over = false;
+          continue;
+        }
+      }
       if (line.heard) return line;
       if (online) out.repeats += 1;
     }

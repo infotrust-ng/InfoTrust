@@ -31,6 +31,15 @@ import httpx
 
 from .voice import SynthesizedAudio, Transcript, VoiceProviderError
 
+# Told which language to speak, v3 pronounces it as that language. Its list has Hausa and
+# Yoruba but not Igbo, and eleven_multilingual_v2 does not accept the setting for them.
+_SPOKEN_AS = {"eleven_v3": frozenset({"ha", "yo"})}
+# Scribe has no Pidgin of its own and writes it down as English.
+_LISTENED_FOR_AS = {"pcm": "en"}
+# Only these models can be told about more than one language.
+_SEVERAL_LANGUAGES = frozenset({"scribe_v3"})
+# A guess that the service itself thinks is more likely wrong than right is no guess.
+_SURE = 0.5
 # Scribe reports ISO 639-3-ish codes; the voice contract uses the app's codes.
 _LANGUAGE_ALIASES = {
     "eng": "en", "en": "en",
@@ -97,16 +106,25 @@ class ElevenLabsVoiceProvider:
 
     # --- public ---------------------------------------------------------
 
-    def transcribe(self, audio: bytes, mime_type: str, language: str | None = None) -> Transcript:
+    def transcribe(self, audio: bytes, mime_type: str, language: str | None = None,
+                   others: tuple[str, ...] = ()) -> Transcript:
+        """What was said. ``language`` is the one to expect; ``others`` may be spoken as well.
+
+        ``others`` is what lets somebody change the language in the middle of a conversation.
+        A model that takes only one language is not told any when there are others, because
+        it would then write everything down as that one.
+        """
         if not self._api_key:
             raise VoiceProviderError("CONFIGURATION_ERROR")
         extension = _MIME_EXTENSIONS.get(mime_type, "webm")
         files = {"file": (f"recording.{extension}", audio, mime_type)}
         data = {"model_id": self.stt_model, "tag_audio_events": "false"}
-        # Auto-detection is better than forcing the UI selection onto a model that
-        # already supports Nigerian languages; the detected code is returned.
-        if language:
-            data["language_code"] = language
+        if language and (not others or self.stt_model in _SEVERAL_LANGUAGES):
+            expected = _LISTENED_FOR_AS.get(language, language)
+            data["language_code"] = expected
+            also = dict.fromkeys(_LISTENED_FOR_AS.get(code, code) for code in others)
+            if also := [code for code in also if code != expected]:
+                data["secondary_language_codes"] = also  # sent as one form field each
         body = self._request_json(
             "POST",
             "/speech-to-text",
@@ -119,16 +137,23 @@ class ElevenLabsVoiceProvider:
         if not isinstance(text, str):
             raise VoiceProviderError("MALFORMED_RESPONSE")
         detected = body.get("language_code")
+        known = _LANGUAGE_ALIASES.get(str(detected).lower()) if detected else None
+        odds = body.get("language_probability")
+        sure = not isinstance(odds, int | float) or odds >= _SURE
         return Transcript(
             text=text.strip(),
             model=self.stt_model,
-            language=_LANGUAGE_ALIASES.get(str(detected).lower()) if detected else None,
+            language=known if sure else None,
+            foreign=bool(detected) and known is None,
+            unsure=not sure,
         )
 
-    def synthesize(self, text: str, language: str) -> SynthesizedAudio:  # noqa: ARG002 - language kept for the contract
+    def synthesize(self, text: str, language: str) -> SynthesizedAudio:
         if not self._api_key:
             raise VoiceProviderError("CONFIGURATION_ERROR")
         payload = {"text": text, "model_id": self.tts_model}
+        if language in _SPOKEN_AS.get(self.tts_model, ()):
+            payload["language_code"] = language
         audio = self._request_bytes(
             "POST",
             f"/text-to-speech/{self.voice_id}",

@@ -76,8 +76,13 @@ class Transcript:
     text: str
     model: str
     # Provider-detected language (ISO 639-1 where known); None when the provider
-    # does not report one. Never inferred from the UI selection.
+    # does not report one, or is unsure of it. Never inferred from the UI selection.
     language: str | None = None
+    # The provider reported a language that is none of the five: it wrote down something
+    # else than was said ("Ik bouw niet in die boare." for a Yoruba question).
+    foreign: bool = False
+    # It named one of the five, but as more likely wrong than right.
+    unsure: bool = False
 
 
 CallObserver = Callable[[str, str, int | str], None]
@@ -110,7 +115,8 @@ class GeminiVoiceProvider:
 
     # --- public ---------------------------------------------------------
 
-    def transcribe(self, audio: bytes, mime_type: str, language: str | None = None) -> Transcript:  # noqa: ARG002 - language kept for the shared contract
+    def transcribe(self, audio: bytes, mime_type: str, language: str | None = None,
+                   others: tuple[str, ...] = ()) -> Transcript:  # noqa: ARG002 - languages kept for the shared contract
         payload = {
             "contents": [{
                 "role": "user",

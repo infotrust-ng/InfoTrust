@@ -360,6 +360,7 @@ _QA_CODES: dict[str, str] = {
         ),
         "choose_language",
     ),
+    "speech_not_understood": "confirm_transcript",
     **dict.fromkeys(
         ("translation_error", "translation_not_configured", "translation_rejected"),
         "answer_not_translated",

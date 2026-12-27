@@ -7,7 +7,9 @@ NOT YET NATIVE-REVIEWED. Each language needs a native speaker to read this file 
 it stops being listed in ``voice_experimental_languages``. Change wording here only.
 ``{by}`` is the publisher's name. "switched" confirms a language the person asked for,
 "which_language" asks again when that was unclear, and "languages" lists them. Only
-"languages" may name one: it is the only reply read with the microphone closed.
+"languages" may name one: it is the only reply read with the microphone closed. "say_again"
+asks for something to be repeated, in other words than people use to say "repeat that":
+InfoTrust could otherwise hear its own voice give that command.
 """
 
 from __future__ import annotations
@@ -45,6 +47,7 @@ PHRASES: dict[str, dict[str, str]] = {
         "ask.location": "Which state or area you dey ask about?",
         "ask.scope": "Which election you mean?",
         "ask.reference": "Wetin exactly you dey talk about?",
+        "say_again": "Abeg, I no hear you well. Ask me one more time.",
     },
     "ha": {
         "greeting": "Sannu! Ni ne InfoTrust. Me kake so ka sani game da zaɓe?",
@@ -82,6 +85,7 @@ PHRASES: dict[str, dict[str, str]] = {
         "ask.location": "Wace jiha ko wane wuri kake tambaya a kai?",
         "ask.scope": "Wane zaɓe kake nufi?",
         "ask.reference": "Me kake nufi daidai?",
+        "say_again": "Yi haƙuri, ban ji sosai ba. Don Allah a sake tambaya.",
     },
     "yo": {
         "greeting": "Ẹ káàbọ̀! Èmi ni InfoTrust. Kí ni ẹ fẹ́ mọ̀ nípa ìdìbò?",
@@ -118,6 +122,7 @@ PHRASES: dict[str, dict[str, str]] = {
         "ask.location": "Ìpínlẹ̀ tàbí agbègbè wo ni ẹ ń béèrè nípa rẹ̀?",
         "ask.scope": "Ìdìbò wo ni ẹ ní lọ́kàn?",
         "ask.reference": "Kí gan-an ni ẹ ní lọ́kàn?",
+        "say_again": "Ẹ jọ̀ọ́, mi ò gbọ́ yín dáadáa. Ẹ béèrè lẹ́ẹ̀kan sí i.",
     },
     "ig": {
         "greeting": "Nnọọ! Abụ m InfoTrust. Gịnị ka ị chọrọ ịma gbasara ntuli aka?",
@@ -155,6 +160,7 @@ PHRASES: dict[str, dict[str, str]] = {
         "ask.location": "Kedu steeti maọbụ ebe ị na-ajụ maka ya?",
         "ask.scope": "Kedu ntuli aka ị na-ekwu maka ya?",
         "ask.reference": "Kedu ihe kpọmkwem ị na-ekwu maka ya?",
+        "say_again": "Ndo, anụghị m gị nke ọma. Biko jụọ m ọzọ.",
     },
 }
 

@@ -81,6 +81,25 @@ _NEUTRAL = frozenset((
     "jigawa kaduna kano katsina kebbi kogi kwara lagos legas nasarawa niger ogun ondo osun oyo plateau rivers sokoto "
     "taraba yobe zamfara abuja fct north south east west central").split())
 _SHORT = 3
+# "Speak Hausa", "Mu yi magana da Turanci": whatever stands around it, this was understood.
+_LANGUAGE_NAMES = frozenset((
+    "english turanci bekee geesi pidgin hausa hausanci yoruba yarbanci igbo ibo inyamuranci").split())
+
+
+def _telling(spoken: list[str]) -> list[str]:
+    """The words that may say which language this is: no names, places, numbers or small replies."""
+    return [word for word in spoken if word not in _NEUTRAL and not any(c.isdigit() for c in word)]
+
+
+def _recognised(text: str, spoken: list[str], telling: list[str]) -> Counter[str]:
+    """How many words of each language there are."""
+    found = Counter({code: sum(word in words for word in telling) for code, words in _MARKERS.items()})
+    raw = unicodedata.normalize("NFC", unicodedata.normalize("NFD", text).translate({0x300: None, 0x301: None, 0x304: None}))
+    for code, letters in _LETTERS.items():
+        found[code] += sum(bool(letters.search(word)) for word in raw.split()
+                           if not any(part in _MARKERS[code] for part in words_of(word)))
+    found["pcm"] += len(_PIDGIN_GRAMMAR.findall(" ".join(spoken)))
+    return found
 
 
 def read_language(text: str, detected: str | None = None) -> tuple[str | None, bool]:
@@ -92,15 +111,10 @@ def read_language(text: str, detected: str | None = None) -> tuple[str | None, b
     """
     detected = detected if detected in LANGUAGES else None
     spoken = words_of(text)
-    telling = [word for word in spoken if word not in _NEUTRAL and not any(c.isdigit() for c in word)]
+    telling = _telling(spoken)
     if not telling:
         return detected, False
-    found = Counter({code: sum(word in words for word in telling) for code, words in _MARKERS.items()})
-    raw = unicodedata.normalize("NFC", unicodedata.normalize("NFD", text).translate({0x300: None, 0x301: None, 0x304: None}))
-    for code, letters in _LETTERS.items():
-        found[code] += sum(bool(letters.search(word)) for word in raw.split()
-                           if not any(part in _MARKERS[code] for part in words_of(word)))
-    found["pcm"] += len(_PIDGIN_GRAMMAR.findall(" ".join(spoken)))
+    found = _recognised(text, spoken, telling)
     others = found["ha"] + found["yo"] + found["ig"]
     if _SHARED_BY_PIDGIN_AND_YORUBA in telling:
         found["yo" if found["yo"] or "ń" in text else "pcm"] += 1
@@ -121,3 +135,57 @@ def read_language(text: str, detected: str | None = None) -> tuple[str | None, b
     if len(telling) > _SHORT and most - next_most < 2 and next_most and detected != first:
         return first, False
     return first, most >= enough
+
+
+# Ordinary words that never say which language it is, because others share them or because
+# English ones are borrowed. Three of one language's, in a short sentence, do say that it is
+# no nonsense.
+_LITTLE = {code: frozenset(words.split()) for code, words in {
+    "en": "a an i in of on to at by for as it he she we you so up no all each every am pm new old first last next "
+          "said say says got get give given take tell told ask know need want think help use used sure really true false "
+          "poll polls open opens close closes start starts end ends hold day days hour hours week month year number people "
+          "person officer official officials machine machines paper ballot box permanent collect allowed result count "
+          "counted won win lost winner votes announced declared cancelled postponed changed moved nationwide",
+    "pcm": "na go no say make them e i we you for am don fit one",
+    "ha": "a an ta ya ce ba da na ne mu ku su shi ita za don ko in ga",
+    "yo": "a o e ni ti mo mi ko le fi si wa n se je ri pe ki",
+    "ig": "a o i na ka ga m ma ya ha ihi si maka bi",
+}.items()}
+
+
+def makes_sense(text: str, *, foreign: bool = False, unsure: bool = False) -> bool:
+    """Whether this can be what somebody said in one of the five languages.
+
+    A speech service that does not follow a language writes down something else: Yoruba has
+    come back as Dutch and as Hebrew. ``foreign`` says that the service took it for a language
+    that is none of the five; it often calls Hausa "Spanish" while writing the Hausa words
+    down, so enough recognised words overrule it. ``unsure`` says that its guess among the
+    five is worth nothing, for example because it was told which one to expect.
+
+    Names, places, numbers and small replies always make sense. So do one to three unknown
+    words, unless they were taken for a foreign language: there is too little to go by.
+    """
+    if any(c.isalpha() and unicodedata.category(c) != "Lm" and "LATIN" not in unicodedata.name(c, "") for c in text):
+        return False
+    spoken = words_of(text)
+    telling = _telling(spoken)
+    if not telling or not _LANGUAGE_NAMES.isdisjoint(spoken):
+        return True
+    known = max(_recognised(text, spoken, telling).values())
+    if foreign:
+        return read_language(text)[1] and (2 * known >= len(telling) or (known >= 2 and 3 * known >= len(telling)))
+    if known or not unsure or len(telling) <= _SHORT:
+        return True
+    little = max(sum(word in words for word in spoken) for words in _LITTLE.values())
+    return little >= 3 and 3 * little >= len(spoken)
+
+
+# Listened to without being told the language, Yoruba came out worst and Igbo best (ten
+# questions, 2026-12-27). So that is the order to try them in when nothing else is known.
+_OFTEN_MISHEARD = ("yo", "ha", "ig", "en")
+
+
+def language_to_try(text: str, detected: str | None, tried: str | None) -> str:
+    """The language to expect when a recording that made no sense is listened to again."""
+    hinted = read_language(text)[0]
+    return next(code for code in (hinted, detected, *_OFTEN_MISHEARD) if code in LANGUAGES and code != tried)

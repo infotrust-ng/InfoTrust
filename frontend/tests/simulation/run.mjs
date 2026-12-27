@@ -85,6 +85,7 @@ export function summarise(results) {
     requestsOnce: once(requests), requestsOverGreeting: once(requests.filter((item) => item.greeting)),
     openings: Object.fromEntries([...new Set(all('opening'))].map((kind) => [kind ?? 'other', all('opening').filter((item) => item === kind).length])),
     askedWhich: sum('askedWhich'),
+    misheard: sum('misheard'), askedToRepeat: sum('askedToRepeat'), expected: sum('expected'),
     unclear: { total: all('unclear').length, stayed: all('unclear').filter((item) => item.right).length },
     interruptions: {
       byVoice: byVoice.length, stopped: stopped.length, missed: byVoice.length - stopped.length,
@@ -128,6 +129,7 @@ function print(summary, seconds) {
   for (const [where, { total, saidOnce, withRepeats }] of [['all', s.requestsOnce], ['over the greeting', s.requestsOverGreeting]]) {
     console.log(`  requests followed, ${where}: said once ${saidOnce}/${total} (${percent(saidOnce, total)}), with repeats ${withRepeats}/${total}`);
   }
+  console.log(`  the language was expected in ${s.expected} recordings; not understood even when heard again ${s.misheard}, asked to repeat ${s.askedToRepeat}`);
   console.log('  openings', s.openings, ` had to ask for the language of a question ${s.askedWhich}`);
   console.log(`  interruptions by voice ${s.interruptions.byVoice} (missed ${s.interruptions.missed}), by tap ${s.interruptions.tapped}, noises ignored ${s.interruptions.noisesIgnored}/${s.interruptions.noises}, went on after a pause ${s.interruptions.noisesWentOn}`);
   console.log('  confirmed speech to silence (ms)', s.interruptions.confirmToStop, ' first sound to silence (ms)', s.interruptions.firstSoundToStop);

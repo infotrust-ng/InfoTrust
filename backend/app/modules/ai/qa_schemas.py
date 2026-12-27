@@ -329,7 +329,7 @@ Outcome = Literal[
     "unavailable",
 ]
 ClarificationKind = Literal[
-    "name", "date", "location", "scope", "reference", "language", "confirm_transcript"
+    "name", "date", "location", "scope", "reference", "language", "confirm_transcript", "say_again"
 ]
 CaveatKey = Literal[
     "mock_data",

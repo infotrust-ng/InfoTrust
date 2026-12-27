@@ -65,6 +65,7 @@ from .qa_validation import (
     CAVEATS,
     HEADLINES,
     REPORT_FINDINGS,
+    clarification,
     is_outdated,
     protected_spans,
     question_clarifications,
@@ -75,6 +76,7 @@ from .qa_validation import (
 )
 from .schemas import TextInput
 from .source_steps import are_voting_steps, asks_how_to_vote, asks_remote_voting, use_source_steps
+from .spoken_language import makes_sense
 from .translation import TranslationPipeline
 from .translation_schemas import TranslationRequest
 
@@ -100,6 +102,7 @@ QA_PIPELINE_CODES: tuple[str, ...] = (
     "language_not_selected",
     "no_citable_evidence",
     "published_reports_disagree",
+    "speech_not_understood",
     "translation_error",
     "translation_not_configured",
     "translation_rejected",
@@ -227,6 +230,11 @@ class QuestionAnsweringPipeline:
             HIGH_IMPACT_TOPICS.intersection(understanding.topics)
         )
         if understanding.intent == "not_electoral":
+            if question.entered_by == "voice" and not makes_sense(question.text, unsure=True):
+                # Not off topic: the speech service wrote down something nobody said.
+                codes.append("speech_not_understood")
+                return plan("needs_clarification", understanding, high_impact=high_impact,
+                            clarifications=[clarification("say_again")])
             return plan("out_of_scope", understanding, high_impact=high_impact)
         clarifications = question_clarifications(
             question.text,

@@ -15,6 +15,10 @@ from .spoken_answer import UNDATED_GUIDANCE
 _SPOKEN_CAVEATS = ("mock_data", "high_impact", "uncertain_answer", "related_under_review")
 
 
+def _question_back(lang: str, kind: str) -> str | None:
+    return phrase(lang, f"ask.{kind}") or phrase(lang, kind)
+
+
 def local_spoken_answer(response: QAResponse) -> str | None:
     """The text to speak in the person's language, or None to use English."""
     lang = response.original_language
@@ -24,7 +28,7 @@ def local_spoken_answer(response: QAResponse) -> str | None:
         return None
     said: list[str | None] = []
     if response.clarifications:
-        said += [phrase(lang, f"ask.{item.kind}") for item in response.clarifications]
+        said += [_question_back(lang, item.kind) for item in response.clarifications]
     elif not response.statements or response.outcome == "partially_answered":
         said.append(phrase(lang, f"headline.{response.outcome}"))
     sources = {source.evidence_id: source for source in response.sources}
@@ -63,6 +67,6 @@ def local_wording(response: QAResponse) -> dict | None:
     return {
         "language": lang,
         "headline": phrase(lang, f"headline.{response.outcome}") or response.headline.text,
-        "clarifications": [phrase(lang, f"ask.{item.kind}") or item.prompt.text for item in response.clarifications],
+        "clarifications": [_question_back(lang, item.kind) or item.prompt.text for item in response.clarifications],
         "caveats": [phrase(lang, f"caveat.{item.key}") or item.text.text for item in response.caveats],
     }

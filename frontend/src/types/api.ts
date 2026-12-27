@@ -544,6 +544,8 @@ interface FixedReplies {
   switched?: SignedReply | null;
   /** The language question again, when the reply was unclear. */
   which_language?: SignedReply | null;
+  /** Asks for something to be repeated that could not be made out. */
+  say_again?: SignedReply | null;
   /** The list of languages, the only reply that names any. */
   languages?: SignedReply | null;
 }
@@ -641,6 +643,8 @@ export interface VoiceTranscription {
   language: QALanguage | null;
   /** Whether the words are clear enough to move a conversation to that language. */
   language_clear?: boolean;
+  /** False when it is none of the five languages, even listened to twice. */
+  understood?: boolean;
   clarification_reasons: string[];
   requires_confirmation: true;
   model: string;

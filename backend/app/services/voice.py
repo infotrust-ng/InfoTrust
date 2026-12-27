@@ -17,6 +17,7 @@ import base64
 import hashlib
 import hmac
 import io
+import logging
 import re
 import struct
 import time
@@ -29,19 +30,24 @@ from app.core.config import Settings
 from app.modules.ai.local_answer import local_spoken_answer
 from app.modules.ai.local_phrases import PHRASES, phrase
 from app.modules.ai.providers.elevenlabs_voice import ElevenLabsVoiceProvider
-from app.modules.ai.providers.voice import GeminiVoiceProvider, VoiceProviderError
+from app.modules.ai.providers.voice import GeminiVoiceProvider, Transcript, VoiceProviderError
 from app.modules.ai.qa_schemas import QAResponse
+from app.modules.ai.qa_validation import clarification
 from app.modules.ai.spoken_answer import spoken_answer
-from app.modules.ai.spoken_language import read_language
+from app.modules.ai.spoken_language import language_to_try, makes_sense, read_language
 from app.modules.ai.turns import without_repeats
 from app.modules.ai.voice_policy import clarification_reasons
 from app.modules.ai.voice_schemas import SpeechSynthesisRequest, SpeechTranscription
 from app.services.speech_cache import speech_cache, speech_key
 
+logger = logging.getLogger(__name__)
+
 UNAVAILABLE_MESSAGE = "Voice is unavailable — online service required."
 # The only things the voice says that are not answers: the greeting that opens a
 # conversation, the reply to "thank you", "okay" to a language the person asked for, the
-# question again when that was unclear, and the list of languages.
+# question again when that was unclear, the list of languages, and asking them to repeat
+# something that could not be made out. That last one must not sound like "say it again",
+# which is a command: InfoTrust could hear itself give it.
 # Only the list may name a language: it is read with the microphone closed. In anything said
 # with it open, InfoTrust could hear itself name one and take that for a request.
 GREETING_REPLY = "Hi, I'm InfoTrust. Which language would you like to speak?"
@@ -49,12 +55,14 @@ THANKS_REPLY = "You're welcome. Ask another question any time."
 SWITCHED_REPLY = "Okay. Go ahead."
 WHICH_LANGUAGE_REPLY = "Sorry, which language would you like to speak?"
 LANGUAGES_REPLY = "I speak English, Pidgin, Hausa, Yoruba and Igbo. Which one would you like?"
+SAY_AGAIN_REPLY = clarification("say_again").prompt.text
 FIXED_REPLIES = {
     "greeting": GREETING_REPLY,
     "thanks": THANKS_REPLY,
     "switched": SWITCHED_REPLY,
     "which_language": WHICH_LANGUAGE_REPLY,
     "languages": LANGUAGES_REPLY,
+    "say_again": SAY_AGAIN_REPLY,
 }
 VOICE_LANGUAGES = ("en", "pcm", "ha", "yo", "ig")
 TOKEN_VERSION = "v1"
@@ -348,6 +356,9 @@ class TranscriptionResult:
     language_clear: bool
     clarification_reasons: list[str]
     model: str
+    # False when even listening again gave something that is none of the five languages. It
+    # must not be answered: the person has to be asked to repeat it.
+    understood: bool = True
 
     def as_dict(self) -> dict:
         # Transcript only. This service never answers; the client must show the
@@ -356,10 +367,44 @@ class TranscriptionResult:
             "transcript": self.transcript,
             "language": self.language,
             "language_clear": self.language_clear,
+            "understood": self.understood,
             "clarification_reasons": self.clarification_reasons,
             "requires_confirmation": True,
             "model": self.model,
         }
+
+
+def _sense_in(result: Transcript, expected: str | None) -> bool:
+    # A service that was told which language to expect names that one whatever it hears.
+    return makes_sense(result.text, foreign=result.foreign,
+                       unsure=result.unsure or (expected is not None and result.language == expected))
+
+
+def _listen(
+    provider: GeminiVoiceProvider | ElevenLabsVoiceProvider, audio: bytes, mime: str, hint: str | None
+) -> tuple[Transcript, bool]:
+    """What was said, and whether it makes sense in one of the five languages.
+
+    ``hint`` is the language to expect. The others are always allowed with it, so that
+    somebody can change to one of them. If the words make no sense, the recording is listened
+    to once more with a better hint, and never a third time.
+    """
+    def expecting(language: str | None) -> Transcript:
+        others = tuple(code for code in VOICE_LANGUAGES if code != language) if language else ()
+        return provider.transcribe(audio, mime, language, others)
+
+    first = expecting(hint)
+    if not first.text.strip() or _sense_in(first, hint):
+        return first, True
+    better = language_to_try(first.text, first.language, hint)
+    try:
+        second = expecting(better)
+    except VoiceProviderError as error:
+        logger.warning("voice.listen_again.failed", extra={"voice": {"code": error.code}})
+        return first, False
+    clear = bool(second.text.strip()) and _sense_in(second, better)
+    logger.info("voice.listen_again", extra={"voice": {"expected": hint, "then": better, "understood": clear}})
+    return (second, True) if clear else (first, False)
 
 
 def transcribe(
@@ -369,7 +414,13 @@ def transcribe(
     declared_duration_ms: int | None,
     language: str | None,
     settings: Settings,
+    *,
+    hint: str | None = None,
 ) -> TranscriptionResult:
+    """``language`` is final: the words are taken to be in it. ``hint`` only helps to hear them.
+
+    With a hint, or with neither, the words themselves say which language they are in.
+    """
     if language is not None and language not in settings.voice_speech_languages:
         raise VoiceRequestRejected(
             "VOICE_LANGUAGE_UNSUPPORTED", 422, "Voice is not yet available in this language. Please type your question."
@@ -377,11 +428,15 @@ def transcribe(
     mime = validate_audio(audio, content_type, declared_duration_ms, settings)
     started = perf_counter()
     try:
-        result = provider.transcribe(audio, mime, language)
+        if language:
+            result, understood = provider.transcribe(audio, mime, language), True
+        else:
+            result, understood = _listen(provider, audio, mime, hint)
     except VoiceProviderError as error:
         raise _unavailable(error) from None
     text = without_repeats(" ".join(result.text.split()))[: settings.voice_max_transcript_chars]
     heard, clear = (language, True) if language else read_language(text, result.language)
+    clear = clear and understood
     resolved_language = heard or "und"
     record = SpeechTranscription(
         request_id=uuid.uuid4(),
@@ -399,6 +454,7 @@ def transcribe(
         language_clear=clear,
         clarification_reasons=list(clarification_reasons(record, selected_language=language)),
         model=result.model,
+        understood=understood,
     )
 
 

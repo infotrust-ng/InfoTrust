@@ -192,6 +192,7 @@ _CLARIFY = {
     "reference": "What does “{span}” refer to? Please describe it in a little more detail.",
     "language": "We are not sure which language you used. Please choose your language.",
     "confirm_transcript": "Please check that the text of your question is correct before we answer.",
+    "say_again": "Sorry, I didn't hear you well. Could you ask me once more?",
 }
 _CLARIFY_NO_SPAN = {
     "name": "Which person or organisation do you mean? Please add a full name or role.",

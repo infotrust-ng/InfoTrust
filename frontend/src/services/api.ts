@@ -590,16 +590,19 @@ export class ApiClient {
     });
   }
 
-  /** Sends recorded audio for transcription. Returns the transcript only, never an answer. */
+  /**
+   * Sends recorded audio for transcription. Returns the transcript only, never an answer.
+   * `hint` is the language to expect; the transcript may still be in another one.
+   */
   async transcribeVoice(
     audio: Blob,
     mimeType: string,
     durationMs: number,
-    language?: QALanguage | null,
+    hint?: QALanguage | null,
     options?: RequestOptions
   ) {
     const params = new URLSearchParams({ duration_ms: String(Math.max(1, Math.round(durationMs))) });
-    if (language) params.set('language', language);
+    if (hint) params.set('hint', hint);
     return this.request<VoiceTranscription>(`/api/v1/voice/transcribe?${params}`, {
       method: 'POST',
       body: audio,

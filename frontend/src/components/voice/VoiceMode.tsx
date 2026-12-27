@@ -53,8 +53,8 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
         checkStatus: () => loadVoiceStatus(),
         createMic: createConversationMic,
         compress: encodeOpus,
-        transcribe: async (recording, signal) =>
-          (await defaultApiClient.transcribeVoice(recording.audio, recording.mimeType, recording.durationMs, null, { signal })).data,
+        transcribe: async (recording, signal, expected) =>
+          (await defaultApiClient.transcribeVoice(recording.audio, recording.mimeType, recording.durationMs, expected, { signal })).data,
         ask: (text, language, earlier, signal) =>
           live.current.askQaAction({
             text,

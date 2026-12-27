@@ -17,7 +17,9 @@
  *   never on-device;
  * - each question is answered in the language it was spoken in; asking for a language, or
  *   speaking a clear sentence in another one, switches. An unclear one is asked for again,
- *   never guessed. InfoTrust names the languages only while the microphone is closed, so that
+ *   never guessed. The speech service is told which language to expect once that is known,
+ *   but the words decide. What it cannot make out is never sent on as a question: the person
+ *   is asked to repeat it. InfoTrust names the languages only while the microphone is closed, so that
  *   it cannot take its own voice for a request;
  * - the answer comes from the existing grounded QA pipeline, and only its
  *   validated `speech` text (bound by the backend's `speech_token`) is spoken;
@@ -62,7 +64,9 @@ export interface VoiceSessionSnapshot {
   micOpen: boolean;
 }
 
-type FixedReplies = Partial<Record<'greeting' | 'thanks' | 'switched' | 'which_language' | 'languages', SpeechBinding | null>>;
+type FixedReplies = Partial<
+  Record<'greeting' | 'thanks' | 'switched' | 'which_language' | 'languages' | 'say_again', SpeechBinding | null>
+>;
 
 export interface VoiceSessionStatus {
   available: boolean;
@@ -78,6 +82,8 @@ export interface Transcript {
   language?: string | null;
   /** Whether the words are clear enough to switch to that language. */
   language_clear?: boolean | null;
+  /** False when it is none of the five languages, even listened to twice. Older APIs leave it out. */
+  understood?: boolean | null;
 }
 
 export interface VoiceSessionDeps {
@@ -85,8 +91,11 @@ export interface VoiceSessionDeps {
   createMic: () => ConversationMic | null;
   /** Makes the recording smaller for the upload; null where this browser cannot, and WAV is sent. */
   compress?: (frames: Float32Array[]) => Promise<Blob | null>;
-  /** The service always works out the language by itself. */
-  transcribe: (rec: Recording, signal: AbortSignal) => Promise<Transcript>;
+  /**
+   * `expected` is the language of the conversation so far. It only helps the service to hear
+   * the words: a sentence in another language still comes back as that language.
+   */
+  transcribe: (rec: Recording, signal: AbortSignal, expected: QALanguage | null) => Promise<Transcript>;
   ask: (text: string, language: QALanguage | null, earlier: EarlierQuestion[], signal: AbortSignal) => Promise<VoiceAnswer>;
   synthesize: (binding: SpeechBinding, signal: AbortSignal) => Promise<Blob>;
   play: (audio: Blob) => Playback;
@@ -122,6 +131,8 @@ export const WELCOME = "You're welcome. Ask another question any time.";
 /** Shown while the wake greeting plays, or instead of it when it cannot be spoken. */
 export const GREETING = "Hi, I'm InfoTrust. Which language would you like to speak?";
 export const WHICH_LANGUAGE = 'Sorry, which language would you like to speak?';
+/** Not "say it again": InfoTrust may hear itself, and that is a command. */
+export const SAY_AGAIN = "Sorry, I didn't hear you well. Could you ask me once more?";
 export const LANGUAGES_OFFERED = 'I speak English, Pidgin, Hausa, Yoruba and Igbo. Which one would you like?';
 export const NOTHING_TO_REPEAT = 'There is no answer to repeat yet. Ask a question first.';
 /** After an answer, silence is not a mistake. */
@@ -702,7 +713,7 @@ export class VoiceSession {
     let result: Transcript;
     try {
       const recording = { audio, mimeType: audio.type, durationMs: frames.length * FRAME_MS };
-      result = await this.twice(sent, (signal) => this.deps.transcribe(recording, signal));
+      result = await this.twice(sent, (signal) => this.deps.transcribe(recording, signal, this.expected));
     } catch (error) {
       if (this.take !== take || take.sent !== sent) return;
       const code = codeOf(error);
@@ -718,7 +729,12 @@ export class VoiceSession {
 
   // --- Answering -------------------------------------------------------------------------
 
-  private async understand({ transcript, language, language_clear: clear }: Transcript) {
+  /** The language they asked for or clearly spoke. Not one that InfoTrust still has to ask about. */
+  private get expected(): QALanguage | null {
+    return this.languageAskedFor ? null : this.snap.language;
+  }
+
+  private async understand({ transcript, language, language_clear: clear, understood }: Transcript) {
     const interrupted = this.turn;
     const { text: said, present } = stripWakePhrase(transcript, this.snap.wakePhrase);
     const nothing = !/[\p{L}\p{N}]/u.test(said);
@@ -778,6 +794,12 @@ export class VoiceSession {
       await this.offerLanguages(into);
       return;
     }
+    if (understood === false && !request && !unclearRequest(text, choosing)) {
+      // Not what they said, so it is no question. It may not be kept for later either.
+      if (choosing) await this.askLanguage(interrupted?.question ?? null);
+      else await this.askToRepeat();
+      return;
+    }
     if (request || unclearRequest(text, choosing) || (choosing && !into)) {
       const question = !request && !languagesNamed(text).length && notIts >= 3;
       await this.askLanguage(question ? text : interrupted?.question ?? null);
@@ -810,6 +832,14 @@ export class VoiceSession {
     this.set({ phase: 'thinking', message: null });
     const status = await this.deps.checkStatus().catch(() => null);
     if (await this.mayGoOn(turn)) await this.say('which_language', status, turn, WHICH_LANGUAGE);
+  }
+
+  /** The words could not be made out. */
+  private async askToRepeat() {
+    const turn = this.begin(null);
+    this.set({ phase: 'thinking', message: null });
+    const status = await this.deps.checkStatus().catch(() => null);
+    if (await this.mayGoOn(turn)) await this.say('say_again', status, turn, SAY_AGAIN);
   }
 
   /** Read out the languages with the microphone closed, then open it again. A tap skips the rest. */
@@ -880,6 +910,7 @@ export class VoiceSession {
   private remember(text: string, answer: VoiceAnswer) {
     this.lastAsked = null;
     if (answer.outcome === 'unavailable' || answer.outcome === 'out_of_scope') return;
+    if (answer.clarifications?.some((item) => item.kind === 'say_again')) return; // it was not what they asked
     const kind = answer.clarifications?.find((item) => item.kind && ASKED_BACK.includes(item.kind))?.kind;
     this.addEarlier(answer.understood_as || text, (kind as AskedBack | undefined) ?? null);
   }

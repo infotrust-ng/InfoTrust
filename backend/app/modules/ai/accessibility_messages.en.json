@@ -391,6 +391,7 @@
         "published_reports_disagree": "answer_limited",
         "query_negation_dropped": "answer_limited",
         "short_input": "answer_limited",
+        "speech_not_understood": "confirm_transcript",
         "translation_error": "answer_not_translated",
         "translation_not_configured": "answer_not_translated",
         "translation_rejected": "answer_not_translated",

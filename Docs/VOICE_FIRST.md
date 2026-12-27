@@ -182,9 +182,17 @@ After that:
   in that language, without naming it. Said in the middle of an answer, that answer is given again in it;
 - one to three unclear words, names, places and numbers (“Lagos”, “INEC”, “okay”) never
   switch. In a mixed sentence the main language counts;
-- the speech service always detects the language itself and is never told the previous one. It
-  often reports Pidgin as English, so `app/modules/ai/spoken_language.py` reads the words too
-  and has the last say;
+- the first recording is sent without a language. Once the person has asked for one, or clearly
+  speaks one, the speech service is told to expect it (`language_code`) and that the other four
+  may be spoken too (`secondary_language_codes`, scribe_v3 only). That is a hint and nothing
+  more: `app/modules/ai/spoken_language.py` reads the words and has the last say, so a clear
+  sentence in another language still switches. A single place name never sets the hint;
+- **what was not understood is never answered.** In a trial on 2026-12-27 spoken Yoruba came back
+  as Dutch and as Hebrew, and InfoTrust replied that it only helps with election questions. If
+  the words are none of the five languages, the same recording is now listened to once more with
+  a better hint. If that does not help either, InfoTrust says “Sorry, I didn't hear you well.
+  Could you ask me once more?” in the language of the conversation. Those words are not kept
+  as an earlier question. `/voice/transcribe` reports it as `"understood": false`;
 - the topic is kept across a switch.
 
 In typed search the language is still asked for, but only when it cannot be detected.
@@ -196,6 +204,9 @@ In typed search the language is still asked for, but only when it cannot be dete
 | Yoruba | ElevenLabs `ELEVENLABS_NIGERIAN_TTS_MODEL`, Gemini | ElevenLabs only |
 | Igbo | Gemini, ElevenLabs | Gemini only |
 | Pidgin | ElevenLabs `ELEVENLABS_TTS_MODEL`, Gemini | neither; read by the English voice |
+
+ElevenLabs v3 is told which language it is reading (`language_code`) for Hausa and Yoruba. The
+setting is never sent with `eleven_multilingual_v2`, which does not support it, nor for Igbo.
 
 - The search is unchanged: the question is translated for retrieval, the English answer is
   checked, and only then translated. If the translation fails a check (numbers, names,

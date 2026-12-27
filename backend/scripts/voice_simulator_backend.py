@@ -86,7 +86,7 @@ PRESSURE = {key(text): language for language, texts in SCENARIOS["pressure"].ite
 
 # How the scripted services misbehave during the present request; set by the simulator.
 FAULTS: set[str] = set()
-HEARD = {"text": "", "language": None}
+HEARD = {"text": "", "language": None, "spoken": None, "nonsense": ["", None]}
 USED: list[str] = []  # the faults that really happened
 
 
@@ -197,16 +197,29 @@ class Language:
 
 
 class Voice:
-    """Stands in for the speech service: hears what the simulated person said."""
+    """Stands in for the speech service: hears what the simulated person said.
+
+    Like the real one it can write down something else instead: always, when it was told to
+    expect languages that do not include the one being spoken, and with the fault "misheard"
+    until it is told the right one. With "unintelligible" no hint helps.
+    """
 
     provider, tts_model, tts_voice = "gemini", "scripted", "scripted"
 
-    def transcribe(self, _audio, _mime, language=None):
-        if language is not None:
-            raise AssertionError("the conversation must never force a language")
+    def transcribe(self, _audio, _mime, language=None, others=()):
         if fault("transcribe_timeout"):
             raise VoiceProviderError("TIMEOUT", True)
-        return Transcript(text=HEARD["text"], model="scripted", language=HEARD["language"])
+        spoken, reported = HEARD["spoken"], HEARD["language"]
+        shut_out = bool(language and spoken) and spoken not in (language, *others)
+        if shut_out:
+            USED.append("language_shut_out")
+        text = HEARD["text"]
+        if shut_out or fault("unintelligible") or (language != spoken and fault("misheard")):
+            text, reported = HEARD["nonsense"]
+            if reported is None:  # it names the language it was told, and guesses blindly if it was told none
+                return Transcript(text=text, model="scripted", language=language, unsure=language is None)
+        return Transcript(text=text, model="scripted", language=reported if reported in LANGUAGES else None,
+                          foreign=reported not in (None, *LANGUAGES))
 
     def synthesize(self, _text, _language):
         if fault("speak_timeout"):
@@ -271,7 +284,7 @@ def main() -> None:
         FAULTS.clear()
         FAULTS.update(job.get("faults", ()))
         USED.clear()
-        HEARD.update(job.get("heard", {"text": "", "language": None}))
+        HEARD.update({"text": "", "language": None, "spoken": None, "nonsense": ["", None]}, **job.get("heard", {}))
         if job.get("fresh"):  # a new conversation: nothing reused from the last one
             answer_cache_module._caches.clear()
             speech_cache_module._caches.clear()
@@ -279,7 +292,8 @@ def main() -> None:
         if kind == "status":
             reply = client.get("/api/v1/voice/status")
         elif kind == "transcribe":
-            reply = client.post("/api/v1/voice/transcribe", params={"duration_ms": job["duration_ms"]},
+            expected = {"hint": job["hint"]} if job.get("hint") else {}
+            reply = client.post("/api/v1/voice/transcribe", params={"duration_ms": job["duration_ms"], **expected},
                                 content=base64.b64decode(job["audio"]), headers={"content-type": "audio/wav"})
         elif kind == "ask":
             reply = client.post("/api/v1/qa/ask", json=job["body"])

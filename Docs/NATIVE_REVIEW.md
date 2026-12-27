@@ -74,6 +74,7 @@ need to be heard in use, and the words InfoTrust listens for, such as “stop”
 | 28 | Which state or area you dey ask about? | Which state or area are you asking about? | Spoken and on screen. When a place is unclear | | |
 | 29 | Which election you mean? | Which election do you mean? | Spoken and on screen. When it could be more than one election | | |
 | 30 | Wetin exactly you dey talk about? | What exactly do you mean? | Spoken and on screen. When “it” or “that” is unclear | | |
+| 31 | Abeg, I no hear you well. Ask me one more time. | Sorry, I did not hear you well. Please ask me again. | Spoken. When InfoTrust could not make out what the person said | | |
 
 ## Hausa
 
@@ -112,6 +113,7 @@ changed so that they suit everyone? How?
 | 28 | Wace jiha ko wane wuri kake tambaya a kai? | Which state or area are you asking about? | Spoken and on screen. When a place is unclear | | |
 | 29 | Wane zaɓe kake nufi? | Which election do you mean? | Spoken and on screen. When it could be more than one election | | |
 | 30 | Me kake nufi daidai? | What exactly do you mean? | Spoken and on screen. When “it” or “that” is unclear | | |
+| 31 | Yi haƙuri, ban ji sosai ba. Don Allah a sake tambaya. | Sorry, I did not hear you well. Please ask me again. | Spoken. When InfoTrust could not make out what the person said | | |
 
 ## Yoruba
 
@@ -147,6 +149,7 @@ changed so that they suit everyone? How?
 | 28 | Ìpínlẹ̀ tàbí agbègbè wo ni ẹ ń béèrè nípa rẹ̀? | Which state or area are you asking about? | Spoken and on screen. When a place is unclear | | |
 | 29 | Ìdìbò wo ni ẹ ní lọ́kàn? | Which election do you mean? | Spoken and on screen. When it could be more than one election | | |
 | 30 | Kí gan-an ni ẹ ní lọ́kàn? | What exactly do you mean? | Spoken and on screen. When “it” or “that” is unclear | | |
+| 31 | Ẹ jọ̀ọ́, mi ò gbọ́ yín dáadáa. Ẹ béèrè lẹ́ẹ̀kan sí i. | Sorry, I did not hear you well. Please ask me again. | Spoken. When InfoTrust could not make out what the person said | | |
 
 ## Igbo
 
@@ -182,3 +185,4 @@ changed so that they suit everyone? How?
 | 28 | Kedu steeti maọbụ ebe ị na-ajụ maka ya? | Which state or area are you asking about? | Spoken and on screen. When a place is unclear | | |
 | 29 | Kedu ntuli aka ị na-ekwu maka ya? | Which election do you mean? | Spoken and on screen. When it could be more than one election | | |
 | 30 | Kedu ihe kpọmkwem ị na-ekwu maka ya? | What exactly do you mean? | Spoken and on screen. When “it” or “that” is unclear | | |
+| 31 | Ndo, anụghị m gị nke ọma. Biko jụọ m ọzọ. | Sorry, I did not hear you well. Please ask me again. | Spoken. When InfoTrust could not make out what the person said | | |

@@ -206,7 +206,7 @@ def test_the_wake_greeting_is_signed_and_speakable(client_with):
 
 def test_there_is_no_spoken_reply_without_voice():
     replies = voice_service.voice_status(_settings(gemini_api_key=""))["replies"]
-    nothing = dict.fromkeys(("greeting", "thanks", "switched", "which_language", "languages"))
+    nothing = dict.fromkeys(("greeting", "thanks", "switched", "which_language", "languages", "say_again"))
     assert replies.pop("by_language") == {code: nothing for code in ("pcm", "ha", "yo", "ig")}
     assert replies == nothing
 
@@ -294,7 +294,8 @@ def test_transcribe_returns_transcript_only_and_never_answers(client_with, monke
     assert res.status_code == 200
     data = res.json()["data"]
     assert set(data) == {
-        "transcript", "language", "language_clear", "clarification_reasons", "requires_confirmation", "model"}
+        "transcript", "language", "language_clear", "understood", "clarification_reasons", "requires_confirmation",
+        "model"}
     assert data["transcript"] == "When do polls open in Kano?"
     assert data["requires_confirmation"] is True
     parts = recorder.requests[0]["contents"][0]["parts"]
@@ -452,7 +453,7 @@ def test_fixed_replies_are_signed_in_every_language():
     replies = replies["by_language"]
     assert set(replies) == {"pcm", "ha", "yo", "ig"}
     for code, pair in replies.items():
-        assert set(pair) == {"greeting", "thanks", "switched", "which_language", "languages"}
+        assert set(pair) == {"greeting", "thanks", "switched", "which_language", "languages", "say_again"}
         for binding in pair.values():
             assert binding["language"] == code
             assert voice_service.verify_speech_token(binding["text"], code, binding["speech_token"], settings)
