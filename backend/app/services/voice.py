@@ -125,8 +125,8 @@ def voice_provider_name(settings: Settings) -> str | None:
     return None
 
 
-# What each service's own language list covers (checked 2026-12-26): ElevenLabs v3 has
-# Hausa and Yoruba; Gemini 3.8 TTS has Hausa and Igbo. Neither lists Pidgin, which is
+# What each service's own language list covers (checked 2026-12-27): ElevenLabs v3 has
+# Hausa and Yoruba, though it cannot be told that a text is Yoruba; Gemini 3.8 TTS has Hausa and Igbo. Neither lists Pidgin, which is
 # read by the usual English voice.
 _SPOKEN_BY = {"ha": ("elevenlabs", "gemini"), "yo": ("elevenlabs", "gemini"), "ig": ("gemini", "elevenlabs")}
 

@@ -3,7 +3,8 @@
 | Step | Status |
 |---|---|
 | Small trial, 43 calls | **Run on 2026-12-27.** Known cost $0.056, at most $0.10. Results below |
-| Comparison with the new language settings, about 53 calls | **Prepared, NOT RUN.** Needs a yes |
+| Comparison with the new language settings | **Run on 2026-12-27, stopped by itself after 15 calls.** Cost $0.0091. Results below |
+| The rest of the comparison, about 31 calls | **Prepared, NOT RUN.** Needs a separate yes |
 | Full test, about 1,250 calls | **NOT RUN.** Needs a separate yes |
 
 Parts A and B used scripted services. Part C tests whether real services understand the
@@ -29,26 +30,53 @@ Computer voices asked, one time each. Nine or ten sentences say little about how
 - A reply took 7 to 22 seconds. See “Delay” in [VOICE_FIRST.md](VOICE_FIRST.md).
 - 4 of 18 text requests were answered “503, busy”.
 
+## What the comparison showed
+
+ElevenLabs refused the 15th call, and the script then sent nothing more:
+
+> HTTP 400: Model 'eleven_v3' does not support language_code 'yo'. (unsupported_language)
+
+ElevenLabs' own documentation lists Yoruba for this model. Without this run, every spoken Yoruba answer would have failed.
+The setting is no longer sent for Yoruba. **Scribe accepted `secondary_language_codes`.**
+
+The trial's four recordings, heard in three ways:
+
+| Said | Scribe, no hint | Scribe, with the hint | Gemini |
+|---|---|---|---|
+| Hausa: Yaushe ne zaɓen shugaban ƙasa? | Yauchen ezayan sugoban kasa. (0%) | Yaushe ne za a yi shugaban ƙasa? (67%) | Chinese (0%) |
+| Hausa: Shin ba zan iya yin zaɓe a madadin wani mutum ba? | Shin bazan iya yin zai a madadin wani mutum ba? (76%) | Shin ba zan iya yin zai a madadin wani mutum ba? (91%) | Shinbazen iyan zai amadadin wani mutumba? (12%) |
+| Yoruba: Ìgbà wo ni ìdìbò ààrẹ? | Dutch (0%) | Igba wo ni idibo aare? (100%) | Hindi (0%) |
+| Yoruba: Ṣé mi kò lè dìbò fún ẹlòmíràn? | Hebrew (0%) | ¿Qué me cole dibofun elomiran? (17%) | Semicolon di Bofun Elo Miran? (0%) |
+| **Average of the words** | **19%** | **69%** | **3%** |
+
+- The percentage is the share of the words, without tone marks. Four recordings are far too few for a general claim.
+- **The last Yoruba question lost its "not" with all three.** The app does not answer it: those words make no sense in
+  Yoruba, so the person is asked to say it again. This is now a test with the real transcripts.
+- Both Hausa recordings lost the word for "election" (zaɓe), also with the hint.
+- Scribe needed 0.6 to 0.8 s with the hint; the very first call took 12.8 s. Gemini needed 1.7 to 3.1 s.
+- Two Hausa questions were spoken again with `language_code`. That took 7.4 s and 1.9 s. **They have not been listened to.**
+- **Not reached:** the spoken answers with a date and a "not", both language switches, and Opus for Gemini.
+
 ## The comparison
 
 `backend/scripts/voice_comparison.py`, at most 60 calls and $0.50; the script refuses higher limits.
 
 1. The trial's two Hausa and two Yoruba questions are listened to in three ways: Scribe without a hint, Scribe with
    the hint that the app sends now, and Gemini. (12 calls)
-2. The same four questions are spoken again with `language_code`, and listened to in the same three ways. (16 calls)
+2. The two Hausa questions are spoken again with `language_code`, and listened to in the same three ways. (8 calls)
 3. Two people change the language in the middle of a conversation: Hausa to Yoruba, and Yoruba to English. Their
    first questions are the recordings above. The answers come from the whole app. (about 10 calls)
 4. One answer in each language with a date and a “not” is translated, checked, spoken and listened to. (14 calls)
 5. Gemini gets one recording in the small format that the app sends (Opus). Until then it gets WAV. (1 call)
 
-About **53 calls and $0.11**, or less. Requests that are tried again come on top. The first call tries the one setting that
-could not be checked beforehand: whether Scribe takes the list of other languages. If it is refused, everything
-stops there, and the exact message is shown without the key.
+With `--rest-of`, what is in the folder of the stopped run is not done again: no recording of part 1 is listened to, and the two
+new Hausa questions are used as they are. That leaves about **31 calls and $0.09**. Requests that are tried again come on top. A refusal
+still stops everything, and the exact message is shown without the key.
 
 ```
 cd backend
-python scripts/voice_comparison.py                      # counts the calls and the cost; sends nothing
-python scripts/voice_comparison.py --run --max-usd 0.50 --max-calls 60 --keep ~/infotrust-voice/comparison
+python scripts/voice_comparison.py --rest-of ~/infotrust-voice/comparison      # counts the calls and the cost; sends nothing
+python scripts/voice_comparison.py --run --max-usd 0.50 --max-calls 60 --rest-of ~/infotrust-voice/comparison --keep ~/infotrust-voice/comparison-rest
 ```
 
 The folder then holds the sound, `results.csv`, `calls.csv` (with the language each request was told) and

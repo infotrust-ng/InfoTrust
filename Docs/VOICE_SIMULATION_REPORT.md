@@ -1,14 +1,14 @@
 # InfoTrust Voice: simulation report
 
-Written 2026-12-27, for branch `feat/voice-five-languages` with the product code of commit `1fdb8de`, based on `b21aeef`.
-Nothing has been merged or deployed. **The draft pull request has the code up to `e3a8520`.** The later commits are
-local, marked “local” below: the language settings, the “not” and date questions, and the shorter waits.
+Written 2026-12-27, for branch `feat/voice-five-languages` with the product code of commit `938033f`, based on `b21aeef`.
+Nothing has been merged or deployed. What is marked “local” below was made after `e3a8520`: the language settings, the “not” and
+date questions, and the shorter waits.
 
 | Part | Status |
 |---|---|
-| A. Conversation simulator, no keys | **Run.** 3,840 conversations, every pass mark met. The simulator does not contain faults 1 and 2 below |
+| A. Conversation simulator, no keys | **Run.** 4,080 conversations, every pass mark met. The simulator does not contain faults 1 and 2 below |
 | B. Browser, synthetic microphone | **Run.** All tests pass; some had to be repeated, see part B |
-| C. Real speech and answer services | **Small trial run, 43 calls.** English, Pidgin and Igbo were heard; Hausa partly, Yoruba not at all. The changes made since then have NOT been tried on real services. See [VOICE_PART_C.md](VOICE_PART_C.md) |
+| C. Real speech and answer services | **Small trial run, 43 calls.** English, Pidgin and Igbo were heard; Hausa partly, Yoruba not at all. A comparison of the language settings stopped after 15 calls: the hint helps Scribe, and ElevenLabs refuses `yo` for speech. Whole conversations with the new settings have NOT been tried. See [VOICE_PART_C.md](VOICE_PART_C.md) |
 
 **No language is declared ready.** The Pidgin, Hausa, Yoruba and Igbo wording, word lists and
 follow-up patterns still need a native speaker's review. Everything below was measured with
@@ -28,8 +28,8 @@ speech recognition understands real people, or how real phones behave.
    the eSpeak voices, when somebody had cut its greeting short.
 4. **Quick voices are sometimes missed over the greeting:** “English” and “Pidgin” above all. The person must
    say it again. One “mm-hmm” in 384 from unseen voices was still taken for a word.
-5. **Yoruba was not understood by the real speech service, and Hausa only partly** (part C). The language is now sent
-   with each request, but nobody knows yet whether that helps.
+5. **Yoruba and Hausa are still not heard reliably by the real speech service** (part C). With the language sent along, four
+   recordings went from 19% to 69% of the words. One Yoruba question was still lost, with its “not”; the app then asks again.
 6. **Answers are slow:** 7 to 22 seconds in the trial. By an estimate, only a date that somebody has asked before
    now typically takes under 6 seconds, and not in Pidgin. See "Delay" in [VOICE_FIRST.md](VOICE_FIRST.md).
 7. **The four languages have no native speaker's approval,** and nothing has been tried on real phones.
@@ -37,7 +37,7 @@ speech recognition understands real people, or how real phones behave.
 **Fixed since the last version of this report:** InfoTrust setting the language by itself after an
 “mm-hmm” over the greeting, and dropping a language name said at the same moment as its own list.
 
-**Fixed locally, still in the draft pull request:** words that were not understood were answered with “I can only help with
+**Fixed after `e3a8520`:** words that were not understood were answered with “I can only help with
 questions about the election”; a date question in Igbo was answered with “Which date do you mean?”; “not” questions in Hausa and
 Igbo found no answer; one short failure of the translation service turned an answer into English, and that English answer was
 then kept for 30 minutes.
@@ -62,6 +62,10 @@ node tests/simulation/run.mjs --seeds 9202 --log                # one, line by l
 ```
 
 ### Pass marks
+
+**Rerun after the last fixes** (`938033f`), with one more new set, 16001–16240: 4,080 conversations. The new set meets every mark: 375 of 375 requests
+followed (347 when said once), all 151 interruptions heard. The other sixteen sets gave the same results as below. The
+simulator does not contain the faults that were fixed last, so it neither shows them nor their repair; the tests under "New questions" do.
 
 All sets were run on the final code. **14001–14240 and 15001–15240 are new**; the other fourteen are the old seeds.
 Since the last version the speech service in the simulator also makes the mistakes of the real one. It returns nonsense for 8%
@@ -322,7 +326,8 @@ by computer voices; no person was recorded. The sound is kept outside the reposi
 
 No answer lacked an approved source, and no number was changed. But of the eight questions that were asked (two more sentences
 were only listened to), InfoTrust answered two. Since then these causes have been removed **for scripted services only**. The next step, a comparison of the
-language settings with at most 60 calls, is prepared and waits for a yes: [VOICE_PART_C.md](VOICE_PART_C.md).
+language settings, was run on the same day and stopped by itself after 15 calls ($0.0091), because ElevenLabs refused the language
+setting for Yoruba speech. Results: [VOICE_PART_C.md](VOICE_PART_C.md).
 
 **One call was made without approval.** While the backend tests ran on this computer, a test of “voice is not
 configured” read the real keys in `backend/.env` and sent one second of near-silent, computer-made sound to ElevenLabs. It cost less than
@@ -338,7 +343,24 @@ them. Each set was run once, what it showed was fixed, and the next set was writ
 | Right at the first run | 37 of 60 | 44 of 55 | 44 of 55 | 41 of 55 |
 | Right now | 59 | 55 | 55 | 54 |
 
-**Expect the first line, not the second:** about one in four new wordings gets “not found” or an unneeded question back. Two known gaps
+**The 59 failures of the first line, one by one:**
+
+| | Number |
+|---|---|
+| Safe: said that it did not know | 46 |
+| Safe: asked a question back | 11 |
+| **Wrong: answered with something else** | **2** |
+
+Both wrong ones were in set 2, one in Hausa and one in Igbo: “If I don't go, can my friend vote for me?” was answered with the opening hours. The
+scripted model quotes the first page it gets, and that was the wrong page.
+
+**The first repair was not enough.** It only put the right page first. When all 225 questions were asked again of a model that picks the
+worst page it is offered, 8 could still be answered with the opening hours. With eight look-alike pages added, election dates of 2023 and the
+end of voter registration got through as well. Now such pages are not offered at all. `test_without_the_right_page_a_similar_one_is_never_the_answer`
+takes the right page away and lets the model quote every sentence it gets: 62 of these cases failed before, none does now.
+This covers these questions and these pages, not every question there can be.
+
+**Expect the first line of the first table, not the second:** about one in four new wordings gets “not found” or an unneeded question back. Two known gaps
 remain, marked as such in the tests. The model that reads the questions is scripted here, so this says
 nothing about how well the real one understands Hausa, Yoruba or Igbo. The questions were not written by native speakers.
 
@@ -346,7 +368,7 @@ nothing about how well the real one understands Hausa, Yoruba or Igbo. The quest
 
 | Check | Before any change (`b21aeef`) | Patch only (`b9d7dc5`) | Now |
 |---|---|---|---|
-| Backend tests | 2,765 passed, 206 skipped | 2,791 passed, 206 skipped | **3,381 passed, 0 failed, 206 skipped** |
+| Backend tests | 2,765 passed, 206 skipped | 2,791 passed, 206 skipped | **3,524 passed, 0 failed, 206 skipped** |
 | Frontend unit tests | 158 passed | 165 passed | **229 passed, 0 failed, 1 known fault** |
 | Type check and build | passed | passed | **passed** |
 | Lint | 0 errors, 76 warnings | – | **0 errors, 76 warnings** |
@@ -393,6 +415,8 @@ live Gemini service, and 1 an isolated Redis with a worker.
 | 24 | “Not” questions in Hausa and Igbo found no answer (trial, local) | “bazan … ba” and “-ghi” were not known as “not”, and other ways of saying “for another person” were not recognised |
 | 25 | One “503, busy” turned an answer into English, which was kept for 30 minutes (trial, local) | One quick second try; such an answer is no longer kept |
 | 26 | “When will the governor be picked as minister?” was read as a question about the election (found while checking 24, local) | The new wording rules leave such questions alone |
+| 27 | “Can my friend vote for me?” in Hausa and Igbo was answered with the opening hours (new questions, local) | A page must speak of voting for others to be offered for such a question. Dates of earlier elections and other closing dates are no longer offered either |
+| 28 | Every spoken Yoruba answer would have failed (comparison, local) | ElevenLabs refuses `language_code` `yo`, though its documentation lists it. It is no longer sent |
 
 ## Changed on request: the answer box
 

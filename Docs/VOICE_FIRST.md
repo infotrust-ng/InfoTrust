@@ -201,12 +201,14 @@ In typed search the language is still asked for, but only when it cannot be dete
 |---|---|---|
 | English | ElevenLabs `ELEVENLABS_TTS_MODEL`, Gemini | yes |
 | Hausa | ElevenLabs `ELEVENLABS_NIGERIAN_TTS_MODEL`, Gemini | both |
-| Yoruba | ElevenLabs `ELEVENLABS_NIGERIAN_TTS_MODEL`, Gemini | ElevenLabs only |
+| Yoruba | ElevenLabs `ELEVENLABS_NIGERIAN_TTS_MODEL`, Gemini | on ElevenLabs' list, but the service refuses to be told `yo` |
 | Igbo | Gemini, ElevenLabs | Gemini only |
 | Pidgin | ElevenLabs `ELEVENLABS_TTS_MODEL`, Gemini | neither; read by the English voice |
 
-ElevenLabs v3 is told which language it is reading (`language_code`) for Hausa and Yoruba. The
-setting is never sent with `eleven_multilingual_v2`, which does not support it, nor for Igbo.
+ElevenLabs v3 is told which language it is reading (`language_code`) for Hausa only. Its documentation
+lists Yoruba too, but on 2026-12-27 the live service answered `yo` with HTTP 400, "Model 'eleven_v3' does
+not support language_code 'yo'", and then nothing is spoken. The setting is never sent with
+`eleven_multilingual_v2`, which does not support it, nor for Igbo.
 
 - The search is unchanged: the question is translated for retrieval, the English answer is
   checked, and only then translated. If the translation fails a check (numbers, names,
