@@ -17,9 +17,10 @@ COUNTDOWN_ASK = re.compile(
     re.IGNORECASE)
 _MONTHS = {name.casefold(): number for number, name in enumerate(calendar.month_name) if name}
 _NAMES = "|".join(_MONTHS)
-_DATE = re.compile(
+DATE_PATTERN = (
     rf"\b(?:(?P<d1>\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?(?P<m1>{_NAMES})|(?P<m2>{_NAMES})\s+(?P<d2>\d{{1,2}})(?:st|nd|rd|th)?)"
-    r",?\s+(?P<y>20\d{2})\b", re.IGNORECASE)
+    r",?\s+(?P<y>20\d{2})\b")
+_DATE = re.compile(DATE_PATTERN, re.IGNORECASE)
 
 
 def countdown_event(text: str | None) -> str | None:
@@ -37,29 +38,6 @@ def dates_in(text: str) -> set[date]:
         except ValueError:
             continue
     return found
-
-
-_PAST = re.compile(r"\b(?:was|were|ended|closed|took place|passed|is over|are over|concluded|no longer)\b", re.IGNORECASE)
-_UNTIL = re.compile(rf"\b(?:to|until|till|by|before|deadline)\b[^.;]{{0,30}}?{_DATE.pattern}", re.IGNORECASE)
-
-
-def already_over(statements: list[str], excerpts: list[str], asked_at: datetime) -> str | None:
-    """A warning when an answer speaks of something whose last date has passed, or None.
-
-    INEC's notice about collecting voter cards ran "to Thursday, 31st December, 2026". Repeated in
-    January without its dates, it would send people to an office that has stopped giving them out.
-    """
-    answer = " ".join(statements)
-    if _PAST.search(answer):
-        return None
-    dates = dates_in(answer)
-    if not dates:
-        # The answer names no date. Its source may: then the period that it gives is what counts.
-        dates = {day for text in excerpts if _UNTIL.search(text) for day in dates_in(text)}
-    if not dates or (last := max(dates)) >= asked_at.astimezone(LAGOS).date():
-        return None
-    return (f"The last date that our source gives for this, {last.day} {calendar.month_name[last.month]} {last.year}, "
-            "has passed. Please ask INEC what applies now.")
 
 
 def days_left(answer: str, asked_at: datetime) -> str | None:
