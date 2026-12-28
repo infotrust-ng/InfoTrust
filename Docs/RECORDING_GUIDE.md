@@ -80,6 +80,7 @@ InfoTrust gives sourced information about Nigerian elections. It is not INEC and
 - My recordings and this form are kept in private storage. My name is not published unless I ask for it in writing.
 - I may change my mind at any time, without giving a reason. InfoTrust then stops using my recordings and deletes them. It cannot
   take back copies that other people have already made, or a video that has already been handed in.
+- If I change my mind, InfoTrust still keeps this signed form, in private, as proof of what was agreed.
 - I was not told whom to vote for, and I may say no without any disadvantage.
 - Payment, if any, was agreed as: ______________________________
 
@@ -143,6 +144,7 @@ InfoTrust gives sourced information about Nigerian elections. It is not INEC and
 - My recordings and this form are kept in private storage. My name is not published unless I ask for it in writing.
 - I may change my mind at any time, without giving a reason. InfoTrust then stops using my recordings and deletes them. It cannot
   take back copies that other people have already made, or a video that has already been handed in.
+- If I change my mind, InfoTrust still keeps this signed form, in private, as proof of what was agreed.
 - I was not told whom to vote for, and I may say no without any disadvantage.
 - Payment, if any, was agreed as: ______________________________
 
@@ -206,6 +208,7 @@ InfoTrust gives sourced information about Nigerian elections. It is not INEC and
 - My recordings and this form are kept in private storage. My name is not published unless I ask for it in writing.
 - I may change my mind at any time, without giving a reason. InfoTrust then stops using my recordings and deletes them. It cannot
   take back copies that other people have already made, or a video that has already been handed in.
+- If I change my mind, InfoTrust still keeps this signed form, in private, as proof of what was agreed.
 - I was not told whom to vote for, and I may say no without any disadvantage.
 - Payment, if any, was agreed as: ______________________________
 
@@ -269,6 +272,7 @@ InfoTrust gives sourced information about Nigerian elections. It is not INEC and
 - My recordings and this form are kept in private storage. My name is not published unless I ask for it in writing.
 - I may change my mind at any time, without giving a reason. InfoTrust then stops using my recordings and deletes them. It cannot
   take back copies that other people have already made, or a video that has already been handed in.
+- If I change my mind, InfoTrust still keeps this signed form, in private, as proof of what was agreed.
 - I was not told whom to vote for, and I may say no without any disadvantage.
 - Payment, if any, was agreed as: ______________________________
 
