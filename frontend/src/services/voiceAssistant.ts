@@ -45,6 +45,8 @@ export interface VoiceAnswer {
   /** The answer and its notices in the person's language. The only version there is when its voice is switched off. */
   local?: { answer?: string | null; caveats?: string[] } | null;
   clarifications?: Array<{ kind?: string }>;
+  /** Not answered yet: this prepared question is, once the person has said yes. */
+  did_you_mean?: { question: string; language: QALanguage } | null;
 }
 
 export interface Recording {

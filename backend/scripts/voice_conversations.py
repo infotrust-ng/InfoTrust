@@ -192,6 +192,7 @@ def application(setup: Settings, meter: Meter):
         _env_file=None, app_env="test", enable_dev_auth=True, jwt_dev_secret="simulated", ai_mock_mode=False,
         rate_limit_enabled=False, retrieval_mode="fts", voice_token_secret="part-c", groq_api_key="",
         voice_speak_pidgin=True, voice_speak_hausa=True, voice_speak_yoruba=True, voice_speak_igbo=True,  # to test them all
+        voice_computer_languages=",".join(LANGUAGES),
         **{name: getattr(setup, name) for name in (
             "gemini_api_key", "gemini_model", "gemini_transcribe_model", "gemini_tts_model", "gemini_tts_voice", "elevenlabs_api_key",
             "elevenlabs_voice_id", "elevenlabs_tts_model", "elevenlabs_nigerian_tts_model", "elevenlabs_stt_model", "voice_timeout_seconds")})

@@ -1,4 +1,5 @@
 /** Short phrases about the conversation itself, which need no search. UI-free. */
+import type { QALanguage } from '../types/api';
 import { plainWords } from './voiceLanguage.ts';
 
 /**
@@ -44,6 +45,28 @@ export function conversationCommand(text: string): VoiceCommand | null {
     if (found) return found;
   }
   return null;
+}
+
+/**
+ * How people say yes and no to "Did you mean…?". Only whole phrases, and no single sounds that a
+ * cough could be written down as: nothing may be answered without a yes. These need native review.
+ */
+const YES_NO: Record<QALanguage, [yes: string, no: string]> = {
+  en: ["yes|yeah|yep|correct|that's right|that is right|that's it", "no|nope|wrong|not that(?: one)?|that's not it"],
+  pcm: ['na so|na him|na that(?: one)?|na im|ehen', 'no be (?:that(?: one)?|so|am|him|im)'],
+  ha: ["eh|haka ne|na'am|kwarai", "a'a|a a|aa|ba haka(?: ne)? ba|ba (?:shi|wannan)(?: ne)? ba"],
+  yo: ['bee ni|beeni|ooto ni', 'rara|bee ko|beeko|o ti|ko ri bee'],
+  ig: ['ee+h?|o bu ya|eziokwu', 'mba|o bughi (?:ya|nke a)'],
+};
+
+/** What this whole phrase answers to "Did you mean…?", in that language or in English. */
+export function yesOrNo(text: string, language: QALanguage): 'yes' | 'no' | null {
+  const said = plainWords(text);
+  const is = (which: 0 | 1) => {
+    const word = `(?:${YES_NO.en[which]}|${YES_NO[language][which]})`;
+    return new RegExp(`^${word}(?: ${word}){0,3}${AFTER}$`).test(said);
+  };
+  return is(0) ? 'yes' : is(1) ? 'no' : null;
 }
 
 /** "Wait, what about Lagos?" → "what about Lagos?" */

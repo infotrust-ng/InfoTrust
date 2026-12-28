@@ -34,8 +34,11 @@ from app.modules.ai.providers.translation import GeminiTranslationProvider
 from app.modules.ai.qa import QuestionAnsweringPipeline
 from app.modules.ai.follow_up import MAX_EARLIER, without_link
 from app.modules.ai.qa_schemas import (
-    ClarificationPrompt, DisplayBlock, EarlierQuestion, PlainText, QAResponse, QuestionInput,
+    ClarificationPrompt, DisplayBlock, EarlierQuestion, PlainText, QAResponse, QuestionInput, QuestionPlan,
 )
+from app.modules.ai.prepared_texts import PREPARED, check
+from app.modules.ai.qa_validation import clarification
+from app.modules.ai.question_match import Match, match_question
 from app.modules.ai.spoken_answer import UNDATED_GUIDANCE
 from app.modules.ai.translation import TranslationPipeline
 from app.schemas.common import DataEnvelope
@@ -279,6 +282,12 @@ def answer_for_voice(
 
 def _answer_in_conversation(body: AskQuestionInput, request: Request, db: Session, settings: Settings, slot):
     """Read misheard or misspelt election names correctly, keeping the voter's own words."""
+    if body.entered_by == "voice":
+        near = match_question(body.text, body.selected_language)
+        if near is not None and not near.exact:
+            return _did_you_mean(near, body, request, db, settings)
+        if near is not None:
+            body = body.model_copy(update={"selected_language": near.language})
     if body.selected_language not in (None, "en"):
         return _answer_turn(body, request, db, settings, slot)  # those names are English mishearings
     read = body.model_copy(update={
@@ -293,6 +302,33 @@ def _answer_in_conversation(body: AskQuestionInput, request: Request, db: Sessio
         if not result["data"].get("understood_as"):
             result["data"]["understood_as"] = read.text
     return result
+
+
+def _did_you_mean(near: Match, body: AskQuestionInput, request: Request, db: Session, settings: Settings):
+    """Almost one of the prepared questions: ask whether it was meant. Nothing is looked up or answered.
+
+    After a yes, the client asks ``did_you_mean.question``, which is then an exact match.
+    """
+    pipeline = get_qa_pipeline(settings)
+    correlation_id = getattr(request.state, "request_id", None) or str(uuid.uuid4())
+    question = QuestionInput(
+        question_id=uuid.uuid4(), text=body.text, selected_language=near.language, entered_by="voice",
+        transcript_confirmed=body.transcript_confirmed, asked_at=datetime.now(timezone.utc), correlation_id=correlation_id)
+    response = pipeline.answer(QuestionPlan(
+        question=question, status="needs_clarification", language=near.language, language_source="user_selected",
+        high_impact=False, codes=[], provider=pipeline.provider.provider, model=pipeline.provider.model,
+        mock=pipeline.uses_mock, understanding=None, retrieval=None,
+        clarifications=[clarification("did_you_mean", PREPARED[near.name].ask["en"][0])]), [])
+    record_retrieval_run(
+        db, settings=settings, correlation_id=correlation_id, question_id=question.question_id, question_text=body.text,
+        language=near.language, outcome=response.outcome, candidates=[], selection=None, retriever="did_you_mean",
+        response_diagnostics=response.diagnostics)
+    words = check(near.name, near.language)
+    data = response.model_dump(mode="json") | {
+        "speech": bind_speech(words, near.language, settings),
+        "local": local_wording(response) | {"clarifications": [words], "answer": words},
+        "did_you_mean": {"question": near.question, "language": near.language}}
+    return {"data": data, "request_id": correlation_id}
 
 
 def _answer_turn(body: AskQuestionInput, request: Request, db: Session, settings: Settings, slot):

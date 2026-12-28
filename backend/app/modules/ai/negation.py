@@ -61,3 +61,21 @@ def negation_markers(text: str, languages: Collection[str]) -> Counter[str]:
         if "pcm" in languages:
             markers.update(word for word in words if word in {"neva", "ne̱va"})
     return markers
+
+
+_NONE = {
+    "en": re.compile(r"\b(?:none|nobody|nothing)\b"),
+    "pcm": re.compile(r"\b(?:none|nobody|nothing)\b"),
+    "ha": re.compile(r"\bbabu\b"),
+    "yo": re.compile(r"\bláì(?:sí|ní)\b"),
+}
+
+
+def none_markers(text: str, language: str) -> int:
+    """How often "nobody", "nothing" or "without" is said in a word that ``negation_markers`` leaves out.
+
+    Only for comparing a text with its translation: "Nobody can vote without a PVC" is said with
+    other kinds of words in each language. In a claim, "babu" does not turn the claim round.
+    """
+    pattern = _NONE.get(language)
+    return len(pattern.findall(unicodedata.normalize("NFC", text.casefold()))) if pattern else 0

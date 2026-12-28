@@ -53,6 +53,7 @@ from app.db.base import Base  # noqa: E402
 from app.db.models import Document, Source, User  # noqa: E402
 from app.main import app  # noqa: E402
 from app.modules.ai import kept_translations  # noqa: E402
+import app.services.voice as voice_service  # noqa: E402
 from app.modules.ai.language import LanguagePipeline  # noqa: E402
 from app.modules.ai.providers.base import ProviderError  # noqa: E402
 from app.modules.ai.language_schemas import LanguageIdentification, LanguageProviderResponse  # noqa: E402
@@ -62,6 +63,7 @@ from app.modules.ai.providers.voice import SynthesizedAudio, Transcript, VoicePr
 from app.modules.ai.providers import promptly  # noqa: E402
 from app.modules.ai.providers.promptly import SecondChanceLanguage, SecondChanceTranslation  # noqa: E402
 import app.modules.ai.qa as qa_steps  # noqa: E402
+from app.modules.ai.prepared_texts import PREPARED  # noqa: E402
 from app.modules.ai.qa import QuestionAnsweringPipeline  # noqa: E402
 from app.modules.ai.qa_schemas import ModelAnswer, ModelFollowUp, ModelQuestionUnderstanding  # noqa: E402
 from app.modules.ai.translation import TranslationPipeline  # noqa: E402
@@ -84,6 +86,8 @@ KNOWN = {key(text): (topic, language) for topic, by_language in QUESTIONS.items(
 KNOWN |= {key(text): ("president", language) for language, texts in SCENARIOS["mixed"].items() for text in texts}
 KNOWN |= {key(full): (topic, language) for topic, by_language in FOLLOW_UPS.items()
           for language, (_short, full) in by_language.items()}
+# A prepared question is read and looked up in the English that was written for it.
+KNOWN |= {key(text): (topic, "en") for topic, prepared in PREPARED.items() if topic in FACTS for text in prepared.ask["en"]}
 SHORT = {key(short): (topic, language) for topic, by_language in FOLLOW_UPS.items()
          for language, (short, _full) in by_language.items()}
 PRESSURE = {key(text): language for language, texts in SCENARIOS["pressure"].items() for text in texts}
@@ -276,12 +280,18 @@ def database():
 
 def main() -> None:
     logging.disable(logging.CRITICAL)
+    every_voice = "--english-only" not in sys.argv
     settings = Settings(
         _env_file=None, app_env="test", enable_dev_auth=True, jwt_dev_secret="simulated", ai_mock_mode=False,
         gemini_api_key="simulated", elevenlabs_api_key="", groq_api_key="", voice_token_secret="simulated-secret",
         rate_limit_enabled=False, retrieval_mode="fts",
         **dict.fromkeys(("voice_speak_pidgin", "voice_speak_hausa", "voice_speak_yoruba", "voice_speak_igbo"),
-                        "--english-only" not in sys.argv))
+                        every_voice),
+        voice_computer_languages="en,pcm,ha,yo,ig" if every_voice else "en")
+    if every_voice:  # as if a native speaker had recorded every sentence there is to record
+        voice_service.is_recorded = lambda *_: True
+        voice_service.recorded_speech = lambda text, language, _settings: (
+            voice_service.pcm_to_wav(Voice().synthesize(text, language).pcm, 24_000) if voice_service.clip_name(text, language) else None)
     db = database()
     app.dependency_overrides[get_settings] = lambda: settings
     app.dependency_overrides[get_db] = lambda: (yield db)

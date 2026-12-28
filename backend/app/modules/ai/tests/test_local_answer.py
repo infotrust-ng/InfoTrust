@@ -20,7 +20,7 @@ def test_every_language_has_the_same_complete_wording(lang):
     assert keys <= set(PHRASES[lang]) and set(PHRASES[lang]) == set(PHRASES["pcm"])
     for key, text in PHRASES[lang].items():
         fields = [name for _, name, _, _ in string.Formatter().parse(text) if name]
-        assert fields == (["by"] if key == "according_to" else [])
+        assert fields == {"according_to": ["by"], "check": ["question"]}.get(key, [])
 
 
 @pytest.mark.parametrize("lang", LANGUAGES)

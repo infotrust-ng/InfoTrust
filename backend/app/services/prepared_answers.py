@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.db.models import Document, DocumentSupersession, Source
 from app.modules.ai import prepared_texts as texts
 from app.modules.ai.qa_schemas import QAResponse
+from app.modules.ai.question_match import match_question
 from app.modules.ai.spoken_language import words_of
 from app.services.temporal_query import LAGOS
 
@@ -26,10 +27,13 @@ _NUMBER = re.compile(r"\d+(?::\d+)?")
 
 
 def _asked(question: str, language: str) -> str | None:
-    """Exactly one of the listed wordings. Capitals, tone marks and punctuation do not count."""
-    words = words_of(question)
-    return next((name for name, prepared in texts.PREPARED.items()
-                 if any(words == words_of(wording) for wording in prepared.ask.get(language, ()))), None)
+    """Exactly one of the listed wordings. Capitals, spaces, tone marks and punctuation do not count."""
+    if language == "en":
+        words = words_of(question)
+        return next((name for name, prepared in texts.PREPARED.items()
+                     if any(words == words_of(wording) for wording in prepared.ask["en"])), None)
+    match = match_question(question, language)
+    return match.name if match and match.exact else None
 
 
 def _unchanged(db: Session, page: str) -> bool:

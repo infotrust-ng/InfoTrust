@@ -10,7 +10,7 @@ from uuid import UUID
 
 from pydantic import ValidationError
 
-from .negation import negation_markers
+from .negation import negation_markers, none_markers
 from .language import LanguagePipeline
 from .language_prompts import VERSION as LANGUAGE_VERSION
 from .providers.base import ProviderError
@@ -49,8 +49,10 @@ def preservation_failures(request: TranslationRequest, text: str) -> list[str]:
     ):
         failures.append("protected_spans_changed")
     if request.source_language in get_args(TargetLanguage):
-        source_count = negation_markers(request.original_text, [request.source_language]).total()
-        target_count = negation_markers(text, [request.target_language]).total()
+        source_count = negation_markers(request.original_text, [request.source_language]).total() + none_markers(
+            request.original_text, request.source_language)
+        target_count = negation_markers(text, [request.target_language]).total() + none_markers(
+            text, request.target_language)
         if source_count != target_count:
             failures.append("negation_marker_changed")
     return failures

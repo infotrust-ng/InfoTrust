@@ -34,11 +34,13 @@ from app.modules.ai.providers.promptly import SLOW_LISTENING, SLOW_SPEAKING, sec
 from app.modules.ai.providers.voice import GeminiVoiceProvider, Transcript, VoiceProviderError
 from app.modules.ai.qa_schemas import QAResponse
 from app.modules.ai.qa_validation import clarification
+from app.modules.ai.question_match import match_question
 from app.modules.ai.spoken_answer import spoken_answer
 from app.modules.ai.spoken_language import language_to_try, makes_sense, read_language
 from app.modules.ai.turns import without_repeats
 from app.modules.ai.voice_policy import clarification_reasons
 from app.modules.ai.voice_schemas import SpeechSynthesisRequest, SpeechTranscription
+from app.services.recordings import clip_name, is_recorded, recorded_speech
 from app.services.speech_cache import speech_cache, speech_key
 
 logger = logging.getLogger(__name__)
@@ -59,6 +61,8 @@ LANGUAGES_REPLY = "You can ask me in English, Pidgin, Hausa, Yoruba or Igbo. Whi
 # With some voices switched off, it must not promise to speak them all.
 SOME_WRITTEN_REPLY = "You can ask me in English, Pidgin, Hausa, Yoruba or Igbo. I speak {spoken}, and answer in writing in the others. Which one would you like?"
 SAY_AGAIN_REPLY = clarification("say_again").prompt.text
+# When that did not help either.
+OFFER_TYPING_REPLY = "Sorry, I still can't hear you well. You can type your question instead."
 FIXED_REPLIES = {
     "greeting": GREETING_REPLY,
     "thanks": THANKS_REPLY,
@@ -66,6 +70,7 @@ FIXED_REPLIES = {
     "which_language": WHICH_LANGUAGE_REPLY,
     "languages": LANGUAGES_REPLY,
     "say_again": SAY_AGAIN_REPLY,
+    "offer_typing": OFFER_TYPING_REPLY,
 }
 VOICE_LANGUAGES = ("en", "pcm", "ha", "yo", "ig")
 _NAMES = {"en": "English", "pcm": "Pidgin", "ha": "Hausa", "yo": "Yoruba", "ig": "Igbo"}
@@ -219,6 +224,8 @@ def voice_status(settings: Settings) -> dict:
         "replies": {
             **{key: _fixed_reply(key, "en", settings) for key in FIXED_REPLIES},
             "by_language": {code: {key: _fixed_reply(key, code, settings) for key in FIXED_REPLIES} for code in PHRASES},
+            # The same in writing, for a language that cannot say them.
+            "written": {code: {key: phrase(code, key) for key in FIXED_REPLIES} for code in PHRASES},
         },
         "tts": {"available": available, "provider": provider, "model": tts_model},
         "stt": {"available": available, "provider": provider, "model": stt_model},
@@ -226,11 +233,9 @@ def voice_status(settings: Settings) -> dict:
 
 
 def _fixed_reply(key: str, language: str, settings: Settings) -> dict | None:
-    if key != "languages" or len(settings.voice_speech_languages) == len(VOICE_LANGUAGES):
+    if key != "languages" or language != "en" or len(settings.voice_computer_speaks) == len(VOICE_LANGUAGES):
         return _binding(FIXED_REPLIES[key] if language == "en" else phrase(language, key), language, settings)
-    if language != "en":
-        return None  # their wording says that InfoTrust speaks all five; the English one is used
-    names = [_NAMES[code] for code in settings.voice_speech_languages]
+    names = [_NAMES[code] for code in settings.voice_computer_speaks]
     spoken = " and ".join(filter(None, (", ".join(names[:-1]), names[-1]))) if names else ""
     return _binding(SOME_WRITTEN_REPLY.format(spoken=spoken), "en", settings)
 
@@ -281,8 +286,22 @@ def verify_speech_token(
     return hmac.compare_digest(signature, _signature(key, text, language, expires))
 
 
+def can_be_spoken(text: str, language: str, settings: Settings) -> bool:
+    """Whether InfoTrust may say these words aloud. If not, they are shown in writing.
+
+    The prepared texts in Pidgin, Hausa, Yoruba and Igbo are said only by the recording, or the
+    approved clip, that was made of them. Other answers need a computer voice that native speakers
+    have passed for that language.
+    """
+    if language not in settings.voice_speech_languages:
+        return False
+    if clip_name(text, language) is not None:
+        return is_recorded(text, language, settings)
+    return language in settings.voice_computer_speaks
+
+
 def _binding(text: str, language: str, settings: Settings) -> dict | None:
-    if not voice_configured(settings) or language not in settings.voice_speech_languages:
+    if not voice_configured(settings) or not can_be_spoken(text, language, settings):
         return None
     if not text.strip() or len(text) > settings.voice_max_speech_chars:
         return None
@@ -308,8 +327,8 @@ def speech_binding(response: QAResponse, settings: Settings, *, conversation: bo
     local = local_spoken_answer(response)
     if local is not None:
         spoken = _binding(local, response.original_language, settings)
-        # A language whose voice is switched off is answered in writing, not in English speech.
-        if spoken is not None or response.original_language not in settings.voice_speech_languages:
+        # What may not be said in their language is written in it, not said in English.
+        if spoken is not None or not can_be_spoken(local, response.original_language, settings):
             return spoken
     text = spoken_answer(response) if conversation else response.display_text
     return _binding(text, response.display[0].text.lang, settings)
@@ -387,6 +406,8 @@ class TranscriptionResult:
 
 
 def _sense_in(result: Transcript, expected: str | None) -> bool:
+    if match_question(result.text, expected) or match_question(result.text, None):
+        return True  # like enough to one of the prepared questions to ask whether it was meant
     # A service that was told which language to expect names that one whatever it hears.
     return makes_sense(result.text, foreign=result.foreign,
                        unsure=result.unsure or (expected is not None and result.language == expected))
@@ -448,6 +469,9 @@ def transcribe(
     text = without_repeats(" ".join(result.text.split()))[: settings.voice_max_transcript_chars]
     heard, clear = (language, True) if language else read_language(text, result.language)
     clear = clear and understood
+    if not language and (known := match_question(text, None)):
+        # One of the prepared questions, letter for letter. No two languages share one.
+        heard, clear = known.language, True
     resolved_language = heard or "und"
     record = SpeechTranscription(
         request_id=uuid.uuid4(),
@@ -525,6 +549,8 @@ def synthesize(
     cached = cached_speech(provider, text, language, speech_token, settings)  # checks the token too
     if cached is not None:
         return cached
+    if clip_name(text, language) is not None:
+        raise VoiceUnavailable("VOICE_RECORDING_MISSING")  # never replaced by a computer's voice
     # Audit contract: the synthesis request is for exactly the validated text.
     SpeechSynthesisRequest(
         request_id=uuid.uuid4(),
@@ -559,7 +585,7 @@ def _check_speech_request(text: str, language: str, speech_token: str, settings:
         raise VoiceRequestRejected(
             "SPEECH_TOKEN_INVALID", 403, "Only validated InfoTrust answers can be spoken."
         )
-    if language not in settings.voice_speech_languages:
+    if not can_be_spoken(text, language, settings):
         raise VoiceRequestRejected(
             "SPEECH_LANGUAGE_UNSUPPORTED", 422, "Speech is not available in this language."
         )
@@ -578,6 +604,8 @@ def cached_speech(
 ) -> bytes | None:
     """Audio already made for exactly this text, after the same checks as ``synthesize``."""
     _check_speech_request(text, language, speech_token, settings)
+    if (recorded := recorded_speech(text, language, settings)) is not None:
+        return recorded
     cache = speech_cache(settings)
     return cache.get(_speech_key(provider, text, language)) if cache is not None else None
 

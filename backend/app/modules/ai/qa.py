@@ -35,10 +35,12 @@ from .follow_up import completed_question, needs_earlier
 from .handoff import HIGH_IMPACT_TOPICS
 from .language import LanguagePipeline
 from .plain_english import is_clear_pidgin, is_plain_english
+from .prepared_texts import PREPARED
 from .kept_translations import keep, recall
 from .providers.base import ProviderError
 from .providers.promptly import beside
 from .providers.qa import ProviderReply, QAProvider
+from .question_match import match_question
 from .qa_prompts import ANSWER_VERSION, UNDERSTAND_VERSION
 from .qa_schemas import (
     AnswerEvidence,
@@ -207,21 +209,25 @@ class QuestionAnsweringPipeline:
             self._log("qa.prepare", question, status, result.codes, start)
             return result
 
+        # A prepared question comes with its English wording, so nothing has to be translated or guessed.
+        prepared = match_question(question.text, language)
+        in_english = PREPARED[prepared.name].ask["en"][0] if prepared and prepared.exact else None
+        asked, asked_in = (in_english, "en") if in_english else (question.text, language)
         # Both steps need only the question, so neither waits for the other.
-        translated_question = self._translate_question(question, language)
+        translated_question = None if in_english else self._translate_question(question, language)
         try:
             reply = self.provider.understand(
                 UnderstandingRequest(
-                    question=question.text, language=language, asked_at=question.asked_at
+                    question=asked, language=asked_in, asked_at=question.asked_at
                 )
             )
             meta.update(model_version=reply.model_version, attempts=reply.attempts,
                         tokens=_tokens(reply))
             understanding = realign_entity_spans(
-                question.text,
+                asked,
                 ModelQuestionUnderstanding.model_validate(reply.value.model_dump(), strict=True),
             )
-            codes.extend(validate_understanding(question.text, understanding))
+            codes.extend(validate_understanding(asked, understanding))
         except ProviderError as error:
             codes.append(error.code)
             return plan("unavailable")
@@ -245,20 +251,22 @@ class QuestionAnsweringPipeline:
                             clarifications=[clarification("say_again")])
             return plan("out_of_scope", understanding, high_impact=high_impact)
         clarifications = question_clarifications(
-            question.text,
+            asked,
             understanding,
             language_unclear=unclear,
             voice_unconfirmed=question.entered_by == "voice"
             and not question.transcript_confirmed,
-            language=language,
+            language=asked_in,
         )
         if clarifications:
             return plan("needs_clarification", understanding, high_impact=high_impact,
                         clarifications=clarifications)
         queries = [RetrievalQuery(text=question.text, language=language,
                                   origin="original_question")]
+        if in_english:
+            queries.append(RetrievalQuery(text=in_english, language="en", origin="model_rewrite"))
         for text in dict.fromkeys(understanding.search_queries_en):
-            if text != question.text:
+            if text not in (question.text, in_english):
                 queries.append(RetrievalQuery(text=text, language="en", origin="model_rewrite"))
         # The model's English rewrite is the primary retrieval rendering. When
         # the question was not English and a translation pipeline is available,
@@ -328,6 +336,8 @@ class QuestionAnsweringPipeline:
         if asks_how_to_vote(question.text) or (  # saves a model call
                 self.skip_detection_for_plain_english and is_plain_english(question.text)):
             return "en", "detected", None, False
+        if (prepared := match_question(question.text, None)) is not None:
+            return prepared.language, "detected", None, False
         if self.skip_detection_for_plain_english and is_clear_pidgin(question.text):
             return "pcm", "detected", None, False
         if self.language_pipeline is None:

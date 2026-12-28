@@ -247,6 +247,14 @@ def _base(term: str) -> str:
     return term
 
 
+# Voting "starts" when polling units "open".
+_OPENS = {"open", "start", "begin", "commence"}
+_CLOSES = {"close", "clos", "end", "finish", "conclude", "stop"}
+_CARD = re.compile(r"\b(?:PVCs?|voter(?:['’]?s)?\s+cards?)\b", re.IGNORECASE)
+_CARD_WORDS = {"pvc", "voter", "card"}
+_POLLS = re.compile(r"\b(?:vot(?:e|es|ing)|polls?|polling)\b", re.IGNORECASE)
+
+
 def _specific_terms(analysis: QueryAnalysis) -> set[str]:
     framing = DATE_FRAME if any(r.predicate == "election.date" for r in analysis.fact_requests) else frozenset()
     return {
@@ -260,7 +268,8 @@ def _specific_overlap(analysis: QueryAnalysis, text: str) -> int:
     if not specific:
         return 0
     same = 0
-    if about_somebody_else(analysis.analysis_text) and about_somebody_else(text):
+    if about_somebody_else(analysis.analysis_text) and about_somebody_else(text) or (
+            asks_to_vote_for_another(analysis.analysis_text) and settles_voting_for_another(text)):
         # One shared idea, however many words either side needs for it.
         same = 1
         specific = {term for term in specific if term not in SOMEBODY_ELSE_WORDS}
@@ -269,6 +278,12 @@ def _specific_overlap(analysis: QueryAnalysis, text: str) -> int:
         evidence_terms |= PHONE_WORDS
     if evidence_terms.intersection(CAPITAL):
         evidence_terms.update(CAPITAL)
+    if _CARD.search(analysis.analysis_text) and _CARD.search(text):
+        evidence_terms |= _CARD_WORDS
+    if _POLLS.search(analysis.analysis_text) and _POLLS.search(text):
+        for same_act in (_OPENS, _CLOSES):
+            if evidence_terms.intersection(same_act):
+                evidence_terms |= same_act
     return same + sum(_base(term) in evidence_terms or term in evidence_terms for term in specific)
 
 
@@ -368,7 +383,32 @@ def _fact_reasons(analysis: QueryAnalysis, evidence: QAEvidence) -> list[str]:
     return list(dict.fromkeys(reasons))
 
 
+# "Can I still register to vote?" asks whether registration is open. A page with a "Register to
+# vote" link does not say so.
+_ASKS_IF_REGISTRATION_IS_OPEN = re.compile(
+    r"\b(?:can|may|could)\s+(?:i|we|people|someone|one)\s+(?:still\s+)?register\b|\bregistration\s+(?:still\s+)?(?:open|on|ongoing|closed)\b"
+    r"|\bstill\s+register\b", re.IGNORECASE)
+_SAYS_IF_REGISTRATION_IS_OPEN = re.compile(
+    r"\bregistration\b(?!\s+areas?)[^.!?\n]{0,120}\b(?:open|ongoing|on-going|resum\w+|suspend\w*|clos\w+|end(?:s|ed)?|continu(?:es|ing)|until|deadline|start\w*|begin\w*|commenc\w+)\b"
+    r"|\b(?:open|ongoing|resum\w+|suspend\w*|clos\w+|end(?:s|ed)?|deadline|start\w*|commenc\w+)\b[^.!?\n]{0,80}\bregistration\b(?!\s+areas?)", re.IGNORECASE)
+# "Can soldiers enter a polling unit?" is only answered by a page that speaks of soldiers.
+_WHETHER_THEY_MAY = re.compile(
+    r"^\s*(?:(?:can|may|could)\s+(?:the\s+)?([a-z]{4,}s|police)\b|are\s+(?:the\s+)?([a-z]{4,}s|police)\s+(?:allowed|permitted)\b)", re.IGNORECASE)
+_ANYBODY = frozenset({"voters", "citizens", "nigerians", "persons", "residents", "polls", "elections"})
+
+
+def _leaves_out_who_or_whether(analysis: QueryAnalysis, text: str) -> bool:
+    question = analysis.analysis_text
+    if _ASKS_IF_REGISTRATION_IS_OPEN.search(question) and not _SAYS_IF_REGISTRATION_IS_OPEN.search(text):
+        return True
+    asked = _WHETHER_THEY_MAY.search(question)
+    who = (asked[1] or asked[2]).casefold() if asked else ""
+    return bool(who) and who not in _ANYBODY and _base(who) not in {_base(word) for word in re.findall(r"[a-z]+", text.casefold())}
+
+
 def _low_relevance_reasons(analysis: QueryAnalysis, evidence: QAEvidence) -> list[str]:
+    if _leaves_out_who_or_whether(analysis, _text(evidence)):
+        return ["low_relevance"]
     specific = _specific_terms(analysis)
     if specific and not analysis.requires_history:
         overlap = _specific_overlap(analysis, _text(evidence))

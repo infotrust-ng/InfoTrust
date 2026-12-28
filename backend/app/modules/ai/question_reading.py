@@ -58,12 +58,24 @@ _DATES = {
         r"|jenuwari|februari|machi|eprel|mee|jun|julai|ogost|septemba|oktoba|novemba|disemba)\b"),
 }
 _NUMBER = re.compile(r"\d")
+# The polling unit, the voter's card and the machine there are the same for everybody. Nobody has
+# to be asked which one they mean, any more than in English.
+_KNOWN = {
+    "ha": re.compile(r"rumfa(?:r|una|unan)?(?: zabe)?|katin (?:zabe|zabena)|na'ura(?:r)?(?: bvas)?"),
+    "yo": re.compile(r"ibudo idibo|kaadi (?:idibo|pvc)(?: mi)?|ero(?: (?:naa|idibo|bvas))?"),
+    "ig": re.compile(r"ebe (?:itu vootu|ntuli aka)|kaadi (?:itu vootu|ntuli aka)(?: m)?|igwe(?: (?:ahu|bvas))?"),
+}
+_CLOCK = {"ha": re.compile(r"\bkarfe\b"), "yo": re.compile(r"\baago\b"), "ig": re.compile(r"\belekere\b")}
+
+
+def contest_words(text: str) -> dict[str, str]:
+    """The kinds of election that the words name, in any of the five languages, and those words."""
+    plain = " ".join(re.findall(r"[^\W_]+(?:['-][^\W_]+)*", fold(text)))
+    return {name: found[0] for name, pattern in _CONTESTS if (found := pattern.search(plain))}
 
 
 def contests_named(text: str) -> frozenset[str]:
-    """Which kinds of election the words name, in any of the five languages."""
-    plain = " ".join(re.findall(r"[^\W_]+(?:['-][^\W_]+)*", fold(text)))
-    return frozenset(name for name, pattern in _CONTESTS if pattern.search(plain))
+    return frozenset(contest_words(text))
 
 
 def faithful_english(question: str, english: list[str]) -> list[str]:
@@ -75,4 +87,12 @@ def faithful_english(question: str, english: list[str]) -> list[str]:
 def holds_a_date(text: str, language: str | None) -> bool:
     """Whether words in Hausa, Yoruba or Igbo contain a date, or point to one."""
     pattern = _DATES.get(language or "")
+    if language in _CLOCK and _CLOCK[language].search(fold(text)):
+        return pattern.search(fold(text)) is not None  # "aago 3" is an hour
     return bool(_NUMBER.search(text)) or pattern is None or pattern.search(fold(text)) is not None
+
+
+def is_known_thing(words: str, language: str | None) -> bool:
+    """Whether these words are only the polling unit, the voter's card or the machine there."""
+    pattern = _KNOWN.get(language or "")
+    return pattern is not None and pattern.fullmatch(" ".join(fold(words).split())) is not None

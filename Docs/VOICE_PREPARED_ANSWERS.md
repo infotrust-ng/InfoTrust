@@ -124,6 +124,83 @@ The part below is printed by `python -m app.modules.ai.prepared_texts`. Do not c
 - Correct? (yes, no or not sure):
 - Better wording:
 
+**check-president.pcm** · code `81e75b7d66`
+
+- InfoTrust says: **Na this one you dey ask: “When dem go do presidential election?”**
+- In English: Did you mean: “When is the presidential election?”
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**check-governor.pcm** · code `6463105b7c`
+
+- InfoTrust says: **Na this one you dey ask: “When governorship election go be?”**
+- In English: Did you mean: “When is the governorship election?”
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**check-hours.pcm** · code `baf0bf1089`
+
+- InfoTrust says: **Na this one you dey ask: “Wetin time voting dey start and end?”**
+- In English: Did you mean: “What time does voting start and end?”
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**check-pvc.pcm** · code `27bdec4145`
+
+- InfoTrust says: **Na this one you dey ask: “Wetin I go carry go vote?”**
+- In English: Did you mean: “What must I bring to vote?”
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**check-fingerprint.pcm** · code `c204fd1383`
+
+- InfoTrust says: **Na this one you dey ask: “If the machine no read my fingerprint nko?”**
+- In English: Did you mean: “What if the machine does not read my fingerprint?”
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**say-again.pcm** · code `5d42ef2a76`
+
+- InfoTrust says: **Abeg, I no hear you well. Ask me one more time.**
+- In English: Sorry, I didn't hear you well. Please ask again.
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**offer-typing.pcm** · code `5bb095a329`
+
+- InfoTrust says: **Abeg, I still no hear you well. You fit type your question instead.**
+- In English: Sorry, I still can't hear you well. You can type your question instead.
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**switched.pcm** · code `e7dec17fbc`
+
+- InfoTrust says: **Okay. I dey hear you.**
+- In English: Okay. I am listening.
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**thanks.pcm** · code `7f4a92fe52`
+
+- InfoTrust says: **You welcome. You fit ask another question anytime.**
+- In English: You are welcome. You can ask another question at any time.
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**which-language.pcm** · code `d9916ffedf`
+
+- InfoTrust says: **Abeg, which language you wan make we talk?**
+- In English: Please, which language would you like us to speak?
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**languages.pcm** · code `0d50831b95`
+
+- InfoTrust says: **You fit ask me for English, Pidgin, Hausa, Yoruba or Igbo. Which one you want?**
+- In English: You can ask me in English, Pidgin, Hausa, Yoruba or Igbo. Which one would you like?
+- Correct? (yes, no or not sure):
+- Better wording:
+
 ## Hausa
 
 **president.ha** · code `a57da440bf`
@@ -163,6 +240,83 @@ The part below is printed by `python -m app.modules.ai.prepared_texts`. Do not c
 - Asked as: Idan na'urar ba ta karanta zanen yatsana ba fa? / Me zai faru idan BVAS ba ta karanta zanen yatsana ba?
 - InfoTrust says: **A cewar INEC, idan na'urar BVAS ba ta iya karanta zanen yatsanku ba, za ta duba fuskarku maimakon haka.**
 - In English: According to INEC, if the BVAS machine cannot read your fingerprint, it checks your face instead.
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**check-president.ha** · code `f9cf6aaac1`
+
+- InfoTrust says: **Shin kana nufin: “Yaushe ne zaɓen shugaban ƙasa?”**
+- In English: Did you mean: “When is the presidential election?”
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**check-governor.ha** · code `392a119c69`
+
+- InfoTrust says: **Shin kana nufin: “Yaushe ne zaɓen gwamna?”**
+- In English: Did you mean: “When is the governorship election?”
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**check-hours.ha** · code `02cb875e29`
+
+- InfoTrust says: **Shin kana nufin: “Da ƙarfe nawa ake fara zaɓe kuma a ƙare?”**
+- In English: Did you mean: “What time does voting start and end?”
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**check-pvc.ha** · code `7a89d9ffe5`
+
+- InfoTrust says: **Shin kana nufin: “Me zan zo da shi domin kaɗa ƙuri'a?”**
+- In English: Did you mean: “What must I bring to vote?”
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**check-fingerprint.ha** · code `2d60576105`
+
+- InfoTrust says: **Shin kana nufin: “Idan na'urar ba ta karanta zanen yatsana ba fa?”**
+- In English: Did you mean: “What if the machine does not read my fingerprint?”
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**say-again.ha** · code `227d30b802`
+
+- InfoTrust says: **Yi haƙuri, ban ji sosai ba. Don Allah a sake tambaya.**
+- In English: Sorry, I didn't hear you well. Please ask again.
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**offer-typing.ha** · code `c5770aca0f`
+
+- InfoTrust says: **Yi haƙuri, har yanzu ban ji sosai ba. Kana iya rubuta tambayarka.**
+- In English: Sorry, I still can't hear you well. You can type your question instead.
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**switched.ha** · code `84f843a130`
+
+- InfoTrust says: **To. Ina sauraro.**
+- In English: Okay. I am listening.
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**thanks.ha** · code `61dc412d85`
+
+- InfoTrust says: **Babu komai. Kana iya sake yin wata tambaya a kowane lokaci.**
+- In English: You are welcome. You can ask another question at any time.
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**which-language.ha** · code `2197f6e868`
+
+- InfoTrust says: **Yi haƙuri, da wane harshe kake so mu yi magana?**
+- In English: Please, which language would you like us to speak?
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**languages.ha** · code `24ec4eafa5`
+
+- InfoTrust says: **Kana iya tambaya ta da Turanci, Pidgin, Hausa, Yarbanci ko Igbo. Wanne kake so?**
+- In English: You can ask me in English, Pidgin, Hausa, Yoruba or Igbo. Which one would you like?
 - Correct? (yes, no or not sure):
 - Better wording:
 
@@ -208,6 +362,83 @@ The part below is printed by `python -m app.modules.ai.prepared_texts`. Do not c
 - Correct? (yes, no or not sure):
 - Better wording:
 
+**check-president.yo** · code `a17ca684f9`
+
+- InfoTrust says: **Ṣé ohun tí ẹ ń béèrè ni: “Ìgbà wo ni ìdìbò ààrẹ?”**
+- In English: Did you mean: “When is the presidential election?”
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**check-governor.yo** · code `b42859ca29`
+
+- InfoTrust says: **Ṣé ohun tí ẹ ń béèrè ni: “Ìgbà wo ni ìdìbò gómìnà?”**
+- In English: Did you mean: “When is the governorship election?”
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**check-hours.yo** · code `d76f4a476f`
+
+- InfoTrust says: **Ṣé ohun tí ẹ ń béèrè ni: “Aago mélòó ni ìdìbò máa bẹ̀rẹ̀, aago mélòó ni yóò sì parí?”**
+- In English: Did you mean: “What time does voting start and end?”
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**check-pvc.yo** · code `b946485295`
+
+- InfoTrust says: **Ṣé ohun tí ẹ ń béèrè ni: “Kí ni mo gbọ́dọ̀ mú wá láti dìbò?”**
+- In English: Did you mean: “What must I bring to vote?”
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**check-fingerprint.yo** · code `13874d2845`
+
+- InfoTrust says: **Ṣé ohun tí ẹ ń béèrè ni: “Tí ẹ̀rọ náà kò bá ka ìka ọwọ́ mi ńkọ́?”**
+- In English: Did you mean: “What if the machine does not read my fingerprint?”
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**say-again.yo** · code `c325049dc4`
+
+- InfoTrust says: **Ẹ jọ̀ọ́, mi ò gbọ́ yín dáadáa. Ẹ béèrè lẹ́ẹ̀kan sí i.**
+- In English: Sorry, I didn't hear you well. Please ask again.
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**offer-typing.yo** · code `daeb9c3135`
+
+- InfoTrust says: **Ẹ jọ̀ọ́, mi ò tíì gbọ́ yín dáadáa. Ẹ lè tẹ ìbéèrè yín dípò rẹ̀.**
+- In English: Sorry, I still can't hear you well. You can type your question instead.
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**switched.yo** · code `4d3c037f17`
+
+- InfoTrust says: **Ó dára. Mò ń gbọ́.**
+- In English: Okay. I am listening.
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**thanks.yo** · code `e1737535e9`
+
+- InfoTrust says: **Kò tọ́pẹ́. Ẹ lè béèrè ìbéèrè míràn nígbàkígbà.**
+- In English: You are welcome. You can ask another question at any time.
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**which-language.yo** · code `4e85304cc7`
+
+- InfoTrust says: **Ẹ jọ̀ọ́, èdè wo ni ẹ fẹ́ ká sọ?**
+- In English: Please, which language would you like us to speak?
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**languages.yo** · code `b705f04694`
+
+- InfoTrust says: **Ẹ lè bi mí ní Gẹ̀ẹ́sì, Pidgin, Hausa, Yorùbá tàbí Igbo. Èwo ni ẹ fẹ́?**
+- In English: You can ask me in English, Pidgin, Hausa, Yoruba or Igbo. Which one would you like?
+- Correct? (yes, no or not sure):
+- Better wording:
+
 ## Igbo
 
 **president.ig** · code `2286c4706e`
@@ -247,5 +478,82 @@ The part below is printed by `python -m app.modules.ai.prepared_texts`. Do not c
 - Asked as: Ọ bụrụ na igwe ahụ agụghị akara mkpịsị aka m? / Gịnị ga-eme ma ọ bụrụ na BVAS agụghị akara mkpịsị aka m?
 - InfoTrust says: **Dịka INEC si kwuo, ọ bụrụ na igwe BVAS enweghị ike ịgụ akara mkpịsị aka gị, ọ ga-elele ihu gị kama.**
 - In English: According to INEC, if the BVAS machine cannot read your fingerprint, it checks your face instead.
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**check-president.ig** · code `109906d14a`
+
+- InfoTrust says: **Ọ bụ ihe a ka ị na-ajụ: “Kedu mgbe a ga-eme ntuli aka onyeisi ala?”**
+- In English: Did you mean: “When is the presidential election?”
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**check-governor.ig** · code `d2ff0aa7a6`
+
+- InfoTrust says: **Ọ bụ ihe a ka ị na-ajụ: “Kedu mgbe a ga-eme ntuli aka gọvanọ?”**
+- In English: Did you mean: “When is the governorship election?”
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**check-hours.ig** · code `d7e422043a`
+
+- InfoTrust says: **Ọ bụ ihe a ka ị na-ajụ: “Kedu elekere ịtụ vootu na-amalite na nke ọ na-akwụsị?”**
+- In English: Did you mean: “What time does voting start and end?”
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**check-pvc.ig** · code `3ad7c5a8fb`
+
+- InfoTrust says: **Ọ bụ ihe a ka ị na-ajụ: “Gịnị ka m ga-ewete iji tụọ vootu?”**
+- In English: Did you mean: “What must I bring to vote?”
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**check-fingerprint.ig** · code `6f706a6efe`
+
+- InfoTrust says: **Ọ bụ ihe a ka ị na-ajụ: “Ọ bụrụ na igwe ahụ agụghị akara mkpịsị aka m?”**
+- In English: Did you mean: “What if the machine does not read my fingerprint?”
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**say-again.ig** · code `2ef428de58`
+
+- InfoTrust says: **Ndo, anụghị m gị nke ọma. Biko jụọ m ọzọ.**
+- In English: Sorry, I didn't hear you well. Please ask again.
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**offer-typing.ig** · code `4b4937a199`
+
+- InfoTrust says: **Ndo, anụbeghị m gị nke ọma. Ị nwere ike ide ajụjụ gị kama.**
+- In English: Sorry, I still can't hear you well. You can type your question instead.
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**switched.ig** · code `149af3fe28`
+
+- InfoTrust says: **Ọ dị mma. Ana m ege ntị.**
+- In English: Okay. I am listening.
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**thanks.ig** · code `9ecefb8013`
+
+- InfoTrust says: **Ọ dị mma. Ị nwere ike ịjụ ajụjụ ọzọ mgbe ọ bụla.**
+- In English: You are welcome. You can ask another question at any time.
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**which-language.ig** · code `da53bb721b`
+
+- InfoTrust says: **Biko, kedu asụsụ ị chọrọ ka anyị sụọ?**
+- In English: Please, which language would you like us to speak?
+- Correct? (yes, no or not sure):
+- Better wording:
+
+**languages.ig** · code `5186da9209`
+
+- InfoTrust says: **Ị nwere ike ịjụ m ajụjụ na Bekee, Pidgin, Hausa, Yoruba maọbụ Igbo. Kedu nke ị chọrọ?**
+- In English: You can ask me in English, Pidgin, Hausa, Yoruba or Igbo. Which one would you like?
 - Correct? (yes, no or not sure):
 - Better wording:

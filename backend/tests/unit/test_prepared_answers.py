@@ -19,6 +19,7 @@ from app.db.models import Document, DocumentSupersession, Source, User
 from app.modules.ai import prepared_texts as texts
 from app.modules.ai.qa_schemas import AnswerSource, QADiagnostics, QAResponse
 from app.modules.ai.spoken_language import words_of
+from app.services import voice as voice_service
 from app.services.prepared_answers import prepared_answer
 
 NOW = datetime(2027, 1, 8, 12, tzinfo=timezone.utc)
@@ -77,6 +78,15 @@ def _said(db, name="president", language="ha", question=None, now=NOW, **respons
 
 # --- the texts ----------------------------------------------------------------------------------
 
+def test_every_language_has_16_sentences_to_record_and_none_twice():
+    for language in ("pcm", "ha", "yo", "ig"):
+        said = texts.spoken_texts(language)
+        assert len(said) == len(set(said.values())) == 16 and all(said.values())
+        codes = {texts.code(name, language) for name in said}
+        assert len(codes) == 16 and all(texts.PREPARED[name].ask[language][0] in said[f"check-{name}"] for name in texts.PREPARED)
+    assert texts.spoken_texts("en") == {}
+
+
 def test_there_are_25_texts_and_each_has_the_numbers_of_the_english_one():
     assert len(ALL) == 25
     numbers = lambda text: sorted(re.findall(r"\d+(?::\d+)?", text))  # noqa: E731
@@ -89,6 +99,8 @@ def test_there_are_25_texts_and_each_has_the_numbers_of_the_english_one():
 def test_no_wording_belongs_to_two_questions():
     asked = [(language, tuple(words_of(wording))) for name, language in ALL for wording in texts.PREPARED[name].ask[language]]
     assert len(set(asked)) == len(asked)
+    letters = ["".join(words).replace("'", "") for language, words in asked if language != "en"]
+    assert len(set(letters)) == len(letters)  # so the words alone say which language it is
 
 
 def test_the_facts_are_on_the_approved_pages():
@@ -220,16 +232,22 @@ def test_an_approved_text_is_spoken_only_with_the_voice_on_and_written_otherwise
     monkeypatch.setattr(qa, "datetime", SimpleNamespace(now=lambda tz=None: NOW))
     response = _response("president", "ha", caveats=("translation_unavailable", "high_impact"))
     text = texts.PREPARED["president"].say["ha"]
-    before = _worded(db, response, voice_speak_hausa=True)
+    on_and_passed = {"voice_speak_hausa": True, "voice_computer_languages": "en,ha"}
+    before = _worded(db, response, **on_and_passed)
     assert before["speech"]["text"] != text and before["local"]["answer"] is None  # its translation failed
     _approve(monkeypatch)
-    on = _worded(db, response, voice_speak_hausa=True)
+    # Not even a computer voice that has passed says it: that takes a recording, or an approved clip.
+    written = _worded(db, response, **on_and_passed)
+    assert written["speech"] is None and written["local"]["answer"] == text
+    with monkeypatch.context() as recorded:
+        recorded.setattr(voice_service, "is_recorded", lambda *_: True)
+        on = _worded(db, response, voice_speak_hausa=True)
     assert (on["speech"]["text"], on["speech"]["language"]) == (text, "ha")
     off = _worded(db, response)
     assert off["speech"] is None and off["local"]["answer"] == text
     # A person approved these words: only the other notice is left.
     assert len(before["local"]["caveats"]) == 2 and len(off["local"]["caveats"]) == 1
-    typed = _worded(db, response, entered_by="keyboard", voice_speak_hausa=True)
+    typed = _worded(db, response, entered_by="keyboard", **on_and_passed)
     assert typed == before | {"speech": typed["speech"]} and typed["speech"]["text"] != text
 
 

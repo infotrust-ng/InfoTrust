@@ -13,7 +13,7 @@ _WORDS = _VERBS | frozenset(
     "many much from with before after until not".split())
 _PIDGIN = re.compile(
     r"\b(?:dey|wetin|abeg|una|na|wey|don|dem|dis|dat|sabi|fit|oga|wan|im|pikin|comot|waka|no be|(?:i|we|e|you|person) go"
-    r"|make (?:i|we|una|dem))\b", re.IGNORECASE)
+    r"|make (?:i|we|una|dem)|go vote)\b", re.IGNORECASE)
 
 
 # Words that are Pidgin and not English, Hausa, Yoruba or Igbo.

@@ -36,6 +36,7 @@ def _settings(**overrides) -> Settings:
         jwt_dev_secret="test-secret",
         gemini_api_key="test-key-not-real",
         voice_token_secret="voice-test-secret",
+        voice_computer_languages="en,pcm,ha,yo,ig",
     )
     values.update(overrides)
     return Settings(**values)
@@ -209,7 +210,8 @@ def test_the_wake_greeting_is_signed_and_speakable(client_with):
 
 def test_there_is_no_spoken_reply_without_voice():
     replies = voice_service.voice_status(_settings(gemini_api_key=""))["replies"]
-    nothing = dict.fromkeys(("greeting", "thanks", "switched", "which_language", "languages", "say_again"))
+    nothing = dict.fromkeys(("greeting", "thanks", "switched", "which_language", "languages", "say_again", "offer_typing"))
+    assert replies.pop("written")["ha"]["offer_typing"]  # what cannot be said can be read
     assert replies.pop("by_language") == {code: nothing for code in ("pcm", "ha", "yo", "ig")}
     assert replies == nothing
 
@@ -421,7 +423,13 @@ def test_each_voice_has_its_own_switch_and_stays_experimental(monkeypatch, name,
     assert (status["speech_languages"], status["experimental_languages"]) == (["en", code], [code])
 
 
-def test_the_list_of_languages_does_not_promise_a_voice_that_is_off():
+@pytest.fixture
+def all_recorded(monkeypatch):
+    """As if a native speaker had recorded every sentence there is to record."""
+    monkeypatch.setattr(voice_service, "is_recorded", lambda *_: True)
+
+
+def test_the_list_of_languages_does_not_promise_a_voice_that_is_off(all_recorded):
     def said(**switches):
         replies = voice_service.voice_status(_settings(**switches))["replies"]
         return replies["languages"]["text"], [code for code, own in replies["by_language"].items() if own["languages"]]
@@ -430,7 +438,10 @@ def test_the_list_of_languages_does_not_promise_a_voice_that_is_off():
     text, own = said(**ENGLISH_ONLY)
     assert "I speak English, and answer in writing in the others." in text and own == []
     text, own = said(**ENGLISH_ONLY | {"voice_speak_hausa": True, "voice_speak_pidgin": True})
-    assert "I speak English, Pidgin and Hausa, and answer" in text and own == []
+    # In their own words the list promises no voice at all, so it may be said.
+    assert "I speak English, Pidgin and Hausa, and answer" in text and own == ["pcm", "ha"]
+    text, own = said(**ENGLISH_ONLY | {"voice_speak_hausa": True, "voice_computer_languages": "en"})
+    assert "I speak English, and answer in writing in the others." in text and own == ["ha"]
 
 
 def test_a_language_whose_voice_is_off_is_still_listened_to(client_with):
@@ -464,22 +475,23 @@ def test_a_transcript_says_whether_its_language_is_clear(client_with, words, lan
     assert (res.json()["data"]["language"], res.json()["data"]["language_clear"]) == (language, clear)
 
 
-def test_fixed_replies_are_signed_in_every_language():
+def test_fixed_replies_are_signed_in_every_language(all_recorded):
     settings = _settings()
     replies = voice_service.voice_status(settings)["replies"]
     assert replies["switched"]["text"] == voice_service.SWITCHED_REPLY
     replies = replies["by_language"]
     assert set(replies) == {"pcm", "ha", "yo", "ig"}
     for code, pair in replies.items():
-        assert set(pair) == {"greeting", "thanks", "switched", "which_language", "languages", "say_again"}
+        assert set(pair) == {"greeting", "thanks", "switched", "which_language", "languages", "say_again", "offer_typing"}
         for binding in pair.values():
             assert binding["language"] == code
             assert voice_service.verify_speech_token(binding["text"], code, binding["speech_token"], settings)
 
 
-def test_only_the_list_names_a_language():
+def test_only_the_list_names_a_language(all_recorded):
     """InfoTrust may hear itself. What it says with the microphone open must not sound like a request."""
     replies = voice_service.voice_status(_settings())["replies"]
+    replies.pop("written")
     versions = [*replies.pop("by_language").values(), replies]
     names = {"english", "turanci", "bekee", "oyinbo", "geesi", "pidgin", "hausa", "yoruba", "yarbanci", "igbo"}
     for version in versions:

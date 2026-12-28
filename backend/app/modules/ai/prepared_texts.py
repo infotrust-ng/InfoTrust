@@ -1,4 +1,4 @@
-"""Five common questions, answered in words that a native speaker can check beforehand.
+"""Five common questions, answered in words that a native speaker can check, and record, beforehand.
 
 The facts are INEC's, from the approved pages in ``PAGES``. NONE OF THESE TEXTS HAS BEEN
 CHECKED BY A NATIVE SPEAKER YET, so none is approved and none is used.
@@ -14,6 +14,8 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass
 from datetime import date
+
+from .local_phrases import PHRASES, phrase
 
 LANGUAGES = {"en": "English", "pcm": "Pidgin", "ha": "Hausa", "yo": "Yoruba", "ig": "Igbo"}
 CALENDAR = "https://www.inecnigeria.org/elections/calendar"
@@ -131,11 +133,32 @@ PREPARED: dict[str, Prepared] = {
 # Only the owner adds a line here, after a native speaker has said yes: "president.ha": "its code".
 APPROVED: dict[str, str] = {}
 
+# What InfoTrust says in the four languages besides the answers. A recording may be made of each.
+CHECK = "check-"
+SPOKEN_PHRASES = ("say-again", "offer-typing", "switched", "thanks", "which-language", "languages")
+
+
+def check(name: str, language: str) -> str:
+    """"Did you mean: ...?", with the question as it is usually asked."""
+    return (phrase(language, "check") or "Did you mean: “{question}”").format(question=PREPARED[name].ask[language][0])
+
+
+def spoken_texts(language: str) -> dict[str, str]:
+    """Every sentence that may be recorded in this language, by the name that its file gets."""
+    if language not in PHRASES:
+        return {}
+    return ({name: prepared.say[language] for name, prepared in PREPARED.items()}
+            | {CHECK + name: check(name, language) for name in PREPARED}
+            | {name: phrase(language, name.replace("-", "_")) for name in SPOKEN_PHRASES})
+
 
 def code(name: str, language: str) -> str:
     """Changes with the text, and with each page behind it."""
-    prepared = PREPARED[name]
-    parts = [prepared.say[language], *prepared.ask[language], *(PAGES[page] for page in prepared.pages)]
+    if name in PREPARED:
+        prepared = PREPARED[name]
+        parts = [prepared.say[language], *prepared.ask[language], *(PAGES[page] for page in prepared.pages)]
+    else:
+        parts = [name, spoken_texts(language)[name]]
     return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:10]
 
 
@@ -144,17 +167,36 @@ def approved(name: str, language: str) -> bool:
 
 
 def sheet() -> str:
+    """For native speakers to check: is it right?"""
     lines = []
     for language, title in LANGUAGES.items():
         lines += [f"## {title}", ""]
-        for name, prepared in PREPARED.items():
-            lines += [f"**{name}.{language}** · code `{code(name, language)}`", "",
-                      f"- Asked as: {' / '.join(prepared.ask[language])}",
-                      f"- InfoTrust says: **{prepared.say[language]}**"]
+        texts = spoken_texts(language) or {name: prepared.say[language] for name, prepared in PREPARED.items()}
+        for name, text in texts.items():
+            lines += [f"**{name}.{language}** · code `{code(name, language)}`", ""]
+            if name in PREPARED:
+                lines.append(f"- Asked as: {' / '.join(PREPARED[name].ask[language])}")
+            lines.append(f"- InfoTrust says: **{text}**")
             if language != "en":
-                lines.append(f"- In English: {prepared.say['en']}")
+                lines.append(f"- In English: {in_english(name)}")
             lines += ["- Correct? (yes, no or not sure):", "- Better wording:", ""]
     return "\n".join(lines)
+
+
+_IN_ENGLISH = {
+    "say-again": "Sorry, I didn't hear you well. Please ask again.",
+    "offer-typing": "Sorry, I still can't hear you well. You can type your question instead.",
+    "switched": "Okay. I am listening.",
+    "thanks": "You are welcome. You can ask another question at any time.",
+    "which-language": "Please, which language would you like us to speak?",
+    "languages": "You can ask me in English, Pidgin, Hausa, Yoruba or Igbo. Which one would you like?",
+}
+
+
+def in_english(name: str) -> str:
+    if name in PREPARED:
+        return PREPARED[name].say["en"]
+    return check(name.removeprefix(CHECK), "en") if name.startswith(CHECK) else _IN_ENGLISH[name]
 
 
 if __name__ == "__main__":

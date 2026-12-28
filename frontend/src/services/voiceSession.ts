@@ -19,8 +19,9 @@
  *   speaking a clear sentence in another one, switches. An unclear one is asked for again,
  *   never guessed. The speech service is told which language to expect once that is known,
  *   but the words decide. What it cannot make out is never sent on as a question: the person
- *   is asked to repeat it. InfoTrust names the languages only while the microphone is closed, so that
- *   it cannot take its own voice for a request;
+ *   is asked to repeat it, and after that offered to type. When a question only sounds like one of the
+ *   prepared ones, InfoTrust asks "Did you mean…?" and answers after a yes. InfoTrust names the
+ *   languages only while the microphone is closed, so that it cannot take its own voice for a request;
  * - the answer comes from the existing grounded QA pipeline, and only its
  *   validated `speech` text (bound by the backend's `speech_token`) is spoken;
  * - once a turn has been interrupted, nothing of it is shown or spoken again;
@@ -32,7 +33,7 @@ import type { ConversationMic } from './conversationMic';
 import { FRAME_MS, LONGEST_RUN, loudness, MIN_RMS, SpeechDetector } from './speechDetector.ts';
 import type { Playback, Recording, SpeechBinding, VoiceAnswer } from './voiceAssistant';
 import {
-  conversationCommand, isOwnVoice, onlyHumming, onlyNodding, withoutInterjection, withoutOwnWords, type VoiceCommand,
+  conversationCommand, isOwnVoice, onlyHumming, onlyNodding, withoutInterjection, withoutOwnWords, yesOrNo, type VoiceCommand,
 } from './voiceCommands.ts';
 import {
   asksToSpeak, asksWhichLanguages, asLanguage, languageRequest, languagesNamed, plainWords, turnLanguage, unclearRequest,
@@ -66,9 +67,8 @@ export interface VoiceSessionSnapshot {
   micOpen: boolean;
 }
 
-type FixedReplies = Partial<
-  Record<'greeting' | 'thanks' | 'switched' | 'which_language' | 'languages' | 'say_again', SpeechBinding | null>
->;
+type FixedReply = 'greeting' | 'thanks' | 'switched' | 'which_language' | 'languages' | 'say_again' | 'offer_typing';
+type FixedReplies = Partial<Record<FixedReply, SpeechBinding | null>>;
 
 export interface VoiceSessionStatus {
   available: boolean;
@@ -76,7 +76,11 @@ export interface VoiceSessionStatus {
   message?: string | null;
   wake_phrase?: string;
   agent?: { available: boolean } | null;
-  replies?: FixedReplies & { by_language?: Partial<Record<QALanguage, FixedReplies>> };
+  replies?: FixedReplies & {
+    by_language?: Partial<Record<QALanguage, FixedReplies>>;
+    /** The same words, for a language in which they cannot be said. */
+    written?: Partial<Record<QALanguage, Partial<Record<FixedReply, string>>>>;
+  };
 }
 
 export interface Transcript {
@@ -135,6 +139,9 @@ export const GREETING = "Hi, I'm InfoTrust. Which language would you like to spe
 export const WHICH_LANGUAGE = 'Sorry, which language would you like to speak?';
 /** Not "say it again": InfoTrust may hear itself, and that is a command. */
 export const SAY_AGAIN = "Sorry, I didn't hear you well. Could you ask me once more?";
+export const OFFER_TYPING = "Sorry, I still can't hear you well. You can type your question instead.";
+/** Under a "Did you mean…?" that is only shown. */
+export const YES_OR_NO = 'Say yes or no.';
 export const LANGUAGES_OFFERED = 'You can ask me in English, Pidgin, Hausa, Yoruba or Igbo. Which one would you like?';
 export const NOTHING_TO_REPEAT = 'There is no answer to repeat yet. Ask a question first.';
 /** After an answer, silence is not a mistake. */
@@ -327,6 +334,10 @@ export class VoiceSession {
   private lastAsked: string | null = null;
   /** InfoTrust asked which language to use for this question. */
   private languageAskedFor: string | null = null;
+  /** InfoTrust asked "Did you mean…?" about this question, and may answer it only after a yes. */
+  private meant: { question: string; language: QALanguage } | null = null;
+  /** Times in a row that InfoTrust could not tell what was asked. */
+  private unheard = 0;
   private lastSpeech: SpeechBinding | null = null;
   private keptAudio = new Map<string, Blob>();
 
@@ -511,6 +522,7 @@ export class VoiceSession {
   /** Stop everything and close the microphone. */
   stop() {
     this.seq += 1;
+    this.meant = null;
     this.teardown();
     this.set({ phase: 'idle', level: 0, message: null });
   }
@@ -532,6 +544,8 @@ export class VoiceSession {
   private forget() {
     this.earlier = [];
     this.languageAskedFor = null;
+    this.meant = null;
+    this.unheard = 0;
     this.lastSpeech = null;
     this.keptAudio.clear();
     this.introduced = false;
@@ -747,15 +761,19 @@ export class VoiceSession {
     const { hearsItself, echoes } = this.detector;
     let theirs = said; // without InfoTrust's own words, where a loudspeaker mixed them in
     let left = said; // and without even one of them
+    const { meant } = this;
+    const reply = meant && yesOrNo(said, meant.language);
     if (interrupted) {
       const { saying, fixed } = interrupted;
       left = withoutOwnWords(transcript, saying, 1);
-      const wanted = [left, said].some((words) => languageRequest(words) || conversationCommand(words));
+      // Where an echo may be written down, "yes" counts only once InfoTrust is quiet.
+      const wanted = (reply && !(reply === 'yes' && saying && (echoes || hearsItself)))
+        || [left, said].some((words) => languageRequest(words) || conversationCommand(words));
       const own = !wanted && isOwnVoice(transcript, saying, hearsItself);
       // Its own words came back through the loudspeaker: trust only a tap from now on.
       if (own) this.set({ tapToInterrupt: true });
       const onlyOwn = !wanted && !left && (fixed || echoes);
-      if (own || onlyOwn || (nothing && !present) || onlyNodding(said)) {
+      if (own || onlyOwn || (nothing && !present) || (!wanted && onlyNodding(said))) {
         this.carryOn(interrupted);
         return;
       }
@@ -767,8 +785,14 @@ export class VoiceSession {
       this.listen(present ? null : NOT_CAUGHT);
       return;
     }
-    if (onlyHumming(said)) {
-      this.listen();
+    if (meant && reply) {
+      this.meant = null;
+      if (reply === 'yes') await this.answer(meant.question, meant.language);
+      else await this.askToRepeat();
+      return;
+    }
+    if (onlyHumming(said) || (meant && onlyNodding(said))) {
+      this.listen(meant && YES_OR_NO);
       return;
     }
     const text = withoutInterjection(theirs);
@@ -840,12 +864,15 @@ export class VoiceSession {
     if (await this.mayGoOn(turn)) await this.say('which_language', status, turn, WHICH_LANGUAGE);
   }
 
-  /** The words could not be made out. */
+  /** It is not known what they asked. The second time in a row, offer typing as well. */
   private async askToRepeat() {
+    this.unheard += 1;
     const turn = this.begin(null);
     this.set({ phase: 'thinking', message: null });
     const status = await this.deps.checkStatus().catch(() => null);
-    if (await this.mayGoOn(turn)) await this.say('say_again', status, turn, SAY_AGAIN);
+    if (!(await this.mayGoOn(turn))) return;
+    if (this.unheard > 1) await this.say('offer_typing', status, turn, OFFER_TYPING);
+    else await this.say('say_again', status, turn, SAY_AGAIN);
   }
 
   /** Read out the languages with the microphone closed, then open it again. A tap skips the rest. */
@@ -861,6 +888,7 @@ export class VoiceSession {
   /** "Okay", in that language. Then the question that was being answered, if any, in that language. */
   private async confirmLanguage(question: string | null) {
     const { language } = this.snap;
+    this.meant = null;
     // It will be asked again now, so it is not an earlier question any more.
     if (question && this.lastAsked && this.earlier.at(-1)?.question === this.lastAsked) this.earlier.pop();
     const turn = this.begin(question);
@@ -877,6 +905,7 @@ export class VoiceSession {
     const turn = this.begin(text);
     turn.language = language;
     this.languageAskedFor = null;
+    this.meant = null;
     this.set({ transcript: text, answer: '', notes: [], sources: [], message: null, phase: 'thinking', level: 0, language });
     let answer: VoiceAnswer;
     try {
@@ -895,7 +924,15 @@ export class VoiceSession {
     if (!(await this.mayGoOn(turn))) return;
     this.remember(text, answer);
     turn.remembered = true;
-    if (answer.clarifications?.some((item) => item.kind === 'language')) this.languageAskedFor = text;
+    const askedBack = (kind: string) => answer.clarifications?.some((item) => item.kind === kind) ?? false;
+    if (askedBack('language')) this.languageAskedFor = text;
+    if (askedBack('say_again') && this.unheard) {
+      await this.askToRepeat();
+      return;
+    }
+    this.meant = answer.did_you_mean ?? null;
+    if (this.meant) turn.question = null; // it may not be what they asked
+    else this.unheard = askedBack('say_again') ? 1 : 0;
     this.lastSpeech = answer.speech ?? null;
     const shown = shownAnswer(answer);
     this.set({
@@ -908,7 +945,7 @@ export class VoiceSession {
     });
     if (!answer.speech) {
       this.turn = null;
-      this.listen(TEXT_ONLY);
+      this.listen(this.meant ? YES_OR_NO : TEXT_ONLY);
       return;
     }
     await this.speak(answer.speech, turn);
@@ -917,7 +954,8 @@ export class VoiceSession {
   private remember(text: string, answer: VoiceAnswer) {
     this.lastAsked = null;
     if (answer.outcome === 'unavailable' || answer.outcome === 'out_of_scope') return;
-    if (answer.clarifications?.some((item) => item.kind === 'say_again')) return; // it was not what they asked
+    // It was, or may be, not what they asked.
+    if (answer.did_you_mean || answer.clarifications?.some((item) => item.kind === 'say_again')) return;
     const kind = answer.clarifications?.find((item) => item.kind && ASKED_BACK.includes(item.kind))?.kind;
     this.addEarlier(answer.understood_as || text, (kind as AskedBack | undefined) ?? null);
   }
@@ -939,7 +977,7 @@ export class VoiceSession {
     }
     if (command === 'repeat') {
       if (this.lastSpeech) await this.speak(this.lastSpeech, this.begin(null));
-      else this.listen(this.snap.answer ? TEXT_ONLY : NOTHING_TO_REPEAT);
+      else this.listen(this.meant ? YES_OR_NO : this.snap.answer ? TEXT_ONLY : NOTHING_TO_REPEAT);
       return;
     }
     const turn = this.begin(null);
@@ -949,22 +987,26 @@ export class VoiceSession {
     if (await this.mayGoOn(turn)) await this.say('thanks', status, turn, WELCOME);
   }
 
-  /** A fixed reply in the conversation's language. If it cannot be spoken, `words` are shown. */
+  /**
+   * A fixed reply in the conversation's language: spoken, or written where that language cannot be
+   * spoken. `words` are shown if there is neither.
+   */
   private async say(
-    kind: keyof FixedReplies,
+    kind: FixedReply,
     status: VoiceSessionStatus | null,
     turn: Turn,
     words: string | null,
     { more = false, language = this.snap.language }: { more?: boolean; language?: QALanguage | null } = {}
   ) {
     const local = language ? status?.replies?.by_language?.[language]?.[kind] : null;
-    const binding = local ?? status?.replies?.[kind];
+    const written = language && !local ? status?.replies?.written?.[language]?.[kind] : null;
+    const binding = local ?? (written ? null : status?.replies?.[kind]);
     if (binding) {
       if (kind === 'languages') this.closeMic(); // or InfoTrust would hear itself name them
       await this.speak(binding, turn, { courtesy: binding.text, more });
     } else if (!more) {
       this.turn = null;
-      this.listen(words);
+      this.listen(written ?? words);
     }
   }
 

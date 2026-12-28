@@ -105,6 +105,9 @@ FACT_PATTERNS: dict[str, re.Pattern] = {
     "first": re.compile(r"\b(first|since|history|ever)\b", re.IGNORECASE),
 }
 
+_MAY_VOTE = re.compile(r"\b(?:can|could|may|might|must|should|able|allow(?:ed)?|let|cannot|need|bring|required?)\b", re.IGNORECASE)
+_TO_VOTE = re.compile(r"\bvote\b(?!\s+(?:counts?|shares?|tall(?:y|ies)|margins?|totals?)\b)", re.IGNORECASE)
+
 # "How can I contact INEC?" asks for contact details, not a polling procedure.
 CONTACT_ASK = re.compile(
     r"\b(?:how|where)\s+(?:can|do|could|should|to|may)\s+"
@@ -460,6 +463,8 @@ def analyze_question(
     facts: set[str] = set()
     for name, pattern in FACT_PATTERNS.items():
         asked = WHO_DESCRIBES.sub(" ", IN_THE_NAME_OF.sub(" ", text)) if name == "identity" else text
+        if name == "result" and _MAY_VOTE.search(text):
+            asked = _TO_VOTE.sub(" ", text)  # it asks whether somebody may vote, not how people voted
         if pattern.search(asked):
             facts.add(name)
     if CONTACT_ASK.search(text):

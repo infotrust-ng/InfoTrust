@@ -48,8 +48,30 @@ _NOT_BY_VOTERS = re.compile(
     r"|\b(?:president|governor)s?\s+of\s+(?:the\s+)?(?!nigeria|federa|country|nation|state|\w+\s+state)\w+", re.IGNORECASE)
 
 
+# "The machine does not read my finger" is "fingerprint capture fails" on INEC's page.
+_FINGER_AND_MACHINE = re.compile(r"(?=.*\b(?:finger|thumb)\w*)(?=.*\b(?:machine|device|scanner|bvas)\b)", re.IGNORECASE | re.DOTALL)
+_MACHINE = re.compile(r"\b(?:machine|device|scanner)\b", re.IGNORECASE)
+_FINGER = re.compile(r"\b(?:finger|thumb)(?:\s?prints?|s)?\b", re.IGNORECASE)
+_READS = re.compile(r"\b(?:read|recogni[sz]e|scan|accept|detect|take|pick(?:\s+up)?)s?\b", re.IGNORECASE)
+# "How many people registered to vote?", "the number of voters registered by INEC".
+_REGISTERED = re.compile(
+    r"\b(how\s+many|number\s+of)\s+(?:people|persons|nigerians|voters|citizens)\s+(?:(?:who|that)\s+)?(?:(?:are|were|is|have|has|did)\s+)?"
+    r"(?:been\s+)?register(?:ed)?(?:\s+(?:to\s+vote|as\s+voters|by\s+inec))*\b", re.IGNORECASE)
+_WHAT_IS_NEEDED = re.compile(
+    r"\bwhat\s+(?:is|are|things\s+are)\s+(?:needed|required)\b(?=.*\b(?:vot(?:e|ing)|polling\s+units?)\b)", re.IGNORECASE)
+_CONTEST = (r"(?:presidential|governorship|gubernatorial|senatorial|national\s+assembly|(?:state\s+)?houses?\s+of\s+assembly"
+            r"|house\s+of\s+representatives|state\s+assembly)")
+# "When is the governorship election after the presidential election?" asks for one date.
+_AFTER_ANOTHER = re.compile(
+    rf"(\bwhen\b.*\b{_CONTEST}\s+elections?)\s+(?:that\s+(?:is|comes)\s+)?(?:after|following)\s+(?:the\s+)?{_CONTEST}(?:\s+(?:elections?|one))?\b",
+    re.IGNORECASE)
+
+
 def usual_words(text: str) -> str:
     text = _HOW_SOON.sub("when", _CASTS.sub("vote", text))
+    if _FINGER_AND_MACHINE.match(text):
+        text = _READS.sub("capture", _FINGER.sub("fingerprint", _MACHINE.sub("BVAS", text)))
+    text = _WHAT_IS_NEEDED.sub("what must I bring", _REGISTERED.sub(r"\1 registered voters", _AFTER_ANOTHER.sub(r"\1", text)))
     if _IS_THERE_A_DATE.search(text) and _SETS_A_DATE.search(text):
         text = "When: " + _SETS_A_DATE.sub(" ", text)
     if _ASKS_WHICH_DAY.search(text) and not _NOT_BY_VOTERS.search(text):
@@ -79,6 +101,9 @@ _MAY_THEY = re.compile(
     re.IGNORECASE)
 _VOTES_FOR_THEM = re.compile(
     r"\b(?:send|represent)\b.{1,40}\bvot(?:e|ing)\b"
+    # "Can my wife vote with my card?", but not "with her card".
+    r"|\bmy\s+(?!(?:voter|card|pvc|vote|name|polling)\b)\w+\s+(?:\w+\s+)?vote\b.*\b(?:with|using)\s+my\s+(?:voter['’]?s?\s+)?(?:card|pvc)\b"
+    r"|\bvot(?:e|es|ing)\s+for\s+(?:two|three|several|many|more\s+than\s+one)\s+(?:people|persons|voters)\b"
     r"|\bvot(?:e|es|ing)\s+for\s+(?:me|us|him|her|them"
     r"|(?:my|his|her|their|your|our|an?)\s+(?!(?:\w+\s+)?(?:candidate|party|president|governor|senator|councillor|chairman|woman"
     r"|man|leader|government)\b)\w+)\b(?!['’]s\s+(?:party|candidate)\b)"
@@ -96,6 +121,7 @@ def about_somebody_else(text: str) -> bool:
 
 
 _VOTING = re.compile(r"\b(?:vot(?:e|es|ing)|ballots?|poll(?:s|ing)?|elections?)\b", re.IGNORECASE)
+_VOTING_OR_VOTER = re.compile(r"\b(?:vot(?:e|es|ing|ers?)|ballots?|poll(?:s|ing)?|elections?)\b", re.IGNORECASE)
 _PROXY = re.compile(r"\bprox(?:y|ies)\b", re.IGNORECASE)
 _ANYBODY = re.compile(r"\b(?:(?:some|any|no)(?:one|body)|another|other|else)\b", re.IGNORECASE)
 _VOTES_FOR_ANOTHER = re.compile(
@@ -105,7 +131,7 @@ _INSTEAD = re.compile(rf"\b{_INSTEAD_OF}", re.IGNORECASE)
 # "Every voter must vote in person" settles it without naming anybody else. So does the rule
 # about the person who may help a blind voter.
 _ONESELF = re.compile(
-    r"\b(?:in\s+person|personally|(?:your|him|her|one)self|themsel(?:f|ves)|(?:assisted|accompanied|helped)\s+by)\b", re.IGNORECASE)
+    r"\b(?:in\s+person|personally|physically\s+present|(?:your|him|her|one)self|themsel(?:f|ves)|(?:assisted|accompanied|helped)\s+by)\b", re.IGNORECASE)
 
 
 def asks_to_vote_for_another(text: str) -> bool:
@@ -119,4 +145,6 @@ def asks_to_vote_for_another(text: str) -> bool:
 
 def settles_voting_for_another(text: str) -> bool:
     """Whether a page can answer that. Sharing "vote" or "polling unit" with it is not enough."""
-    return about_somebody_else(text) or bool(_ONESELF.search(text))
+    # In one sentence with voting: "if you did not apply yourself" is about something else.
+    return about_somebody_else(text) or any(
+        _ONESELF.search(sentence) and _VOTING_OR_VOTER.search(sentence) for sentence in re.split(r"(?<=[.!?;])\s+|\n", text))

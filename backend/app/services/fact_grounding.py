@@ -101,7 +101,11 @@ def requests(text: str) -> tuple[FactRequest, ...]:
         return (FactRequest("officeholder", "person", office[1]),)
     if has(r"law|legal|statute", q):
         return (FactRequest("legal.filing", "document") ,) if has(r"file|filing", q) else ()
-    if has(r"present|bring|without", q) and has(r"voters?|vote|voting", q):
+    to_vote = has(r"voters?|vote|voting", q)
+    at_the_polls = has(r"i|we|you|voters?|people", q) and has(r"polling units?", q) and not has(
+        r"agents?|observers?|officials?|staff|journalists?|candidates?", q)
+    if (has(r"present|bring|without", q) and (to_vote or at_the_polls)) or (
+            to_vote and re.search(r"\b(?:instead of|in place of)\s+(?:a |my |the )?(?:pvc|(?:permanent )?voter'?s? card)\b", q)):
         # A requirement to show one credential cannot establish whether a
         # voter needs a different credential, so keep the one the question names.
         return (FactRequest("voter.credential", "document", supplied=_named_credential(q)),)
@@ -190,6 +194,10 @@ def _credential_identity(named: str, body: str) -> str:
     if " " not in name and name in aliases:
         return aliases[name]
     return name
+
+
+_VOTER_CARD = re.compile(r"voter(?:['’]?s)? cards?")
+_PVC = re.compile(r"pvcs?|permanent voter(?:['’]?s)? cards?(?: \(pvc\))?")
 
 
 def _sentences(body: str):
@@ -444,9 +452,11 @@ def _other(sentence: str, req: FactRequest):
         pattern = r"\b(?:can|may) only vote at (the polling unit where [\w ]+)"
     elif req.predicate == "total":
         pattern = rf"\b{re.escape(req.subject)}\s+(?:stood at |totalled )?({N})\b"
+        if req.subject == "registered voters":  # "INEC registered 90,000,000 voters"
+            pattern = rf"(?:{pattern}|\bregistered\s+({N})\s+(?:voters|people|nigerians)\b)"
     else:
         return []
-    return [("", m[1].strip().casefold()) for m in re.finditer(pattern, sentence, re.I)]
+    return [("", next(filter(None, m.groups())).strip().casefold()) for m in re.finditer(pattern, sentence, re.I)]
 
 
 # "When did it take place?" does; "What date did INEC pick?" does not.
@@ -515,6 +525,9 @@ def assess_facts(a: QueryAnalysis, e: QAEvidence) -> tuple[list[Binding], list[s
         supplied = req.supplied.casefold()
         if req.predicate == "voter.credential" and supplied:
             supplied = _credential_identity(req.supplied, body)
+            # "Voter card" is what everybody calls the PVC. A temporary card is another one.
+            if _VOTER_CARD.fullmatch(supplied):
+                supplied = next((value for value in sorted(values) if _PVC.fullmatch(value)), supplied)
         if req.supplied and values and (not supplied or supplied not in values):
             reasons.append("wrong_fact_value")
         if len(values) > 1 and not a.requires_history:

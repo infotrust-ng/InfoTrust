@@ -124,14 +124,19 @@ class Settings(BaseSettings):
     # 0 turns it off. About 1 MB holds 20 seconds of speech.
     voice_audio_cache_mb: int = Field(default=32, ge=0, le=512)
     voice_audio_cache_seconds: int = Field(default=86400, ge=60, le=7 * 86400)
-    # Whether InfoTrust speaks a language. Only English is on (owner, 2026-12-28): no native
-    # speaker has passed the others. With its voice off, a language is still understood when
-    # spoken, and answered in writing.
+    # Whether InfoTrust speaks a language. Only English is on (owner, 2026-12-28). In production
+    # another one also needs its five questions passed by three real people
+    # (modules/ai/voice_trials.py); its switch does nothing before that. With its voice off, a
+    # language is still understood when spoken, and answered in writing.
     voice_speak_english: bool = True
     voice_speak_pidgin: bool = False
     voice_speak_hausa: bool = False
     voice_speak_yoruba: bool = False
     voice_speak_igbo: bool = False
+    # Languages whose computer voice native speakers have passed for answers that nobody checked
+    # beforehand. A language that is on but not named here speaks only the prepared texts that have a
+    # recording or an approved clip (services/recordings.py), and answers all else in writing.
+    voice_computer_languages: str = Field(default="en", pattern=r"^\s*(?:(?:en|pcm|ha|yo|ig)\s*(?:,\s*|$))*$")
     voice_experimental_languages: list[str] = Field(default_factory=lambda: ["pcm", "ha", "yo", "ig"])
     # Private submission storage. "s3" (S3-compatible), "azure" (Blob Storage)
     # or "local" (single-host demo: private directory, files 0600, never served
@@ -239,7 +244,15 @@ class Settings(BaseSettings):
         """The languages whose voice is on."""
         switches = {"en": self.voice_speak_english, "pcm": self.voice_speak_pidgin, "ha": self.voice_speak_hausa,
                     "yo": self.voice_speak_yoruba, "ig": self.voice_speak_igbo}
-        return [code for code, on in switches.items() if on]
+        from app.modules.ai.voice_trials import passed
+
+        return [code for code, on in switches.items() if on and (self.app_env != "production" or passed(code))]
+
+    @property
+    def voice_computer_speaks(self) -> list[str]:
+        """Those of them in which the computer voice may speak any checked answer."""
+        named = {code.strip() for code in self.voice_computer_languages.split(",")}
+        return [code for code in self.voice_speech_languages if code in named]
 
 
 @lru_cache

@@ -32,6 +32,13 @@ const topicOf = new Map();
 for (const [topic, languages] of Object.entries(S.questions)) for (const list of Object.values(languages)) for (const text of list) topicOf.set(plain(text), topic);
 for (const [topic, languages] of Object.entries(S.followUps)) for (const [short, full] of Object.values(languages)) { topicOf.set(plain(short), topic); topicOf.set(plain(full), topic); }
 for (const list of Object.values(S.mixed)) for (const text of list) topicOf.set(plain(text), 'president');
+/** Written down with small mistakes, as speech services do: "Yau shene zaben shugabankasa?" */
+const PREPARED = ['president', 'governor', 'hours'];
+const YES = { pcm: ['Yes.', 'Na so.'], ha: ['Eh.', 'Haka ne.'], yo: ['Bẹ́ẹ̀ ni.'], ig: ['Ee.', 'Ọ bụ ya.'] };
+const NO = { pcm: ['No.', 'No be that one.'], ha: ["A'a.", 'Ba haka ba.'], yo: ['Rárá.', 'Bẹ́ẹ̀ kọ́.'], ig: ['Mba.', 'Ọ bụghị ya.'] };
+const SOUNDS = { b: 'p', d: 't', g: 'k', z: 's', s: 'z', e: 'a', o: 'u', u: 'o', i: 'e', n: 'm', l: 'r', r: 'l' };
+const slips = (text, dice) => [...text.normalize('NFC')].map((letter) => (
+  dice() < 0.14 ? (letter === ' ' ? '' : SOUNDS[letter] ?? letter) : letter)).join('');
 
 export async function converse(seed, backend) {
   const rnd = random(seed * 7919 + 13);
@@ -54,7 +61,7 @@ export async function converse(seed, backend) {
     seed, device, problems: [], languages: new Set(), switches: [], requests: [], unclear: [], breakIns: [], pauses: [],
     answers: 0, written: 0, refusals: 0, courtesies: 0, faults: {}, missed: [], notHeard: [], ownWords: 0, falseStops: 0, emptyUploads: 0, busy: 0, uploads: 0, repeats: 0,
     unheard: 0, cutWords: 0, wrongTopic: 0, tapMode: false, services: 0, askedWhich: 0, opening: null,
-    misheard: 0, askedToRepeat: 0, expected: 0,
+    misheard: 0, askedToRepeat: 0, expected: 0, checks: 0, checksRight: 0, offeredTyping: 0,
   };
   const problem = (kind, detail) => {
     out.problems.push({ kind, seed, t: Math.round(phone.now()), ...detail });
@@ -143,20 +150,25 @@ export async function converse(seed, backend) {
   const prompts = new Set(); // "Which language?" and the list, in every language
   const lists = new Set();
   const repeats = new Set(); // "Could you ask me once more?", in every language
+  const typing = new Set(); // and "You can type your question instead."
   const heardBefore = new WeakMap();
   let voices = ['en'];
   const session = new VoiceSession({
     checkStatus: () => delayed(rnd.between(60, 300), async () => {
       const status = await call({ kind: 'status' });
       voices = status.speech_languages;
-      for (const replies of [status.replies, ...Object.values(status.replies.by_language)]) {
-        if (!replies.say_again) continue; // its voice is off: the English ones are used
-        prompts.add(replies.which_language.text);
-        if (replies.languages) {
-          prompts.add(replies.languages.text);
-          lists.add(replies.languages.text);
+      const { by_language: spoken, written, ...english } = status.replies;
+      const words = Object.fromEntries(Object.entries(english).map(([key, reply]) => [key, reply?.text]));
+      for (const replies of [words, ...Object.values(written)]) {
+        for (const text of [replies.which_language, replies.languages]) prompts.add(text);
+        lists.add(replies.languages);
+        for (const text of [replies.say_again, replies.offer_typing]) repeats.add(text);
+        typing.add(replies.offer_typing);
+      }
+      for (const [code, replies] of Object.entries(spoken)) {
+        for (const [key, reply] of Object.entries(replies)) {
+          if (reply && reply.text !== written[code][key]) problem('says something else than it writes', { text: reply.text });
         }
-        repeats.add(replies.say_again.text);
       }
       return status;
     }),
@@ -177,6 +189,9 @@ export async function converse(seed, backend) {
       if (!again && heard.spoken && ears() < (heard.spoken === 'yo' ? 0.3 : 0.08)) {
         faults.push(ears() < 0.8 ? 'misheard' : 'unintelligible');
         line.garbled = true;
+      } else if (!again && line && heard.text === line.text && expected === line.lang && line.lang !== 'en' && ears() < 0.35
+        && PREPARED.includes(topicOf.get(plain(line.text)))) {
+        heard.text = slips(heard.text, ears); // near enough to be asked about, or not
       }
       const connected = online;
       // Everything random is drawn, and the timer set, before any real waiting: the same
@@ -195,6 +210,11 @@ export async function converse(seed, backend) {
     // Deliberately deaf to `signal`: a cancelled request still replies, late.
     ask: async (text, language, earlier, signal) => {
       const ask = { id: asks.length, text, language, earlier: earlier.map((item) => item.question), cancelled: false, at: phone.now() };
+      const check = asks.at(-1);
+      if (check?.data?.did_you_mean?.question === text
+        && !said.some((line) => line.at > check.at && (Object.values(YES).flat().includes(line.text) || plain(line.text) === plain(text)))) {
+        problem('answered without a yes', { text });
+      }
       asks.push(ask);
       note('ask', { id: ask.id, text, language });
       if (NONSENSE.some(([words]) => text.includes(words))) problem('nonsense was asked', { text });
@@ -264,7 +284,7 @@ export async function converse(seed, backend) {
   function judgeText(text, ask, where) {
     const statements = ask.data.statements ?? [];
     if (!statements.length) {
-      out.refusals += where === 'spoken' ? 1 : 0;
+      out.refusals += where === 'spoken' && !ask.data.did_you_mean ? 1 : 0;
       if (/\d|\bAPC\b|\bwon\b|1,234,567/.test(text)) problem('answer without source', { where, text });
       return;
     }
@@ -309,6 +329,7 @@ export async function converse(seed, backend) {
       if (prompts.has(caption)) asked += 1;
       if (lists.has(caption)) offered += 1;
       if (repeats.has(caption)) out.askedToRepeat += 1;
+      if (typing.has(caption)) out.offeredTyping += 1;
     }
     if (snap.tapToInterrupt) out.tapMode = true;
     if (snap.answer === shown) return;
@@ -424,6 +445,27 @@ export async function converse(seed, backend) {
     return asks.length > count ? asks.at(-1) : null;
   }
 
+  /** "Did you mean…?" They say yes or no, and after a no they ask again. */
+  async function settleCheck(ask, text, lang, about) {
+    await phone.until(() => ask.data || ask.cancelled || resting(), 40_000);
+    const meant = ask.data?.did_you_mean;
+    if (!meant || ask.cancelled) return ask;
+    out.checks += 1;
+    const right = topicOf.get(plain(meant.question)) === about;
+    if (right) out.checksRight += 1;
+    await settled();
+    const count = asks.length;
+    const line = await speakUp(ears.pick((right ? YES : NO)[meant.language]), meant.language);
+    if (right) {
+      const answered = line && await askedAfter(count);
+      if (answered && answered.text !== meant.question) problem('a yes was not taken', { got: answered.text });
+      return answered ?? ask;
+    }
+    await settled();
+    if (asks.length > count) problem('answered after a no', { got: asks.at(-1).text });
+    return await question(text, lang, about, { clear: false }) ?? ask;
+  }
+
   async function question(text, lang, about, { over = false, clear = true } = {}) {
     const from = language;
     const count = asks.length;
@@ -447,7 +489,7 @@ export async function converse(seed, backend) {
       out.unclear.push({ from, got: ask.language, right: ask.language === from, text });
     }
     if (about) topic = about;
-    return ask;
+    return settleCheck(ask, text, lang, about);
   }
 
   async function request(lang, { over = false } = {}) {

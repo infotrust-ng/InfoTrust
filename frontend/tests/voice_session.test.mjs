@@ -4,8 +4,9 @@ import assert from 'node:assert';
 import {
   VoiceSession, shownAnswer, stripWakePhrase, VOICE_UNAVAILABLE, TEXT_ONLY, NOBODY_SPOKE, NO_SPEECH, NOT_CAUGHT, MIC_FAILED, voiceFailureMessage,
   voiceFailureIsRetryable, NOTHING_TO_REPEAT, STOPPED, WELCOME, GREETING, WHICH_LANGUAGE, LANGUAGES_OFFERED, MAX_KEPT_AUDIO, SAY_AGAIN,
+  OFFER_TYPING, YES_OR_NO,
 } from '../src/services/voiceSession.ts';
-import { onlyHumming, conversationCommand, isOwnVoice, onlyNodding, withoutInterjection, withoutOwnWords } from '../src/services/voiceCommands.ts';
+import { onlyHumming, conversationCommand, isOwnVoice, onlyNodding, withoutInterjection, withoutOwnWords, yesOrNo } from '../src/services/voiceCommands.ts';
 import { SpeechDetector } from '../src/services/speechDetector.ts';
 import { asksWhichLanguages, languageRequest, languagesNamed, turnLanguage, unclearRequest } from '../src/services/voiceLanguage.ts';
 import { defaultApiClient } from '../src/services/api.ts';
@@ -257,11 +258,13 @@ const REPLIES = {
     which_language: { text: `which ${code}`, language: code, speech_token: `v1.5.${code}` },
     languages: { text: `list ${code}`, language: code, speech_token: `v1.6.${code}` },
     say_again: { text: `again ${code}`, language: code, speech_token: `v1.7.${code}` },
+    offer_typing: { text: `type ${code}`, language: code, speech_token: `v1.8.${code}` },
   }])),
   switched: { text: 'switched en', language: 'en', speech_token: 'v1.4.en' },
   which_language: { text: WHICH_LANGUAGE, language: 'en', speech_token: 'v1.5.en' },
   languages: { text: LANGUAGES_OFFERED, language: 'en', speech_token: 'v1.6.en' },
   say_again: { text: SAY_AGAIN, language: 'en', speech_token: 'v1.7.en' },
+  offer_typing: { text: OFFER_TYPING, language: 'en', speech_token: 'v1.8.en' },
 };
 
 /** A person says each line in turn; the service hears it in the given language. */
@@ -371,6 +374,143 @@ test('an answer that only asks to repeat is not an earlier question', async () =
   await h.speak('Ìgbà wo ni ìdìbò ààrẹ?', 'yo', true);
   await h.speak('Ìgbà wo ni ìdìbò gómìnà?', 'yo', true);
   assert.deepEqual(h.sent.earlier, [[], []]);
+  h.session.dispose();
+});
+
+// --- "Did you mean…?" ---------------------------------------------------------------------------
+
+const MEANT = { question: 'Yaushe ne zaɓen shugaban ƙasa?', language: 'ha' };
+const CHECK = `Shin kana nufin: “${MEANT.question}”`;
+
+/** The API asks back about `near`, and answers everything else. `voiced`: the check is recorded. */
+function unsure({ voiced = true, near = 'Yau shi ne zan shuga ban kasa.', ...options } = {}) {
+  const h = multilingual({}, options);
+  const { ask } = h.session.deps;
+  h.session.deps.ask = async (text, ...rest) => {
+    const answer = await ask(text, ...rest);
+    return text !== near ? answer : {
+      outcome: 'needs_clarification', original_language: 'ha', display: [], clarifications: [{ kind: 'did_you_mean' }],
+      did_you_mean: MEANT, local: { answer: CHECK, caveats: [] },
+      speech: voiced ? { text: CHECK, language: 'ha', speech_token: 'v1.9.ha' } : null,
+    };
+  };
+  return { ...h, near };
+}
+
+for (const voiced of [true, false]) {
+  test(`only a yes gets the question answered that InfoTrust ${voiced ? 'asked' : 'wrote'} back about`, async () => {
+    const h = unsure({ voiced });
+    await h.speak(h.near, 'ha', true);
+    assert.deepEqual([h.session.getSnapshot().answer, h.session.getSnapshot().phase], [CHECK, 'listening']);
+    assert.equal(h.session.getSnapshot().message, voiced ? null : YES_OR_NO);
+    assert.deepEqual(h.sent.spoken, voiced ? [CHECK] : []);
+    await h.speak('Eh.', 'ha', false);
+    assert.deepEqual([h.sent.texts, h.sent.ask.at(-1)], [[h.near, MEANT.question], 'ha']);
+    assert.equal(h.sent.spoken.at(-1), 'answer in ha');
+    assert.deepEqual(h.sent.earlier.at(-1), [], 'what was misheard is not an earlier question');
+    await h.speak('Eh.', 'ha', false);
+    assert.equal(h.sent.texts.at(-1), 'Eh.', 'a yes counts once');
+    h.session.dispose();
+  });
+}
+
+test('a no is answered by asking to repeat, and after that by offering to type', async () => {
+  const h = unsure();
+  await h.speak(h.near, 'ha', true);
+  await h.speak("A'a.", 'ha', false);
+  assert.deepEqual(h.sent.spoken, [CHECK, 'again ha']);
+  await h.speak(h.near, 'ha', true);
+  await h.speak('Ba haka ba.', 'ha', true);
+  assert.equal(h.sent.spoken.at(-1), 'type ha');
+  assert.deepEqual(h.sent.texts, [h.near, h.near], 'nothing was answered');
+  await h.speak('Yaushe ake buɗe rumfunan zaɓe?', 'ha', true);
+  const captions = new Set();
+  h.session.subscribe(() => captions.add(h.session.getSnapshot().message));
+  await h.speak(NONSENSE, null, false, false);
+  assert.deepEqual([captions.has('again ha'), captions.has('type ha')], [true, false], 'after an answer it starts again');
+  h.session.dispose();
+});
+
+test('anything else than yes or no is a new question, and a yes after that counts for nothing', async () => {
+  const h = unsure();
+  for (const other of ['Yaushe ne zaɓen gwamna?', "A'a, yaushe ne zaɓen gwamna?", 'Eh, amma na gwamna fa?']) {
+    await h.speak(h.near, 'ha', true);
+    await h.speak(other, 'ha', true);
+    assert.equal(h.sent.texts.at(-1), other);
+  }
+  assert.ok(!h.sent.texts.includes(MEANT.question));
+  await h.speak('Eh.', 'ha', false);
+  assert.ok(!h.sent.texts.includes(MEANT.question));
+  h.session.dispose();
+});
+
+test('a hum, "okay", "say it again" and nonsense leave the question open', async () => {
+  const h = unsure();
+  await h.speak(h.near, 'ha', true);
+  for (const [words, caption] of [['Mm.', YES_OR_NO], ['Okay.', YES_OR_NO], ['Ka maimaita.', null], [NONSENSE, null]]) {
+    await h.speak(words, 'ha', false, words !== NONSENSE);
+    assert.equal(h.session.getSnapshot().message, caption, words);
+  }
+  assert.deepEqual([h.sent.spoken, h.sent.texts], [[CHECK, 'again ha'], [h.near]]);
+  await h.speak('Haka ne.', 'ha', true);
+  assert.equal(h.sent.texts.at(-1), MEANT.question);
+  h.session.dispose();
+});
+
+test('a yes while InfoTrust is still asking is a yes, unless this phone hears itself', async () => {
+  for (const echoes of [false, true]) {
+    const h = unsure({ answerMs: 3000 });
+    h.lines.push([h.near, 'ha', true], ['Eh.', 'ha', false]);
+    await h.talk();
+    await h.phone.until(() => h.session.getSnapshot().phase === 'speaking');
+    await h.phone.advance(900);
+    if (echoes) Object.defineProperty(h.session.detector, 'echoes', { get: () => true });
+    h.phone.sound(speech(h.rnd, 700, -20, { name: 'slt_high', rate: 1 }, 'abeg_wait'));
+    await h.phone.until(() => h.sent.transcribe === 2, 5000);
+    await h.phone.until(() => h.session.getSnapshot().phase === 'listening', 10_000);
+    assert.equal(h.sent.texts.includes(MEANT.question), !echoes);
+    h.session.dispose();
+  }
+});
+
+test('stopping forgets what InfoTrust asked back about', async () => {
+  const h = unsure();
+  await h.speak(h.near, 'ha', true);
+  h.session.stop();
+  await h.speak('Eh.', 'ha', false);
+  assert.ok(!h.sent.texts.includes(MEANT.question));
+  h.session.dispose();
+});
+
+test('yes and no are whole phrases in the language of the question, or in English', () => {
+  const yes = { en: ['Yes.', "Yes, that's right."], pcm: ['Na so.', 'Yes o!', 'Ehen, na him.'], ha: ['Eh', 'Eh, haka ne.', "Na'am.", 'Yes.'],
+    yo: ['Bẹ́ẹ̀ ni.', 'Beeni', 'Bẹ́ẹ̀ ni, bẹ́ẹ̀ ni.'], ig: ['Ee.', 'Ọ bụ ya.', 'Eziokwu'] };
+  const no = { en: ['No.', 'No, not that one.'], pcm: ['No be that one.', 'No o'], ha: ["A'a.", 'Aʼa', 'Ba haka ba.', 'Ba haka ne ba.', 'Ba shi ba.'],
+    yo: ['Rárá.', 'Bẹ́ẹ̀ kọ́.', 'Rárá o'], ig: ['Mba.', 'Ọ bụghị ya.', 'Mba, ọ bụghị nke a.'] };
+  for (const language of Object.keys(yes)) {
+    for (const text of yes[language]) assert.equal(yesOrNo(text, language), 'yes', text);
+    for (const text of no[language]) assert.equal(yesOrNo(text, language), 'no', text);
+    for (const text of ['', 'Mm.', 'Okay.', 'E.', 'I.', 'Yes no.', 'Yes, but when is the governorship election?', 'Not yes']) {
+      assert.equal(yesOrNo(text, language), null, text);
+    }
+  }
+  for (const [text, language] of [['Bẹ́ẹ̀', 'yo'], ['Ọ bụ', 'ig'], ['Ba haka', 'ha'], ['Mba', 'ha'], ['Ee', 'yo'], ['Eh', 'ig']]) {
+    assert.equal(yesOrNo(text, language), null, text);
+  }
+});
+
+test('where a language cannot be spoken, InfoTrust writes in it and does not talk English instead', async () => {
+  const words = (key) => ({ ha: { [key]: `${key} in writing` } });
+  const written = { ha: { ...words('say_again').ha, ...words('offer_typing').ha, ...words('switched').ha } };
+  const { by_language: _, ...english } = REPLIES;
+  const h = multilingual({ checkStatus: async () => ({ available: true, replies: { ...english, written } }) });
+  await h.speak('Speak Hausa, please.', 'en', true);
+  assert.equal(h.session.getSnapshot().message, 'switched in writing');
+  await h.speak(NONSENSE, null, false, false);
+  assert.equal(h.session.getSnapshot().message, 'say_again in writing');
+  await h.speak(NONSENSE, null, false, false);
+  assert.equal(h.session.getSnapshot().message, 'offer_typing in writing');
+  assert.deepEqual([h.sent.spoken, h.sent.ask], [[], []]);
   h.session.dispose();
 });
 

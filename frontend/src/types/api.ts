@@ -523,6 +523,8 @@ export interface QAResponse {
    * and the whole answer, unless part of it exists in English only. Null for English.
    */
   local?: { language: QALanguage; headline: string; clarifications: string[]; caveats: string[]; answer?: string | null } | null;
+  /** Voice only, with nothing answered: ask this question once the person has said that they meant it. */
+  did_you_mean?: { question: string; language: QALanguage } | null;
   /** Exact validated answer text the backend will speak, bound by an HMAC token. Null when not speakable. */
   speech?: QASpeechBinding | null;
 }
@@ -549,6 +551,8 @@ interface FixedReplies {
   which_language?: SignedReply | null;
   /** Asks for something to be repeated that could not be made out. */
   say_again?: SignedReply | null;
+  /** When that did not help. */
+  offer_typing?: SignedReply | null;
   /** The list of languages, the only reply that names any. */
   languages?: SignedReply | null;
 }
@@ -568,6 +572,8 @@ export interface VoiceStatus {
   replies?: FixedReplies & {
     /** The same replies in Pidgin, Hausa, Yoruba and Igbo. */
     by_language?: Partial<Record<QALanguage, FixedReplies>>;
+    /** Only their words, for a language in which they cannot be said. */
+    written?: Partial<Record<QALanguage, Record<string, string>>>;
   };
   agent?: {
     available: boolean;

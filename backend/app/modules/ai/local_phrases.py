@@ -9,7 +9,8 @@ it stops being listed in ``voice_experimental_languages``. Change wording here o
 "which_language" asks again when that was unclear, and "languages" lists them. Only
 "languages" may name one: it is the only reply read with the microphone closed. "say_again"
 asks for something to be repeated, in other words than people use to say "repeat that":
-InfoTrust could otherwise hear its own voice give that command.
+InfoTrust could otherwise hear its own voice give that command. "offer_typing" comes when that did
+not help. "check" asks "did you mean" one of the five prepared questions, which takes the place of ``{question}``.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ PHRASES: dict[str, dict[str, str]] = {
         "greeting": "How you dey! I be InfoTrust. Wetin you wan know about the election?",
         "switched": "Okay. I dey hear you.",
         "which_language": "Abeg, which language you wan make we talk?",
-        "languages": "I fit talk English, Pidgin, Hausa, Yoruba and Igbo. Which one you want?",
+        "languages": "You fit ask me for English, Pidgin, Hausa, Yoruba or Igbo. Which one you want?",
         "thanks": "You welcome. You fit ask another question anytime.",
         "according_to": "{by} talk say: ",
         "our_report": "The report wey we publish",
@@ -48,12 +49,14 @@ PHRASES: dict[str, dict[str, str]] = {
         "ask.scope": "Which election you mean?",
         "ask.reference": "Wetin exactly you dey talk about?",
         "say_again": "Abeg, I no hear you well. Ask me one more time.",
+        "offer_typing": "Abeg, I still no hear you well. You fit type your question instead.",
+        "check": "Na this one you dey ask: “{question}”",
     },
     "ha": {
         "greeting": "Sannu! Ni ne InfoTrust. Me kake so ka sani game da zaɓe?",
         "switched": "To. Ina sauraro.",
         "which_language": "Yi haƙuri, da wane harshe kake so mu yi magana?",
-        "languages": "Ina jin Turanci, Pidgin, Hausa, Yarbanci da Igbo. Wanne kake so?",
+        "languages": "Kana iya tambaya ta da Turanci, Pidgin, Hausa, Yarbanci ko Igbo. Wanne kake so?",
         "thanks": "Babu komai. Kana iya sake yin wata tambaya a kowane lokaci.",
         "according_to": "A cewar {by}: ",
         "our_report": "rahoton da muka wallafa",
@@ -86,12 +89,14 @@ PHRASES: dict[str, dict[str, str]] = {
         "ask.scope": "Wane zaɓe kake nufi?",
         "ask.reference": "Me kake nufi daidai?",
         "say_again": "Yi haƙuri, ban ji sosai ba. Don Allah a sake tambaya.",
+        "offer_typing": "Yi haƙuri, har yanzu ban ji sosai ba. Kana iya rubuta tambayarka.",
+        "check": "Shin kana nufin: “{question}”",
     },
     "yo": {
         "greeting": "Ẹ káàbọ̀! Èmi ni InfoTrust. Kí ni ẹ fẹ́ mọ̀ nípa ìdìbò?",
         "switched": "Ó dára. Mò ń gbọ́.",
         "which_language": "Ẹ jọ̀ọ́, èdè wo ni ẹ fẹ́ ká sọ?",
-        "languages": "Mo lè sọ Gẹ̀ẹ́sì, Pidgin, Hausa, Yorùbá àti Igbo. Èwo ni ẹ fẹ́?",
+        "languages": "Ẹ lè bi mí ní Gẹ̀ẹ́sì, Pidgin, Hausa, Yorùbá tàbí Igbo. Èwo ni ẹ fẹ́?",
         "thanks": "Kò tọ́pẹ́. Ẹ lè béèrè ìbéèrè míràn nígbàkígbà.",
         "according_to": "Gẹ́gẹ́ bí {by} ṣe sọ: ",
         "our_report": "ìròyìn tí a tẹ̀ jáde",
@@ -123,12 +128,14 @@ PHRASES: dict[str, dict[str, str]] = {
         "ask.scope": "Ìdìbò wo ni ẹ ní lọ́kàn?",
         "ask.reference": "Kí gan-an ni ẹ ní lọ́kàn?",
         "say_again": "Ẹ jọ̀ọ́, mi ò gbọ́ yín dáadáa. Ẹ béèrè lẹ́ẹ̀kan sí i.",
+        "offer_typing": "Ẹ jọ̀ọ́, mi ò tíì gbọ́ yín dáadáa. Ẹ lè tẹ ìbéèrè yín dípò rẹ̀.",
+        "check": "Ṣé ohun tí ẹ ń béèrè ni: “{question}”",
     },
     "ig": {
         "greeting": "Nnọọ! Abụ m InfoTrust. Gịnị ka ị chọrọ ịma gbasara ntuli aka?",
         "switched": "Ọ dị mma. Ana m ege ntị.",
         "which_language": "Biko, kedu asụsụ ị chọrọ ka anyị sụọ?",
-        "languages": "Enwere m ike ịsụ Bekee, Pidgin, Hausa, Yoruba na Igbo. Kedu nke ị chọrọ?",
+        "languages": "Ị nwere ike ịjụ m ajụjụ na Bekee, Pidgin, Hausa, Yoruba maọbụ Igbo. Kedu nke ị chọrọ?",
         "thanks": "Ọ dị mma. Ị nwere ike ịjụ ajụjụ ọzọ mgbe ọ bụla.",
         "according_to": "Dịka {by} si kwuo: ",
         "our_report": "akụkọ anyị bipụtara",
@@ -161,6 +168,8 @@ PHRASES: dict[str, dict[str, str]] = {
         "ask.scope": "Kedu ntuli aka ị na-ekwu maka ya?",
         "ask.reference": "Kedu ihe kpọmkwem ị na-ekwu maka ya?",
         "say_again": "Ndo, anụghị m gị nke ọma. Biko jụọ m ọzọ.",
+        "offer_typing": "Ndo, anụbeghị m gị nke ọma. Ị nwere ike ide ajụjụ gị kama.",
+        "check": "Ọ bụ ihe a ka ị na-ajụ: “{question}”",
     },
 }
 
