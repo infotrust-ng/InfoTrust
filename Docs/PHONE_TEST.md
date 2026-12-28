@@ -1,7 +1,7 @@
 # Try InfoTrust Voice on your own phone
 
 Thank you for helping. InfoTrust answers questions about Nigerian elections. You speak, and it speaks
-back. We want to know whether it works on real phones, with real voices. **We are testing InfoTrust, not
+back, or writes the answer on the screen. We want to know whether it works on real phones, with real voices. **We are testing InfoTrust, not
 you.** It takes about 20 minutes and uses a little mobile data.
 
 **Before you start.** Use the link the organiser gives you. Speak as you normally do. Please don't say
@@ -11,6 +11,9 @@ may be wrong. Don't use them to vote.**
 | Your phone (for example Tecno Spark 10) | Browser (for example Chrome) | Network (MTN, Airtel, Glo, 9mobile) | Date |
 |---|---|---|---|
 | &nbsp; | | | |
+
+**The organiser fills this in:** the voices that are switched on in this test are ………………………… In the other languages the
+answer only appears in writing. That counts as “it worked”.
 
 **The test.** Open InfoTrust Voice and allow the microphone. Do each step, then tick **Yes** or **No**.
 If something is strange, write down what you said and what happened.

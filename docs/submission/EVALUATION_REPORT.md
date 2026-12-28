@@ -1,6 +1,7 @@
 # Evaluation Report: InfoTrust
 
-All numbers below were produced by the commands in §9 on 2026-12-12. Sets are **small, synthetic and agent-labelled**.
+All numbers below were produced by the commands in §9 on 2026-12-12, unless a section gives another date (voice, §4h:
+2026-12-27 and 28). Sets are **small, synthetic and agent-labelled**.
 They show behaviour and failure modes. They are **not** estimates of production accuracy.
 Short commit hashes cited below refer to the InfoTrust development repository, https://github.com/infotrust-ng/InfoTrust.
 
@@ -249,6 +250,41 @@ correctness. Answer generation, citation support and latency remain unverified i
 live questions on 2026-12-19 were a spot check, not a measurement (two answered with INEC citations, one asked for a
 place it did not need, one gave no answer).
 
+### 4h. Voice (2026-12-27 and 2026-12-28)
+Three separate things were tested. None of them involved a real person, a real phone or a native speaker.
+
+**Simulated conversations (scripted language and speech services, no cost).** The voice session, the speech detector and
+the backend are the real code; people, echo, noise and networks are simulated, and services fail on purpose.
+
+| Run | Conversations | Result |
+|---|---|---|
+| Seventeen sets, voices of all five languages on, 2026-12-27 | 4,080 | All pass marks met. In the first sixteen sets (3,840): language requests followed 100% of 5,804 (95.1% when said only once), automatic switches 99.9% of 4,892, interruptions that stop the speech within 0.3 s 99.6% of 2,456 |
+| Code of 2026-12-28, all voices on | 240 | All pass marks met |
+| Code of 2026-12-28, **only English spoken (the default)** | 240 | 172 answers spoken and 712 given in writing only. None was wrong, changed or without a source; no switched-off language was spoken |
+
+These sentences were written together with the word lists, so near-perfect language figures are **not a prediction** for real
+speech. On sentences not used while building, Pidgin was read correctly 18 of 20 times.
+
+**Real speech and answer services, computer-made questions (43 calls, at most $0.10).**
+
+| Language | Words heard, no language hint | What the person got |
+|---|---|---|
+| English | all, 2 of 2 sentences | the right date |
+| Nigerian Pidgin | all, 2 of 2 sentences | the right date, in English, because the translation failed |
+| Hausa | 33% and 76% | "not found", twice |
+| Yoruba | none: written down as Dutch and as Hebrew | "I can only help with questions about the election", twice |
+| Igbo | 84% (a spelling difference) and 100% | a question back; "not found" |
+
+Two of the eight questions that were asked got an answer. (Two more sentences were only listened to.) No answer lacked an approved source and
+no number was changed. A reply took 7 to 22 seconds, and 4 of 18 requests to the text service were refused as busy.
+
+**Language hint (15 calls, $0.0091).** The same two Hausa and two Yoruba recordings, share of the words heard: ElevenLabs Scribe 19% without
+a hint, **69%** with the expected language given, Gemini 3%. Four recordings are far too few for a general claim. The run stopped by
+itself when ElevenLabs refused the language setting for Yoruba speech.
+
+Repairs made after these runs (questions with "not" in Hausa and Igbo, the date question in Igbo, words that were not understood) were tested with
+scripted services only. Method and full results: `Docs/VOICE_SIMULATION_REPORT.md` and `Docs/VOICE_PART_C.md` in the development repository.
+
 ## 5. Human-in-the-loop impact
 No consenting reviewers were available, so **no human time study was done** and no time-saving percentage is claimed.
 The simulation in §4a counts items read. Reviewer agreement with human labels: not measured (labels are agent-written).
@@ -268,14 +304,15 @@ The simulation in §4a counts items read. Reviewer agreement with human labels: 
 - **Low bandwidth:** PWA with a cached feed (frontend tests); not field-tested.
 
 ## 7. Usability and accessibility testing
-No user study with participants. Automated checks: 120 frontend unit/bundle tests, including voice-session, sign-in and
+No user study with participants. Automated checks: 230 frontend unit/bundle tests (2026-12-28; one more is a known fault), including voice-session, sign-in and
 accessibility helpers, and source guards (no browser speech, no provider branding or language choice in voice).
 Voice (the voice-first orb and the homepage claim-input microphone, each driven by the recording's own microphone
 stream): browser tests in Chromium only, using its fake capture device fed with synthetic speech-like audio and mocked
 voice and QA services (silence is not sent to the RAG, quieter input moves less, reduced motion stops animation,
 microphone released on stop and close, one capture stream per recording, keyboard open/close, permission denial, the
-claim bar keeps its size on desktop and mobile; `e2e/voice-wave.spec.ts`, `e2e/hero-wave.spec.ts`). Live ElevenLabs
-calls were not exercised (no provider key); the transport is covered by unit tests with a mocked HTTP client. Not verified with a physical microphone, or in Safari or Firefox; in browsers that start
+claim bar keeps its size on desktop and mobile; `e2e/voice-wave.spec.ts`, `e2e/hero-wave.spec.ts`). Live speech
+services were tried only in the small runs of §4h, with computer-made questions; otherwise the transport is covered by unit
+tests with a mocked HTTP client. Not verified by native speakers, on real phones, with a physical microphone, or in Safari or Firefox; in browsers that start
 audio suspended, the answer-audio waveform may stay flat while the answer still plays.
 WCAG audit: the 2026-12-13 review fixed two shipped AA blockers (zoom lock, removed form focus rings), added
 keyboard/routing/live-region checks and an **axe-core scan** (`e2e/axe.spec.ts`, WCAG 2.0/2.1/2.2 A+AA tags) over the
@@ -291,8 +328,14 @@ audit, screen-reader walkthrough and usability test with disabled participants h
 4. Triage places 10 of 25 urgent v2 items below "high" (7 normal, 3 low), mostly unfamiliar phrasings.
 5. Fact-checking abstains on about 39% of answerable claims even with an ideal judge, mainly jurisdiction and
    fact-frame rules. Abstention is safe but costs usefulness.
-6. Synthetic evidence can never support a verdict (a deliberate safeguard), so a live end-to-end verdict needs genuine
-   documents approved by the owner. This is pending.
+6. Synthetic evidence can never support a verdict (a deliberate safeguard). Genuine INEC documents have been approved on the
+   live site (14 by 2026-12-19), but claim checking does not run there, so no live end-to-end verdict has been measured.
+7. Voice does not hear Yoruba and Hausa reliably (§4h). One Yoruba question lost its "not" with every service tried; the app does
+   not answer it and asks again.
+8. A cough of a kind not used for tuning was taken for speech in 115 of 150 simulated cases (77%). InfoTrust falls silent for about
+   2 seconds and then goes on. Some very deep or very quick voices cannot stop it with one short word; a tap can.
+9. Before 2026-12-28 an answer could repeat a deadline that had passed (INEC's notice for collecting voter cards ends on 31 December
+   2026). Such an answer now says that the last date has passed and refers to INEC.
 
 ## 9. Reproducibility
 ```bash
@@ -307,13 +350,16 @@ PYTHONPATH=.:.. python tests/evals/factcheck/run.py --claims-mode verifier --pro
 PYTHONPATH=.:.. python tests/evals/factcheck/run.py --claims-mode verifier --provider label-oracle
 PYTHONPATH=.:.. python tests/evals/fact_grounding/run.py --output /tmp/fg.json   # 126/126
 PYTHONPATH=.:.. python tests/evals/temporal/run.py --output /tmp/t.json          # 162/162
-pytest            # backend: 2161 passed, 201 skipped, 1 xfailed against live PostgreSQL/Redis/MinIO
+pytest            # backend, 2026-12-28, without services: 3600 passed, 206 skipped, 3 xfailed
+#                   earlier: 2161 passed, 201 skipped, 1 xfailed against live PostgreSQL/Redis/MinIO
 #                   (CI, 2026-12-13); 2164 passed / 198 skipped in the local embedded-service run.
 #                   The private-text run adds the fact-check benchmark cases
 cd ../blockchain && pytest tests   # 103 passed, 3 skipped
-cd ../frontend && npm ci && npm run build && npm test   # 104 passed, 0 failed (build first: bundle checks read dist/)
+cd ../frontend && npm ci && npm run build && npm test   # 2026-12-28: 230 passed, 0 failed, 1 known fault (build first: bundle checks read dist/)
 cd ../frontend && npx playwright test --project=chromium  # 39 passed, 2 skipped (device-specific)
 # CI runs all three browser projects: 90 passed
+# simulated voice conversations, no keys and no cost (§4h); add --english-only for the default setting:
+cd ../frontend && node tests/simulation/run.mjs --seeds 1-240 --workers 4
 # read-only public load sample (GET only; --allow-remote required for non-local hosts):
 python3 scripts/load_test_public.py --base-url https://api.infotrust.ng --allow-remote --count 10 --concurrency 3
 ```
@@ -327,5 +373,5 @@ re-run after the change, not carried over: offline 17/110, oracle 69/110 (macro-
 ## 10. Conclusion and next steps
 InfoTrust abstains rather than guessing (0 false acceptances, 0 flips, 60/60 citations), orders the queue so harmful
 claims come earlier, and refuses to reuse earlier verdicts automatically. Before real-world validation it needs:
-genuine approved evidence, a live-provider acceptance run with a fresh credential, native-speaker labelling for Hausa,
+more genuine approved evidence, a live-provider acceptance run with a fresh credential, trials of voice with real people on real phones, native-speaker labelling for Hausa,
 Yoruba and Igbo, a consented reviewer time study, a C2PA SDK, and an independent security review.

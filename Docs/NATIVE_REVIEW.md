@@ -35,7 +35,10 @@ You do not need to know anything about computers. Allow about half an hour for o
 | The date | |
 | May we name you as a reviewer? (yes or no) | |
 
-**Not in these tables:** the answers themselves, which are translated by a computer each time and
+**First, please:** the five prepared answers in your language, in [VOICE_PREPARED_ANSWERS.md](VOICE_PREPARED_ANSWERS.md).
+They are short, and none is spoken before you approve it.
+
+**Not in these tables:** the other answers, which are translated by a computer each time and
 need to be heard in use, and commands such as “stop” and “wait”. The words InfoTrust knows for
 elections and days are in the last section. Please check those too.
 

@@ -161,8 +161,12 @@ two. Results: [VOICE_SIMULATION_REPORT.md](VOICE_SIMULATION_REPORT.md).
 
 ### Languages
 
-Voice accepts and speaks English, Pidgin, Hausa, Yoruba and Igbo. The voice screen has no
-language buttons. The first tap makes InfoTrust say: “Hi, I'm InfoTrust. Which language would
+People may ask in English, Pidgin, Hausa, Yoruba or Igbo. **Only English is spoken aloud by default.**
+Each language's voice has its own switch (`VOICE_SPEAK_*`, see section 5). When a voice is off,
+the question is still listened to, and the answer is given in writing in that language, on the voice screen.
+A language's voice is turned on only after a native speaker has approved it; none has been so far.
+
+The voice screen has no language buttons. The first tap makes InfoTrust say: “Hi, I'm InfoTrust. Which language would
 you like to speak?”
 
 - **No greeting and no confirmation names a language,** in any language. On a phone that hears
@@ -220,8 +224,11 @@ not support language_code 'yo'", and then nothing is spoken. The setting is neve
 
 Before release, for each language: run `python scripts/voice_roundtrip.py <code> --keep out/`,
 have a native speaker listen to the audio, read the phrases, and ask ten real questions
-that include a date, a number and a "not". Switch a language that fails off with
-`VOICE_SPEECH_LANGUAGES`; it is then answered in writing.
+that include a date, a number and a "not". Only then turn its voice on.
+
+**Prepared answers.** For five common questions a text written beforehand can replace the computer translation. It
+is used only after a native speaker's approval has been entered, and the approval ends by itself when the text or its INEC
+page changes. **None is approved yet**, so none is used: [VOICE_PREPARED_ANSWERS.md](VOICE_PREPARED_ANSWERS.md).
 
 ### Microphone permission
 
@@ -381,6 +388,8 @@ Speech costs voice credits on every call, so words that were already spoken are 
 
 | Variable | Purpose |
 |---|---|
+| `VOICE_SPEAK_ENGLISH` | Speak English answers aloud. Default `true`. |
+| `VOICE_SPEAK_PIDGIN`, `VOICE_SPEAK_HAUSA`, `VOICE_SPEAK_YORUBA`, `VOICE_SPEAK_IGBO` | The same for each other language. Default `false`: answered in writing. They replace `VOICE_SPEECH_LANGUAGES`, which is no longer read. |
 | `ELEVENLABS_API_KEY` | Enables voice. Empty = the orb reports unavailable. |
 | `ELEVENLABS_VOICE_ID` | Voice used for answers. Free-tier keys cannot use library voices. |
 | `ELEVENLABS_TTS_MODEL` | Default `eleven_multilingual_v2`. |

@@ -4,8 +4,8 @@
 |---|---|
 | Small trial, 43 calls | **Run on 2026-12-27.** Known cost $0.056, at most $0.10. Results below |
 | Comparison with the new language settings | **Run on 2026-12-27, stopped by itself after 15 calls.** Cost $0.0091. Results below |
-| The rest of the comparison, about 31 calls | **Prepared, NOT RUN.** Needs a separate yes |
-| Full test, about 1,250 calls | **NOT RUN.** Needs a separate yes |
+| The rest of the comparison, about 39 calls, with `eleven_v4` | **Approved for one run, NOT RUN.** The free check that must come first is refused: the key lacks the permission “Models: read”. Rehearsed without paid calls: 39 calls, at most $0.13 |
+| Full test, about 1,250 calls | **NOT RUN.** Not planned before the submission |
 
 Parts A and B used scripted services. Part C tests whether real services understand the
 five languages, answer correctly, and speak in voices people can follow.
@@ -69,14 +69,19 @@ The trial's four recordings, heard in three ways:
 4. One answer in each language with a date and a “not” is translated, checked, spoken and listened to. (14 calls)
 5. Gemini gets one recording in the small format that the app sends (Opus). Until then it gets WAV. (1 call)
 
+6. With `--v4 ha yo`: two Hausa and two Yoruba questions are spoken by `eleven_v4`, with `language_code`, and listened to
+   once. (8 calls) ElevenLabs documents this model only for its Text to Dialogue service, with Hausa and Yoruba on its list and
+   without Pidgin and Igbo. Its list for v3 was wrong about Yoruba, so the script is started only if the models list confirms both.
+   The price page says $0.08 per 1,000 characters; the script counts $0.30.
+
 With `--rest-of`, what is in the folder of the stopped run is not done again: no recording of part 1 is listened to, and the two
-new Hausa questions are used as they are. That leaves about **31 calls and $0.09**. Requests that are tried again come on top. A refusal
+new Hausa questions are used as they are. That leaves about **39 calls and $0.13**. Requests that are tried again come on top. A refusal
 still stops everything, and the exact message is shown without the key.
 
 ```
 cd backend
-python scripts/voice_comparison.py --rest-of ~/infotrust-voice/comparison      # counts the calls and the cost; sends nothing
-python scripts/voice_comparison.py --run --max-usd 0.50 --max-calls 60 --rest-of ~/infotrust-voice/comparison --keep ~/infotrust-voice/comparison-rest
+python scripts/voice_comparison.py --rest-of ~/infotrust-voice/comparison --v4 ha yo     # counts the calls and the cost; sends nothing
+python scripts/voice_comparison.py --run --max-usd 0.50 --max-calls 60 --rest-of ~/infotrust-voice/comparison --v4 ha yo --keep ~/infotrust-voice/comparison-rest
 ```
 
 The folder then holds the sound, `results.csv`, `calls.csv` (with the language each request was told) and

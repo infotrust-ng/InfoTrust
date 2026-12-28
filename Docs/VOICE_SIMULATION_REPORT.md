@@ -1,7 +1,8 @@
 # InfoTrust Voice: simulation report
 
 Written 2026-12-27, for branch `feat/voice-five-languages` with the product code of commit `938033f`, based on `b21aeef`.
-Nothing has been merged or deployed. What is marked “local” below was made after `e3a8520`: the language settings, the “not” and
+**Updated 2026-12-28:** only English is spoken by default, see
+“Only English spoken” below. Nothing has been merged or deployed. What is marked “local” below was made after `e3a8520`: the language settings, the “not” and
 date questions, and the shorter waits.
 
 | Part | Status |
@@ -14,6 +15,33 @@ date questions, and the shorter waits.
 follow-up patterns still need a native speaker's review. Everything below was measured with
 computer-made voices, simulated echo and, except in part C, scripted services. It does not show that real
 speech recognition understands real people, or how real phones behave.
+
+## Only English spoken (2026-12-28)
+
+Each language's voice now has its own switch, and only English is on. The other four languages are understood and answered in
+writing. The simulator can run in that setting (`--english-only`), and then also fails a conversation when a switched-off language is spoken, or when a
+written answer is not in the person's language.
+
+| 240 conversations, seeds 1–240 | All voices on | Only English (the default) |
+|---|---|---|
+| Pass marks | all met | all met |
+| Answers spoken | all | 172 |
+| Answers in writing only | – | 712 |
+| Wrong, changed or unsourced answers | 0 | 0 |
+| A switched-off language was spoken | – | 0 |
+| Language requests followed | 100% | 100% |
+| Interruptions missed | 1 (seed 151, the known quick voice) | 1 (the same) |
+
+**Also changed:**
+
+- An answer whose source gives a last date that has passed now says so and refers to INEC. Without this, InfoTrust would from
+  1 January have gone on sending people to collect voter cards until “31 December 2026”.
+- The title over an answer is “Verified answer” only when an approved source answered the question.
+- The voice screen shows “translated by computer” with a translated written answer.
+- Five prepared answers in five languages are written, but **none is approved, so none is used**: [VOICE_PREPARED_ANSWERS.md](VOICE_PREPARED_ANSWERS.md).
+- The rest of the paid comparison, now with `eleven_v4`, is rehearsed but **has not run**: [VOICE_PART_C.md](VOICE_PART_C.md).
+
+The rest of this report is from 2026-12-27, when all five voices were on.
 
 ## Must be fixed before release
 
@@ -366,10 +394,10 @@ nothing about how well the real one understands Hausa, Yoruba or Igbo. The quest
 
 ## Other checks
 
-| Check | Before any change (`b21aeef`) | Patch only (`b9d7dc5`) | Now |
+| Check | Before any change (`b21aeef`) | Patch only (`b9d7dc5`) | 2026-12-28 |
 |---|---|---|---|
-| Backend tests | 2,765 passed, 206 skipped | 2,791 passed, 206 skipped | **3,524 passed, 0 failed, 206 skipped** |
-| Frontend unit tests | 158 passed | 165 passed | **229 passed, 0 failed, 1 known fault** |
+| Backend tests | 2,765 passed, 206 skipped | 2,791 passed, 206 skipped | **3,600 passed, 0 failed, 206 skipped** |
+| Frontend unit tests | 158 passed | 165 passed | **230 passed, 0 failed, 1 known fault** |
 | Type check and build | passed | passed | **passed** |
 | Lint | 0 errors, 76 warnings | – | **0 errors, 76 warnings** |
 
@@ -469,5 +497,3 @@ and 35% in the last round, and is back at 25% and 10%. "A short sound pauses the
 - *Older browsers* without AudioWorklet get no voice; typing works.
 - The microphone closes after 20 s of silence (it was 60 s in the draft pull request, and 9 s before). The screen
   shows whether it is open.
-- The box is titled "Verified answer" also when the reply is that no answer was found. That was so
-  before this work and was left alone.

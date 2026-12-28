@@ -84,3 +84,44 @@ and the SHA-256 change was computed locally on the repository’s sample report.
 or multilingual reliability is claimed. The film does not show a reviewer approving or publishing a report. The
 prototype’s status (“not approved for operational electoral deployment”) is stated in the README and in
 `SAFETY_AND_LIMITATIONS.md`.
+
+# Draft: a new voice section (not filmed yet)
+
+*Written 28 December 2026. Everything above describes the film as it is today. This draft would replace 01:15–01:55. It is
+2 seconds shorter, so what follows starts 2 seconds earlier and the film ends at **02:58**.*
+
+**Film only what really happens.** Use the real app and its real answers. If an answer in the recording differs from this
+script, keep what InfoTrust said and change the caption. Waiting time may be cut, but the screen must say so. A computer-made
+or acted voice is labelled as such. If a step does not work, leave it out.
+
+**The second language.** Only English is ready to show with its voice, so no other language is *spoken* here. The draft shows Pidgin, the
+only other language the real speech service heard word for word (2 of 2 sentences, computer-made voice), with its answer **in writing**. Film it
+only after a native Pidgin speaker has approved the text on the screen. If nobody has, ask the second question in English too, and remove the Pidgin label and
+narration.
+
+| In | Picture and on-screen text | Audio |
+| --- | --- | --- |
+| 01:15 | A person holds a phone; one tap opens InfoTrust Voice. **InfoTrust Voice / Real recording / Waiting time cut** | What if typing is difficult? Ask out loud. |
+| 01:18 | The circle listens. Caption: the question. | **Person** · When is the presidential election? |
+| 01:20.5 | The answer appears under “Verified answer”, with INEC as the source. | **InfoTrust** · According to INEC, the presidential election is on 16 January 2027. |
+| 01:26.5 | The circle listens again. | **Person** · What must I bring to vote? |
+| 01:28.5 | InfoTrust begins to answer. **You can talk over it** | **InfoTrust** · You must bring your Permanent Voter Card… |
+| 01:31 | It goes quiet at once and listens. | **Person** · Wait. When governorship election go be? |
+| 01:34 | The Pidgin answer appears in writing. **Pidgin / In writing / Checked by a native speaker** | It stops, listens, and answers in Pidgin, in writing. Only English is spoken for now. |
+| 01:40 | A finger taps the INEC button under the answer. INEC's election calendar opens; the row with the date is marked. **The source** | And every answer shows its source. Open it, and check for yourself. |
+| 01:45 | Reading settings: high contrast, text at 130%, less motion. **Reading preferences** | Choose higher contrast, bigger text, or less motion. |
+| 01:49 | AI illustration, a listener in a wheelchair: “Trustworthy information. Accessible to everyone.” | Whether you dey read or you dey listen, everybody deserve correct information. |
+| 01:53 | “How verification works” begins (was 01:55). | |
+
+**If another language is approved and its voice is switched on before filming,** use this from 01:26.5 instead. Same length, and the interruption
+is then in that language:
+
+| In | Picture and on-screen text | Audio |
+| --- | --- | --- |
+| 01:26.5 | The circle listens. | **Person** · Asks “When is the governorship election?” in that language. |
+| 01:29.5 | **The language / Experimental voice** | **InfoTrust** · Begins its answer in that language. |
+| 01:33 | It goes quiet at once. | **Person** · “Wait”, in that language, and a short question. |
+| 01:36 | The new answer. | **InfoTrust** · Answers, spoken. Cut to the source at 01:40. |
+
+**What the new section does not show:** how long an answer really takes (7 to 22 seconds in the test of 27 December 2026), other accents, noisy
+places, or that Pidgin, Hausa, Yoruba and Igbo are ready. They are experimental and their voices are off by default.
