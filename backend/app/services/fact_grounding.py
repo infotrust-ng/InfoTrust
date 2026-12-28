@@ -382,6 +382,8 @@ def _schedule_rows(sentence: str, req: FactRequest, a: QueryAnalysis, e: QAEvide
             continue
         if not _scope(a, e, row, req) or not date_value(m[1]):
             continue
+        if not req.supplied and _long_ago(date_value(m[1]), a, row):
+            continue
         pairs.append(("", date_value(m[1])))
     return pairs
 
@@ -466,7 +468,9 @@ def _long_ago(value: str, a: QueryAnalysis, sentence: str) -> bool:
         day, today = date.fromisoformat(value), a.clock.valid_at.date()
     except ValueError:
         return False
-    one_state = not a.states and any(has(re.escape(state), sentence) for state in NIGERIAN_STATES)
+    # INEC writes "Nationwide (36 States & FCT)" beside the presidential election.
+    named = re.sub(r"\bnationwide\b(?: \([^)]*\))?", " ", sentence, flags=re.I)
+    one_state = not a.states and any(has(re.escape(state), named) for state in NIGERIAN_STATES)
     return day < today - timedelta(days=0 if one_state else 366)
 
 
@@ -487,9 +491,11 @@ def assess_facts(a: QueryAnalysis, e: QAEvidence) -> tuple[list[Binding], list[s
                 continue
             if req.predicate == "election.date":
                 history = a.requires_history or a.clock.mode == "previous"
-                pairs = _schedule(sentence, req, history) or _schedule_rows(sentence, req, a, e, history)
-                if not req.supplied:
+                pairs = _schedule(sentence, req, history)
+                if pairs and not req.supplied:
                     pairs = [pair for pair in pairs if not _long_ago(pair[1], a, sentence)]
+                elif not pairs:  # the other rows of a calendar say nothing about this one
+                    pairs = _schedule_rows(sentence, req, a, e, history)
             elif req.predicate == "registration.close":
                 pairs = _registration(sentence, req, a, body)
             elif req.predicate in ("candidate", "votes", "winner", "officeholder"):
