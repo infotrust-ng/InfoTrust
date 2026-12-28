@@ -4,6 +4,7 @@
     python scripts/voice_comparison.py --rehearse --keep FOLDER    # everything that --run does, with scripted services
     python scripts/voice_comparison.py --run --max-usd 0.50 --max-calls 60 --keep FOLDER
     ... --rest-of EARLIER_FOLDER       # only what a comparison that was stopped had not done yet
+    ... --v4 ha yo                     # also the questions spoken by eleven_v4, in the languages named here
 
 In the trial of 2026-12-27 spoken Hausa was partly misheard, and Yoruba came back as Dutch and as Hebrew. That can be the
 voice that spoke, or the service that listened. So, in this order:
@@ -14,7 +15,10 @@ voice that spoke, or the service that listened. So, in this order:
    refused that setting for Yoruba on 2026-12-27, which stopped the first run, so Yoruba keeps the trial's recordings;
 3. two people change the language in the middle of a conversation: Hausa to Yoruba, and Yoruba to English;
 4. one answer in each language with a date and a "not" is translated, checked, spoken and listened to;
-5. Gemini gets one recording in the small format that the app sends (Opus), which is not on Google's list. A refusal
+5. with ``--v4``, the questions are spoken once more by eleven_v4 with ``language_code``, and listened to by Scribe with
+   the hint. InfoTrust does not use this model. Name only languages that ElevenLabs' models list (``GET /v1/models``,
+   free) gives for eleven_v4: a language that it refuses stops everything that is left;
+6. Gemini gets one recording in the small format that the app sends (Opus), which is not on Google's list. A refusal
    stops everything, so until then Gemini gets WAV.
 
 What matters least is last, in case a limit is reached. All that is said about keys, money, records and the folder in
@@ -55,6 +59,7 @@ OLD = [("ha", "date", "ha-01-1-question.wav", ASK["president"]["ha"][0]), ("ha",
 ENGLISH = ("en-01-1-question.wav", ASK["president"]["en"][0])
 ANSWER = f"{FACTS['president']['en']} {FACTS['proxy']['en']}"
 WAYS = ("Scribe, no hint", "Scribe, hint", "Gemini")
+V4 = "eleven_v4"
 COLUMNS = ("part", "language", "about", "audio", "way", "said", "heard", "heard as", "service said", "match", "changed", "seconds", "file",
            "problem")
 
@@ -77,8 +82,9 @@ class Rehearsal(Scripted):
 
 
 class Comparison:
-    def __init__(self, setup, meter: Meter, old: Path, keep: Path | None, earlier: Path | None = None):
-        self.meter, self.old, self.keep, self.earlier = meter, old, keep, earlier
+    def __init__(self, setup, meter: Meter, old: Path, keep: Path | None, earlier: Path | None = None, v4: tuple[str, ...] = ()):
+        self.meter, self.old, self.keep, self.earlier, self.v4 = meter, old, keep, earlier, v4
+        self.key = setup.elevenlabs_api_key
         self.rows: list[dict] = []
         self.client, self.translation, self.voice = part_c.application(setup, meter)
         only_gemini = setup.model_copy(update={"elevenlabs_api_key": ""})
@@ -133,6 +139,17 @@ class Comparison:
         self.write(name, wav)
         return wav
 
+    def speak_with_v4(self, text: str, language: str) -> bytes:
+        """The only address that ElevenLabs documents for this model takes a dialogue; this one has one line."""
+        with httpx.Client(transport=self.meter, timeout=60) as client:
+            reply = client.post("https://api.elevenlabs.io/v1/text-to-dialogue", params={"output_format": "pcm_24000"},
+                                headers={"xi-api-key": self.key}, json={
+                                    "model_id": V4, "language_code": language,
+                                    "inputs": [{"text": text, "voice_id": self.scribe.voice_id}]})
+        if reply.status_code != 200 or not reply.content or len(reply.content) % 2:
+            raise VoiceProviderError("MALFORMED_RESPONSE" if reply.status_code == 200 else "PROVIDER_UNAVAILABLE")
+        return pcm_to_wav(reply.content, 24_000)
+
     # --- the parts ------------------------------------------------------------------------------
 
     def questions(self, which: str, recordings: list[tuple]) -> None:
@@ -166,8 +183,23 @@ class Comparison:
         self.questions("new", new)
         self.switches((OLD[2][3], recording(OLD[2][2])), (ENGLISH[1], recording(ENGLISH[0])))
         self.answers()
+        self.newest_model()
         if not self.meter.stopped:
             self.listen(recording(ENGLISH[0]), ENGLISH[1], "en", "Gemini, Opus", part="format", about="date", audio="old", file=ENGLISH[0])
+
+    def newest_model(self) -> None:
+        for code, about, _, said in OLD:
+            if code not in self.v4 or self.meter.stopped:
+                continue
+            name = f"v4-{code}-{about}-question.wav"
+            row = {"part": "question", "about": about, "audio": "v4", "file": name}
+            try:
+                wav = self.speak_with_v4(said, code)
+            except (VoiceProviderError, httpx.HTTPError) as error:
+                self.row(language=code, said=said, problem=f"speaking failed: {getattr(error, 'code', type(error).__name__)}", **row)
+                continue
+            self.write(name, wav)
+            self.listen(wav, said, code, "Scribe, hint", **row)
 
     def switches(self, yoruba: tuple[str, bytes], english: tuple[str, bytes]) -> None:
         """The first question is only listened to, above. Its language is the one the app expects next."""
@@ -222,7 +254,7 @@ def summary(rows: list[dict]) -> None:
     print("\nWords heard right, and the language they were taken for:")
     print(f"  {'':<22}" + "".join(f"{way:<22}" for way in WAYS))
     for code, about, *_ in OLD:
-        for audio in ("old", "new"):
+        for audio in ("old", "new", "v4"):
             cells = {row["way"]: f"{row['match'] or '-':>4} {row['heard as'] or 'none':<5}{'!' if row['changed'] or row['problem'] else ''}"
                      for row in asked if (row["language"], row["about"], row["audio"]) == (code, about, audio)}
             print(f"  {LANGUAGES[code] + ', ' + about + ', ' + audio:<22}" + "".join(f"{cells.get(way, 'not done'):<22}" for way in WAYS))
@@ -254,6 +286,7 @@ def main() -> int:
     parser.add_argument("--max-calls", type=int, default=MOST_CALLS, help="never make more calls than this")
     parser.add_argument("--old", type=Path, default=TRIAL, help="the folder of the trial; it is only read")
     parser.add_argument("--rest-of", type=Path, help="the folder of a comparison that was stopped; it is only read, and nothing in it is done again")
+    parser.add_argument("--v4", nargs="+", choices=("ha", "yo"), default=[], help="languages that the models list gives for eleven_v4")
     parser.add_argument("--keep", type=Path, help="new folder outside the repository for the audio and the results")
     args = parser.parse_args()
     if not 0 < args.max_usd <= MOST_USD or not 0 < args.max_calls <= MOST_CALLS:
@@ -272,7 +305,7 @@ def main() -> int:
             meter = Meter(Rehearsal(), today=day)
             sim.speech_cache_module._caches.clear()
             sim.kept_translations.clear()
-            Comparison(scripted, meter, old, None, earlier).run()
+            Comparison(scripted, meter, old, None, earlier, tuple(args.v4)).run()
             print(f"\n{'Until' if day.year == 2026 else 'From'} {day}:")
             report(meter)
         print("\nNothing was sent.")
@@ -290,7 +323,7 @@ def main() -> int:
     if args.run:
         socket.socket.connect, socket.create_connection = NETWORK
     meter = Meter(httpx.HTTPTransport() if args.run else Rehearsal(), max_calls=args.max_calls, max_usd=args.max_usd)
-    test = Comparison(REAL if args.run else scripted, meter, old, keep, earlier)
+    test = Comparison(REAL if args.run else scripted, meter, old, keep, earlier, tuple(args.v4))
     try:
         test.run()
     finally:

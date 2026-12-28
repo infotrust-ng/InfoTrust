@@ -87,11 +87,17 @@ def test_the_rest_of_a_stopped_comparison_repeats_nothing(old, tmp_path):
     first = compare("--rehearse", "--max-calls", 14, "--old", old, "--keep", stopped)
     assert first.returncode == 1 and (stopped / "new-ha-not-question.wav").exists(), first.stderr[-800:]
     before = {path.name: path.read_bytes() for path in stopped.iterdir()}
-    done = compare("--rehearse", "--old", old, "--keep", keep, "--rest-of", stopped)
+    done = compare("--rehearse", "--old", old, "--keep", keep, "--rest-of", stopped, "--v4", "ha", "yo")
     assert done.returncode == 0 and "STOPPED" not in done.stdout, done.stderr[-800:]
     calls, rows = table(keep / "calls.csv"), table(keep / "results.csv")
-    assert 25 <= len(calls) <= 35 and not any(row["problem"] for row in rows)
-    assert {row["audio"] for row in rows if row["part"] == "question"} == {"new"}  # the old ones were done
+    assert 33 <= len(calls) <= 43 and not any(row["problem"] for row in rows)
+    assert {row["audio"] for row in rows if row["part"] == "question"} == {"new", "v4"}  # the old ones were done
+    newest = [call for call in calls if call["model"] == "eleven_v4"]
+    assert [call["language"] for call in newest] == ["ha", "ha", "yo", "yo"]
+    assert all(float(call["usd"]) == pytest.approx(int(call["characters"]) * 0.0003, abs=1e-5) for call in newest)
+    assert [row["heard as"] for row in rows if row["audio"] == "v4"] == ["ha", "ha", "yo", "yo"]
+    # It may be refused, and a refusal stops everything: only the last check comes after it.
+    assert calls[-3]["model"] == "eleven_v4" and rows[-1]["part"] == "format"
     assert calls[0]["purpose"] == "listening"  # and so were the new recordings
     assert [row["heard as"] for row in rows if row["part"] == "switch"] == ["yo", "en"]
     assert len([row for row in rows if row["part"] == "answer"]) == 5

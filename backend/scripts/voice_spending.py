@@ -38,8 +38,9 @@ GOOGLE_RISE = datetime.date(2027, 1, 1)
 # The most Google lets a speech model answer with; the text requests carry their own limit.
 MOST_TOKENS_OUT = 16_384
 # Eleven v3 and Scribe: given by the owner on 2026-12-27. Multilingual v2: the higher figure from
-# search results on that day, not confirmed.
-A_CHARACTER = {"eleven_v3": 0.08 / 1000, "eleven_multilingual_v2": 0.10 / 1000}
+# search results on that day, not confirmed. Eleven v4 is listed at $0.08 (elevenlabs.io/pricing/api, read
+# on 2026-12-28); nothing says what its dialogue address costs, so it is counted at almost four times that.
+A_CHARACTER = {"eleven_v3": 0.08 / 1000, "eleven_multilingual_v2": 0.10 / 1000, "eleven_v4": 0.30 / 1000}
 A_SECOND_HEARD = {"scribe_v3": 0.20 / 3600}
 
 
@@ -151,9 +152,10 @@ class Meter(httpx.BaseTransport):
                 most_in += int(50 * self.audio_seconds) + 50  # twice Google's 25 tokens a second
             call.usd = self._google(model, most_in, setup.get("maxOutputTokens", MOST_TOKENS_OUT))
             return call, ""
-        if service == "elevenlabs" and re.fullmatch(r"/v1/text-to-speech/[\w-]+", path):
+        if service == "elevenlabs" and re.fullmatch(r"/v1/(text-to-speech/[\w-]+|text-to-dialogue)", path):
             payload = json.loads(request.content)
-            call = Call(service, "speaking", payload["model_id"], characters=len(payload["text"]), language=payload.get("language_code", ""))
+            text = payload["text"] if "text" in payload else "".join(line["text"] for line in payload["inputs"])
+            call = Call(service, "speaking", payload["model_id"], characters=len(text), language=payload.get("language_code", ""))
             if call.model not in A_CHARACTER:
                 return None, f"there is no price for {call.model}"
             call.usd = call.characters * A_CHARACTER[call.model]

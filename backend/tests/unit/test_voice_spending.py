@@ -122,6 +122,18 @@ def test_listening_is_priced_by_the_length_of_the_recording():
     assert len(sent) == 1 and "length" in meter.stopped
 
 
+def test_the_newest_speech_model_is_counted_at_a_high_price():
+    sent = []
+    meter = Meter(service(lambda _: httpx.Response(200, content=b"\0\0"), sent), max_usd=0.05)
+    body = {"model_id": "eleven_v4", "language_code": "yo", "inputs": [{"text": "a" * 100, "voice_id": "v"}]}
+    with httpx.Client(transport=meter) as client:
+        client.post("https://api.elevenlabs.io/v1/text-to-dialogue", json=body)
+        assert meter.spent == pytest.approx(0.03) and (meter.calls[0].characters, meter.calls[0].language) == (100, "yo")
+        with pytest.raises(httpx.ConnectError):  # another $0.03 would pass the limit
+            client.post("https://api.elevenlabs.io/v1/text-to-dialogue", json=body)
+    assert len(sent) == 1
+
+
 def test_google_costs_twice_as_much_from_january():
     costs = []
     for day in (BEFORE, AFTER):

@@ -115,6 +115,8 @@ class Scripted(httpx.BaseTransport):
         if path.endswith("/speech-to-text"):
             return httpx.Response(200, json={"text": self.hears, "language_code": None})
         payload = json.loads(request.read())
+        if path.endswith("/text-to-dialogue"):
+            return httpx.Response(200, content=self.silence("".join(line["text"] for line in payload["inputs"])))
         if "/text-to-speech/" in path:
             if (code := payload.get("language_code")) not in (None, "ha"):  # as the real one did on 2026-12-27
                 return httpx.Response(400, json={"detail": {
@@ -189,6 +191,7 @@ def application(setup: Settings, meter: Meter):
     settings = Settings(
         _env_file=None, app_env="test", enable_dev_auth=True, jwt_dev_secret="simulated", ai_mock_mode=False,
         rate_limit_enabled=False, retrieval_mode="fts", voice_token_secret="part-c", groq_api_key="",
+        voice_speak_pidgin=True, voice_speak_hausa=True, voice_speak_yoruba=True, voice_speak_igbo=True,  # to test them all
         **{name: getattr(setup, name) for name in (
             "gemini_api_key", "gemini_model", "gemini_transcribe_model", "gemini_tts_model", "gemini_tts_voice", "elevenlabs_api_key",
             "elevenlabs_voice_id", "elevenlabs_tts_model", "elevenlabs_nigerian_tts_model", "elevenlabs_stt_model", "voice_timeout_seconds")})
