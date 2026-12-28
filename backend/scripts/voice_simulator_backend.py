@@ -279,7 +279,9 @@ def main() -> None:
     settings = Settings(
         _env_file=None, app_env="test", enable_dev_auth=True, jwt_dev_secret="simulated", ai_mock_mode=False,
         gemini_api_key="simulated", elevenlabs_api_key="", groq_api_key="", voice_token_secret="simulated-secret",
-        rate_limit_enabled=False, retrieval_mode="fts")
+        rate_limit_enabled=False, retrieval_mode="fts",
+        **dict.fromkeys(("voice_speak_pidgin", "voice_speak_hausa", "voice_speak_yoruba", "voice_speak_igbo"),
+                        "--english-only" not in sys.argv))
     db = database()
     app.dependency_overrides[get_settings] = lambda: settings
     app.dependency_overrides[get_db] = lambda: (yield db)

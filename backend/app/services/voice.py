@@ -55,7 +55,9 @@ GREETING_REPLY = "Hi, I'm InfoTrust. Which language would you like to speak?"
 THANKS_REPLY = "You're welcome. Ask another question any time."
 SWITCHED_REPLY = "Okay. Go ahead."
 WHICH_LANGUAGE_REPLY = "Sorry, which language would you like to speak?"
-LANGUAGES_REPLY = "I speak English, Pidgin, Hausa, Yoruba and Igbo. Which one would you like?"
+LANGUAGES_REPLY = "You can ask me in English, Pidgin, Hausa, Yoruba or Igbo. Which one would you like?"
+# With some voices switched off, it must not promise to speak them all.
+SOME_WRITTEN_REPLY = "You can ask me in English, Pidgin, Hausa, Yoruba or Igbo. I speak {spoken}, and answer in writing in the others. Which one would you like?"
 SAY_AGAIN_REPLY = clarification("say_again").prompt.text
 FIXED_REPLIES = {
     "greeting": GREETING_REPLY,
@@ -66,6 +68,7 @@ FIXED_REPLIES = {
     "say_again": SAY_AGAIN_REPLY,
 }
 VOICE_LANGUAGES = ("en", "pcm", "ha", "yo", "ig")
+_NAMES = {"en": "English", "pcm": "Pidgin", "ha": "Hausa", "yo": "Yoruba", "ig": "Igbo"}
 TOKEN_VERSION = "v1"
 
 # MIME types browsers' MediaRecorder produce, plus plain uploads. Parameters
@@ -214,14 +217,22 @@ def voice_status(settings: Settings) -> dict:
         },
         # Fixed wording, signed here like any answer, so /speak still refuses free text.
         "replies": {
-            **{key: _binding(text, "en", settings) for key, text in FIXED_REPLIES.items()},
-            "by_language": {
-                code: {key: _binding(phrase(code, key), code, settings) for key in FIXED_REPLIES} for code in PHRASES
-            },
+            **{key: _fixed_reply(key, "en", settings) for key in FIXED_REPLIES},
+            "by_language": {code: {key: _fixed_reply(key, code, settings) for key in FIXED_REPLIES} for code in PHRASES},
         },
         "tts": {"available": available, "provider": provider, "model": tts_model},
         "stt": {"available": available, "provider": provider, "model": stt_model},
     }
+
+
+def _fixed_reply(key: str, language: str, settings: Settings) -> dict | None:
+    if key != "languages" or len(settings.voice_speech_languages) == len(VOICE_LANGUAGES):
+        return _binding(FIXED_REPLIES[key] if language == "en" else phrase(language, key), language, settings)
+    if language != "en":
+        return None  # their wording says that InfoTrust speaks all five; the English one is used
+    names = [_NAMES[code] for code in settings.voice_speech_languages]
+    spoken = " and ".join(filter(None, (", ".join(names[:-1]), names[-1]))) if names else ""
+    return _binding(SOME_WRITTEN_REPLY.format(spoken=spoken), "en", settings)
 
 
 # --- speech token binding ----------------------------------------------------
@@ -421,12 +432,9 @@ def transcribe(
 ) -> TranscriptionResult:
     """``language`` is final: the words are taken to be in it. ``hint`` only helps to hear them.
 
-    With a hint, or with neither, the words themselves say which language they are in.
+    With a hint, or with neither, the words themselves say which language they are in. A
+    language whose voice is switched off is listened to as well: it is answered in writing.
     """
-    if language is not None and language not in settings.voice_speech_languages:
-        raise VoiceRequestRejected(
-            "VOICE_LANGUAGE_UNSUPPORTED", 422, "Voice is not yet available in this language. Please type your question."
-        )
     mime = validate_audio(audio, content_type, declared_duration_ms, settings)
     started = perf_counter()
     try:

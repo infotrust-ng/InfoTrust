@@ -53,6 +53,7 @@ from app.modules.ai.turns import check_reply, turn_type
 from app.services.contest_names import read_contest_names
 from app.services.query_analysis import analyze_question
 from app.services.temporal_query import LAGOS
+from app.services.prepared_answers import prepared_answer
 from app.services.voice import bind_speech, speech_binding
 
 logger = logging.getLogger(__name__)
@@ -390,6 +391,30 @@ def _answer(body: AskQuestionInput, request: Request, db: Session, settings: Set
             return _answer_question(body, request, db, settings, remember=remember)
 
 
+def _worded(response: QAResponse, body: AskQuestionInput, db: Session, settings: Settings) -> dict:
+    """The words for this person: on the screen in their language, and to be spoken.
+
+    Binds online speech to this exact validated answer text (see services/voice.py).
+    """
+    asked_aloud = body.entered_by == "voice"
+    speech, local = speech_binding(response, settings, conversation=asked_aloud), local_wording(response)
+    ready = None
+    if asked_aloud:
+        try:
+            ready = prepared_answer(db, response, body.text, datetime.now(timezone.utc))
+        except Exception as error:  # noqa: BLE001 - other words for an answer must never cost the answer
+            logger.warning("voice.prepared.failed", extra={"voice": {"error_type": type(error).__name__}})
+            db.rollback()
+    if ready:
+        speech = bind_speech(ready, response.original_language, settings)
+        if local:
+            # A person translated these words, or approved the translation.
+            left_out = ("machine_translation", "translation_unavailable")
+            local |= {"answer": ready, "caveats": [text for text, item in zip(local["caveats"], response.caveats, strict=True)
+                                                   if item.key not in left_out]}
+    return {"speech": speech, "local": local}
+
+
 def _reused(ready: QAResponse, body: AskQuestionInput, request: Request, db: Session, settings: Settings):
     correlation_id = getattr(request.state, "request_id", None) or str(uuid.uuid4())
     response = ready.model_copy(update={
@@ -400,9 +425,7 @@ def _reused(ready: QAResponse, body: AskQuestionInput, request: Request, db: Ses
         db, settings=settings, correlation_id=correlation_id, question_id=response.question_id,
         question_text=body.text, language=response.original_language, outcome=response.outcome,
         candidates=[], selection=None, retriever="reused", response_diagnostics=response.diagnostics)
-    data = response.model_dump(mode="json")
-    data["speech"] = speech_binding(response, settings, conversation=body.entered_by == "voice")
-    data["local"] = local_wording(response)
+    data = response.model_dump(mode="json") | _worded(response, body, db, settings)
     return {"data": data, "request_id": correlation_id}
 
 
@@ -497,8 +520,7 @@ def _answer_question(
             response = pipeline.answer(plan, [])
             data = response.model_dump(mode="json")
             persist_trace(outcome=response.outcome, response_diagnostics=response.diagnostics)
-            data["speech"] = speech_binding(response, settings, conversation=body.entered_by == "voice")
-            data["local"] = local_wording(response)
+            data |= _worded(response, body, db, settings)
             return {"data": data, "request_id": correlation_id}
         try:
             started = perf_counter()
@@ -661,7 +683,5 @@ def _answer_question(
     persist_trace(outcome=response.outcome, response_diagnostics=response.diagnostics)
     if remember is not None:
         remember(response)
-    # Binds online speech to this exact validated answer text (see services/voice.py).
-    data["speech"] = speech_binding(response, settings, conversation=body.entered_by == "voice")
-    data["local"] = local_wording(response)
+    data |= _worded(response, body, db, settings)
     return {"data": data, "request_id": correlation_id}

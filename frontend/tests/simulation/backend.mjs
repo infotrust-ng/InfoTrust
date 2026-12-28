@@ -5,9 +5,10 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../../backend/', import.meta.url));
 
-export function startBackend() {
+/** `englishOnly`: the other four voices are switched off, as they are on the live site. */
+export function startBackend({ englishOnly = false } = {}) {
   const python = process.env.PYTHON ?? `${root}.venv/bin/python`;
-  const child = spawn(python, ['scripts/voice_simulator_backend.py'], { cwd: root, stdio: ['pipe', 'pipe', 'ignore'] });
+  const child = spawn(python, ['scripts/voice_simulator_backend.py', ...(englishOnly ? ['--english-only'] : [])], { cwd: root, stdio: ['pipe', 'pipe', 'ignore'] });
   const waiting = new Map();
   let nextId = 1;
   let ready;

@@ -39,6 +39,29 @@ def dates_in(text: str) -> set[date]:
     return found
 
 
+_PAST = re.compile(r"\b(?:was|were|ended|closed|took place|passed|is over|are over|concluded|no longer)\b", re.IGNORECASE)
+_UNTIL = re.compile(rf"\b(?:to|until|till|by|before|deadline)\b[^.;]{{0,30}}?{_DATE.pattern}", re.IGNORECASE)
+
+
+def already_over(statements: list[str], excerpts: list[str], asked_at: datetime) -> str | None:
+    """A warning when an answer speaks of something whose last date has passed, or None.
+
+    INEC's notice about collecting voter cards ran "to Thursday, 31st December, 2026". Repeated in
+    January without its dates, it would send people to an office that has stopped giving them out.
+    """
+    answer = " ".join(statements)
+    if _PAST.search(answer):
+        return None
+    dates = dates_in(answer)
+    if not dates:
+        # The answer names no date. Its source may: then the period that it gives is what counts.
+        dates = {day for text in excerpts if _UNTIL.search(text) for day in dates_in(text)}
+    if not dates or (last := max(dates)) >= asked_at.astimezone(LAGOS).date():
+        return None
+    return (f"The last date that our source gives for this, {last.day} {calendar.month_name[last.month]} {last.year}, "
+            "has passed. Please ask INEC what applies now.")
+
+
 def days_left(answer: str, asked_at: datetime) -> str | None:
     """A sentence counting the days to the one date in a checked answer, or None."""
     dates = dates_in(answer)

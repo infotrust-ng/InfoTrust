@@ -47,6 +47,8 @@ export interface VoiceSessionSnapshot {
   transcript: string;
   /** The validated answer. */
   answer: string;
+  /** "answered", "needs_clarification", "insufficient_evidence"… Only the first is a verified answer. */
+  outcome: string;
   /** Its warnings and limits, shown smaller below it. */
   notes: string[];
   /** `when`: "retrieved 18 December 2026". */
@@ -133,7 +135,7 @@ export const GREETING = "Hi, I'm InfoTrust. Which language would you like to spe
 export const WHICH_LANGUAGE = 'Sorry, which language would you like to speak?';
 /** Not "say it again": InfoTrust may hear itself, and that is a command. */
 export const SAY_AGAIN = "Sorry, I didn't hear you well. Could you ask me once more?";
-export const LANGUAGES_OFFERED = 'I speak English, Pidgin, Hausa, Yoruba and Igbo. Which one would you like?';
+export const LANGUAGES_OFFERED = 'You can ask me in English, Pidgin, Hausa, Yoruba or Igbo. Which one would you like?';
 export const NOTHING_TO_REPEAT = 'There is no answer to repeat yet. Ask a question first.';
 /** After an answer, silence is not a mistake. */
 export const NOBODY_SPOKE = 'Nobody spoke, so I stopped listening. Tap the orb to talk again.';
@@ -232,12 +234,15 @@ export const shownAnswer = (answer: VoiceAnswer): Shown => {
       if (rest) notes.push(rest);
     } else (role === 'caveat' ? notes : main).push(text);
   }
-  const { speech } = answer;
-  if (speech && speech.language !== 'en') {
+  const { speech, local } = answer;
+  // A language whose voice is switched off comes without speech, and is answered in writing.
+  const theirs = speech ? (speech.language === 'en' ? null : speech.text) : local?.answer;
+  if (theirs) {
     // Their language first, then the English it was translated from, to check it against.
-    // The spoken words already hold the warnings.
     const english = statements.join(' ');
-    return { answer: english ? `${speech.text}\n\nEnglish: ${english}` : speech.text, notes: [], sources };
+    // Some warnings are in the words already. The others, such as "translated by a computer", are not.
+    const others = (local?.caveats ?? []).filter((note) => !theirs.includes(note));
+    return { answer: english ? `${theirs}\n\nEnglish: ${english}` : theirs, notes: others, sources };
   }
   return { answer: main.join(' ') || speech?.text || '', notes, sources };
 };
@@ -341,6 +346,7 @@ export class VoiceSession {
       phase: 'idle',
       transcript: '',
       answer: '',
+      outcome: '',
       notes: [],
       sources: [],
       level: 0,
@@ -895,6 +901,7 @@ export class VoiceSession {
     this.set({
       ...shown,
       answer: shown.answer || "I don't have an answer to that yet.",
+      outcome: answer.outcome,
       transcript: text,
       turns: this.snap.turns + 1,
       language: language ?? asLanguage(answer.original_language),
@@ -932,7 +939,7 @@ export class VoiceSession {
     }
     if (command === 'repeat') {
       if (this.lastSpeech) await this.speak(this.lastSpeech, this.begin(null));
-      else this.listen(NOTHING_TO_REPEAT);
+      else this.listen(this.snap.answer ? TEXT_ONLY : NOTHING_TO_REPEAT);
       return;
     }
     const turn = this.begin(null);
@@ -954,7 +961,7 @@ export class VoiceSession {
     const binding = local ?? status?.replies?.[kind];
     if (binding) {
       if (kind === 'languages') this.closeMic(); // or InfoTrust would hear itself name them
-      await this.speak(binding, turn, { courtesy: local?.text ?? words ?? binding.text, more });
+      await this.speak(binding, turn, { courtesy: binding.text, more });
     } else if (!more) {
       this.turn = null;
       this.listen(words);

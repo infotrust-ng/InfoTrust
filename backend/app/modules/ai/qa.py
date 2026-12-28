@@ -29,7 +29,7 @@ from pydantic import ValidationError
 from .awaited_result import WHEN_IS_IT, still_ahead
 from .chambers import AS_NATIONAL_ASSEMBLY, NOTE as CHAMBER_NOTE
 from .contact_details import garbled_number, number_list, phone_numbers, with_exception
-from .countdown import countdown_event, days_left
+from .countdown import already_over, countdown_event, days_left
 from .follow_up import completed_question, needs_earlier
 from .handoff import HIGH_IMPACT_TOPICS
 from .language import LanguagePipeline
@@ -497,6 +497,9 @@ class QuestionAnsweringPipeline:
             sentence = days_left(" ".join(s.text.text for s in statements), plan.question.asked_at)
             if sentence:
                 statements.append(statements[-1].model_copy(update={"text": PlainText(text=sentence, lang="en")}))
+        over = already_over([s.text.text for s in statements], [e.excerpt for e in sources.values()], plan.question.asked_at)
+        if over and statements:
+            statements.append(statements[-1].model_copy(update={"text": PlainText(text=over, lang="en")}))
         for conflict in model.conflicts:
             for sid in conflict.source_ids:
                 sources[by_local[sid].evidence_id] = by_local[sid]

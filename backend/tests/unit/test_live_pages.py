@@ -22,6 +22,7 @@ from app.db.models import (
     Assessment, Claim, ClaimCluster, Document, DocumentSupersession, EvidenceItem, Report, ReportVersion, Source,
     Submission, User,
 )
+from app.modules.ai.countdown import already_over
 from app.modules.ai.providers.qa import ProviderReply
 from app.modules.ai.qa import QuestionAnsweringPipeline
 from app.modules.ai.qa_schemas import ModelAnswer, ModelQuestionUnderstanding, RetrievalQuery, RetrievalRequest
@@ -185,3 +186,64 @@ def test_who_won_says_when_the_election_is_still_ahead(search, monkeypatch, ques
     assert [s["text"]["text"] for s in data["statements"]] == said
     assert data["outcome"] == ("answered" if said else "insufficient_evidence")
     assert all("elections/calendar" in source["url"] for source in data["sources"]) and bool(data["sources"]) is bool(said)
+
+
+# --- a period that has ended --------------------------------------------------------------------
+
+ENDED = ("The last date that our source gives for this, 31 December 2026, has passed. "
+         "Please ask INEC what applies now.")
+
+
+class CollectionModel(DateModel):
+    said = "PVC collection is at the Commission's LGA offices nationwide."
+
+    def understand(self, request):
+        return ProviderReply(value=ModelQuestionUnderstanding(
+            intent="voter_registration", topics=["registration_eligibility"], entities=[], ambiguities=[],
+            search_queries_en=["where to collect a PVC"], instructions_in_question=False, uncertain=False))
+
+    def answer(self, request):
+        source = next(e.source_id for e in request.evidence if "31st December" in e.excerpt or "31 December" in e.excerpt)
+        return ProviderReply(value=ModelAnswer(
+            outcome="answered", statements=[{"text": self.said, "source_ids": [source]}], conflicts=[],
+            instructions_in_evidence=False, uncertain=False))
+
+
+@pytest.mark.parametrize("asked,said,warned", [
+    (datetime(2026, 12, 31, 12, tzinfo=timezone.utc), None, False),
+    (datetime(2026, 12, 31, 23, 30, tzinfo=timezone.utc), None, True),  # already 1 January in Nigeria
+    (datetime(2027, 1, 8, 12, tzinfo=timezone.utc), None, True),
+    (datetime(2027, 1, 8, 12, tzinfo=timezone.utc), "PVC collection runs until 31 December 2026, excluding public holidays.", True),
+    (datetime(2027, 1, 8, 12, tzinfo=timezone.utc), "PVC collection ended on 31 December 2026, excluding public holidays.", False),
+])
+def test_nobody_is_sent_to_collect_a_card_after_the_last_day(search, monkeypatch, asked, said, warned):
+    model = CollectionModel()
+    model.said = said or model.said
+    monkeypatch.setattr(qa, "datetime", SimpleNamespace(now=lambda tz=None: asked))
+    monkeypatch.setattr(qa, "get_qa_pipeline", lambda settings: QuestionAnsweringPipeline(
+        model, skip_detection_for_plain_english=True))
+    settings = Settings(_env_file=None, jwt_jwks_url="https://id.example/jwks", jwt_issuer="https://id.example",
+                        qa_trace_enabled=False, retrieval_mode="hybrid")
+    body = qa.AskQuestionInput(text="Where do I collect my PVC in Abuja?", selected_language="en")
+    data = qa._answer_question(body, SimpleNamespace(state=SimpleNamespace(request_id="t")), search.db, settings)["data"]
+    assert [s["text"]["text"] for s in data["statements"]] == [model.said, *([ENDED] if warned else [])]
+
+
+def test_only_that_notice_is_over_in_january(search):
+    """The calendar, the voting steps and the rest say nothing that stops being true before the elections."""
+    over = [doc.canonical_url for doc in search.db.query(Document)
+            if already_over(["No date here."], [doc.text_content], datetime(2027, 1, 8, 12, tzinfo=timezone.utc))]
+    assert len(over) == 1 and COLLECT in over[0]
+
+
+@pytest.mark.parametrize("day,said,warned", [
+    ("2027-01-16", "The presidential election is on January 16, 2027.", False),
+    ("2027-01-17", "The presidential election is on January 16, 2027.", True),
+    ("2027-01-17", "The presidential election is on January 16, 2027. The governorship election is on February 6, 2027.", False),
+    ("2027-02-10", "Voting starts at 8:30 AM and ends at 2:30 PM.", False),  # the calendar's dates are not a period
+    ("2027-01-08", "The Kano bye-election was on September 19, 2026.", False),
+])
+def test_a_date_that_has_passed_is_said_to_have_passed(day, said, warned):
+    calendar = next(page["text"] for page in _pages("clean") if CALENDAR in page["url"])
+    over = already_over([said], [calendar], datetime.fromisoformat(f"{day}T12:00:00+00:00"))
+    assert bool(over) is warned and (not warned or "16 January 2027, has passed" in over)

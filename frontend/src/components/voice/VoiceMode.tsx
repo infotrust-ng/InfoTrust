@@ -20,9 +20,16 @@ const CAPTION: Record<VoicePhase, string> = {
   requesting: 'Waiting for microphone permission…',
   listening: 'Listening — ask your question, then pause.',
   thinking: '',
-  speaking: 'Speaking the verified answer…',
+  speaking: 'Speaking…',
   error: 'Something needs your attention.',
   unavailable: 'Voice is unavailable on this deployment.',
+};
+
+/** What InfoTrust says is only a verified answer when an approved source answered the question. */
+const ANSWER_TITLE: Record<string, string> = {
+  answered: 'Verified answer',
+  partially_answered: 'Verified answer to part of your question',
+  needs_clarification: 'InfoTrust needs to know',
 };
 
 interface VoiceModeProps {
@@ -182,7 +189,7 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
 
           {snap.answer && (
             <div className="voice-answer" aria-live="polite">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300/80">Verified answer</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300/80">{ANSWER_TITLE[snap.outcome] ?? 'No verified answer'}</p>
               <p className="mt-1.5 whitespace-pre-line" lang={snap.language ?? undefined}>{snap.answer}</p>
               {snap.notes.length > 0 && (
                 <p className="mt-2 text-xs leading-relaxed text-emerald-200/80">{snap.notes.join(' ')}</p>

@@ -42,6 +42,8 @@ export interface VoiceAnswer {
   sources?: Array<{ publisher?: string; url?: string }>;
   understood_as?: string;
   original_language?: string;
+  /** The answer and its notices in the person's language. The only version there is when its voice is switched off. */
+  local?: { answer?: string | null; caveats?: string[] } | null;
   clarifications?: Array<{ kind?: string }>;
 }
 

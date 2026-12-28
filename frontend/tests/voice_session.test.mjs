@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert';
 import {
-  VoiceSession, shownAnswer, stripWakePhrase, VOICE_UNAVAILABLE, NOBODY_SPOKE, NO_SPEECH, NOT_CAUGHT, MIC_FAILED, voiceFailureMessage,
+  VoiceSession, shownAnswer, stripWakePhrase, VOICE_UNAVAILABLE, TEXT_ONLY, NOBODY_SPOKE, NO_SPEECH, NOT_CAUGHT, MIC_FAILED, voiceFailureMessage,
   voiceFailureIsRetryable, NOTHING_TO_REPEAT, STOPPED, WELCOME, GREETING, WHICH_LANGUAGE, LANGUAGES_OFFERED, MAX_KEPT_AUDIO, SAY_AGAIN,
 } from '../src/services/voiceSession.ts';
 import { onlyHumming, conversationCommand, isOwnVoice, onlyNodding, withoutInterjection, withoutOwnWords } from '../src/services/voiceCommands.ts';
@@ -704,8 +704,36 @@ test('the screen shows the answer first, its warnings below, and each source onc
   assert.equal(part.answer, 'Our sources answer part of your question. Yes.');
   // A source line that matches no button is shown as it is.
   assert.deepEqual(show([block('statement', 'Yes.'), block('source', 'Source: Someone else, on a wall.')]).notes, ['Source: Someone else, on a wall.']);
+  // Its voice is switched off: the answer is written in their language, with the notices it does not hold.
+  const written = show([block('headline', 'Here is what our sources say.'), block('statement', 'Polls close at 2:30 pm.'), block('caveat', 'Translated.')],
+    { speech: null, local: { answer: 'A cewar INEC: 2:30.', caveats: ["Na'ura ce ta fassara.", '2:30.'] } });
+  assert.deepEqual([written.answer, written.notes], ['A cewar INEC: 2:30.\n\nEnglish: Polls close at 2:30 pm.', ["Na'ura ce ta fassara."]]);
+  // Part of it exists in English only: all of it is shown in English, never a mixture.
+  assert.equal(show([block('statement', 'Yes.')], { speech: null, local: { answer: null, caveats: ['x'] } }).answer, 'Yes.');
   // Nothing but an opening: that is the answer.
   assert.equal(show([block('headline', 'We can only answer questions about the election.')], { sources: [] }).answer, 'We can only answer questions about the election.');
+});
+
+test('a language whose voice is off is answered in writing, and InfoTrust goes on listening', async () => {
+  const off = { ...REPLIES, by_language: { ...REPLIES.by_language, ha: Object.fromEntries(Object.keys(REPLIES.by_language.ha).map((key) => [key, null])) } };
+  const h = multilingual({
+    checkStatus: async () => ({ available: true, replies: off }),
+    ask: async () => ({
+      outcome: 'answered', original_language: 'ha', display: [{ role: 'statement', text: { text: 'Polls open at 8:30 am.' } }],
+      speech: null, local: { answer: 'Ana buɗewa da 8:30.', caveats: [] },
+    }),
+  });
+  await h.session.init();
+  await h.speak('Yaushe ake buɗe rumfunan zaɓe?', 'ha', true, true);
+  const { answer, phase, message, language, outcome } = h.session.getSnapshot();
+  assert.deepEqual([answer, phase, message, language, outcome], [
+    'Ana buɗewa da 8:30.\n\nEnglish: Polls open at 8:30 am.', 'listening', TEXT_ONLY, 'ha', 'answered',
+  ]);
+  assert.deepEqual(h.sent.spoken, []);
+  // There is an answer, only no sound of it.
+  await h.speak('Repeat that.', 'en', true, true);
+  assert.equal(h.session.getSnapshot().message, TEXT_ONLY);
+  h.session.dispose();
 });
 
 test('the screen keeps the source and date that the voice leaves out', async () => {

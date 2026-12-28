@@ -518,8 +518,11 @@ export interface QAResponse {
   sources: QAAnswerSource[];
   caveats: QACaveat[];
   display: QADisplayBlock[];
-  /** Fixed wording in the question's language, in the same order as clarifications and caveats. Null for English. */
-  local?: { language: QALanguage; headline: string; clarifications: string[]; caveats: string[] } | null;
+  /**
+   * Wording in the question's language: fixed sentences in the same order as clarifications and caveats,
+   * and the whole answer, unless part of it exists in English only. Null for English.
+   */
+  local?: { language: QALanguage; headline: string; clarifications: string[]; caveats: string[]; answer?: string | null } | null;
   /** Exact validated answer text the backend will speak, bound by an HMAC token. Null when not speakable. */
   speech?: QASpeechBinding | null;
 }

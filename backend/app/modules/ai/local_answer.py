@@ -60,7 +60,11 @@ def local_spoken_answer(response: QAResponse) -> str | None:
 
 
 def local_wording(response: QAResponse) -> dict | None:
-    """Headline, questions back and notices for the screen; None for English."""
+    """Headline, questions back, notices and the whole answer for the screen; None for English.
+
+    ``answer`` is what would be said aloud, for a language whose voice is switched off. It is
+    None when part of the answer exists in English only.
+    """
     lang = response.original_language
     if lang not in PHRASES:
         return None
@@ -69,4 +73,5 @@ def local_wording(response: QAResponse) -> dict | None:
         "headline": phrase(lang, f"headline.{response.outcome}") or response.headline.text,
         "clarifications": [_question_back(lang, item.kind) or item.prompt.text for item in response.clarifications],
         "caveats": [phrase(lang, f"caveat.{item.key}") or item.text.text for item in response.caveats],
+        "answer": local_spoken_answer(response),
     }

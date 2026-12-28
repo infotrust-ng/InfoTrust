@@ -4,6 +4,7 @@
  *   node tests/simulation/run.mjs                    seeds 1 to 240
  *   node tests/simulation/run.mjs --seeds 1001-1240  other seeds
  *   node tests/simulation/run.mjs --seeds 17 --log   one conversation, line by line
+ *   add --english-only for the live setting: the other four languages are answered in writing
  *   add --json results.json to keep the numbers
  *
  * Ends with code 1 if a pass mark is missed or anything else went wrong.
@@ -22,8 +23,10 @@ const option = (name, otherwise) => {
 /** Every line of a conversation in one number: the same seed must always give the same. */
 const fingerprint = ({ log = [] }) => createHash('sha256').update(JSON.stringify(log)).digest('hex').slice(0, 12);
 
+const englishOnly = workerData?.englishOnly ?? process.argv.includes('--english-only');
+
 async function work(seeds, report) {
-  const backend = startBackend();
+  const backend = startBackend({ englishOnly });
   await backend.started;
   for (const seed of seeds) {
     try {
@@ -80,7 +83,7 @@ export function summarise(results) {
   return {
     fingerprints: Object.fromEntries(ok.map((item) => [item.seed, item.print]).sort((x, y) => x[0] - y[0])),
     conversations: ok.length, crashed: results.filter((item) => item.crashed), minutes: sum('minutes'), marks, problems,
-    turns: sum('asks'), answers: sum('answers'), refusals: sum('refusals'), courtesies: sum('courtesies'),
+    turns: sum('asks'), answers: sum('answers'), written: sum('written'), refusals: sum('refusals'), courtesies: sum('courtesies'),
     requests: requests.length, switches: switches.length, switchPairs: [...pairs].filter((pair) => !pair.startsWith('null') && !pair.startsWith('*')).length,
     requestsOnce: once(requests), requestsOverGreeting: once(requests.filter((item) => item.greeting)),
     openings: Object.fromEntries([...new Set(all('opening'))].map((kind) => [kind ?? 'other', all('opening').filter((item) => item === kind).length])),
@@ -124,7 +127,7 @@ function print(summary, seconds) {
   for (const { name, value, share, pass } of s.marks) {
     console.log(`  ${pass ? 'pass' : 'FAIL'}  ${name}: ${share ? percent(value, 1) : value}`);
   }
-  console.log(`\n  answers ${s.answers}, "no approved answer" replies ${s.refusals}, courtesies ${s.courtesies}, wrong topic ${s.wrongTopic}`);
+  console.log(`\n  answers ${s.answers}, written only ${s.written}, "no approved answer" replies ${s.refusals}, courtesies ${s.courtesies}, wrong topic ${s.wrongTopic}`);
   console.log(`  language requests ${s.requests}, switches ${s.switches} over ${s.switchPairs} of 25 pairs, unclear words kept the language ${s.unclear.stayed}/${s.unclear.total}`);
   for (const [where, { total, saidOnce, withRepeats }] of [['all', s.requestsOnce], ['over the greeting', s.requestsOverGreeting]]) {
     console.log(`  requests followed, ${where}: said once ${saidOnce}/${total} (${percent(saidOnce, total)}), with repeats ${withRepeats}/${total}`);
@@ -168,7 +171,7 @@ if (!isMainThread) {
     // Each worker also runs a Python process: four are enough for a laptop's memory.
     const workers = Math.min(Number(option('workers', 4)), seeds.length);
     await Promise.all(Array.from({ length: workers }, (_, w) => new Promise((resolve, reject) => {
-      const worker = new Worker(new URL(import.meta.url), { workerData: { seeds: seeds.filter((_, i) => i % workers === w) } });
+      const worker = new Worker(new URL(import.meta.url), { workerData: { englishOnly, seeds: seeds.filter((_, i) => i % workers === w) } });
       worker.on('message', (result) => results.push(result));
       worker.on('error', reject);
       worker.on('exit', resolve);

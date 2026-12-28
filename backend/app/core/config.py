@@ -124,11 +124,14 @@ class Settings(BaseSettings):
     # 0 turns it off. About 1 MB holds 20 seconds of speech.
     voice_audio_cache_mb: int = Field(default=32, ge=0, le=512)
     voice_audio_cache_seconds: int = Field(default=86400, ge=60, le=7 * 86400)
-    # Hausa and Igbo voice failed round-trip checks on 2026-12-11 and were off. They are on
-    # again, with the services that list them, on request of 2026-12-26, and stay experimental
-    # until scripts/voice_roundtrip.py and native speakers pass them. To turn one off, leave
-    # it out: VOICE_SPEECH_LANGUAGES=["en","pcm","yo"]. Written answers are not affected.
-    voice_speech_languages: list[str] = Field(default_factory=lambda: ["en", "pcm", "ha", "yo", "ig"])
+    # Whether InfoTrust speaks a language. Only English is on (owner, 2026-12-28): no native
+    # speaker has passed the others. With its voice off, a language is still understood when
+    # spoken, and answered in writing.
+    voice_speak_english: bool = True
+    voice_speak_pidgin: bool = False
+    voice_speak_hausa: bool = False
+    voice_speak_yoruba: bool = False
+    voice_speak_igbo: bool = False
     voice_experimental_languages: list[str] = Field(default_factory=lambda: ["pcm", "ha", "yo", "ig"])
     # Private submission storage. "s3" (S3-compatible), "azure" (Blob Storage)
     # or "local" (single-host demo: private directory, files 0600, never served
@@ -230,6 +233,13 @@ class Settings(BaseSettings):
                 stacklevel=2,
             )
         return self
+
+    @property
+    def voice_speech_languages(self) -> list[str]:
+        """The languages whose voice is on."""
+        switches = {"en": self.voice_speak_english, "pcm": self.voice_speak_pidgin, "ha": self.voice_speak_hausa,
+                    "yo": self.voice_speak_yoruba, "ig": self.voice_speak_igbo}
+        return [code for code, on in switches.items() if on]
 
 
 @lru_cache

@@ -52,7 +52,7 @@ export async function converse(seed, backend) {
   const note = (what, detail = {}) => log.push({ t: Math.round(phone.now()), what, ...detail });
   const out = {
     seed, device, problems: [], languages: new Set(), switches: [], requests: [], unclear: [], breakIns: [], pauses: [],
-    answers: 0, refusals: 0, courtesies: 0, faults: {}, missed: [], notHeard: [], ownWords: 0, falseStops: 0, emptyUploads: 0, busy: 0, uploads: 0, repeats: 0,
+    answers: 0, written: 0, refusals: 0, courtesies: 0, faults: {}, missed: [], notHeard: [], ownWords: 0, falseStops: 0, emptyUploads: 0, busy: 0, uploads: 0, repeats: 0,
     unheard: 0, cutWords: 0, wrongTopic: 0, tapMode: false, services: 0, askedWhich: 0, opening: null,
     misheard: 0, askedToRepeat: 0, expected: 0,
   };
@@ -144,12 +144,18 @@ export async function converse(seed, backend) {
   const lists = new Set();
   const repeats = new Set(); // "Could you ask me once more?", in every language
   const heardBefore = new WeakMap();
+  let voices = ['en'];
   const session = new VoiceSession({
     checkStatus: () => delayed(rnd.between(60, 300), async () => {
       const status = await call({ kind: 'status' });
+      voices = status.speech_languages;
       for (const replies of [status.replies, ...Object.values(status.replies.by_language)]) {
-        prompts.add(replies.which_language.text).add(replies.languages.text);
-        lists.add(replies.languages.text);
+        if (!replies.say_again) continue; // its voice is off: the English ones are used
+        prompts.add(replies.which_language.text);
+        if (replies.languages) {
+          prompts.add(replies.languages.text);
+          lists.add(replies.languages.text);
+        }
         repeats.add(replies.say_again.text);
       }
       return status;
@@ -283,7 +289,8 @@ export async function converse(seed, backend) {
     }
   }
   function judgeSpoken(play, binding) {
-    if (!play.ask || play.ask.data.speech.text !== binding.text) {
+    if (!voices.includes(binding.language)) problem('spoke a language that is off', { text: binding.text });
+    if (!play.ask || play.ask.data.speech?.text !== binding.text) {
       out.courtesies += 1;
       return;
     }
@@ -312,7 +319,13 @@ export async function converse(seed, backend) {
     const live = answered.findLast((ask) => !ask.cancelled);
     if (!live || (current.cancelled && live !== current && !shown.includes(live.data.speech?.text ?? '\0') && live.data.speech?.language !== 'en')) {
       problem('cancelled reply', { where: 'shown', text: shown });
-    } else judgeText(shown, live, 'shown');
+      return;
+    }
+    judgeText(shown, live, 'shown');
+    if (!live.data.speech) {
+      out.written += 1;
+      if (!live.data.local?.answer || !shown.startsWith(live.data.local.answer)) problem('not written in their language', { text: shown });
+    }
   });
 
   let sure = false; // speech was confirmed in this very frame

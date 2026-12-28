@@ -26,8 +26,11 @@ from app.services import voice as voice_service
 from app.services.speech_cache import SpeechCache, speech_key
 
 
+ENGLISH_ONLY = {f"voice_speak_{name}": False for name in ("pidgin", "hausa", "yoruba", "igbo")}
+
+
 def _settings(**overrides) -> Settings:
-    values = dict(
+    values = dict.fromkeys(ENGLISH_ONLY, True) | dict(
         app_env="test",
         enable_dev_auth=True,
         jwt_dev_secret="test-secret",
@@ -143,7 +146,7 @@ def test_speech_binding_covers_exact_display_text():
     assert short["text"] == spoken_answer(response) != response.display_text
     assert voice_service.verify_speech_token(short["text"], short["language"], short["speech_token"], settings)
     assert voice_service.speech_binding(response, _settings(gemini_api_key="")) is None
-    assert voice_service.speech_binding(response, _settings(voice_speech_languages=["ha"])) is None
+    assert voice_service.speech_binding(response, _settings(voice_speak_english=False)) is None
 
 
 def test_qa_endpoint_returns_no_speech_binding_when_voice_unconfigured():
@@ -371,7 +374,7 @@ def test_speak_provider_error_is_unavailable(client_with):
 
 
 def test_speak_disabled_language_rejected(client_with):
-    client, settings, recorder = client_with(_audio_reply, voice_speech_languages=["en"])
+    client, settings, recorder = client_with(_audio_reply, **ENGLISH_ONLY)
     token = voice_service.mint_speech_token("Sannu.", "ha", settings)
     res = client.post("/api/v1/voice/speak", json={"text": "Sannu.", "language": "ha", "speech_token": token})
     assert res.status_code == 422 and res.json()["error"]["code"] == "SPEECH_LANGUAGE_UNSUPPORTED"
@@ -402,23 +405,38 @@ def test_plausible_duration_bounds():
 # --- owner language policy (2026-12-11) -------------------------------------
 
 
-def test_hausa_igbo_yoruba_and_pidgin_are_offered_as_experimental():
-    settings = _settings()
-    assert settings.voice_speech_languages == ["en", "pcm", "ha", "yo", "ig"]
-    assert set(voice_service.voice_status(settings)["experimental_languages"]) == {"pcm", "ha", "yo", "ig"}
+def test_only_english_is_spoken_unless_a_language_is_switched_on():
+    """Owner, 2026-12-28: no native speaker has passed the others."""
+    settings = Settings(app_env="test", enable_dev_auth=True, jwt_dev_secret="x", gemini_api_key="x")
+    assert settings.voice_speech_languages == ["en"]
+    status = voice_service.voice_status(settings)
+    assert (status["speech_languages"], status["experimental_languages"]) == (["en"], [])
+    assert all(binding is None for replies in status["replies"]["by_language"].values() for binding in replies.values())
 
 
-def test_transcription_refuses_a_switched_off_language_before_calling_provider():
-    class Boom:
-        provider = "gemini"
+@pytest.mark.parametrize("name,code", [("pidgin", "pcm"), ("hausa", "ha"), ("yoruba", "yo"), ("igbo", "ig")])
+def test_each_voice_has_its_own_switch_and_stays_experimental(monkeypatch, name, code):
+    monkeypatch.setenv(f"VOICE_SPEAK_{name.upper()}", "true")
+    status = voice_service.voice_status(Settings(app_env="test", enable_dev_auth=True, jwt_dev_secret="x", gemini_api_key="x"))
+    assert (status["speech_languages"], status["experimental_languages"]) == (["en", code], [code])
 
-        def transcribe(self, *a, **k):  # pragma: no cover - must not be reached
-            raise AssertionError("provider called")
 
-    with pytest.raises(voice_service.VoiceRequestRejected) as error:
-        voice_service.transcribe(
-            Boom(), b"RIFF", "audio/wav", 1000, "ha", _settings(voice_speech_languages=["en"]))
-    assert error.value.code == "VOICE_LANGUAGE_UNSUPPORTED"
+def test_the_list_of_languages_does_not_promise_a_voice_that_is_off():
+    def said(**switches):
+        replies = voice_service.voice_status(_settings(**switches))["replies"]
+        return replies["languages"]["text"], [code for code, own in replies["by_language"].items() if own["languages"]]
+
+    assert said() == (voice_service.LANGUAGES_REPLY, ["pcm", "ha", "yo", "ig"])
+    text, own = said(**ENGLISH_ONLY)
+    assert "I speak English, and answer in writing in the others." in text and own == []
+    text, own = said(**ENGLISH_ONLY | {"voice_speak_hausa": True, "voice_speak_pidgin": True})
+    assert "I speak English, Pidgin and Hausa, and answer" in text and own == []
+
+
+def test_a_language_whose_voice_is_off_is_still_listened_to(client_with):
+    client, _, recorder = client_with(_text_reply("Yaushe ne zaɓen gwamna?"), **ENGLISH_ONLY)
+    res = client.post("/api/v1/voice/transcribe?language=ha", content=_wav(1), headers={"content-type": "audio/wav"})
+    assert res.status_code == 200 and res.json()["data"]["language"] == "ha" and len(recorder.requests) == 1
 
 
 @pytest.mark.parametrize(("language", "both", "gemini_only", "eleven_only"), [
@@ -505,7 +523,7 @@ def test_reused_audio_still_needs_a_valid_token(client_with):
 
 
 def test_different_words_or_language_are_spoken_afresh(client_with):
-    client, settings, recorder = client_with(_audio_reply, voice_speech_languages=["en", "pcm"])
+    client, settings, recorder = client_with(_audio_reply)
     assert _speak(client, settings).status_code == 200
     assert _speak(client, settings, text="Polling units open at 8:30 am!").status_code == 200
     assert _speak(client, settings, language="pcm").status_code == 200
