@@ -135,7 +135,11 @@ const REPLY: Record<string, string> = {
   en: 'Okay. Go ahead.', pcm: 'pcm reply', ha: 'ha reply', yo: 'yo reply', ig: 'ig reply',
 }
 
-export interface Heard { transcript: string; language: string; language_clear?: boolean }
+export interface Heard {
+  transcript: string; language: string; language_clear?: boolean
+  /** The question it may have been. The API then asks about it and answers nothing. */
+  meant?: { question: string; check: string }
+}
 
 /** The API, scripted: each recording is "heard" as the next line of `lines`. */
 export async function scriptApi(context: BrowserContext, lines: Heard[], { askMs = [] as number[], replySeconds = 6 } = {}) {
@@ -155,7 +159,7 @@ export async function scriptApi(context: BrowserContext, lines: Heard[], { askMs
     },
   } } }))
   await context.route('**/api/v1/voice/transcribe**', (route) => {
-    const line = lines[Math.min(log.transcribed++, lines.length - 1)]
+    const { meant: _meant, ...line } = lines[Math.min(log.transcribed++, lines.length - 1)]
     const request = route.request()
     log.uploads.push({
       type: request.headers()['content-type'], ms: Number(new URL(request.url()).searchParams.get('duration_ms')),
@@ -167,6 +171,17 @@ export async function scriptApi(context: BrowserContext, lines: Heard[], { askMs
     const body = route.request().postDataJSON()
     const n = log.asked.push(body) - 1
     await new Promise((resolve) => setTimeout(resolve, askMs[n] ?? 100))
+    const near = lines.find((line) => line.meant && line.transcript === body.text)
+    if (near?.meant) {
+      const { question, check } = near.meant
+      await route.fulfill({ json: { data: {
+        outcome: 'needs_clarification', original_question: body.text, original_language: near.language, display: [], sources: [],
+        clarifications: [{ kind: 'did_you_mean', prompt: { text: `Did you mean: “${question}”` } }],
+        local: { headline: null, clarifications: [check], answer: check }, speech: sign(check, near.language),
+        did_you_mean: { question, language: near.language },
+      } } })
+      return
+    }
     const text = `Answer ${n + 1} to: ${body.text}`
     await route.fulfill({ json: { data: {
       outcome: 'answered', original_question: body.text, original_language: body.selected_language,

@@ -1,6 +1,6 @@
 # Showing InfoTrust Voice to the judges, and what to do when something fails
 
-For the team. Written 28 December 2026. The new section for the video is in
+For the team. Written 28 December 2026, updated 29 December. The new section for the video is in
 [DEMO_VIDEO_SCRIPT.md](../docs/submission/DEMO_VIDEO_SCRIPT.md).
 
 **Rule for the day:** never present a recording, a screenshot or test data as live. Say what it is.
@@ -10,8 +10,12 @@ For the team. Written 28 December 2026. The new section for the video is in
 | Language | Speak it? | What to say about it |
 |---|---|---|
 | English | **Yes** | “This is the language we are ready to show.” |
-| Pidgin | No, show the written answer | “It understands Pidgin and answers in writing. The voice is experimental.” |
-| Hausa, Yoruba, Igbo | No. Only if a judge asks | “Experimental. In our test Yoruba was not understood and Hausa only partly. We will switch a voice on after a native speaker approves it.” |
+| Pidgin, Hausa, Yoruba, Igbo, **typed** | Yes, in writing | “You can type in these languages. The answer comes in your language, with the English and the source.” Say that a computer translates. |
+| Pidgin, Hausa, Yoruba, Igbo, **by voice** | Only a language that has passed | “A language speaks only after three real speakers have tried its five questions without one wrong answer.” Until then: “It answers in writing.” |
+
+**No Nigerian language has passed yet** (29 December 2026). If one passes before the demo, ask one of its five prepared questions, and say whose
+voice it is: “a native speaker's recording” or “a computer voice”. In our small test in December Yoruba was not understood without help and
+Hausa only partly, so practise with the person who will speak.
 
 ## The day before
 

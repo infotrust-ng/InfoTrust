@@ -1,6 +1,6 @@
 # InfoTrust — AI4Elections compliance summary (for judges)
 
-Status keys: **PASS** (evidence exists) · **PARTIAL** · **FAIL** · **BLOCKED** · **NOT TESTED**. Date: 2026-12-13 (readiness review); updated 2026-12-17 (demo link and current production verification) and 2026-12-28 (voice, languages, approved documents).
+Status keys: **PASS** (evidence exists) · **PARTIAL** · **FAIL** · **BLOCKED** · **NOT TESTED**. Date: 2026-12-13 (readiness review); updated 2026-12-17 (demo link and current production verification) and 2026-12-28/29 (voice, languages, approved documents).
 Full evidence: `EVALUATION_REPORT.md`, `SAFETY_AND_LIMITATIONS.md`, `MODEL_CARD.md`, `DATASHEET.md`.
 
 ## General technical rules
@@ -36,7 +36,7 @@ Forked repository: https://github.com/infotrust-ng/InfoTrust-AI4Elections (fork 
 
 ## Known limitations (short)
 No deepfake detection. C2PA signatures not verified. English supported; Pidgin partial; Hausa, Yoruba and Igbo experimental. Typed QA auto-detects en/pcm/ha/yo/ig and translates validated answer statements back with a machine-translation caveat; English frames remain English-only in typed search until native review.
-Voice: questions are accepted in the five languages; only English is spoken aloud by default, the others are answered in writing. The four other voices are experimental, tested with computer-made voices only and not checked by native speakers.
+Voice: questions are accepted in the five languages; for now only English is spoken aloud and the others are answered in writing. The four other voices are experimental, tested with computer-made voices only and not checked by native speakers. On the live site each stays silent until at least three real speakers have tried its five prepared questions without a wrong answer.
 Verdicts are limited to reviewer-approved evidence. Frequent abstention. No human time study or load test.
 Accessibility: two shipped WCAG 2.2 AA blockers (zoom lock, removed form focus rings) were fixed on 2026-12-13, covered
 by browser tests, and a new axe-core WCAG 2.0/2.1/2.2 A+AA scan reports 0 critical/serious violations on the portal,

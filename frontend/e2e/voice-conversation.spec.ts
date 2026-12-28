@@ -154,6 +154,40 @@ test('asking for a language, then simply speaking another one; no language contr
   await expect(screen.getByRole('button', { name: /English|Pidgin|Hausa|Yor[uù]b[aá]|Igbo/i })).toHaveCount(0)
 }))
 
+test('a question that was nearly understood is answered only after a yes, and a no is not answered at all', () => withMic(FILES.silence, {}, async (page, context) => {
+  test.setTimeout(90_000)
+  const question = 'Yaushe ne zaɓen shugaban ƙasa?'
+  const check = `Shin kana nufin: “${question}”`
+  const log = await scriptApi(context, [
+    { transcript: 'Yaushe ne zaben shugaba kasar?', language: 'ha', meant: { question, check } },
+    { transcript: "A'a", language: 'ha', language_clear: false },
+    { transcript: 'Yaushe ne zaben shugaba kasar?', language: 'ha', meant: { question, check } },
+    { transcript: 'Haka ne', language: 'ha', language_clear: false },
+  ], { replySeconds: 1 })
+  await givePerson(page)
+  await openVoice(page)
+  const turn = async (heard: number) => {
+    await phase(page, 'listening')
+    await page.waitForTimeout(600)
+    await say(page, 'question')
+    await expect.poll(() => log.transcribed, { timeout: 15_000 }).toBe(heard)
+  }
+  await turn(1)
+  await expect(answer(page)).toContainText(check)
+  expect(log.spoken.at(-1)).toBe(check)
+  await turn(2)
+  await page.waitForTimeout(1500)
+  expect(log.asked).toHaveLength(1) // a no: nothing is looked up
+  await expect(answer(page)).not.toContainText('Answer')
+  await turn(3)
+  await expect.poll(() => log.asked.length).toBe(2)
+  await expect(answer(page)).toContainText(check)
+  await turn(4)
+  await expect.poll(() => log.asked.length).toBe(3)
+  expect(log.asked[2]).toMatchObject({ text: question, selected_language: 'ha' })
+  await expect(answer(page)).toContainText(`Answer 3 to: ${question}`)
+}))
+
 test('the languages are read out after a silence with the microphone closed, then it opens again', () => withMic(FILES.silence, {}, async (page, context) => {
   test.setTimeout(90_000)
   const errors = watchConsole(page)

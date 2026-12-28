@@ -38,6 +38,27 @@ If something is strange, write down what you said and what happened.
 | 16 | Say nothing for half a minute, then tap the circle once | The microphone closes by itself, and one tap opens it again | | | |
 | 17 | Close InfoTrust Voice | The phone's microphone sign goes away | | | |
 
+## The five questions, in your own language
+
+This part decides whether a language may be spoken on the live site. It needs **at least three people who grew up with the language**, each on
+their own phone. Ask each question in your own words and at your own speed. Do not read it from this page.
+
+| | Ask about | The right answer | What happened? Write: right, asked again, or **wrong** |
+|---|---|---|---|
+| A | The day of the presidential election | 16 January 2027 | |
+| B | The day of the governorship election | 6 February 2027, in the states that take part | |
+| C | When voting starts and ends | From 8:30 in the morning to 2:30 in the afternoon | |
+| D | What you must bring to vote | Your Permanent Voter Card (PVC) | |
+| E | What happens if the machine cannot read your fingerprint | It checks your face instead | |
+
+- “Asked again” means: it asked you to repeat, asked “Did you mean …?”, or offered typing. That is not wrong. Say yes or no and go on.
+- **Wrong** means: another day, time or fact, the answer to another question, or the wrong language.
+- Then ask one question with a “not” in it, for example “Is it true that I cannot vote for another person?” It must not answer A to E.
+
+*For the organiser: a language passes when each question got the right answer from at least three people and nobody got a wrong one. One
+wrong answer means the language stays off until it is repaired and tested again. The owner enters the results, by number and without names, in
+`backend/app/modules/ai/voice_trials.py`.*
+
 **The best thing about it:** …………………………………………………………………………
 
 **The worst thing about it:** …………………………………………………………………………

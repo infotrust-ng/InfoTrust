@@ -110,9 +110,13 @@ flowchart LR
     Each language's voice has its own switch and only English is on by default; the other four are answered in writing, in
     their own language. If the words are none of the five languages, nothing is answered and the person is asked to repeat.
     A translated answer must keep every number, date, name and "not" of the checked English answer; otherwise the English
-    answer is given. Texts prepared for five common questions are used only after a native speaker's approval, which ends
-    when the text or its INEC page changes; none is approved yet. The Pidgin, Hausa, Yoruba and Igbo voices are
-    **experimental**: tested with computer-made voices only, and not checked by native speakers.
+    answer is given. Five common questions are prepared in every language. In the four Nigerian languages, words that are nearly
+    but not exactly one of them lead to “Did you mean …?”, and to an answer only after a yes; a question with a “not” more or less
+    is a different question. Prepared texts are used only after a native speaker's approval, which ends when the text or its
+    INEC page changes. A native speaker's recording can be played instead of a computer voice, with written consent; no voice
+    is cloned. On the live site a Nigerian language is spoken only after at least three real speakers have tried its five
+    questions without a wrong answer. **So far no text is approved, there are no recordings and no language has passed**; these
+    voices are **experimental**, tested with computer-made voices only.
     The optional ElevenLabs Conversational AI mode may only answer through a secret-protected tool that calls the same
     QA path. There is no offline speech pack, local speech model or browser speech synthesis.
 13. **Grounded question answering.** Typed questions are auto-detected across `en`, `pcm`, `ha`, `yo` and `ig` when no

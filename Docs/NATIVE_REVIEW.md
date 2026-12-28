@@ -51,7 +51,7 @@ elections and days are in the last section. Please check those too.
 | 1 | How you dey! I be InfoTrust. Wetin you wan know about the election? | Hello! I am InfoTrust. What would you like to know about the election? | Spoken. The welcome, when this language is already in use | | |
 | 2 | Okay. I dey hear you. | Okay. I am listening. | Spoken. After the person asks for this language | | |
 | 3 | Abeg, which language you wan make we talk? | Please, which language would you like us to speak? | Spoken. When the request for a language was not clear | | |
-| 4 | I fit talk English, Pidgin, Hausa, Yoruba and Igbo. Which one you want? | I can speak English, Pidgin, Hausa, Yoruba and Igbo. Which one would you like? | Spoken. When the person asks which languages there are, or says nothing | | |
+| 4 | You fit ask me for English, Pidgin, Hausa, Yoruba or Igbo. Which one you want? | You can ask me in English, Pidgin, Hausa, Yoruba or Igbo. Which one would you like? | Spoken. When the person asks which languages there are, or says nothing | | |
 | 5 | You welcome. You fit ask another question anytime. | You are welcome. You can ask another question at any time. | Spoken. After the person says thank you | | |
 | 6 | {by} talk say: | According to {by}: | Spoken. Before a fact. {by} becomes the name of the source, such as INEC | | |
 | 7 | The report wey we publish | the report that we published | Spoken. Takes the place of {by} when the source is our own report | | |
@@ -79,6 +79,8 @@ elections and days are in the last section. Please check those too.
 | 29 | Which election you mean? | Which election do you mean? | Spoken and on screen. When it could be more than one election | | |
 | 30 | Wetin exactly you dey talk about? | What exactly do you mean? | Spoken and on screen. When “it” or “that” is unclear | | |
 | 31 | Abeg, I no hear you well. Ask me one more time. | Sorry, I did not hear you well. Please ask me again. | Spoken. When InfoTrust could not make out what the person said | | |
+| 32 | Abeg, I still no hear you well. You fit type your question instead. | Sorry, I still can't hear you well. You can type your question instead. | Spoken. When it could not make out the words twice in a row | | |
+| 33 | Na this one you dey ask: “…” | Did you mean: “…” | Spoken and on screen. Before one of the five prepared questions, when what was heard is nearly but not exactly that question. The person says yes or no | | |
 
 ## Hausa
 
@@ -90,7 +92,7 @@ changed so that they suit everyone? How?
 | 1 | Sannu! Ni ne InfoTrust. Me kake so ka sani game da zaɓe? | Hello! I am InfoTrust. What would you like to know about the election? | Spoken. The welcome, when this language is already in use | | |
 | 2 | To. Ina sauraro. | Okay. I am listening. | Spoken. After the person asks for this language | | |
 | 3 | Yi haƙuri, da wane harshe kake so mu yi magana? | Please, which language would you like us to speak? | Spoken. When the request for a language was not clear | | |
-| 4 | Ina jin Turanci, Pidgin, Hausa, Yarbanci da Igbo. Wanne kake so? | I can speak English, Pidgin, Hausa, Yoruba and Igbo. Which one would you like? | Spoken. When the person asks which languages there are, or says nothing | | |
+| 4 | Kana iya tambaya ta da Turanci, Pidgin, Hausa, Yarbanci ko Igbo. Wanne kake so? | You can ask me in English, Pidgin, Hausa, Yoruba or Igbo. Which one would you like? | Spoken. When the person asks which languages there are, or says nothing | | |
 | 5 | Babu komai. Kana iya sake yin wata tambaya a kowane lokaci. | You are welcome. You can ask another question at any time. | Spoken. After the person says thank you | | |
 | 6 | A cewar {by}: | According to {by}: | Spoken. Before a fact. {by} becomes the name of the source, such as INEC | | |
 | 7 | rahoton da muka wallafa | the report that we published | Spoken. Takes the place of {by} when the source is our own report | | |
@@ -118,6 +120,8 @@ changed so that they suit everyone? How?
 | 29 | Wane zaɓe kake nufi? | Which election do you mean? | Spoken and on screen. When it could be more than one election | | |
 | 30 | Me kake nufi daidai? | What exactly do you mean? | Spoken and on screen. When “it” or “that” is unclear | | |
 | 31 | Yi haƙuri, ban ji sosai ba. Don Allah a sake tambaya. | Sorry, I did not hear you well. Please ask me again. | Spoken. When InfoTrust could not make out what the person said | | |
+| 32 | Yi haƙuri, har yanzu ban ji sosai ba. Kana iya rubuta tambayarka. | Sorry, I still can't hear you well. You can type your question instead. | Spoken. When it could not make out the words twice in a row | | |
+| 33 | Shin kana nufin: “…” | Did you mean: “…” | Spoken and on screen. Before one of the five prepared questions, when what was heard is nearly but not exactly that question. The person says yes or no | | |
 
 ## Yoruba
 
@@ -126,7 +130,7 @@ changed so that they suit everyone? How?
 | 1 | Ẹ káàbọ̀! Èmi ni InfoTrust. Kí ni ẹ fẹ́ mọ̀ nípa ìdìbò? | Hello! I am InfoTrust. What would you like to know about the election? | Spoken. The welcome, when this language is already in use | | |
 | 2 | Ó dára. Mò ń gbọ́. | Okay. I am listening. | Spoken. After the person asks for this language | | |
 | 3 | Ẹ jọ̀ọ́, èdè wo ni ẹ fẹ́ ká sọ? | Please, which language would you like us to speak? | Spoken. When the request for a language was not clear | | |
-| 4 | Mo lè sọ Gẹ̀ẹ́sì, Pidgin, Hausa, Yorùbá àti Igbo. Èwo ni ẹ fẹ́? | I can speak English, Pidgin, Hausa, Yoruba and Igbo. Which one would you like? | Spoken. When the person asks which languages there are, or says nothing | | |
+| 4 | Ẹ lè bi mí ní Gẹ̀ẹ́sì, Pidgin, Hausa, Yorùbá tàbí Igbo. Èwo ni ẹ fẹ́? | You can ask me in English, Pidgin, Hausa, Yoruba or Igbo. Which one would you like? | Spoken. When the person asks which languages there are, or says nothing | | |
 | 5 | Kò tọ́pẹ́. Ẹ lè béèrè ìbéèrè míràn nígbàkígbà. | You are welcome. You can ask another question at any time. | Spoken. After the person says thank you | | |
 | 6 | Gẹ́gẹ́ bí {by} ṣe sọ: | According to {by}: | Spoken. Before a fact. {by} becomes the name of the source, such as INEC | | |
 | 7 | ìròyìn tí a tẹ̀ jáde | the report that we published | Spoken. Takes the place of {by} when the source is our own report | | |
@@ -154,6 +158,8 @@ changed so that they suit everyone? How?
 | 29 | Ìdìbò wo ni ẹ ní lọ́kàn? | Which election do you mean? | Spoken and on screen. When it could be more than one election | | |
 | 30 | Kí gan-an ni ẹ ní lọ́kàn? | What exactly do you mean? | Spoken and on screen. When “it” or “that” is unclear | | |
 | 31 | Ẹ jọ̀ọ́, mi ò gbọ́ yín dáadáa. Ẹ béèrè lẹ́ẹ̀kan sí i. | Sorry, I did not hear you well. Please ask me again. | Spoken. When InfoTrust could not make out what the person said | | |
+| 32 | Ẹ jọ̀ọ́, mi ò tíì gbọ́ yín dáadáa. Ẹ lè tẹ ìbéèrè yín dípò rẹ̀. | Sorry, I still can't hear you well. You can type your question instead. | Spoken. When it could not make out the words twice in a row | | |
+| 33 | Ṣé ohun tí ẹ ń béèrè ni: “…” | Did you mean: “…” | Spoken and on screen. Before one of the five prepared questions, when what was heard is nearly but not exactly that question. The person says yes or no | | |
 
 ## Igbo
 
@@ -162,7 +168,7 @@ changed so that they suit everyone? How?
 | 1 | Nnọọ! Abụ m InfoTrust. Gịnị ka ị chọrọ ịma gbasara ntuli aka? | Hello! I am InfoTrust. What would you like to know about the election? | Spoken. The welcome, when this language is already in use | | |
 | 2 | Ọ dị mma. Ana m ege ntị. | Okay. I am listening. | Spoken. After the person asks for this language | | |
 | 3 | Biko, kedu asụsụ ị chọrọ ka anyị sụọ? | Please, which language would you like us to speak? | Spoken. When the request for a language was not clear | | |
-| 4 | Enwere m ike ịsụ Bekee, Pidgin, Hausa, Yoruba na Igbo. Kedu nke ị chọrọ? | I can speak English, Pidgin, Hausa, Yoruba and Igbo. Which one would you like? | Spoken. When the person asks which languages there are, or says nothing | | |
+| 4 | Ị nwere ike ịjụ m ajụjụ na Bekee, Pidgin, Hausa, Yoruba maọbụ Igbo. Kedu nke ị chọrọ? | You can ask me in English, Pidgin, Hausa, Yoruba or Igbo. Which one would you like? | Spoken. When the person asks which languages there are, or says nothing | | |
 | 5 | Ọ dị mma. Ị nwere ike ịjụ ajụjụ ọzọ mgbe ọ bụla. | You are welcome. You can ask another question at any time. | Spoken. After the person says thank you | | |
 | 6 | Dịka {by} si kwuo: | According to {by}: | Spoken. Before a fact. {by} becomes the name of the source, such as INEC | | |
 | 7 | akụkọ anyị bipụtara | the report that we published | Spoken. Takes the place of {by} when the source is our own report | | |
@@ -190,6 +196,8 @@ changed so that they suit everyone? How?
 | 29 | Kedu ntuli aka ị na-ekwu maka ya? | Which election do you mean? | Spoken and on screen. When it could be more than one election | | |
 | 30 | Kedu ihe kpọmkwem ị na-ekwu maka ya? | What exactly do you mean? | Spoken and on screen. When “it” or “that” is unclear | | |
 | 31 | Ndo, anụghị m gị nke ọma. Biko jụọ m ọzọ. | Sorry, I did not hear you well. Please ask me again. | Spoken. When InfoTrust could not make out what the person said | | |
+| 32 | Ndo, anụbeghị m gị nke ọma. Ị nwere ike ide ajụjụ gị kama. | Sorry, I still can't hear you well. You can type your question instead. | Spoken. When it could not make out the words twice in a row | | |
+| 33 | Ọ bụ ihe a ka ị na-ajụ: “…” | Did you mean: “…” | Spoken and on screen. Before one of the five prepared questions, when what was heard is nearly but not exactly that question. The person says yes or no | | |
 
 ## Words that InfoTrust listens for
 
@@ -220,6 +228,13 @@ Please cross out what is wrong, and add other words that people really use.
 | Days of the week | litinin, talata, laraba, alhamis, juma'a, asabar, lahadi | aje, isegun, ojoru, ojobo, eti, abameta, aiku; also monde, tusde, wesde, tosde, fraide, satide, sonde | monde, tuzdee, wenezdee, toozdee, fraidee, satodee, sondee |
 | Months | janairu, fabrairu, maris, afrilu, mayu, yuni, yuli, agusta, satumba, oktoba, nuwamba, disamba | seere, erele, erena, igbe, ebibi, okudu, agemo, ogun, owere (or owewe), owara, belu, ope | jenuwari, februari, machi, eprel, mee, jun, julai, ogost, septemba, oktoba, novemba, disemba |
 
+**“Yes” and “no”.** After “Did you mean …?” InfoTrust answers only if it hears one of these as the whole reply. Which other ways do people use?
+
+| Meaning | Pidgin | Hausa | Yoruba | Igbo |
+|---|---|---|---|---|
+| Yes | na so, na him, na that one, ehen | eh, haka ne, na'am, kwarai | bee ni, ooto ni | ee, o bu ya, eziokwu |
+| No | no be that one, no be so | a'a, ba haka ba, ba shi ba, ba wannan ba | rara, bee ko, o ti, ko ri bee | mba, o bughi ya, o bughi nke a |
+
 **“Not”.** InfoTrust checks that a “not” in a question is still there after translation. It looks for
-Hausa “ba … ba” (also ban, bai, baka, bazan, bazai), Yoruba “kò”, “kì í”, “má” and “mi ò”, and
+Hausa “ba … ba” (also ban, bai, baka, bazan, bazai), Yoruba “kò”, “kì í”, “má”, “mi ò” and “láìsí”, and
 Igbo words that end in “-ghị” or “-ghi”. Which other ways of saying “not” do people use?

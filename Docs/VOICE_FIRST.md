@@ -164,7 +164,10 @@ two. Results: [VOICE_SIMULATION_REPORT.md](VOICE_SIMULATION_REPORT.md).
 People may ask in English, Pidgin, Hausa, Yoruba or Igbo. **Only English is spoken aloud by default.**
 Each language's voice has its own switch (`VOICE_SPEAK_*`, see section 5). When a voice is off,
 the question is still listened to, and the answer is given in writing in that language, on the voice screen.
-A language's voice is turned on only after a native speaker has approved it; none has been so far.
+
+**The goal is all five languages, in search and by voice.** On the live site a Nigerian language stays silent, whatever its
+switch says, until its five prepared questions have passed with at least three real speakers and without one wrong answer
+(`backend/app/modules/ai/voice_trials.py`; how to test: [PHONE_TEST.md](PHONE_TEST.md)). **None has passed so far.**
 
 The voice screen has no language buttons. The first tap makes InfoTrust say: “Hi, I'm InfoTrust. Which language would
 you like to speak?”
@@ -229,6 +232,24 @@ that include a date, a number and a "not". Only then turn its voice on.
 **Prepared answers.** For five common questions a text written beforehand can replace the computer translation. It
 is used only after a native speaker's approval has been entered, and the approval ends by itself when the text or its INEC
 page changes. **None is approved yet**, so none is used: [VOICE_PREPARED_ANSWERS.md](VOICE_PREPARED_ANSWERS.md).
+
+**What happens to a spoken question in Pidgin, Hausa, Yoruba or Igbo** (`app/modules/ai/question_match.py`):
+
+| What was heard | What InfoTrust does |
+|---|---|
+| One of the five prepared questions, letter for letter (tone marks, capitals and spaces do not count) | Answers |
+| Nearly one of them: a few letters differ | Asks “Did you mean …?” in that language, and answers only after a yes. After a no it asks to repeat |
+| Nearly, but with a “not” more or less, another election, a place or a number | Treats it as a different question: the usual checked answer |
+| Another question | The usual checked answer. Spoken only if the computer voice of that language has passed (`VOICE_COMPUTER_LANGUAGES`), otherwise in writing |
+| None of the five languages | Asks to repeat; the second time in a row it offers typing. It never guesses |
+
+English keeps the behaviour it had. Its voice was left on by the owner; it has not had the test with three speakers either.
+
+**Whose voice.** For a prepared answer, a “Did you mean …?” and a few fixed phrases (16 sentences in each language), a native
+speaker's recording is played if there is one. It needs an approved text, a signed form for public use and an unchanged source, all
+checked each time (`app/services/recordings.py`). Without a recording, a computer clip is played only if a native speaker approved that
+very clip. Otherwise the answer is shown in writing. No voice is cloned or imitated. Recordings and forms are kept in private
+storage, never in git: [RECORDING_GUIDE.md](RECORDING_GUIDE.md).
 
 ### Microphone permission
 
@@ -389,7 +410,8 @@ Speech costs voice credits on every call, so words that were already spoken are 
 | Variable | Purpose |
 |---|---|
 | `VOICE_SPEAK_ENGLISH` | Speak English answers aloud. Default `true`. |
-| `VOICE_SPEAK_PIDGIN`, `VOICE_SPEAK_HAUSA`, `VOICE_SPEAK_YORUBA`, `VOICE_SPEAK_IGBO` | The same for each other language. Default `false`: answered in writing. They replace `VOICE_SPEECH_LANGUAGES`, which is no longer read. |
+| `VOICE_SPEAK_PIDGIN`, `VOICE_SPEAK_HAUSA`, `VOICE_SPEAK_YORUBA`, `VOICE_SPEAK_IGBO` | The same for each other language. Default `false`: answered in writing. In production each also needs a passed test with three real speakers. They replace `VOICE_SPEECH_LANGUAGES`, which is no longer read. |
+| `VOICE_COMPUTER_LANGUAGES` | Languages in which the computer voice may speak answers that nobody checked beforehand. Default `en`. |
 | `ELEVENLABS_API_KEY` | Enables voice. Empty = the orb reports unavailable. |
 | `ELEVENLABS_VOICE_ID` | Voice used for answers. Free-tier keys cannot use library voices. |
 | `ELEVENLABS_TTS_MODEL` | Default `eleven_multilingual_v2`. |

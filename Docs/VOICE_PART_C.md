@@ -5,6 +5,7 @@
 | Small trial, 43 calls | **Run on 2026-12-27.** Known cost $0.056, at most $0.10. Results below |
 | Comparison with the new language settings | **Run on 2026-12-27, stopped by itself after 15 calls.** Cost $0.0091. Results below |
 | The rest of the comparison, about 39 calls, with `eleven_v4` | **Approved for one run, NOT RUN.** The free check that must come first is refused: the key lacks the permission “Models: read”. Rehearsed without paid calls: 39 calls, at most $0.13 |
+| **The five prepared questions in four languages, 38 calls** (new, 2026-12-29) | **NOT RUN.** Meant to use the approved run instead of the row above. It does not need `eleven_v4`, but the owner's rule was to stop while the models check is refused, and on 2026-12-29 it still was. Rehearsed without paid calls: 38 calls, about $0.05 |
 | Full test, about 1,250 calls | **NOT RUN.** Not planned before the submission |
 
 Parts A and B used scripted services. Part C tests whether real services understand the
@@ -56,6 +57,22 @@ The trial's four recordings, heard in three ways:
 - Scribe needed 0.6 to 0.8 s with the hint; the very first call took 12.8 s. Gemini needed 1.7 to 3.1 s.
 - Two Hausa questions were spoken again with `language_code`. That took 7.4 s and 1.9 s. **They have not been listened to.**
 - **Not reached:** the spoken answers with a date and a "not", both language switches, and Opus for Gemini.
+
+## The five prepared questions
+
+Each of the five questions is spoken by a computer voice in Pidgin, Hausa, Yoruba and Igbo, heard by Scribe **with the language hint**, and
+matched as the app does it. The trial's recordings of the first question are used again. Two questions with a “not” that are none of the five must
+match nothing. For each language the result says how often InfoTrust would answer, ask “Did you mean …?”, give the usual answer, or take it
+for the **wrong question**. No answers are made, because one answer needs about five more calls.
+
+```bash
+cd backend
+python scripts/voice_comparison.py --prepared                                    # counts only
+python scripts/voice_comparison.py --prepared --rehearse --max-calls 39 --keep ~/infotrust-voice/rehearsal
+python scripts/voice_comparison.py --prepared --run --max-calls 39 --max-usd 0.50 --keep ~/infotrust-voice/prepared   # paid, once
+```
+
+It says nothing about real speakers. A good result does not switch a language on.
 
 ## The comparison
 

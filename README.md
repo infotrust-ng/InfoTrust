@@ -30,7 +30,7 @@ Does:
   normalise to the portal home.
 - Offers a **voice-first interface**: open the orb (button or `V`), speak, and it stops when you pause, checks approved
   evidence, and speaks only the validated answer through the online speech provider. You can talk over it. You may ask in
-  English, Pidgin, Hausa, Yoruba or Igbo, but **only English is spoken aloud by default**; the others are answered in writing,
+  English, Pidgin, Hausa, Yoruba or Igbo. **For now only English is spoken aloud**; the others are answered in writing,
   translated by computer. Wake phrase: “Hey InfoTrust”. The text UI is replaced by the orb while a session is open. Voice is
   optional and every flow still works by typing:
   [`Docs/VOICE_FIRST.md`](Docs/VOICE_FIRST.md).
@@ -110,7 +110,7 @@ Track 1 evaluation: `cd backend && python tests/evals/track1/run_track1_eval.py 
 | JEV (the only claim judge) | `JEV_ENABLED`, `JEV_ENDPOINT`, `JEV_API_KEY`/`TYPESAFE_API_KEY`, `JEV_MODEL`, `JEV_VERSION` |
 | Retrieval | `RETRIEVAL_TIMEOUT_MS`, `RETRIEVAL_MAX_ATTEMPTS`, `RETRIEVAL_CANDIDATE_LIMIT` |
 | Blockchain | `BLOCKCHAIN_RPC_URL`, `BLOCKCHAIN_CHAIN_ID` (42161), `BLOCKCHAIN_CONTRACT_ADDRESS`, `BLOCKCHAIN_PRIVATE_KEY`, `BATCH_*` |
-| Voice (online only) | `VOICE_ENABLED`, `VOICE_SPEAK_ENGLISH` (on), `VOICE_SPEAK_PIDGIN`, `VOICE_SPEAK_HAUSA`, `VOICE_SPEAK_YORUBA`, `VOICE_SPEAK_IGBO` (off: answered in writing), `GEMINI_TRANSCRIBE_MODEL`, `GEMINI_TTS_MODEL`, `GEMINI_TTS_VOICE`, `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_TTS_MODEL`, `ELEVENLABS_STT_MODEL`, `ELEVENLABS_AGENT_ID`, `VOICE_AGENT_TOOL_SECRET`, `VOICE_TOKEN_SECRET`, `VOICE_MAX_*` |
+| Voice (online only) | `VOICE_ENABLED`, `VOICE_SPEAK_ENGLISH` (on), `VOICE_SPEAK_PIDGIN`, `VOICE_SPEAK_HAUSA`, `VOICE_SPEAK_YORUBA`, `VOICE_SPEAK_IGBO` (off: answered in writing), `VOICE_COMPUTER_LANGUAGES`, `GEMINI_TRANSCRIBE_MODEL`, `GEMINI_TTS_MODEL`, `GEMINI_TTS_VOICE`, `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_TTS_MODEL`, `ELEVENLABS_STT_MODEL`, `ELEVENLABS_AGENT_ID`, `VOICE_AGENT_TOOL_SECRET`, `VOICE_TOKEN_SECRET`, `VOICE_MAX_*` |
 
 Production refuses `AI_MOCK_MODE=true` and development auth. Deployment is described in `Docs/DEPLOYMENT.md` and
 `Docs/PRODUCTION_RELEASE_RUNBOOK.md`. Running a deployment is a separate, owner-authorised step.
@@ -167,16 +167,22 @@ preliminary results are visible only to the uploader and reviewers.
 English is the supported language. Nigerian Pidgin is partially supported. Hausa, Yoruba and Igbo are experimental:
 claims are kept in their original language, and verification needs live translation.
 
-**Voice.** People may ask in any of the five languages. Only English answers are spoken aloud by default. Pidgin, Hausa, Yoruba
-and Igbo are answered in writing on the voice screen. Their voices exist but are **experimental and switched off**: they have been
-tested with computer-made voices only, and **no native speaker has approved the wording or the speech**. Each has its own
-switch (`VOICE_SPEAK_*`). The voice screen has no language buttons; it follows the language that is spoken.
+**Voice.** People may ask in any of the five languages. For now only English answers are spoken aloud; Pidgin, Hausa, Yoruba
+and Igbo are answered in writing on the voice screen. In those four, InfoTrust recognises five common questions. If what it heard is
+nearly one of them, it asks “Did you mean …?” and answers only after a yes. Their voices are **experimental and switched off**:
+tested with computer-made voices only, and **no native speaker has approved the wording or the speech**. Each has its own switch
+(`VOICE_SPEAK_*`), which on the live site works only after at least three real speakers have tried the five questions without one wrong
+answer. A native speaker's recording can be used instead of a computer voice, with written consent
+([guide](Docs/RECORDING_GUIDE.md)); there are none yet. The voice screen has no language buttons; it follows the language that is spoken.
 
 **Typed questions** accept the five language codes
 (`en`, `pcm`, `ha`, `yo`, `ig`) and are auto-detected when no language is selected; validated answer statements are
 translated back into the question language with a machine-translation caveat. English frames (headlines, caveats,
 clarification prompts and source lines) remain English-only in typed search until native review. On the voice screen a short
-frame in the person's language is used; native speakers have not checked it either.
+frame in the person's language is used; native speakers have not checked it either. The English text and the source are always shown
+next to a translated answer. In tests with 176 new typed questions in the four languages, a scripted model and the real INEC pages, 117 were
+right on the first run; the search was then improved
+([evaluation](docs/submission/EVALUATION_REPORT.md), §4i).
 
 Automated axe-core scans (WCAG 2.0/2.1/2.2 A/AA) report 0 critical/serious violations on the public
 portal, sign-in dialog and report view in CI; this is not an independent WCAG audit or screen-reader usability test, and

@@ -84,6 +84,10 @@ When the speech service was told which language to expect, the average for the s
 to 69% of the words. No answer lacked an approved source and no number was changed. **No native speaker has checked any of
 the four languages, and no real person or phone has been tested.** Details: `EVALUATION_REPORT.md` §4h.
 
+**Typed questions in the four languages, 2026-12-29** (176 new questions, real INEC pages, *scripted* model and translator): on the first
+run 34 of 44 were right in Pidgin, 28 in Hausa, 28 in Yoruba and 27 in Igbo. The search was repaired afterwards. The real model's understanding
+of these questions has not been measured. Details: `EVALUATION_REPORT.md` §4i.
+
 ## Error analysis
 - **False positive** (a harmless or legitimate post placed high): reviewer time is spent. No content is removed or
   labelled, so the speaker is not harmed.

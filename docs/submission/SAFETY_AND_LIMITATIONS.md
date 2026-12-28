@@ -2,7 +2,7 @@
 
 Required for submission. Be candid: honest limits score better than hidden ones.
 
-*Draft update of 28 December 2026: voice, languages, and which documents are approved. The signature in section 6 is from
+*Draft update of 28 and 29 December 2026: voice, languages, and which documents are approved. The signature in section 6 is from
 13 December 2026 and covers the earlier text until the signatory confirms this one.*
 
 ## 1. Compliance with hackathon rules
@@ -89,7 +89,12 @@ Required for submission. Be candid: honest limits score better than hidden ones.
   writing. Their voices are **experimental and off**. In a trial on 2026-12-27 with real services and computer-made questions,
   English and Pidgin were heard word for word, Igbo nearly, Hausa partly and Yoruba not at all; two of eight questions were
   answered, and the other six got "not found", a question back or a refusal. Replies took 7 to 22 seconds. Later repairs were tested with scripted services
-  only. **No native speaker has checked the wording, the translations or the voices.**
+  only. **No native speaker has checked the wording, the translations or the voices.** On the live site a Nigerian language is
+  spoken only after at least three real speakers have tried five prepared questions without a wrong answer. None has passed yet.
+- **Recorded voices.** InfoTrust can play a native speaker's recording of a prepared answer, only with the speaker's written consent for public
+  use. Voices are never cloned or imitated, and recordings and forms stay in private storage. There are none yet.
+- **Typed questions in Pidgin, Hausa, Yoruba and Igbo.** 117 of 176 new questions were handled rightly on the first run with a scripted model; the
+  search was repaired afterwards, and the real model has not been measured on them (`EVALUATION_REPORT.md` §4i).
 - Voice has not been tested by real people, with real accents, in noisy places or on real phones. A cough can stop it; very deep or
   very quick voices sometimes cannot interrupt it with one short word (a tap can). The opt-in hands-free wake word is
   experimental: it caught about 73% of the wakes on recordings it had not seen, with about 0.9 false ones an hour on

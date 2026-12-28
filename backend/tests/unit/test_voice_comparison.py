@@ -2,6 +2,7 @@
 
 import csv
 import io
+import json
 import os
 import subprocess
 import sys
@@ -10,9 +11,11 @@ from pathlib import Path
 
 import pytest
 
+from app.modules.ai.prepared_texts import PREPARED
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
-OLD = ("ha-01-1", "ha-02-1", "yo-01-1", "yo-02-1", "en-01-1")
+OLD = ("ha-01-1", "ha-02-1", "yo-01-1", "yo-02-1", "en-01-1", "pcm-01-1", "ig-01-1")
 
 
 def silence(seconds=1.0):
@@ -116,3 +119,24 @@ def test_what_it_refuses(old, tmp_path):
         done = finish(process)
         assert done.returncode == 2 and why in done.stderr, (why, done.stderr[-300:])
     assert not keep.exists() and not (ROOT / "never").exists()
+
+
+def test_the_five_prepared_questions_fit_the_approved_run(old, tmp_path):
+    keep = tmp_path / "new"
+    done = compare("--prepared", "--rehearse", "--max-calls", 39, "--old", old, "--keep", keep)
+    assert done.returncode == 0 and "STOPPED" not in done.stdout, done.stderr[-800:]
+    calls, rows = table(keep / "calls.csv"), table(keep / "results.csv")
+    assert len(calls) == 38 and sum(float(call["usd"]) for call in calls) < 0.15
+    assert "eleven_v4" not in {call["model"] for call in calls} and not any(call["purpose"] == "text" for call in calls)
+    heard = [row for row in rows if row["way"]]
+    # The service is told the language (it knows Pidgin only as English), and each question is found again.
+    assert [call["language"].split()[0] for call in calls if call["purpose"] == "listening"] == [
+        {"pcm": "en"}.get(row["language"], row["language"]) for row in heard]
+    assert [(row["about"], row["language"], row["the app"]) for row in heard] == [
+        *((name, code, "answers") for name in ("president", "governor", "hours", "pvc", "fingerprint") for code in ("pcm", "ha", "yo", "ig")),
+        ("none of the five", "ha", "usual answer"), ("none of the five", "yo", "usual answer")]
+
+
+def test_the_trial_asked_the_first_prepared_question():
+    asked = json.loads((ROOT.parent / "frontend/tests/simulation/scenarios.json").read_text(encoding="utf-8"))["questions"]["president"]
+    assert all(asked[code][0] == PREPARED["president"].ask[code][0] for code in ("pcm", "ha", "yo", "ig"))

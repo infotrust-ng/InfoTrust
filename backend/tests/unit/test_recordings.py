@@ -25,6 +25,9 @@ ROOT = Path(__file__).resolve().parents[2]
 _spec = importlib.util.spec_from_file_location("voice_recordings", ROOT / "scripts/voice_recordings.py")
 tool = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(tool)
+_guide = importlib.util.spec_from_file_location("recording_guide", ROOT / "scripts/recording_guide.py")
+recording_guide = importlib.util.module_from_spec(_guide)
+_guide.loader.exec_module(recording_guide)
 
 CLIP = "president.ha"
 TEXT = texts.PREPARED["president"].say["ha"]
@@ -247,3 +250,12 @@ def test_on_the_live_site_a_switch_waits_for_three_real_speakers(monkeypatch):
 def test_no_language_has_passed_that_the_owner_has_not_marked():
     """Change this only together with ``RESULTS``, after the owner has said yes."""
     assert voice_trials.RESULTS == {}
+
+
+def test_the_recording_guide_asks_for_exactly_the_words_that_are_used():
+    guide = (ROOT.parent / "Docs/RECORDING_GUIDE.md").read_text(encoding="utf-8")
+    assert guide == recording_guide.guide()
+    for language in ("pcm", "ha", "yo", "ig"):
+        part = guide.split(f"\n## {texts.LANGUAGES[language]}\n")[1].split("\n## ")[0]
+        assert "Consent form" in part and "How to record" in part
+        assert all(f"`{name}.{language}` | {text} |" in part for name, text in texts.spoken_texts(language).items())

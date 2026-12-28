@@ -5,6 +5,7 @@
     python scripts/voice_comparison.py --run --max-usd 0.50 --max-calls 60 --keep FOLDER
     ... --rest-of EARLIER_FOLDER       # only what a comparison that was stopped had not done yet
     ... --v4 ha yo                     # also the questions spoken by eleven_v4, in the languages named here
+    python scripts/voice_comparison.py --prepared      # instead of all this: the five prepared questions (see below)
 
 In the trial of 2026-12-27 spoken Hausa was partly misheard, and Yoruba came back as Dutch and as Hebrew. That can be the
 voice that spoke, or the service that listened. So, in this order:
@@ -20,6 +21,12 @@ voice that spoke, or the service that listened. So, in this order:
    free) gives for eleven_v4: a language that it refuses stops everything that is left;
 6. Gemini gets one recording in the small format that the app sends (Opus), which is not on Google's list. A refusal
    stops everything, so until then Gemini gets WAV.
+
+With ``--prepared``, only the five prepared questions are tried, in Pidgin, Hausa, Yoruba and Igbo: each is spoken, listened to
+once by Scribe with the hint, and given to the matching of the app. The result is one of "answers", "asks: did you mean",
+"usual answer" (none of the five: the app looks the question up as usual, or asks to repeat) and "WRONG QUESTION". Two questions
+with a "not" that are none of the five are listened to as well, and must match nothing. The trial's recordings of the first
+question are used again. No answer is made and eleven_v4 is not used: 38 calls.
 
 What matters least is last, in case a limit is reached. All that is said about keys, money, records and the folder in
 ``voice_conversations.py`` holds here too. The limits cannot be set above 60 calls and $0.50. No person is recorded. A
@@ -47,6 +54,8 @@ from voice_spending import Meter
 
 from app.modules.ai.providers.voice import VoiceProviderError
 from app.modules.ai.translation_schemas import TranslationRequest
+from app.modules.ai.prepared_texts import PREPARED
+from app.modules.ai.question_match import NIGERIAN, match_question
 from app.modules.ai.spoken_language import read_language
 from app.services.voice import VOICE_LANGUAGES, build_voice_provider, pcm_to_wav
 
@@ -56,12 +65,14 @@ ASK, FACTS = DATA["questions"], DATA["facts"]
 # The trial's recordings, with what the computer voice was given to say.
 OLD = [("ha", "date", "ha-01-1-question.wav", ASK["president"]["ha"][0]), ("ha", "not", "ha-02-1-question.wav", ASK["proxy"]["ha"][-1]),
        ("yo", "date", "yo-01-1-question.wav", ASK["president"]["yo"][0]), ("yo", "not", "yo-02-1-question.wav", ASK["proxy"]["yo"][-1])]
+# The first prepared question is what the trial asked first, word for word. A test checks that.
+OLD_PREPARED = {code: f"{code}-01-1-question.wav" for code in NIGERIAN}
 ENGLISH = ("en-01-1-question.wav", ASK["president"]["en"][0])
 ANSWER = f"{FACTS['president']['en']} {FACTS['proxy']['en']}"
 WAYS = ("Scribe, no hint", "Scribe, hint", "Gemini")
 V4 = "eleven_v4"
 COLUMNS = ("part", "language", "about", "audio", "way", "said", "heard", "heard as", "service said", "match", "changed", "seconds", "file",
-           "problem")
+           "the app", "problem")
 
 
 def seconds(wav: bytes) -> float:
@@ -249,6 +260,49 @@ class Comparison:
             self.listen(wav, text, code, "Scribe, hint", part="answer", about="date and not", audio="new", file=name)
 
 
+class Prepared(Comparison):
+    """The five prepared questions, as the app hears them."""
+
+    def run(self) -> None:
+        for name in PREPARED:
+            for code in NIGERIAN:
+                if self.meter.stopped:
+                    return
+                said, file = PREPARED[name].ask[code][0], f"prepared-{name}-{code}.wav"
+                about = {"part": "prepared", "about": name}
+                if name == "president":
+                    file = OLD_PREPARED[code]
+                    wav = (self.old / file).read_bytes()
+                else:
+                    wav = self.speak(said, code, file, audio="new", file=file, **about)
+                if wav:
+                    self.hear(wav, said, code, name, audio="old" if name == "president" else "new", file=file, **about)
+        for code, about, file, said in OLD:
+            if about == "not" and not self.meter.stopped:
+                self.hear((self.old / file).read_bytes(), said, code, None, part="prepared", about="none of the five", audio="old", file=file)
+
+    def hear(self, wav: bytes, said: str, code: str, name: str | None, **about) -> None:
+        row = self.listen(wav, said, code, "Scribe, hint", **about)
+        if row["problem"]:
+            return
+        # The conversation is in this language, so that is what the app expects.
+        match = match_question(row["heard"], row["heard as"] if row["heard as"] in NIGERIAN else code)
+        row["the app"] = ("usual answer" if match is None else "WRONG QUESTION: " + match.name if match.name != name
+                          else "answers" if match.exact else "asks: did you mean")
+
+
+def prepared_summary(rows: list[dict]) -> None:
+    print("\nThe five prepared questions, spoken by a computer voice:")
+    for code in NIGERIAN:
+        mine = [row for row in rows if row["language"] == code and row["way"] and row["about"] != "none of the five"]
+        counts = {what: sum(row["the app"].startswith(what) for row in mine) for what in ("answers", "asks", "usual", "WRONG")}
+        print(f"  {LANGUAGES[code]:<8}" + ", ".join(f"{what} {count}" for what, count in counts.items()) + f"  (of {len(mine)})")
+    for row in rows:
+        if row["way"] and row["the app"] != "answers":
+            print(f"  {row['language']}, {row['about']}: said “{row['said']}”, heard “{row['heard']}” ({row['heard as'] or 'no language'}): "
+                  f"{row['the app'] or row['problem']}")
+
+
 def summary(rows: list[dict]) -> None:
     asked = [row for row in rows if row["part"] == "question" and row["way"]]
     print("\nWords heard right, and the language they were taken for:")
@@ -287,6 +341,7 @@ def main() -> int:
     parser.add_argument("--old", type=Path, default=TRIAL, help="the folder of the trial; it is only read")
     parser.add_argument("--rest-of", type=Path, help="the folder of a comparison that was stopped; it is only read, and nothing in it is done again")
     parser.add_argument("--v4", nargs="+", choices=("ha", "yo"), default=[], help="languages that the models list gives for eleven_v4")
+    parser.add_argument("--prepared", action="store_true", help="only the five prepared questions, in the four Nigerian languages")
     parser.add_argument("--keep", type=Path, help="new folder outside the repository for the audio and the results")
     args = parser.parse_args()
     if not 0 < args.max_usd <= MOST_USD or not 0 < args.max_calls <= MOST_CALLS:
@@ -294,18 +349,22 @@ def main() -> int:
     if args.run and args.rehearse:
         parser.error("--run or --rehearse, not both")
     old = args.old.expanduser().resolve()
-    if missing := [name for name in (*(item[2] for item in OLD), ENGLISH[0]) if not (old / name).is_file()]:
+    if args.prepared and (args.rest_of or args.v4):
+        parser.error("--prepared goes with neither --rest-of nor --v4")
+    needed = (*OLD_PREPARED.values(), *(item[2] for item in OLD)) if args.prepared else (*(item[2] for item in OLD), ENGLISH[0])
+    if missing := [name for name in needed if not (old / name).is_file()]:
         parser.error(f"not found in {old}: {', '.join(missing)}")
     earlier = args.rest_of and args.rest_of.expanduser().resolve()
     if earlier and not (earlier / "results.csv").is_file():
         parser.error(f"no results.csv in {earlier}")
+    kind = Prepared if args.prepared else Comparison
     scripted = REAL.model_copy(update={"gemini_api_key": "x", "elevenlabs_api_key": "x"})
     if not (args.run or args.rehearse):
         for day in (datetime.date(2026, 12, 31), datetime.date(2027, 1, 1)):
             meter = Meter(Rehearsal(), today=day)
             sim.speech_cache_module._caches.clear()
             sim.kept_translations.clear()
-            Comparison(scripted, meter, old, None, earlier, tuple(args.v4)).run()
+            kind(scripted, meter, old, None, earlier, tuple(args.v4)).run()
             print(f"\n{'Until' if day.year == 2026 else 'From'} {day}:")
             report(meter)
         print("\nNothing was sent.")
@@ -323,13 +382,13 @@ def main() -> int:
     if args.run:
         socket.socket.connect, socket.create_connection = NETWORK
     meter = Meter(httpx.HTTPTransport() if args.run else Rehearsal(), max_calls=args.max_calls, max_usd=args.max_usd)
-    test = Comparison(REAL if args.run else scripted, meter, old, keep, earlier, tuple(args.v4))
+    test = kind(REAL if args.run else scripted, meter, old, keep, earlier, tuple(args.v4))
     try:
         test.run()
     finally:
         save(test.rows, meter, keep)
         listening_list(test.rows, old, keep)
-    summary(test.rows)
+    (prepared_summary if args.prepared else summary)(test.rows)
     print()
     report(meter)
     if meter.stopped:

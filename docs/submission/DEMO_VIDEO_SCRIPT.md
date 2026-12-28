@@ -87,14 +87,15 @@ prototype’s status (“not approved for operational electoral deployment”) i
 
 # Draft: a new voice section (not filmed yet)
 
-*Written 28 December 2026. Everything above describes the film as it is today. This draft would replace 01:15–01:55. It is
+*Written 28 December 2026, updated 29 December. Everything above describes the film as it is today. This draft would replace 01:15–01:55. It is
 2 seconds shorter, so what follows starts 2 seconds earlier and the film ends at **02:58**.*
 
 **Film only what really happens.** Use the real app and its real answers. If an answer in the recording differs from this
 script, keep what InfoTrust said and change the caption. Waiting time may be cut, but the screen must say so. A computer-made
 or acted voice is labelled as such. If a step does not work, leave it out.
 
-**The second language.** Only English is ready to show with its voice, so no other language is *spoken* here. The draft shows Pidgin, the
+**The second language.** The goal is to show all four Nigerian languages, typed and spoken. A language may be *spoken* in the film only after at least
+three real speakers have tried its five questions without a wrong answer; none has passed by 29 December 2026, so none is spoken here. The draft shows Pidgin, the
 only other language the real speech service heard word for word (2 of 2 sentences, computer-made voice), with its answer **in writing**. Film it
 only after a native Pidgin speaker has approved the text on the screen. If nobody has, ask the second question in English too, and remove the Pidgin label and
 narration.
@@ -113,7 +114,8 @@ narration.
 | 01:49 | AI illustration, a listener in a wheelchair: “Trustworthy information. Accessible to everyone.” | Whether you dey read or you dey listen, everybody deserve correct information. |
 | 01:53 | “How verification works” begins (was 01:55). | |
 
-**If another language is approved and its voice is switched on before filming,** use this from 01:26.5 instead. Same length, and the interruption
+**If a language has passed and its voice is switched on before filming,** use this from 01:26.5 instead. Label the voice: “a native speaker's
+recording” or “computer voice”. Same length, and the interruption
 is then in that language:
 
 | In | Picture and on-screen text | Audio |

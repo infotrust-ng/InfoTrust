@@ -250,7 +250,7 @@ correctness. Answer generation, citation support and latency remain unverified i
 live questions on 2026-12-19 were a spot check, not a measurement (two answered with INEC citations, one asked for a
 place it did not need, one gave no answer).
 
-### 4h. Voice (2026-12-27 and 2026-12-28)
+### 4h. Voice (2026-12-27 to 2026-12-29)
 Three separate things were tested. None of them involved a real person, a real phone or a native speaker.
 
 **Simulated conversations (scripted language and speech services, no cost).** The voice session, the speech detector and
@@ -285,6 +285,30 @@ itself when ElevenLabs refused the language setting for Yoruba speech.
 Repairs made after these runs (questions with "not" in Hausa and Igbo, the date question in Igbo, words that were not understood) were tested with
 scripted services only. Method and full results: `Docs/VOICE_SIMULATION_REPORT.md` and `Docs/VOICE_PART_C.md` in the development repository.
 
+**Five prepared questions, “Did you mean …?” and recordings (2026-12-29, scripted services only).** In 960 more simulated conversations InfoTrust
+never gave an answer without an approved source, a changed number or an answer to another question. With only English spoken it asked “Did you mean …?” 191 times
+in 720 conversations; each time it was the right question, and it answered only after a yes. All pass marks were met except one: in the first set of 240,
+2 of 36 interruptions did not stop the speech in time (94.4%; the mark is 95%). Over all 720 it was 3 of 97 (96.9%). **No real person has tried
+this, no native speaker has approved a text, and there are no recordings yet**, so no Nigerian language's voice is switched on.
+
+### 4i. Typed questions in Pidgin, Hausa, Yoruba and Igbo (2026-12-29)
+176 questions, 44 in each language, written as people type (small letters, no tone marks, some English) and before any was run. Each went through
+the real API against INEC's pages as approved in December 2026. Right means: answered in the same language with the English and the INEC source
+shown; or, for questions that INEC's pages do not answer, not answered.
+
+| First run | Pidgin | Hausa | Yoruba | Igbo | All |
+|---|---|---|---|---|---|
+| First set, 24 each | 19 | 14 | 14 | 13 | **60 of 96** |
+| Second set, 20 each, written after the first repairs | 15 | 14 | 14 | 14 | **57 of 80** |
+
+The search was repaired after each set. Now all but 6 are right (8 with an older copy of the pages), but that is **not a fair score**, because the
+questions were known by then. The 6: two in Pidgin ask the person something that is not needed, and “what if the fingerprint does not match” is not
+found in any of the four, because INEC's page does not say it. On the first runs 14 questions let through a page that does not answer them;
+none does now.
+
+**What this does not show.** The model and the translator were scripted: they gave the right reading of each question, and quoted something unrelated
+whenever the search let them. (Mistakes in these scripted parts were corrected before the first set was scored.) How well the real model understands these sentences has not been measured. No native speaker has checked the questions or the answers.
+
 ## 5. Human-in-the-loop impact
 No consenting reviewers were available, so **no human time study was done** and no time-saving percentage is claimed.
 The simulation in §4a counts items read. Reviewer agreement with human labels: not measured (labels are agent-written).
@@ -304,7 +328,7 @@ The simulation in §4a counts items read. Reviewer agreement with human labels: 
 - **Low bandwidth:** PWA with a cached feed (frontend tests); not field-tested.
 
 ## 7. Usability and accessibility testing
-No user study with participants. Automated checks: 230 frontend unit/bundle tests (2026-12-28; one more is a known fault), including voice-session, sign-in and
+No user study with participants. Automated checks: 239 frontend unit/bundle tests (2026-12-29; one more is a known fault), including voice-session, sign-in and
 accessibility helpers, and source guards (no browser speech, no provider branding or language choice in voice).
 Voice (the voice-first orb and the homepage claim-input microphone, each driven by the recording's own microphone
 stream): browser tests in Chromium only, using its fake capture device fed with synthetic speech-like audio and mocked
@@ -350,12 +374,12 @@ PYTHONPATH=.:.. python tests/evals/factcheck/run.py --claims-mode verifier --pro
 PYTHONPATH=.:.. python tests/evals/factcheck/run.py --claims-mode verifier --provider label-oracle
 PYTHONPATH=.:.. python tests/evals/fact_grounding/run.py --output /tmp/fg.json   # 126/126
 PYTHONPATH=.:.. python tests/evals/temporal/run.py --output /tmp/t.json          # 162/162
-pytest            # backend, 2026-12-28, without services: 3600 passed, 206 skipped, 3 xfailed
+pytest            # backend, 2026-12-29, without services: 4176 passed, 206 skipped, 3 xfailed
 #                   earlier: 2161 passed, 201 skipped, 1 xfailed against live PostgreSQL/Redis/MinIO
 #                   (CI, 2026-12-13); 2164 passed / 198 skipped in the local embedded-service run.
 #                   The private-text run adds the fact-check benchmark cases
 cd ../blockchain && pytest tests   # 103 passed, 3 skipped
-cd ../frontend && npm ci && npm run build && npm test   # 2026-12-28: 230 passed, 0 failed, 1 known fault (build first: bundle checks read dist/)
+cd ../frontend && npm ci && npm run build && npm test   # 2026-12-29: 239 passed, 0 failed, 1 known fault (build first: bundle checks read dist/)
 cd ../frontend && npx playwright test --project=chromium  # 39 passed, 2 skipped (device-specific)
 # CI runs all three browser projects: 90 passed
 # simulated voice conversations, no keys and no cost (§4h); add --english-only for the default setting:
