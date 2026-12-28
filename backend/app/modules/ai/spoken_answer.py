@@ -43,7 +43,8 @@ def spoken_answer(response: QAResponse) -> str:
         by = _named([sources[item] for item in statement.source_ids])
         text = statement.text.text
         if by != named:
-            text = f"According to {by}, {_continue(text)}"
+            # "INEC's published last day was ..." names the source already.
+            text = text if text.startswith("INEC's ") else f"According to {by}, {_continue(text)}"
             named = by
         said.append(f"This may be out of date. {text}" if statement.outdated else text)
     if response.statements:

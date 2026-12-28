@@ -17,9 +17,10 @@ COUNTDOWN_ASK = re.compile(
     re.IGNORECASE)
 _MONTHS = {name.casefold(): number for number, name in enumerate(calendar.month_name) if name}
 _NAMES = "|".join(_MONTHS)
-_DATE = re.compile(
+DATE_PATTERN = (
     rf"\b(?:(?P<d1>\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?(?P<m1>{_NAMES})|(?P<m2>{_NAMES})\s+(?P<d2>\d{{1,2}})(?:st|nd|rd|th)?)"
-    r",?\s+(?P<y>20\d{2})\b", re.IGNORECASE)
+    r",?\s+(?P<y>20\d{2})\b")
+_DATE = re.compile(DATE_PATTERN, re.IGNORECASE)
 
 
 def countdown_event(text: str | None) -> str | None:

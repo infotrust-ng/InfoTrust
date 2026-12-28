@@ -29,6 +29,7 @@ from .awaited_result import WHEN_IS_IT, still_ahead
 from .chambers import AS_NATIONAL_ASSEMBLY, NOTE as CHAMBER_NOTE
 from .contact_details import garbled_number, number_list, phone_numbers, with_exception
 from .countdown import countdown_event, days_left
+from .expired import collection_ended, election_passed, ended
 from .follow_up import completed_question, needs_earlier
 from .handoff import HIGH_IMPACT_TOPICS
 from .language import LanguagePipeline
@@ -439,8 +440,17 @@ class QuestionAnsweringPipeline:
             outcome = "answered"
         if outcome == "insufficient_evidence" and where is not None:
             return failed()
+        asked = [plan.question.text, *(query.text for query in plan.retrieval.queries)]
         if outcome in ("out_of_scope", "insufficient_evidence"):
-            return self._response(plan, outcome, audit, start, under_review=under_review)
+            for sid, e in by_local.items():
+                over = None if e.superseded else collection_ended(
+                    asked, [(e.publisher, e.excerpt)], plan.question.asked_at, [other.excerpt for other in selected])
+                if over:
+                    model = model.model_copy(update={"statements": [ModelStatement(text=over, source_ids=[sid])]})
+                    outcome = "answered"
+                    break
+            else:
+                return self._response(plan, outcome, audit, start, under_review=under_review)
 
         if outcome == "conflicting_evidence":
             return self._response(plan, outcome, audit, start, sources=selected,
@@ -471,11 +481,11 @@ class QuestionAnsweringPipeline:
             statements.append(statements[-1].model_copy(update={"text": PlainText(text=ahead, lang="en")}))
         if plan.as_national_assembly and statements:
             statements.append(statements[-1].model_copy(update={"text": PlainText(text=CHAMBER_NOTE, lang="en")}))
-        asked = [plan.question.text, *(query.text for query in plan.retrieval.queries)]
         if any(countdown_event(text) for text in asked):
             sentence = days_left(" ".join(s.text.text for s in statements), plan.question.asked_at)
             if sentence:
                 statements.append(statements[-1].model_copy(update={"text": PlainText(text=sentence, lang="en")}))
+        statements = _with_ended_periods(statements, selected, plan.question.asked_at)
         for conflict in model.conflicts:
             for sid in conflict.source_ids:
                 sources[by_local[sid].evidence_id] = by_local[sid]
@@ -690,6 +700,21 @@ def _with_exact_contacts(statements, by_local) -> list[tuple[str, list[str]]]:
         complete = [item for item in result if item[0].startswith("You can call ")]
         result = [item for item in result if item in complete or not phone_numbers(item[0])]
     return result
+
+
+def _with_ended_periods(statements, selected, asked_at) -> list[AnswerStatement]:
+    """Statements about a period that is over give way to one sentence that says so."""
+    current: list[AnswerStatement] = []
+    for statement in statements:
+        text = statement.text.text
+        over = ended(text, [(e.publisher, e.excerpt) for e in selected if e.evidence_id in statement.source_ids],
+                     asked_at, [e.excerpt for e in selected])
+        if over is None:
+            current.append(statement)
+        said = over or election_passed(text, asked_at)
+        if said and said not in [s.text.text for s in current]:
+            current.append(statement.model_copy(update={"text": PlainText(text=said, lang="en")}))
+    return current
 
 
 def _report_conflict(evidence: list[QAEvidence]) -> bool:
