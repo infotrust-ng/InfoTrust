@@ -3,6 +3,10 @@
     python scripts/search_with_real_ai.py                           # estimates the cost; sends nothing
     python scripts/search_with_real_ai.py --rehearse --keep FOLDER  # everything that --run does; the AI is scripted and knows nothing
     python scripts/search_with_real_ai.py --run --keep FOLDER       # a real key, real money: at most $1.00
+    ... --rest-of EARLIER_FOLDER    # only the questions that a run that was stopped had not asked yet
+
+The run of 2026-12-29 was stopped after 6 questions: Google allows a free account 15 requests a minute. Finish it with
+``--rest-of ~/infotrust-voice/search-2026-12-29`` once billing is on. What the earlier run spent counts towards the limit.
 
 The questions (``tests/evals/search_questions_20261229.json``) and these rules were committed before the run. The
 pages are the ones that were crawled and approved in December 2026, in memory: the live site is not touched, and no
@@ -140,8 +144,13 @@ def main() -> int:
     parser.add_argument("--run", action="store_true", help="really ask: a real key, real money")
     parser.add_argument("--rehearse", action="store_true", help="do all that --run does, but with a scripted AI")
     parser.add_argument("--keep", type=Path, help="new folder outside the repository for the results")
+    parser.add_argument("--rest-of", type=Path, help="the folder of a run that was stopped; it is only read, and nothing in it is asked again")
     args = parser.parse_args()
     rows = questions()
+    earlier = json.loads((args.rest_of.expanduser() / "results.json").read_text()) if args.rest_of else {"usd": 0.0, "results": []}
+    done = [row for row in earlier["results"] if row.get("verdict") not in (None, "not asked")]
+    asked = {(row["language"], row["asked"]) for row in done}
+    rows = [row for row in rows if (row["language"], row["asked"]) not in asked]
     print(f"{len(rows)} questions; about ${len(rows) * ESTIMATE:.2f}; the limit is ${MOST_USD:.2f}")
     if len(rows) * ESTIMATE * 1.5 > MOST_USD:
         parser.error("this could pass the limit: ask fewer questions")
@@ -159,13 +168,14 @@ def main() -> int:
         socket.socket.connect, socket.create_connection = NETWORK
     keep.mkdir(parents=True, exist_ok=True)
     setup = REAL if args.run else REAL.model_copy(update={"gemini_api_key": "x"})
-    meter = Meter(httpx.HTTPTransport() if args.run else Scripted(), max_usd=MOST_USD)
+    meter = Meter(httpx.HTTPTransport() if args.run else Scripted(), max_usd=MOST_USD - earlier["usd"])
     results: list[dict] = [{}] * len(rows)
     try:
         ask(setup, meter, rows, results)
     finally:
+        results = done + results
         (keep / "results.json").write_text(json.dumps(
-            {"asked_at": datetime.datetime.now(datetime.UTC).isoformat(), "model": setup.gemini_model, "usd": meter.spent,
+            {"asked_at": datetime.datetime.now(datetime.UTC).isoformat(), "model": setup.gemini_model, "usd": meter.spent + earlier["usd"],
              "calls": [vars(call) for call in meter.calls], "results": results}, ensure_ascii=False, indent=1))
     told = table(results)
     (keep / "results.txt").write_text(told + "\n")

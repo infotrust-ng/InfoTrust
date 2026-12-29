@@ -1,5 +1,6 @@
 """The scoring rules of the paid search test, and that it cannot spend money by accident."""
 
+import json
 import os
 import subprocess
 import sys
@@ -40,6 +41,20 @@ def _run(*arguments):
 def test_the_rules():
     code, out, errors = _run("-c", RULES)
     assert code == 0 and out.endswith("all good\n"), errors
+
+
+def test_a_run_that_was_stopped_is_finished_without_asking_anything_twice(tmp_path):
+    first, rest = tmp_path / "first", tmp_path / "rest"
+    first.mkdir()
+    asked = json.loads((ROOT / "tests/evals/search_questions_20261229.json").read_text())["asked"]
+    rows = [{"language": code, "asked": question, "name": "x", "kind": "plain", "why": "", "verdict": "right" if (code, i) == ("en", 0) else "not asked"}
+            for code, questions in asked.items() for i, question in enumerate(questions)]
+    (first / "results.json").write_text(json.dumps({"usd": 0.25, "results": rows}))
+    code, out, errors = _run("scripts/search_with_real_ai.py", "--rehearse", "--rest-of", first, "--keep", rest)
+    assert code == 0 and "99 questions" in out, errors
+    result = json.loads((rest / "results.json").read_text())
+    assert len(result["results"]) == 100 and result["results"][0]["why"] == "" and result["usd"] > 0.25
+    assert "not asked" not in {row["verdict"] for row in result["results"]}
 
 
 def test_it_needs_a_key_and_a_folder(tmp_path):
