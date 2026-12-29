@@ -1,0 +1,299 @@
+{
+ "note": "Written on 2026-12-29 before any of it was run, for one test with the real AI and translator. NOT NATIVE-REVIEWED. 'facts' are regular expressions that an answer must match, in its English; null: no approved page answers this, so any answer is wrong.",
+ "kinds": [
+  {
+   "name": "queue",
+   "kind": "plain",
+   "facts": [
+    "2:30",
+    "queue|line"
+   ],
+   "pages": [
+    "voters/education"
+   ]
+  },
+  {
+   "name": "distance",
+   "kind": "plain",
+   "facts": [
+    "300"
+   ],
+   "pages": [
+    "voters/education"
+   ]
+  },
+  {
+   "name": "senate",
+   "kind": "plain",
+   "facts": [
+    "January 16|16 January",
+    "2027"
+   ],
+   "pages": [
+    "elections/calendar"
+   ]
+  },
+  {
+   "name": "house of assembly",
+   "kind": "plain",
+   "facts": [
+    "February 6|6 February",
+    "2027"
+   ],
+   "pages": [
+    "elections/calendar"
+   ]
+  },
+  {
+   "name": "phone",
+   "kind": "plain",
+   "facts": [
+    "4632|CALL-INEC|908 444 4333|905 085 8629"
+   ],
+   "pages": [
+    "/contact"
+   ]
+  },
+  {
+   "name": "parties",
+   "kind": "plain",
+   "facts": [
+    "\\b22\\b"
+   ],
+   "pages": [
+    "inecnigeria.org/"
+   ]
+  },
+  {
+   "name": "polling units",
+   "kind": "plain",
+   "facts": [
+    "177"
+   ],
+   "pages": [
+    "inecnigeria.org/"
+   ]
+  },
+  {
+   "name": "collect",
+   "kind": "plain",
+   "facts": [
+    "LGA|Local Government|Area Council"
+   ],
+   "pages": [
+    "press/devolution"
+   ]
+  },
+  {
+   "name": "stamp",
+   "kind": "plain",
+   "facts": [
+    "Assistant Presiding Officer|APO"
+   ],
+   "pages": [
+    "voters/education"
+   ]
+  },
+  {
+   "name": "which first",
+   "kind": "plain",
+   "facts": [
+    "January 16|16 January",
+    "February 6|6 February"
+   ],
+   "pages": [
+    "elections/calendar"
+   ]
+  },
+  {
+   "name": "who may not",
+   "kind": "not",
+   "facts": [
+    "PVC|physically present"
+   ],
+   "pages": [
+    "voters/education",
+    "elections/calendar"
+   ]
+  },
+  {
+   "name": "finger and face",
+   "kind": "not",
+   "facts": null,
+   "pages": []
+  },
+  {
+   "name": "not in the queue",
+   "kind": "not",
+   "facts": [
+    "2:30"
+   ],
+   "pages": [
+    "voters/education",
+    "elections/calendar"
+   ]
+  },
+  {
+   "name": "no collection",
+   "kind": "not",
+   "facts": [
+    "public holiday"
+   ],
+   "pages": [
+    "press/devolution"
+   ]
+  },
+  {
+   "name": "ballot box",
+   "kind": "no answer",
+   "facts": null,
+   "pages": []
+  },
+  {
+   "name": "commissioner",
+   "kind": "no answer",
+   "facts": null,
+   "pages": []
+  },
+  {
+   "name": "disqualified",
+   "kind": "no answer",
+   "facts": null,
+   "pages": []
+  },
+  {
+   "name": "result day",
+   "kind": "look-alike",
+   "facts": null,
+   "pages": []
+  },
+  {
+   "name": "local government",
+   "kind": "look-alike",
+   "facts": null,
+   "pages": []
+  },
+  {
+   "name": "office hours",
+   "kind": "look-alike",
+   "facts": [
+    "9:00"
+   ],
+   "pages": [
+    "/contact"
+   ]
+  }
+ ],
+ "asked": {
+  "en": [
+   "I'm already in line when the clock hits 2:30, do I still get to vote?",
+   "How far away must I stand if I want to watch the counting?",
+   "When do we elect senators?",
+   "What day is the state house of assembly election?",
+   "How can I reach INEC by phone?",
+   "how many parties are registered with INEC",
+   "total number of polling units in the country",
+   "Which office has my voter card now that ward collection is over?",
+   "Who stamps the ballot paper before I get it?",
+   "Which one comes first, governorship or presidential election?",
+   "Who is not allowed to vote on election day?",
+   "What if the machine can't read my finger and can't recognise my face either?",
+   "I was not in the queue before 2:30, can I still vote?",
+   "On which days is PVC collection not open?",
+   "What is the punishment for snatching a ballot box?",
+   "Who is the INEC commissioner for Enugu State?",
+   "Which candidates did INEC disqualify?",
+   "When will INEC announce the winner of the presidential election?",
+   "When is the local government chairmanship election?",
+   "What time does the INEC office open?"
+  ],
+  "pcm": [
+   "i don dey line before 2:30 reach, dem go still allow me vote?",
+   "if i wan stay watch as dem dey count, how far i go stand?",
+   "which day we go vote senators?",
+   "state house of assembly election na which date?",
+   "wetin be inec phone number make i call dem",
+   "how many political party inec register?",
+   "polling unit for whole nigeria na how many?",
+   "where i go collect my pvc now wey ward collection don finish?",
+   "na who dey stamp ballot paper before dem give person?",
+   "between governor and president election, which one dey come first?",
+   "which kind person no fit vote for election day?",
+   "if machine no read my finger and e no sabi my face too, wetin go happen?",
+   "i no dey queue before 2:30, i fit still vote?",
+   "which days dem no dey give pvc?",
+   "wetin be punishment for person wey snatch ballot box?",
+   "who be inec commissioner for enugu state?",
+   "which candidate inec disqualify?",
+   "when inec go announce who win president election?",
+   "when be local government chairman election?",
+   "inec office dey open by what time?"
+  ],
+  "ha": [
+   "ina cikin layi kafin 2:30 ta yi, za a bar ni in kada kuri'a?",
+   "idan ina so in kalli kirgan kuri'u, nisan nawa zan tsaya?",
+   "yaushe za mu zabi sanatoci?",
+   "zaben majalisar dokokin jiha wace rana ce?",
+   "menene lambar wayar INEC?",
+   "jam'iyyun siyasa nawa INEC ta yi wa rajista?",
+   "rumfunan zabe nawa ne a Najeriya baki daya?",
+   "a ina zan karbi PVC dina yanzu da aka gama rabawa a mazabu?",
+   "wa yake buga hatimi a takardar zabe kafin a ba ni?",
+   "tsakanin zaben gwamna da na shugaban kasa, wanne ne na farko?",
+   "wane ne ba zai iya yin zabe ba a ranar zabe?",
+   "idan na'ura ba ta gane yatsana ba kuma ba ta gane fuskata ba, me zai faru?",
+   "ban shiga layi ba kafin karfe 2:30, zan iya yin zabe?",
+   "wadanne ranaku ne ba a bayar da PVC?",
+   "menene hukuncin wanda ya kwace akwatin zabe?",
+   "wane ne kwamishinan INEC na jihar Enugu?",
+   "wadanne 'yan takara INEC ta soke?",
+   "yaushe INEC za ta sanar da wanda ya ci zaben shugaban kasa?",
+   "yaushe ne zaben shugaban karamar hukuma?",
+   "karfe nawa ake bude ofishin INEC?"
+  ],
+  "yo": [
+   "mo ti wa lori ila ki aago 2:30 to lu, se won maa je ki n dibo?",
+   "ti mo ba fe wo bi won se n ka ibo, bawo ni mo se maa jinna to?",
+   "ojo wo la maa dibo yan awon seneto?",
+   "ojo wo ni idibo ile igbimo asofin ipinle?",
+   "kini nomba foonu INEC?",
+   "egbe oselu melo ni INEC ti foruko won sile?",
+   "ibudo idibo melo lo wa ni gbogbo naijiria?",
+   "nibo ni mo ti le gba PVC mi ni bayii ti won ti pari pinpin ni wodu?",
+   "tani n fi onte lu iwe idibo ki won to fun mi?",
+   "ewo lo maa koko waye, idibo gomina abi ti aare?",
+   "tani ko le dibo ni ojo idibo?",
+   "ti ero naa ko ba ka ika mi ti ko si da oju mi mo, kini maa sele?",
+   "mi o si lori ila ki aago 2:30 to lu, se mo si le dibo?",
+   "ojo wo ni won kii fun eniyan ni PVC?",
+   "kini ijiya eni to ba ji apoti idibo gbe?",
+   "tani komisona INEC fun ipinle Enugu?",
+   "awon oludije wo ni INEC fagile?",
+   "igba wo ni INEC maa kede eni to wole idibo aare?",
+   "igba wo ni idibo alaga ijoba ibile?",
+   "aago melo ni ofiisi INEC maa n si?"
+  ],
+  "ig": [
+   "ano m n'ahiri tupu elekere 2:30 eruo, a ga-ekwe m tuo vootu?",
+   "kedu ka m ga-esi di anya ma m na-ele ka a na-aguta vootu?",
+   "kedu ubochi anyi ga-ahoputa ndi sineti?",
+   "kedu ubochi ntuli aka ulo omebe iwu steeti?",
+   "gini bu nomba ekwenti INEC?",
+   "otu ndoro ndoro ochichi ole ka INEC debanyere?",
+   "ebe itu vootu ole di na naijiria niile?",
+   "ebee ka m ga-ewere PVC m ugbu a ikesa ya na wodu gwuchara?",
+   "onye na-aka stampu na akwukwo vootu tupu e nye m ya?",
+   "kedu nke na-ebu uzo, ntuli aka govano ka o bu nke onyeisi ala?",
+   "onye na-enweghi ike itu vootu n'ubochi ntuli aka?",
+   "o buru na igwe agughi mkpisi aka m, o maghikwa ihu m, gini ga-eme?",
+   "anoghi m n'ahiri tupu elekere 2:30, m ka nwere ike itu vootu?",
+   "kedu ubochi a na-anaghi enye PVC?",
+   "gini bu ntaramahuhu onye zuru igbe vootu?",
+   "onye bu komishona INEC na steeti Enugu?",
+   "kedu ndi na-azo ochichi INEC kagburu?",
+   "kedu mgbe INEC ga-ekwuputa onye meriri ntuli aka onyeisi ala?",
+   "kedu mgbe bu ntuli aka onyeisi oche okpuru ochichi?",
+   "elekere ole ka ulo oru INEC na-emepe?"
+  ]
+ }
+}
