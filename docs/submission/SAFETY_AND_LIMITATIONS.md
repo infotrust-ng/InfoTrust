@@ -100,7 +100,7 @@ Required for submission. Be candid: honest limits score better than hidden ones.
 - **Recorded voices.** InfoTrust can play a native speaker's recording of a prepared answer, only with the speaker's written consent for public
   use. Voices are never cloned or imitated, and recordings and forms stay in private storage. There are none yet.
 - **Typed questions in Pidgin, Hausa, Yoruba and Igbo.** 117 of 176 new questions were handled rightly on the first run with a scripted model; the
-  search was repaired afterwards. A test with the real model stopped after 6 of 100 questions, all English, so the real model has not been
+  search was repaired afterwards. A test with the real model stopped after 12 of 100 questions, all English, so the real model has not been
   measured in these four languages (`EVALUATION_REPORT.md` §4i).
 - Voice has not been tested by real people, with real accents, in noisy places or on real phones. A cough can stop it; very deep or
   very quick voices sometimes cannot interrupt it with one short word (a tap can). The opt-in hands-free wake word is

@@ -5,8 +5,9 @@
     python scripts/search_with_real_ai.py --run --keep FOLDER       # a real key, real money: at most $1.00
     ... --rest-of EARLIER_FOLDER    # only the questions that a run that was stopped had not asked yet
 
-The run of 2026-12-29 was stopped after 6 questions: Google allows a free account 15 requests a minute. Finish it with
-``--rest-of ~/infotrust-voice/search-2026-12-29`` once billing is on. What the earlier run spent counts towards the limit.
+The runs of 2026-12-29 were stopped after 6 and 12 questions: Google allows a free account 15 requests a minute. Finish them
+with ``--rest-of ~/infotrust-voice/search-rest-2026-12-29`` once the key belongs to a paid project. What the earlier runs spent
+counts towards the limit.
 
 The questions (``tests/evals/search_questions_20261229.json``) and these rules were committed before the run. The
 pages are the ones that were crawled and approved in December 2026, in memory: the live site is not touched, and no

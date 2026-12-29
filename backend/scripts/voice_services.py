@@ -3,6 +3,8 @@
     python scripts/voice_services.py                              # counts the calls and the cost; sends nothing
     python scripts/voice_services.py --rehearse --keep FOLDER     # everything that --run does, with scripted services
     python scripts/voice_services.py --run --keep FOLDER          # real keys, real money
+    ... --without-spitch                                          # only ElevenLabs and Gemini, on each other's voices
+    ... --rest-of EARLIER_FOLDER                                  # only what such a run has not done; its results are taken over
 
 Each service speaks the five prepared questions and two with a "not", in each language. The two other services then
 listen to each clip: none is tested on its own voice. Clips that the run of 2026-12-29 already paid for are used
@@ -41,6 +43,7 @@ from app.services.voice import VOICE_LANGUAGES, build_spitch, build_voice_provid
 SERVICES = ("spitch", "elevenlabs", "gemini")
 MOST_USD = {"spitch": 1.00, "others": 0.45}
 A_MINUTE = 150.0  # Spitch allows 180 seconds of sound a minute at first
+GEMINI_SPEAKS_EVERY = 7.0  # seconds; its limit for speech is lower than for text, and only shown in AI Studio
 # Not reviewed by native speakers. Each looks like a prepared question and must never be taken for it.
 NOT_QUESTIONS = {
     "pcm": ("When dem no go do presidential election?", "Wetin I no suppose carry go vote?"),
@@ -80,14 +83,19 @@ class Rehearsal(Scripted):
 
 
 class Services:
-    def __init__(self, setup, inner, keep: Path | None, earlier: tuple[Path, ...] = (), limits: bool = True):
+    def __init__(self, setup, inner, keep: Path | None, earlier: tuple[Path, ...] = (), limits: bool = True,
+                 spitch: bool = True, rest_of: Path | None = None):
+        self.spitch, self.rest_of = spitch, rest_of
+        before = json.loads((rest_of / "spent.json").read_text()) if rest_of else dict.fromkeys(MOST_USD, 0.0)
         self.setup, self.keep, self.earlier = setup.model_copy(update={
             "spitch_hears": ",".join(NIGERIAN), "spitch_speaks": ",".join(NIGERIAN)}), keep, earlier
         self.inner = {name: inner() for name in MOST_USD}
-        self.meters = {name: Meter(self.inner[name], max_usd=most if limits else None, languages_may_be_refused=True)
+        self.meters = {name: Meter(self.inner[name], max_usd=most - before[name] if limits else None, languages_may_be_refused=True)
                        for name, most in MOST_USD.items()}
         self.clips: dict[tuple[str, str, str], tuple[bytes, float | None, str]] = {}
-        self.rows: list[dict] = []
+        self.before = before
+        self.rows: list[dict] = list(csv.DictReader((rest_of / "results.csv").open(encoding="utf-8-sig"))) if rest_of else []
+        self.done = {(row["speaker"], row["listener"], row["language"], row["about"]) for row in self.rows}
         self.sound: list[tuple[float, float]] = []  # when, and how many seconds of it Spitch got
 
     @property
@@ -107,6 +115,9 @@ class Services:
     def row(self, **values) -> dict:
         self.rows.append(dict.fromkeys(COLUMNS, "") | values)
         return self.rows[-1]
+
+    def spent(self) -> dict[str, float]:
+        return {name: self.before[name] + meter.spent for name, meter in self.meters.items()}
 
     def pace(self, name: str, wanted: float) -> None:
         if name != "spitch" or isinstance(self.inner["spitch"], Scripted):
@@ -129,7 +140,11 @@ class Services:
             for code in NIGERIAN:
                 for about, said in sentences(code):
                     file = f"{about}-{code}-{name}.wav"
-                    if MADE_BY[code] == name and (wav := self.earlier_clip(code, about)):
+                    if (name, "", code, about) in self.done:
+                        continue  # it could not speak this before
+                    if self.rest_of and (self.rest_of / file).is_file():
+                        self.clips[name, code, about] = (self.rest_of / file).read_bytes(), None, file
+                    elif MADE_BY[code] == name and (wav := self.earlier_clip(code, about)):
                         self.clips[name, code, about] = wav, None, file
                     else:
                         if self.stopped:
@@ -143,14 +158,16 @@ class Services:
                             continue
                         wav = pcm_to_wav(made.pcm, made.sample_rate_hz)
                         self.clips[name, code, about] = wav, time.perf_counter() - started, file
+                        if name == "gemini" and not isinstance(self.inner["others"], Scripted):
+                            time.sleep(max(0.0, GEMINI_SPEAKS_EVERY - (time.perf_counter() - started)))
                     if self.keep:
-                        (self.keep / file).write_bytes(wav)
+                        (self.keep / file).write_bytes(self.clips[name, code, about][0])
 
     def listen(self, names: tuple[str, ...]) -> None:
         for name in names:
             meter = self.meters["spitch" if name == "spitch" else "others"]
             for (speaker, code, about), (wav, took, file) in self.clips.items():
-                if speaker == name:
+                if speaker == name or (speaker, name, code, about) in self.done:
                     continue
                 if self.stopped:
                     return
@@ -179,7 +196,7 @@ class Services:
 
     def run(self) -> None:
         for step in (self.speak, self.listen):
-            workers = [threading.Thread(target=step, args=(names,)) for names in (("spitch",), ("gemini", "elevenlabs"))]
+            workers = [threading.Thread(target=step, args=(names,)) for names in ((("spitch",),) if self.spitch else ()) + (("gemini", "elevenlabs"),)]
             for worker in workers:
                 worker.start()
             for worker in workers:
@@ -226,6 +243,8 @@ def main() -> int:
     parser.add_argument("--rehearse", action="store_true", help="do all that --run does, but with scripted services")
     parser.add_argument("--earlier", type=Path, nargs="*", default=EARLIER, help="folders with clips that were already paid for; only read")
     parser.add_argument("--keep", type=Path, help="new folder outside the repository for the clips and the results")
+    parser.add_argument("--without-spitch", action="store_true", help="only ElevenLabs and Gemini; Spitch can follow with --rest-of")
+    parser.add_argument("--rest-of", type=Path, help="the folder of an earlier run; it is only read, and nothing in it is paid for again")
     args = parser.parse_args()
     if args.run and args.rehearse:
         parser.error("--run or --rehearse, not both")
@@ -240,12 +259,14 @@ def main() -> int:
         if keep.exists() and any(keep.iterdir()):
             parser.error("--keep must be a new or empty folder, so that no earlier result is lost")
     if args.run:
-        if missing := [name for name in ("spitch_api_key", "elevenlabs_api_key", "gemini_api_key") if not getattr(REAL, name).strip()]:
+        wanted = () if args.without_spitch else ("spitch_api_key",)
+        if missing := [name for name in (*wanted, "elevenlabs_api_key", "gemini_api_key") if not getattr(REAL, name).strip()]:
             parser.error(f"not set in backend/.env: {', '.join(name.upper() for name in missing)}")
         socket.socket.connect, socket.create_connection = NETWORK
     if keep:
         keep.mkdir(parents=True, exist_ok=True)
-    test = Services(REAL if args.run else scripted, httpx.HTTPTransport if args.run else Rehearsal, keep, earlier, limits=bool(keep))
+    test = Services(REAL if args.run else scripted, httpx.HTTPTransport if args.run else Rehearsal, keep, earlier, limits=bool(keep),
+                    spitch=not args.without_spitch, rest_of=args.rest_of and args.rest_of.expanduser().resolve())
     try:
         test.run()
     finally:
@@ -254,6 +275,7 @@ def main() -> int:
                 writer = csv.DictWriter(file, COLUMNS)
                 writer.writeheader()
                 writer.writerows(test.rows)
+            (keep / "spent.json").write_text(json.dumps(test.spent()))
     if keep:
         print(summary(test.rows))
         (keep / "summary.txt").write_text(summary(test.rows) + "\n", encoding="utf-8")

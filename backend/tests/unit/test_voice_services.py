@@ -1,6 +1,7 @@
 """The comparison of Spitch, ElevenLabs and Gemini, with scripted services. Nothing leaves the computer."""
 
 import csv
+import json
 import os
 import subprocess
 import sys
@@ -84,3 +85,22 @@ def test_it_needs_every_key_and_a_folder_outside_the_repository(tmp_path):
     told = [finish(attempt) for attempt in attempts]
     assert [code for code, *_ in told] == [2, 2, 2]
     assert all(name in told[0][2] for name in KEYS) and "--keep" in told[1][2] and "outside the repository" in told[2][2]
+
+
+def test_a_second_half_does_only_what_the_first_did_not(tmp_path):
+    """ElevenLabs and Gemini first, Spitch later: nothing is paid for twice, and the money of both halves counts."""
+    first, second = tmp_path / "first", tmp_path / "second"
+    code, out, errors = finish(start("scripts/voice_services.py", "--rehearse", "--earlier", "--without-spitch", "--keep", first))
+    assert code == 0 and "spitch-default" not in out, errors
+    before = json.loads((first / "spent.json").read_text())
+    assert before["spitch"] == 0 < before["others"]
+    code, out, errors = finish(start("scripts/voice_services.py", "--rehearse", "--earlier", "--rest-of", first, "--keep", second))
+    assert code == 0 and "speaking: elevenlabs" not in out and "speaking: gemini" not in out, errors
+    rows = {}
+    for folder in (first, second):
+        with (folder / "results.csv").open(encoding="utf-8-sig") as file:
+            rows[folder] = [(row["speaker"], row["listener"], row["language"], row["about"]) for row in csv.DictReader(file)]
+    assert len(rows[first]) == 4 * 7 * 2 and rows[second][:len(rows[first])] == rows[first]
+    assert len(rows[second]) == len(set(rows[second])) == 4 * 7 * 3 * 2 and len(list(second.glob("*.wav"))) == 4 * 7 * 3
+    after = json.loads((second / "spent.json").read_text())
+    assert after["others"] > before["others"] and after["spitch"] > 0

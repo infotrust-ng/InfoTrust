@@ -95,7 +95,7 @@ the four languages, and no real person or phone has been tested.** Details: `EVA
 
 **Typed questions in the four languages, 2026-12-29** (176 new questions, real INEC pages, *scripted* model and translator): on the first
 run 34 of 44 were right in Pidgin, 28 in Hausa, 28 in Yoruba and 27 in Igbo. The search was repaired afterwards. A test with the real model
-stopped after 6 of 100 new questions, all English (3 right, 3 not answered, none wrong), so its understanding of the four languages has
+stopped after 12 of 100 new questions, all English (6 right, 5 not answered, 1 right answer that the fixed marking rule counted as wrong), so its understanding of the four languages has
 not been measured. Details: `EVALUATION_REPORT.md` §4i.
 
 ## Error analysis

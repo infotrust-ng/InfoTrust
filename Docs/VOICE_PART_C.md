@@ -6,7 +6,7 @@
 | Comparison with the new language settings | **Run on 2026-12-27, stopped by itself after 15 calls.** Cost $0.0091. Results below |
 | The rest of the comparison, about 39 calls, with `eleven_v4` | **Approved for one run, NOT RUN.** The free check that must come first is refused: the key lacks the permission “Models: read”. Rehearsed without paid calls: 39 calls, at most $0.13 |
 | **The five prepared questions in four languages** | **Run once on 2026-12-29: 38 calls, $0.0436.** The owner dropped the models check for it. Results below |
-| **Spitch, ElevenLabs and Gemini side by side**, 232 calls | **Ready, NOT RUN: there is no Spitch key.** Rehearsed without paid calls: Spitch about $0.18 (limit $1.00), the two others about $0.18 (limit $0.45) |
+| **Spitch, ElevenLabs and Gemini side by side**, 232 calls | **Ready, NOT RUN: there is no Spitch key, and the Google key is still on a free account.** Rehearsed without paid calls: Spitch about $0.18 (limit $1.00), the two others about $0.18 (limit $0.45) |
 | Full test, about 1,250 calls | **NOT RUN.** Not planned before the submission |
 
 Parts A and B used scripted services. Part C tests whether real services understand the
@@ -100,6 +100,8 @@ python scripts/voice_services.py                                                
 python scripts/voice_services.py --rehearse --keep ~/infotrust-voice/rehearsal
 python scripts/voice_services.py --run --keep ~/infotrust-voice/services           # paid, once
 ```
+
+It can be done in two halves: `--without-spitch` first, and later `--rest-of` with that folder. Nothing is then paid for twice.
 
 For each language and service it reports the words heard right, the right question, wrong matches, whether “not” was kept, the delay and the cost.
 
