@@ -4,8 +4,8 @@ Every request to a paid service passes through ``Meter``, retries too. Before a 
 the most it could possibly cost is set aside. If that could pass a limit, the request is not
 sent, and neither is any later one. Afterwards the real use, as the service reports it, takes
 the place of what was set aside. A request that a service refuses (a wrong key, a plan without that
-voice, a quota that is used up) also stops everything, with the service's own words. Only the two speech services can be reached: any other
-address, such as the live site, is refused.
+voice, a quota that is used up) also stops everything, with the service's own words. Only the speech services can be
+reached: any other address, such as the live site, is refused.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from typing import TypeVar
 import httpx
 from pydantic import ValidationError
 
-HOSTS = {"generativelanguage.googleapis.com": "gemini", "api.elevenlabs.io": "elevenlabs"}
+HOSTS = {"generativelanguage.googleapis.com": "gemini", "api.elevenlabs.io": "elevenlabs", "api.spitch.app": "spitch"}
 
 # US dollars for a million tokens, in and out; the last pair is from 1 January 2027.
 # https://ai.google.dev/gemini-api/docs/pricing, read on 2026-12-27.
@@ -42,10 +42,13 @@ MOST_TOKENS_OUT = 16_384
 # on 2026-12-28); nothing says what its dialogue address costs, so it is counted at almost four times that.
 A_CHARACTER = {"eleven_v3": 0.08 / 1000, "eleven_multilingual_v2": 0.10 / 1000, "eleven_v4": 0.30 / 1000}
 A_SECOND_HEARD = {"scribe_v3": 0.20 / 3600}
+# https://developers.spitch.app/pricing, read on 2026-12-29: a second of sound, made or heard.
+SPITCH_SPOKEN, SPITCH_HEARD = 0.0014, 0.00042
 
 
 # "Model 'eleven_v3' does not support language_code 'yo'": about a language, and not about the key, the plan or the bill.
-_A_LANGUAGE = re.compile(r"unsupported_language|\b(?:not support|unsupported|invalid)\b[^.]{0,60}\blanguage", re.IGNORECASE)
+_A_LANGUAGE = re.compile(r"unsupported_language|\b(?:not support|unsupported|invalid)\b[^.]{0,60}\blanguage"
+                         r"|\blanguage\b.{0,80}\b(?:not supported|unsupported|invalid|input should be)\b", re.IGNORECASE)
 _THE_ACCOUNT = re.compile(r"api[ _]?key|quota|billing|credit|payment|\bplan\b|subscription|permission", re.IGNORECASE)
 
 T = TypeVar("T")
@@ -180,6 +183,18 @@ class Meter(httpx.BaseTransport):
             call = Call(service, "listening", model, audio_seconds=self.audio_seconds, language=" ".join(code.decode() for code in told))
             call.usd = call.audio_seconds * A_SECOND_HEARD[model]
             return call, ""
+        if service == "spitch" and path == "/v1/speech":
+            payload = json.loads(request.content)
+            call = Call(service, "speaking", "spitch-default", characters=len(payload["text"]), language=payload.get("language", ""))
+            call.usd = (call.characters / 5 + 5) * SPITCH_SPOKEN  # much slower than anybody speaks
+            return call, ""
+        if service == "spitch" and path == "/v1/transcriptions":
+            if self.audio_seconds is None:
+                return None, "the length of a recording was not known"
+            told = re.search(rb'name="language"\r\n\r\n([\w-]+)\r\n', request.content)
+            call = Call(service, "listening", "spitch-default", audio_seconds=self.audio_seconds, language=told[1].decode() if told else "")
+            call.usd = call.audio_seconds * SPITCH_HEARD
+            return call, ""
         return None, f"a request to {request.url.host}{path} is not allowed"
 
     def _google(self, model: str, tokens_in: int, tokens_out: int) -> float:
@@ -192,8 +207,8 @@ class Meter(httpx.BaseTransport):
     def _words(call: Call, status: int, body: bytes, request: httpx.Request) -> str:
         if status != 200:
             text = " ".join(body[:2000].decode("utf-8", "replace").split())
-            for name in ("x-goog-api-key", "xi-api-key"):  # never the key, whole or in part
-                key = request.headers.get(name, "")
+            for name in ("x-goog-api-key", "xi-api-key", "authorization"):  # never the key, whole or in part
+                key = request.headers.get(name, "").removeprefix("Bearer ")
                 for size in range(len(key), 5, -1):
                     for start in range(len(key) - size + 1):
                         text = text.replace(key[start:start + size], "[key]")
@@ -204,6 +219,8 @@ class Meter(httpx.BaseTransport):
             data = json.loads(body)
             if call.service == "elevenlabs":
                 return json.dumps({name: data.get(name) for name in ("text", "language_code", "language_probability")}, ensure_ascii=False)
+            if call.service == "spitch":
+                return json.dumps({name: data.get(name) for name in ("text", "detected_language")}, ensure_ascii=False)
             return "".join(part.get("text", "") for part in data["candidates"][0]["content"]["parts"])
         except (ValueError, KeyError, IndexError, TypeError, AttributeError):
             return "not readable"
@@ -211,8 +228,15 @@ class Meter(httpx.BaseTransport):
     def _settle(self, call: Call, reply: httpx.Response, body: bytes) -> None:
         if 400 <= reply.status_code < 500:
             call.usd, call.certain = 0.0, True  # refused: nothing was made
+        elif reply.status_code >= 500 and call.service == "gemini":
+            # "HTTP 4xx or 5xx error: not billed" (Google's billing page, read on 2026-12-29).
+            call.usd, call.certain = 0.0, True
         elif reply.status_code != 200:
             return  # it may have been charged
+        elif call.service == "spitch":
+            if call.purpose == "speaking":
+                call.usd = len(body) / 48_000 * SPITCH_SPOKEN
+            call.certain = True
         elif call.service == "elevenlabs":
             call.credits, call.certain = reply.headers.get("character-cost", ""), True
         else:

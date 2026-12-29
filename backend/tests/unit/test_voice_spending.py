@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from voice_spending import Meter, load  # noqa: E402
 
 from app.modules.ai.providers.elevenlabs_voice import ElevenLabsVoiceProvider  # noqa: E402
+from app.modules.ai.providers.spitch_voice import SpitchVoiceProvider  # noqa: E402
 from app.modules.ai.providers.voice import GeminiVoiceProvider, VoiceProviderError  # noqa: E402
 
 BEFORE, AFTER = datetime.date(2026, 12, 31), datetime.date(2027, 1, 1)
@@ -75,7 +76,6 @@ def test_a_speech_answer_is_set_aside_at_its_longest_and_then_counted_as_it_was(
 
 @pytest.mark.parametrize("answer", [
     lambda _: spoken(None),
-    lambda _: httpx.Response(500),
     lambda _: httpx.ReadTimeout("slow"),
 ])
 def test_what_cannot_be_known_counts_as_the_most_it_can_have_cost(answer):
@@ -99,6 +99,34 @@ def test_a_refusal_stops_everything_and_is_told_without_the_key(status):
     assert len(sent) == 1 and meter.spent == 0
     assert f"HTTP {status}" in meter.stopped and "cannot use this voice" in meter.stopped
     assert "eleven_v3" in meter.stopped and not any(key[n:n + 6] in meter.stopped + meter.calls[0].returned for n in range(len(key) - 5))
+
+
+def test_what_a_service_does_not_bill_is_not_counted():
+    # Google's billing page: errors are not billed. ElevenLabs does not say, so there it counts.
+    google = Meter(service(lambda _: httpx.Response(503), []), max_usd=1.0, today=BEFORE)
+    other = Meter(service(lambda _: httpx.Response(503), []), max_usd=1.0)
+    for voice in (gemini(google), eleven(other)):
+        with pytest.raises(VoiceProviderError):
+            voice.synthesize("Kedu", "ig")
+    assert (google.spent, google.calls[0].certain, google.stopped) == (0, True, "")
+    assert other.spent > 0 and not other.calls[0].certain
+
+
+def test_spitch_is_priced_by_the_second_and_its_key_is_never_told():
+    sent, key = [], "sk_0123456789abcdef0123456789abcdef"
+    replies = [httpx.Response(200, content=b"\0\0" * 48_000), httpx.Response(200, json={"text": "Sannu", "detected_language": "ha"}),
+               httpx.Response(400, json={"detail": "Language 'pcm' is not supported."}), httpx.Response(402, json={"detail": f"No credit for {key}"})]
+    meter = Meter(service(lambda _: replies.pop(0), sent), max_usd=1.0, languages_may_be_refused=True)
+    voice = SpitchVoiceProvider(api_key=key, voice="amina", transport=meter)
+    voice.synthesize("Sannu", "ha")
+    assert meter.spent == pytest.approx(2 * 0.0014)
+    meter.audio_seconds = 10.0
+    voice.transcribe(b"x", "audio/ogg", "ha")
+    assert meter.spent == pytest.approx(2 * 0.0014 + 10 * 0.00042) and meter.calls[1].language == "ha"
+    for language in ("pcm", "ha", "yo"):  # a language is refused; then the credit is used up; then nothing is sent
+        with pytest.raises(VoiceProviderError):
+            voice.transcribe(b"x", "audio/ogg", language)
+    assert len(sent) == 4 and "HTTP 402" in meter.stopped and key[3:] not in meter.stopped and "No credit" in meter.stopped
 
 
 @pytest.mark.parametrize("status, words, goes_on", [
