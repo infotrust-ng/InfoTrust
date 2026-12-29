@@ -101,6 +101,26 @@ def test_a_refusal_stops_everything_and_is_told_without_the_key(status):
     assert "eleven_v3" in meter.stopped and not any(key[n:n + 6] in meter.stopped + meter.calls[0].returned for n in range(len(key) - 5))
 
 
+@pytest.mark.parametrize("status, words, goes_on", [
+    (400, "Model 'eleven_v3' does not support language_code 'yo'.", True),
+    (422, "unsupported_language", True),
+    (400, "The text is empty.", False),
+    (400, "API key not valid for this language.", False),
+    (400, "Your plan does not support this language.", False),
+    (401, "unsupported_language", False), (402, "unsupported_language", False), (403, "unsupported_language", False),
+    (429, "unsupported_language: quota", False),
+])
+def test_only_a_refused_language_lets_the_rest_go_on_and_only_if_that_was_asked_for(status, words, goes_on):
+    for allowed in (True, False):
+        sent = []
+        meter = Meter(service(lambda _: httpx.Response(status, json={"detail": {"message": words}}), sent), languages_may_be_refused=allowed)
+        for _ in range(2):
+            with pytest.raises(VoiceProviderError):
+                eleven(meter).synthesize("Sannu", "ha")
+        assert len(sent) == (2 if goes_on and allowed else 1) and bool(meter.stopped) is not (goes_on and allowed)
+        assert words in meter.calls[0].returned  # kept either way
+
+
 def test_the_number_of_calls_is_limited_when_a_service_is_down():
     sent = []
     meter = Meter(service(lambda _: httpx.Response(503), sent), max_calls=2)

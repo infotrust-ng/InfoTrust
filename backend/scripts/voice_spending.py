@@ -44,6 +44,10 @@ A_CHARACTER = {"eleven_v3": 0.08 / 1000, "eleven_multilingual_v2": 0.10 / 1000, 
 A_SECOND_HEARD = {"scribe_v3": 0.20 / 3600}
 
 
+# "Model 'eleven_v3' does not support language_code 'yo'": about a language, and not about the key, the plan or the bill.
+_A_LANGUAGE = re.compile(r"unsupported_language|\b(?:not support|unsupported|invalid)\b[^.]{0,60}\blanguage", re.IGNORECASE)
+_THE_ACCOUNT = re.compile(r"api[ _]?key|quota|billing|credit|payment|\bplan\b|subscription|permission", re.IGNORECASE)
+
 T = TypeVar("T")
 
 
@@ -79,8 +83,9 @@ class Meter(httpx.BaseTransport):
     """Counts, limits and prices the requests, and hands them to ``inner``."""
 
     def __init__(self, inner: httpx.BaseTransport, *, max_calls: int | None = None, max_usd: float | None = None,
-                 today: datetime.date | None = None):
+                 today: datetime.date | None = None, languages_may_be_refused: bool = False):
         self.inner, self.max_calls, self.max_usd = inner, max_calls, max_usd
+        self.languages_may_be_refused = languages_may_be_refused  # the refusal is kept in ``calls``, and the rest goes on
         self.after_rise = (today or datetime.datetime.now(datetime.UTC).date()) >= GOOGLE_RISE
         self.calls: list[Call] = []
         self.stopped = ""
@@ -106,11 +111,15 @@ class Meter(httpx.BaseTransport):
         call.status = reply.status_code
         self._settle(call, reply, body)
         call.returned = self._words(call, reply.status_code, body, request)
-        if 400 <= reply.status_code < 500 and reply.status_code != 408:
+        if 400 <= reply.status_code < 500 and reply.status_code != 408 and not self._only_the_language(call):
             self.stopped = f"{call.service} refused {call.purpose} with {call.model}: HTTP {reply.status_code} {call.returned}"
         headers = [(name, value) for name, value in reply.headers.multi_items()
                    if name not in ("content-encoding", "content-length", "transfer-encoding")]
         return httpx.Response(reply.status_code, headers=headers, content=body)
+
+    def _only_the_language(self, call: Call) -> bool:
+        return (self.languages_may_be_refused and call.purpose in ("speaking", "listening") and call.status in (400, 422)
+                and _A_LANGUAGE.search(call.returned) is not None and not _THE_ACCOUNT.search(call.returned))
 
     # --- before ---------------------------------------------------------
 

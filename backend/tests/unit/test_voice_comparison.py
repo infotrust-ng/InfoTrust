@@ -12,6 +12,8 @@ from pathlib import Path
 import pytest
 
 from app.modules.ai.prepared_texts import PREPARED
+from app.modules.ai.question_match import match_question
+from app.modules.ai.spoken_language import read_language
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -135,6 +137,13 @@ def test_the_five_prepared_questions_fit_the_approved_run(old, tmp_path):
     assert [(row["about"], row["language"], row["the app"]) for row in heard] == [
         *((name, code, "answers") for name in ("president", "governor", "hours", "pvc", "fingerprint") for code in ("pcm", "ha", "yo", "ig")),
         ("none of the five", "ha", "usual answer"), ("none of the five", "yo", "usual answer")]
+
+
+def test_pidgin_that_was_heard_as_english_is_an_english_question():
+    # The paid run of 2026-12-29: "Wetin time voting dey start and end?" came back like this.
+    heard = "When time voting day start and end?"
+    language, clear = read_language(heard, "en")
+    assert (language, clear) == ("en", True) and match_question(heard, language) is None
 
 
 def test_the_trial_asked_the_first_prepared_question():

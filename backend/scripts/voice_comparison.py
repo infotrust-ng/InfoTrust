@@ -26,7 +26,8 @@ With ``--prepared``, only the five prepared questions are tried, in Pidgin, Haus
 once by Scribe with the hint, and given to the matching of the app. The result is one of "answers", "asks: did you mean",
 "usual answer" (none of the five: the app looks the question up as usual, or asks to repeat) and "WRONG QUESTION". Two questions
 with a "not" that are none of the five are listened to as well, and must match nothing. The trial's recordings of the first
-question are used again. No answer is made and eleven_v4 is not used: 38 calls.
+question are used again. If a service refuses a language, that is written down and the rest goes on; a rejected key, the
+plan, the bill or a limit still stops everything. No answer is made and eleven_v4 is not used: 38 calls.
 
 What matters least is last, in case a limit is reached. All that is said about keys, money, records and the folder in
 ``voice_conversations.py`` holds here too. The limits cannot be set above 60 calls and $0.50. No person is recorded. A
@@ -107,6 +108,11 @@ class Comparison:
         self.rows.append(dict.fromkeys(COLUMNS, "") | values)
         return self.rows[-1]
 
+    def refusal(self) -> str:
+        """The service's own words, if the last request was refused."""
+        last = self.meter.calls[-1] if self.meter.calls else None
+        return f" ({last.returned[:200]})" if last and isinstance(last.status, int) and 400 <= last.status < 500 else ""
+
     def write(self, name: str, wav: bytes) -> str:
         if self.keep:
             (self.keep / name).write_bytes(wav)
@@ -127,7 +133,7 @@ class Comparison:
             else:
                 result = self.scribe.transcribe(body, mime)
         except VoiceProviderError as error:
-            row["problem"] = f"listening failed: {error.code}"
+            row["problem"] = f"listening failed: {error.code}{self.refusal()}"
             return row
         row["seconds"] = f"{time.perf_counter() - started:.2f}"
         reported = "" if way.startswith("Gemini") else self.meter.calls[-1].returned
@@ -144,7 +150,7 @@ class Comparison:
         try:
             audio = self.voice(None, language).synthesize(text, language)
         except VoiceProviderError as error:
-            self.row(language=language, said=text, problem=f"speaking failed: {error.code}", **about)
+            self.row(language=language, said=text, problem=f"speaking failed: {error.code}{self.refusal()}", **about)
             return None
         wav = pcm_to_wav(audio.pcm, audio.sample_rate_hz)
         self.write(name, wav)
@@ -285,8 +291,8 @@ class Prepared(Comparison):
         row = self.listen(wav, said, code, "Scribe, hint", **about)
         if row["problem"]:
             return
-        # The conversation is in this language, so that is what the app expects.
-        match = match_question(row["heard"], row["heard as"] if row["heard as"] in NIGERIAN else code)
+        # As in the app: what reads as clear English is an English question, and unclear words keep the language of the conversation.
+        match = match_question(row["heard"], row["heard as"] or code)
         row["the app"] = ("usual answer" if match is None else "WRONG QUESTION: " + match.name if match.name != name
                           else "answers" if match.exact else "asks: did you mean")
 
@@ -298,7 +304,9 @@ def prepared_summary(rows: list[dict]) -> None:
         counts = {what: sum(row["the app"].startswith(what) for row in mine) for what in ("answers", "asks", "usual", "WRONG")}
         print(f"  {LANGUAGES[code]:<8}" + ", ".join(f"{what} {count}" for what, count in counts.items()) + f"  (of {len(mine)})")
     for row in rows:
-        if row["way"] and row["the app"] != "answers":
+        if not row["way"]:
+            print(f"  {row['language']}, {row['about']}: {row['problem']}")
+        elif row["the app"] != "answers":
             print(f"  {row['language']}, {row['about']}: said “{row['said']}”, heard “{row['heard']}” ({row['heard as'] or 'no language'}): "
                   f"{row['the app'] or row['problem']}")
 
@@ -381,7 +389,8 @@ def main() -> int:
     keep.mkdir(parents=True, exist_ok=True)
     if args.run:
         socket.socket.connect, socket.create_connection = NETWORK
-    meter = Meter(httpx.HTTPTransport() if args.run else Rehearsal(), max_calls=args.max_calls, max_usd=args.max_usd)
+    meter = Meter(httpx.HTTPTransport() if args.run else Rehearsal(), max_calls=args.max_calls, max_usd=args.max_usd,
+                  languages_may_be_refused=args.prepared)
     test = kind(REAL if args.run else scripted, meter, old, keep, earlier, tuple(args.v4))
     try:
         test.run()
