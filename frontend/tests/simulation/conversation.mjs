@@ -345,7 +345,9 @@ export async function converse(seed, backend) {
     judgeText(shown, live, 'shown');
     if (!live.data.speech) {
       out.written += 1;
-      if (!live.data.local?.answer || !shown.startsWith(live.data.local.answer)) problem('not written in their language', { text: shown });
+      // A translation that fails its check gives the English answer, in writing, and a note on the screen that says why.
+      const why = live.data.caveats?.some((caveat) => caveat.key === 'translation_unavailable') && snap.notes.length > 0;
+      if (live.data.local?.answer ? !shown.startsWith(live.data.local.answer) : !why) problem('not written in their language', { text: shown });
     }
   });
 

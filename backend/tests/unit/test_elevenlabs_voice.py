@@ -171,7 +171,6 @@ def test_stt_says_how_much_its_guess_is_worth(reported, odds, language, foreign,
 @pytest.mark.parametrize(("model", "language", "sent"), [
     ("eleven_v3", "ha", "ha"),
     ("eleven_v3", "yo", None),  # refused by the live service, whatever its documentation says
-    ("eleven_v3", "ig", None),  # not in v3's list
     ("eleven_v3", "en", None),
     ("eleven_multilingual_v2", "ha", None),  # does not support the setting
     ("eleven_multilingual_v2", "yo", None),
@@ -183,7 +182,25 @@ def test_tts_is_told_the_language_only_where_the_model_supports_it(model, langua
     assert json.loads(seen[0].content).get("language_code") == sent
 
 
-@pytest.mark.parametrize("language", ["en", "pcm", "ha", "yo", "ig"])
+@pytest.mark.parametrize("model", ["eleven_v3", "eleven_multilingual_v2", "eleven_v4"])
+def test_it_never_speaks_igbo(model):
+    provider, seen = _provider(lambda _request: httpx.Response(200, content=b"\x00\x00" * 100), tts_model=model)
+    with pytest.raises(VoiceProviderError) as raised:
+        provider.synthesize("Nnọọ.", "ig")
+    assert raised.value.code == "SPEECH_LANGUAGE_UNSUPPORTED" and not seen  # nothing was sent, so nothing is paid
+
+
+def test_key_terms_are_sent_only_when_they_are_asked_for():
+    provider, seen = _provider(lambda _request: httpx.Response(200, json={"text": "x"}))
+    provider.transcribe(b"x" * 64, "audio/ogg", "ha")
+    provider.key_terms = ("INEC", "zaɓen gwamna")
+    provider.transcribe(b"x" * 64, "audio/ogg", "ha")
+    without, with_terms = (request.content for request in seen)
+    assert b"keyterms" not in without and with_terms.count(b'name="keyterms"') == 2 and "zaɓen gwamna".encode() in with_terms
+    assert voice_service.build_voice_provider(_settings()).key_terms == ()  # InfoTrust never pays for them
+
+
+@pytest.mark.parametrize("language", ["en", "pcm", "ha", "yo"])
 def test_the_configured_voices_get_the_right_language_setting(language):
     provider = voice_service.build_voice_provider(_settings(gemini_api_key=""), language)
     seen = []
@@ -192,7 +209,7 @@ def test_the_configured_voices_get_the_right_language_setting(language):
     provider.synthesize("Sannu.", language)
     assert (seen[0]["model_id"], seen[0].get("language_code")) == {
         "en": ("eleven_multilingual_v2", None), "pcm": ("eleven_multilingual_v2", None),
-        "ha": ("eleven_v3", "ha"), "yo": ("eleven_v3", None), "ig": ("eleven_v3", None)}[language]
+        "ha": ("eleven_v3", "ha"), "yo": ("eleven_v3", None)}[language]
 
 
 @pytest.mark.parametrize(

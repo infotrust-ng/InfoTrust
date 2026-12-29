@@ -104,18 +104,18 @@ flowchart LR
     **not** verified: no SDK installed). It adds fixed investigation steps per media type. It produces no fake/real score
     and uses no detector.
 12. **Voice (online only).** A voice-first orb (button or `V`): microphone capture, started only by a click → online
-    transcription (ElevenLabs Scribe when its key is set, otherwise Gemini) → the same grounded QA path as typed questions
-    → online speech of the exact validated answer text, bound to an HMAC speech token (ElevenLabs, otherwise Gemini TTS).
-    Spitch can be switched on for the four Nigerian languages, with these services as backup; it is off and untested.
+    transcription by ElevenLabs Scribe, told the language once it is known → the same grounded QA path as typed questions
+    → online speech of the exact validated answer text, bound to an HMAC speech token (ElevenLabs). There is no second speech
+    service: if this one fails, the person is told and can type.
     The person can talk over the answer. **Languages:** a question may be spoken in English, Pidgin, Hausa, Yoruba or Igbo.
     Each language's voice has its own switch and only English is on by default; the other four are answered in writing, in
     their own language. If the words are none of the five languages, nothing is answered and the person is asked to repeat.
     A translated answer must keep every number, date, name and "not" of the checked English answer; otherwise the English
     answer is given. Five common questions are prepared in every language. In the four Nigerian languages, words that are nearly
     but not exactly one of them lead to “Did you mean …?”, and to an answer only after a yes; a question with a “not” more or less
-    is a different question. Prepared texts are used only after a native speaker's approval, which ends when the text or its
-    INEC page changes. A native speaker's recording can be played instead of a computer voice, with written consent; no voice
-    is cloned. On the live site a Nigerian language is spoken only after at least three real speakers have tried its five
+    is a different question. The five questions, and the yes and no, can also be tapped; a tapped question sends no sound. Prepared texts are used only after a native speaker's approval, which ends when the text or its
+    INEC page changes. In the four Nigerian languages a native speaker's recording is played, with written consent; other answers are shown in
+    writing, unless a native speaker has approved the computer voice of that language. Igbo is never spoken by a computer. No voice is cloned. On the live site a Nigerian language is spoken only after at least three real speakers have tried its five
     questions without a wrong answer. **So far no text is approved, there are no recordings and no language has passed**; these
     voices are **experimental**, tested with computer-made voices only.
     The optional ElevenLabs Conversational AI mode may only answer through a secret-protected tool that calls the same

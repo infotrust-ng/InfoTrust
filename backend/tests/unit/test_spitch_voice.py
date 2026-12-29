@@ -32,7 +32,7 @@ def _settings(**more) -> Settings:
     return Settings(**(dict(
         app_env="test", enable_dev_auth=True, jwt_dev_secret="x", elevenlabs_api_key="xi", voice_token_secret="t",
         spitch_api_key=KEY, spitch_hears="pcm,ha,yo,ig", spitch_speaks="pcm,ha,yo,ig", voice_speak_pidgin=True,
-        voice_speak_hausa=True, voice_speak_yoruba=True, voice_speak_igbo=True, voice_computer_languages="en,pcm,ha,yo,ig") | more))
+        voice_speak_hausa=True, voice_speak_yoruba=True, voice_speak_igbo=True, voice_computer_languages="en,pcm,ha,yo") | more))
 
 
 def _spitch(answer, sent=None, **more):
@@ -130,6 +130,15 @@ def test_the_special_words_are_the_projects_own_and_never_a_not():
 
 # --- when it is used -------------------------------------------------------
 
+def test_a_key_alone_switches_nothing_on():
+    """The private test needs the key in backend/.env. The site must stay as it is."""
+    only_key = Settings(app_env="test", enable_dev_auth=True, jwt_dev_secret="x", elevenlabs_api_key="e", spitch_api_key=KEY)
+    assert voice_service.build_spitch(only_key) is None and voice_api.get_spitch(only_key) is None
+    for language in (None, "en", *LANGUAGES):
+        assert not only_key.uses_spitch(language, to="hear") and not only_key.uses_spitch(language, to="speak")
+        assert voice_service.build_voice_provider(only_key, language).provider == "elevenlabs"
+
+
 def test_it_is_off_until_it_is_switched_on():
     plain = Settings(app_env="test", enable_dev_auth=True, jwt_dev_secret="x")
     assert (plain.spitch_api_key, plain.spitch_hears, plain.spitch_speaks) == ("", "", "")
@@ -142,11 +151,10 @@ def test_it_is_off_until_it_is_switched_on():
 
 
 def test_each_language_has_its_own_voice_and_the_usual_service_behind_it():
-    settings = _settings(gemini_api_key="g")
+    settings = _settings()
     speakers = {code: voice_service.build_voice_provider(settings, code) for code in LANGUAGES}
     assert {code: s.tts_voice for code, s in speakers.items()} == {"pcm": "boma", "ha": "amina", "yo": "sade", "ig": "ngozi"}
-    assert {code: s.backup.provider for code, s in speakers.items()} == {
-        "pcm": "elevenlabs", "ha": "elevenlabs", "yo": "elevenlabs", "ig": "gemini"}
+    assert {s.backup.provider for s in speakers.values()} == {"elevenlabs"}
 
 
 @pytest.mark.parametrize("bad", [{"spitch_hears": "en"}, {"spitch_speaks": "ha;yo"}, {"spitch_voices": "ha=amina"}])

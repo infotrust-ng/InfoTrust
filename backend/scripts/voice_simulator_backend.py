@@ -221,7 +221,7 @@ class Voice:
     until it is told the right one. With "unintelligible" no hint helps.
     """
 
-    provider, tts_model, tts_voice = "gemini", "scripted", "scripted"
+    provider, tts_model, tts_voice = "elevenlabs", "scripted", "scripted"
 
     def transcribe(self, _audio, _mime, language=None, others=()):
         if fault("transcribe_timeout"):
@@ -283,11 +283,11 @@ def main() -> None:
     every_voice = "--english-only" not in sys.argv
     settings = Settings(
         _env_file=None, app_env="test", enable_dev_auth=True, jwt_dev_secret="simulated", ai_mock_mode=False,
-        gemini_api_key="simulated", elevenlabs_api_key="", groq_api_key="", voice_token_secret="simulated-secret",
+        gemini_api_key="simulated", elevenlabs_api_key="simulated", groq_api_key="", voice_token_secret="simulated-secret",
         rate_limit_enabled=False, retrieval_mode="fts",
         **dict.fromkeys(("voice_speak_pidgin", "voice_speak_hausa", "voice_speak_yoruba", "voice_speak_igbo"),
                         every_voice),
-        voice_computer_languages="en,pcm,ha,yo,ig" if every_voice else "en")
+        voice_computer_languages="en,pcm,ha,yo" if every_voice else "en")
     if every_voice:  # as if a native speaker had recorded every sentence there is to record
         voice_service.is_recorded = lambda *_: True
         voice_service.recorded_speech = lambda text, language, _settings: (

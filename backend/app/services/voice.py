@@ -32,10 +32,11 @@ from app.modules.ai.local_phrases import PHRASES, phrase
 from app.modules.ai.providers.elevenlabs_voice import ElevenLabsVoiceProvider
 from app.modules.ai.providers.promptly import SLOW_LISTENING, SLOW_SPEAKING, second_chance
 from app.modules.ai.providers.spitch_voice import SpitchVoiceProvider
-from app.modules.ai.providers.voice import GeminiVoiceProvider, Transcript, VoiceProviderError
+from app.modules.ai.providers.voice import Transcript, VoiceProviderError
 from app.modules.ai.qa_schemas import QAResponse
 from app.modules.ai.qa_validation import clarification
-from app.modules.ai.question_match import match_question
+from app.modules.ai.prepared_texts import PREPARED
+from app.modules.ai.question_match import NIGERIAN, match_question
 from app.modules.ai.spoken_answer import spoken_answer
 from app.modules.ai.spoken_language import language_to_try, makes_sense, read_language
 from app.modules.ai.turns import without_repeats
@@ -59,7 +60,7 @@ THANKS_REPLY = "You're welcome. Ask another question any time."
 SWITCHED_REPLY = "Okay. Go ahead."
 WHICH_LANGUAGE_REPLY = "Sorry, which language would you like to speak?"
 LANGUAGES_REPLY = "You can ask me in English, Pidgin, Hausa, Yoruba or Igbo. Which one would you like?"
-# With some voices switched off, it must not promise to speak them all.
+# It must not promise to speak them all: Igbo, at least, is answered in writing except where somebody recorded the words.
 SOME_WRITTEN_REPLY = "You can ask me in English, Pidgin, Hausa, Yoruba or Igbo. I speak {spoken}, and answer in writing in the others. Which one would you like?"
 SAY_AGAIN_REPLY = clarification("say_again").prompt.text
 # When that did not help either.
@@ -83,7 +84,7 @@ ALLOWED_AUDIO_MIME = frozenset({
     "audio/webm", "audio/ogg", "audio/wav", "audio/x-wav", "audio/wave",
     "audio/flac", "audio/mpeg", "audio/mp4", "audio/aac",
 })
-_GEMINI_MIME = {"audio/x-wav": "audio/wav", "audio/wave": "audio/wav"}
+_SAME_MIME = {"audio/x-wav": "audio/wav", "audio/wave": "audio/wav"}
 
 
 class VoiceUnavailable(Exception):
@@ -126,33 +127,20 @@ def voice_configured(settings: Settings) -> bool:
 
 
 def voice_provider_name(settings: Settings) -> str | None:
-    """Who supplies the voice. ElevenLabs wins when both keys are present."""
-    if settings.elevenlabs_api_key.strip():
-        return "elevenlabs"
-    if settings.gemini_api_key.strip():
-        return "gemini"
-    return None
+    """ElevenLabs is the only voice service (owner, 2026-12-29). Without its key there is no voice, and
+    people type. Google finds and translates the answers, but never hears or speaks."""
+    return "elevenlabs" if settings.elevenlabs_api_key.strip() else None
 
 
-# What each service's own language list covers (checked 2026-12-27): ElevenLabs v3 has
-# Hausa and Yoruba, though it cannot be told that a text is Yoruba; Gemini 3.8 TTS has Hausa and Igbo. Neither lists Pidgin, which is
-# read by the usual English voice.
-_SPOKEN_BY = {"ha": ("elevenlabs", "gemini"), "yo": ("elevenlabs", "gemini"), "ig": ("gemini", "elevenlabs")}
-
-
-def speech_provider_name(settings: Settings, language: str) -> str | None:
-    """Who speaks this language, best documented first, among the keys that are set."""
-    if settings.uses_spitch(language, to="speak"):
-        return "spitch"
-    keys = {"elevenlabs": settings.elevenlabs_api_key, "gemini": settings.gemini_api_key}
-    choices = _SPOKEN_BY.get(language, ("elevenlabs", "gemini"))
-    return next((name for name in choices if keys[name].strip()), None)
+# ElevenLabs' own language list (checked 2026-12-27) has Hausa and Yoruba for its v3 model only, which cannot be told
+# that a text is Yoruba. Pidgin is on no list, and is read by the usual English voice. Igbo is on no list either, and
+# the provider refuses to speak it.
+_SPOKEN_WITH_V3 = frozenset({"ha", "yo"})
 
 
 def has_own_speaker(settings: Settings, language: str) -> bool:
     """Whether this language is spoken by another service or model than English is."""
-    name = speech_provider_name(settings, language)
-    return name != voice_provider_name(settings) or (name == "elevenlabs" and language in _SPOKEN_BY)
+    return language in _SPOKEN_WITH_V3 or settings.uses_spitch(language, to="speak")
 
 
 def build_spitch(settings: Settings, language: str | None = None, backup=None) -> SpitchVoiceProvider | None:
@@ -164,37 +152,24 @@ def build_spitch(settings: Settings, language: str | None = None, backup=None) -
                                pidgin_code=settings.spitch_pidgin_code, backup=backup)
 
 
-def build_voice_provider(
-    settings: Settings, language: str | None = None
-) -> GeminiVoiceProvider | ElevenLabsVoiceProvider | SpitchVoiceProvider:
+def build_voice_provider(settings: Settings, language: str | None = None) -> ElevenLabsVoiceProvider | SpitchVoiceProvider:
     """The provider for transcription, or with ``language`` the one that speaks it.
 
     Spitch never listens alone: ``transcribe`` gets it as ``spitch``, beside this one.
     """
-    provider = speech_provider_name(settings, language) if language else voice_provider_name(settings)
-    if provider is None:
+    if voice_provider_name(settings) is None:
         raise VoiceUnavailable("VOICE_NOT_CONFIGURED")
-    if provider == "spitch":
-        usual = settings.model_copy(update={"spitch_speaks": ""})
-        return build_spitch(settings, language, backup=build_voice_provider(usual, language))
-    if provider == "elevenlabs":
-        return ElevenLabsVoiceProvider(
-            api_key=settings.elevenlabs_api_key.strip(),
-            base_url=settings.elevenlabs_base_url,
-            voice_id=settings.elevenlabs_voice_id,
-            tts_model=(settings.elevenlabs_nigerian_tts_model if language in _SPOKEN_BY
-                       else settings.elevenlabs_tts_model),
-            stt_model=settings.elevenlabs_stt_model,
-            timeout_seconds=settings.voice_timeout_seconds,
-            zero_retention=settings.elevenlabs_zero_retention,
-        )
-    return GeminiVoiceProvider(
-        api_key=settings.gemini_api_key.strip(),
-        transcribe_model=settings.gemini_transcribe_model,
-        tts_model=settings.gemini_tts_model,
-        tts_voice=settings.gemini_tts_voice,
+    usual = ElevenLabsVoiceProvider(
+        api_key=settings.elevenlabs_api_key.strip(),
+        base_url=settings.elevenlabs_base_url,
+        voice_id=settings.elevenlabs_voice_id,
+        tts_model=(settings.elevenlabs_nigerian_tts_model if language in _SPOKEN_WITH_V3
+                   else settings.elevenlabs_tts_model),
+        stt_model=settings.elevenlabs_stt_model,
         timeout_seconds=settings.voice_timeout_seconds,
+        zero_retention=settings.elevenlabs_zero_retention,
     )
+    return build_spitch(settings, language, backup=usual) if settings.uses_spitch(language, to="speak") else usual
 
 
 def agent_configured(settings: Settings) -> bool:
@@ -209,12 +184,7 @@ def agent_configured(settings: Settings) -> bool:
 def voice_status(settings: Settings) -> dict:
     available = voice_configured(settings)
     provider = voice_provider_name(settings)
-    if provider == "elevenlabs":
-        tts_model, stt_model = settings.elevenlabs_tts_model, settings.elevenlabs_stt_model
-    elif provider == "gemini":
-        tts_model, stt_model = settings.gemini_tts_model, settings.gemini_transcribe_model
-    else:
-        tts_model = stt_model = None
+    tts_model, stt_model = (settings.elevenlabs_tts_model, settings.elevenlabs_stt_model) if provider else (None, None)
     agent_available = agent_configured(settings)
     return {
         "available": available,
@@ -245,13 +215,17 @@ def voice_status(settings: Settings) -> dict:
             # The same in writing, for a language that cannot say them.
             "written": {code: {key: phrase(code, key) for key in FIXED_REPLIES} for code in PHRASES},
         },
+        # The five questions to tap, and yes and no for "Did you mean ...?", when hearing somebody does not work.
+        "prepared": {code: {"questions": [prepared.ask[code][0] for prepared in PREPARED.values()],
+                            "yes": "Yes" if code == "en" else phrase(code, "yes"),
+                            "no": "No" if code == "en" else phrase(code, "no")} for code in VOICE_LANGUAGES},
         "tts": {"available": available, "provider": provider, "model": tts_model},
         "stt": {"available": available, "provider": provider, "model": stt_model},
     }
 
 
 def _fixed_reply(key: str, language: str, settings: Settings) -> dict | None:
-    if key != "languages" or language != "en" or len(settings.voice_computer_speaks) == len(VOICE_LANGUAGES):
+    if key != "languages" or language != "en":
         return _binding(FIXED_REPLIES[key] if language == "en" else phrase(language, key), language, settings)
     names = [_NAMES[code] for code in settings.voice_computer_speaks]
     spoken = " and ".join(filter(None, (", ".join(names[:-1]), names[-1]))) if names else ""
@@ -265,10 +239,9 @@ def _token_key(settings: Settings) -> bytes | None:
     secret = settings.voice_token_secret.strip()
     if secret:
         return hashlib.sha256(b"infotrust-voice-token|" + secret.encode()).digest()
-    for api_key in (settings.elevenlabs_api_key.strip(), settings.gemini_api_key.strip()):
-        if api_key:
-            # Derived one-way from the server-only provider key: never leaves the server.
-            return hmac.new(api_key.encode(), b"infotrust-voice-token-v1", hashlib.sha256).digest()
+    if api_key := settings.elevenlabs_api_key.strip():
+        # Derived one-way from the server-only provider key: never leaves the server.
+        return hmac.new(api_key.encode(), b"infotrust-voice-token-v1", hashlib.sha256).digest()
     return None
 
 
@@ -340,14 +313,15 @@ def speech_binding(response: QAResponse, settings: Settings, *, conversation: bo
     """
     if not voice_configured(settings):
         return None
-    # Someone who asked in Hausa hears Hausa. Without a complete, checked translation the
-    # English answer is spoken instead of a mixed or shortened one.
+    # Someone who asked in Hausa hears Hausa, or reads it.
     local = local_spoken_answer(response)
     if local is not None:
         spoken = _binding(local, response.original_language, settings)
         # What may not be said in their language is written in it, not said in English.
         if spoken is not None or not can_be_spoken(local, response.original_language, settings):
             return spoken
+    elif conversation and response.original_language in NIGERIAN:
+        return None  # there is no complete, checked translation: the English answer is shown, not spoken
     text = spoken_answer(response) if conversation else response.display_text
     return _binding(text, response.display[0].text.lang, settings)
 
@@ -379,7 +353,7 @@ def validate_audio(
         raise VoiceRequestRejected("AUDIO_TOO_LARGE", 413, "The recording is too large.")
     if len(audio) < 64:
         raise VoiceRequestRejected("AUDIO_EMPTY", 400, "The recording is empty.")
-    mime = _GEMINI_MIME.get(mime, mime)
+    mime = _SAME_MIME.get(mime, mime)
     duration = _wav_duration_ms(audio) if mime == "audio/wav" else None
     if mime == "audio/wav" and duration is None:
         raise VoiceRequestRejected("AUDIO_INVALID", 400, "The recording could not be read.")
@@ -431,9 +405,7 @@ def _sense_in(result: Transcript, expected: str | None) -> bool:
                        unsure=result.unsure or (expected is not None and result.language == expected))
 
 
-def _listen(
-    provider: GeminiVoiceProvider | ElevenLabsVoiceProvider, audio: bytes, mime: str, hint: str | None
-) -> tuple[Transcript, bool]:
+def _listen(provider: ElevenLabsVoiceProvider, audio: bytes, mime: str, hint: str | None) -> tuple[Transcript, bool]:
     """What was said, and whether it makes sense in one of the five languages.
 
     ``hint`` is the language to expect. The others are always allowed with it, so that
@@ -493,7 +465,7 @@ def _hear(provider, spitch, audio: bytes, mime: str, language: str | None, hint:
 
 
 def transcribe(
-    provider: GeminiVoiceProvider,
+    provider: ElevenLabsVoiceProvider,
     audio: bytes,
     content_type: str | None,
     declared_duration_ms: int | None,
@@ -648,12 +620,12 @@ def _check_speech_request(text: str, language: str, speech_token: str, settings:
         )
 
 
-def _speech_key(provider: GeminiVoiceProvider | ElevenLabsVoiceProvider, text: str, language: str) -> str:
+def _speech_key(provider: ElevenLabsVoiceProvider | SpitchVoiceProvider, text: str, language: str) -> str:
     return speech_key(provider.provider, provider.tts_model, provider.tts_voice, language, text)
 
 
 def cached_speech(
-    provider: GeminiVoiceProvider | ElevenLabsVoiceProvider,
+    provider: ElevenLabsVoiceProvider | SpitchVoiceProvider,
     text: str,
     language: str,
     speech_token: str,

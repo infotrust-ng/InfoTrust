@@ -8,7 +8,8 @@
 
 FOLDER holds files named as in Docs/RECORDING_GUIDE.md, such as ``president.ha.m4a``. It must be outside the
 repository, and so must the form. A speaker is a number, never a name; the name is only on the form. With
-``--computer`` the files are clips of a computer's voice that this native speaker has listened to and approved.
+``--computer`` the files are clips of a computer's voice that this native speaker has listened to and approved. In Igbo only
+people's recordings are taken.
 
 Only texts that are approved (``APPROVED`` in app/modules/ai/prepared_texts.py) are taken. The sound is only turned
 into the format that InfoTrust plays. It goes to the storage of ``STORAGE_BACKEND`` and nowhere else: no speech
@@ -120,6 +121,9 @@ def add(store: storage.ObjectStorage, folder: Path, about: dict, form: Path | No
         text = texts.spoken_texts(language)[name]
         if not texts.approved(name, language):
             problems.append(f"{clip}: this text is not approved yet")
+            continue
+        if about["made_by"] == "computer" and language in recordings.PEOPLE_ONLY:
+            problems.append(f"{clip}: no computer may speak {texts.LANGUAGES[language]}, only people")
             continue
         try:
             wav = as_wav(path)

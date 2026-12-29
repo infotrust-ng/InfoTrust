@@ -20,7 +20,8 @@
  *   never guessed. The speech service is told which language to expect once that is known,
  *   but the words decide. What it cannot make out is never sent on as a question: the person
  *   is asked to repeat it, and after that offered to type. When a question only sounds like one of the
- *   prepared ones, InfoTrust asks "Did you mean…?" and answers after a yes. InfoTrust names the
+ *   prepared ones, InfoTrust asks "Did you mean…?" and answers after a yes. That yes or no can be
+ *   tapped, and so can the five prepared questions, also without a microphone. InfoTrust names the
  *   languages only while the microphone is closed, so that it cannot take its own voice for a request;
  * - the answer comes from the existing grounded QA pipeline, and only its
  *   validated `speech` text (bound by the backend's `speech_token`) is spoken;
@@ -65,6 +66,10 @@ export interface VoiceSessionSnapshot {
   /** InfoTrust hears itself on this device, so while it speaks only a tap interrupts it. */
   tapToInterrupt: boolean;
   micOpen: boolean;
+  /** The prepared questions to tap, in the language of the conversation. Empty while they are no help. */
+  questions: string[];
+  /** The two answers to tap under "Did you mean…?". */
+  yesNo: { yes: string; no: string } | null;
 }
 
 type FixedReply = 'greeting' | 'thanks' | 'switched' | 'which_language' | 'languages' | 'say_again' | 'offer_typing';
@@ -76,6 +81,7 @@ export interface VoiceSessionStatus {
   message?: string | null;
   wake_phrase?: string;
   agent?: { available: boolean } | null;
+  prepared?: Partial<Record<QALanguage, { questions: string[]; yes: string; no: string }>>;
   replies?: FixedReplies & {
     by_language?: Partial<Record<QALanguage, FixedReplies>>;
     /** The same words, for a language in which they cannot be said. */
@@ -338,6 +344,10 @@ export class VoiceSession {
   private meant: { question: string; language: QALanguage } | null = null;
   /** Times in a row that InfoTrust could not tell what was asked. */
   private unheard = 0;
+  /** The last thing they said was not made out. */
+  private missed = false;
+  /** They tapped to talk. Somebody who only taps questions is not listened to. */
+  private talking = false;
   private lastSpeech: SpeechBinding | null = null;
   private keptAudio = new Map<string, Blob>();
 
@@ -368,6 +378,8 @@ export class VoiceSession {
       language: null,
       tapToInterrupt: false,
       micOpen: false,
+      questions: [],
+      yesNo: null,
     };
   }
 
@@ -380,7 +392,50 @@ export class VoiceSession {
 
   private set(patch: Partial<VoiceSessionSnapshot>) {
     this.snap = { ...this.snap, ...patch };
+    this.snap = { ...this.snap, ...this.toTap() };
     this.listeners.forEach((fn) => fn());
+  }
+
+  // --- Tapping instead of talking ----------------------------------------------------------
+
+  private toTap(): Pick<VoiceSessionSnapshot, 'questions' | 'yesNo'> {
+    const { phase, answer, outcome, language } = this.snap;
+    const texts = (code: QALanguage) => this.status?.prepared?.[code];
+    if (this.meant) return { questions: [], yesNo: texts(this.meant.language) ?? { yes: 'Yes', no: 'No' } };
+    const free = phase === 'idle' || phase === 'listening' || phase === 'speaking' || phase === 'error';
+    const answered = answer !== '' && (outcome === 'answered' || outcome === 'partially_answered');
+    return { questions: free && (!answered || this.missed) ? texts(language ?? 'en')?.questions ?? [] : [], yesNo: null };
+  }
+
+  /** Get the questions to tap when the screen opens. It opens no microphone, and without them people can still talk. */
+  async loadQuestions(): Promise<void> {
+    const status = this.deps.isOnline() ? await this.deps.checkStatus().catch(() => null) : null;
+    if (!status?.available || this.status) return;
+    this.status = status;
+    this.set({});
+  }
+
+  /** One of the five questions was tapped. It is asked in exactly these words, with or without a microphone. */
+  choose(question: string): void {
+    const { questions, language } = this.snap;
+    if (!questions.includes(question)) return;
+    if (!this.deps.isOnline()) {
+      this.fail(VOICE_UNAVAILABLE);
+      return;
+    }
+    this.dropTake();
+    this.introduced = true; // nobody has to say which language it is any more
+    void this.answer(question, language ?? 'en');
+  }
+
+  /** "Did you mean…?" was answered with a tap. */
+  confirm(yes: boolean): void {
+    const { meant } = this;
+    if (!meant) return;
+    this.dropTake();
+    this.meant = null;
+    if (yes) void this.answer(meant.question, meant.language);
+    else void this.askToRepeat();
   }
 
   toggleMute(): boolean {
@@ -447,6 +502,7 @@ export class VoiceSession {
 
   private async open(hello: boolean): Promise<void> {
     if (this.mic || this.turn) return; // already open, or opening, or reading out the languages
+    this.talking = true;
     // A stale "microphone off" flag must never prevent an explicit start.
     this.set({ muted: false, tapToInterrupt: false });
     const seq = ++this.seq;
@@ -546,6 +602,7 @@ export class VoiceSession {
     this.languageAskedFor = null;
     this.meant = null;
     this.unheard = 0;
+    this.missed = false;
     this.lastSpeech = null;
     this.keptAudio.clear();
     this.introduced = false;
@@ -562,6 +619,7 @@ export class VoiceSession {
   }
 
   private teardown() {
+    this.talking = false;
     this.dropTake();
     this.cancelTurn();
     this.closeMic();
@@ -782,6 +840,7 @@ export class VoiceSession {
     }
     if (nothing) {
       // Just the wake phrase is answered by listening.
+      this.missed ||= !present;
       this.listen(present ? null : NOT_CAUGHT);
       return;
     }
@@ -836,6 +895,7 @@ export class VoiceSession {
       return;
     }
     if (text.length < 3) {
+      this.missed = true;
       this.listen(TOO_SHORT);
       return;
     }
@@ -852,6 +912,7 @@ export class VoiceSession {
    * list. `question` is answered once they have said it.
    */
   private async askLanguage(question: string | null) {
+    this.missed = true;
     if (question) this.languageAskedFor = question;
     if (this.askedAgain) {
       await this.offerLanguages();
@@ -867,6 +928,7 @@ export class VoiceSession {
   /** It is not known what they asked. The second time in a row, offer typing as well. */
   private async askToRepeat() {
     this.unheard += 1;
+    this.missed = true;
     const turn = this.begin(null);
     this.set({ phase: 'thinking', message: null });
     const status = await this.deps.checkStatus().catch(() => null);
@@ -906,6 +968,7 @@ export class VoiceSession {
     turn.language = language;
     this.languageAskedFor = null;
     this.meant = null;
+    this.missed = false;
     this.set({ transcript: text, answer: '', notes: [], sources: [], message: null, phase: 'thinking', level: 0, language });
     let answer: VoiceAnswer;
     try {
@@ -1012,6 +1075,11 @@ export class VoiceSession {
 
   /** Listen for the next thing the person says. `message` replaces the usual caption. */
   private listen(message: string | null = null) {
+    if (!this.mic && !this.talking) {
+      // They tapped a question, and never asked to be listened to.
+      this.set({ phase: 'idle', level: 0, message });
+      return;
+    }
     if (!this.mic) {
       // Closed while the languages were read out.
       void this.openMic().then((open) => {

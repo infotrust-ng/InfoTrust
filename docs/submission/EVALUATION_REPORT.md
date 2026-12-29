@@ -304,8 +304,8 @@ listened and was told which language to expect; the words were matched as the ap
 
 The very first call took 15.8 s. Two questions with a “not” (one Hausa, one Yoruba) matched none of the five, as they should; the Yoruba one lost
 its “not” in the hearing. Five sentences a language, all from computer voices that nobody has approved, are far too few for a rate, and say nothing about real
-speakers. Spitch, a Nigerian speech service, was added as an option for these languages but **has not been tried**: there was no key. So no comparison
-between services can be given.
+speakers. ElevenLabs was then chosen as the only speech service (2026-12-29). Because mishearing is this common, the five questions, and the yes and no of
+“Did you mean …?”, can also be tapped. This was tested in a browser with scripted services, not with people.
 
 ### 4i. Typed questions in Pidgin, Hausa, Yoruba and Igbo (2026-12-29)
 176 questions, 44 in each language, written as people type (small letters, no tone marks, some English) and before any was run. Each went through

@@ -15,6 +15,9 @@ import path from 'node:path'
  */
 
 const RATE = 48000
+/** As /voice/status lists them: the five questions to tap, with yes and no, in each language. */
+export const PREPARED = JSON.parse(fs.readFileSync(new URL('../fixtures/prepared-questions.json', import.meta.url), 'utf8')) as
+  Record<string, { questions: string[]; yes: string; no: string }>
 export const dir = path.join(os.tmpdir(), 'infotrust-voice-wave')
 fs.mkdirSync(dir, { recursive: true })
 
@@ -132,7 +135,7 @@ export async function stubVoiceApi(context: BrowserContext, options: StubVoiceOp
     // them like the real API, or the browser logs a 404 that the console guard flags.
     if (p.endsWith('/auth/config')) return route.fulfill({ json: { data: { dev_auth_enabled: true, reviewer_token_required: true, jwks_configured: false, message: null } } })
     if (p.endsWith('/qa/status')) return route.fulfill({ json: { data: { available: qaAvailable, provider: qaAvailable ? 'mock' : null, model: null, code: qaAvailable ? null : 'QA_NOT_CONFIGURED', message: qaAvailable ? null : 'Grounded question answering is not configured on this deployment.', retrieval: { available: true, approved_sources_only: true } } } })
-    if (p.endsWith('/voice/status')) return route.fulfill({ json: { data: { available: voiceAvailable, mode: 'online_only', provider: voiceAvailable ? 'elevenlabs' : null, code: voiceAvailable ? null : 'VOICE_NOT_CONFIGURED', message: voiceAvailable ? null : 'Voice is unavailable — online service required.', speech_languages: voiceAvailable ? ['en'] : [], max_upload_bytes: 5_000_000, wake_phrase: 'hey infotrust', agent: { available: false, id: null, wake_phrase: 'hey infotrust', session_endpoint: null }, replies: voiceAvailable ? { greeting: { text: "Hi, I'm InfoTrust. Which language would you like: English, Pidgin, Hausa, Yoruba or Igbo? Or just ask me about the elections.", language: 'en', speech_token: 'v1.9999999999.hello' }, thanks: null } : { greeting: null, thanks: null } } } })
+    if (p.endsWith('/voice/status')) return route.fulfill({ json: { data: { available: voiceAvailable, mode: 'online_only', provider: voiceAvailable ? 'elevenlabs' : null, code: voiceAvailable ? null : 'VOICE_NOT_CONFIGURED', message: voiceAvailable ? null : 'Voice is unavailable — online service required.', speech_languages: voiceAvailable ? ['en'] : [], max_upload_bytes: 5_000_000, wake_phrase: 'hey infotrust', prepared: PREPARED, agent: { available: false, id: null, wake_phrase: 'hey infotrust', session_endpoint: null }, replies: voiceAvailable ? { greeting: { text: "Hi, I'm InfoTrust. Which language would you like: English, Pidgin, Hausa, Yoruba or Igbo? Or just ask me about the elections.", language: 'en', speech_token: 'v1.9999999999.hello' }, thanks: null } : { greeting: null, thanks: null } } } })
     if (p.endsWith('/voice/transcribe')) return route.fulfill({ json: { data: { transcript: 'When do polls open?', language: 'en', clarification_reasons: [], requires_confirmation: true, model: 'stub' } } })
     if (p.endsWith('/qa/ask')) {
       if (!qaAvailable) return route.fulfill({ status: 503, json: { error: { code: 'QA_NOT_CONFIGURED', message: 'Grounded question answering provider is not configured', details: null } } })

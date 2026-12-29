@@ -29,7 +29,8 @@ from app.api.v1 import qa as qa_api
 from app.api.v1.qa import AskQuestionInput
 from app.core.config import Settings, get_settings
 from app.core.rate_limit import RateLimitedRoute, provider_slot, provider_slot_async, rate_limit
-from app.modules.ai.providers.voice import GeminiVoiceProvider, VoiceProviderError
+from app.modules.ai.providers.elevenlabs_voice import ElevenLabsVoiceProvider
+from app.modules.ai.providers.voice import VoiceProviderError
 from app.services import voice as voice_service
 
 logger = logging.getLogger(__name__)
@@ -40,7 +41,7 @@ Database = Annotated[Session, Depends(get_db)]
 Language = Literal["en", "pcm", "ha", "yo", "ig"]
 
 
-def get_voice_provider(settings: AppConfig) -> GeminiVoiceProvider:
+def get_voice_provider(settings: AppConfig) -> ElevenLabsVoiceProvider:
     return voice_service.build_voice_provider(settings)
 
 

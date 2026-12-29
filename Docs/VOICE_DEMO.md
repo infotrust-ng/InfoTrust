@@ -18,6 +18,9 @@ voice it is: “a native speaker's recording” or “a computer voice”. On 29
 InfoTrust knew which language to expect. It recognised 3 of 5 in Pidgin, 1 in Hausa, 3 in Yoruba and 2 in Igbo. For the others it asked “Did you mean …?” or
 searched as usual. It never took one for the wrong question. Real people may do better or worse, so practise with the person who will speak.
 
+**The five questions are also buttons on the voice screen.** Tapping one needs no microphone, so mishearing cannot spoil it. They are in English until
+a conversation is in another language. If you use a button, say so: “I am tapping the question now.”
+
 ## The day before
 
 - [ ] Put the video, with captions, **on the laptop and on a phone**. Play it once with the internet off.
@@ -41,10 +44,10 @@ Give each step **ten seconds**, then go to the next. Do not repair anything in f
 
 | What you see | Do this first | If that does not help | You can say |
 |---|---|---|---|
-| It does not hear you, or hears it wrong | Tap the circle and ask again, close to the microphone, in English | Type the same question on the home page | “It asks again when it is not sure. It does not guess.” |
-| The room is noisy, or it stops itself | Turn the loudspeaker down. Interrupt with a tap | Type the question | “Noise is a known limit. A tap always works.” |
+| It does not hear you, or hears it wrong | Tap the question on the voice screen. If it asks “Did you mean …?”, tap Yes or No | Type the same question on the home page | “It asks again when it is not sure. It does not guess.” |
+| The room is noisy, or it stops itself | Turn the loudspeaker down. Tap the question instead of speaking. Interrupt with a tap | Type the question | “Noise is a known limit. A tap always works.” |
 | The answer is there but nothing is spoken | Read the written answer aloud and open the source | Go on by typing | “The speech service is not answering. The answer and its source are the same.” |
-| “Voice is unavailable” | Type the same question | Play the video from 01:15 | “Voice needs an online service. Typing works without it.” |
+| “Voice is unavailable” | Type the same question | Play the video from 01:15 | “Voice needs one online service, and it is not answering. Typing works without it.” |
 | “The voice service is busy” or “Try again”, or no answer after 20 seconds | Ask once more | Show the screenshots | “The answer service is busy. It says so instead of making something up.” |
 | The site does not load | Switch to the hotspot | Play the video from the laptop | “We have lost the connection. This is a recording of the same thing.” |
 | A wrong or strange answer | Open the source and compare aloud | Say that it is wrong, and write it down | “That is why every answer shows its source.” |

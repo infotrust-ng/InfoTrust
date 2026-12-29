@@ -229,6 +229,7 @@ _JEV_CODES = (
     "TIMEOUT",
     "TOO_MANY_EVIDENCE_DOCUMENTS",
     "UNEXPECTED_ERROR",
+    "SPEECH_LANGUAGE_UNSUPPORTED",
     "UNSUPPORTED_ENCODING",
     "UNSUPPORTED_MODEL",
 )
@@ -380,6 +381,8 @@ _VOICE_CODES: dict[str, str] = {
             "language_undetermined",
             # Spitch is never called without a language; the usual service listens instead.
             "LANGUAGE_UNKNOWN",
+            # ElevenLabs never speaks Igbo; the answer is on the screen.
+            "SPEECH_LANGUAGE_UNSUPPORTED",
             "language_not_supported_for_speech",
             "selected_language_mismatch",
         ),

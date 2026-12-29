@@ -69,9 +69,11 @@ Required for submission. Be candid: honest limits score better than hidden ones.
   Where email sign-up is enabled, the email address and password are held by the identity provider (Supabase), not by
   InfoTrust.
 - **Outside companies:** the words of a question, typed or spoken, are sent to Google (Gemini) to find and translate the answer; Groq is an
-  optional backup for English questions. Voice questions are sent as audio to an online speech provider (ElevenLabs or Google; Spitch is an
-  option, switched off) for transcription, under that provider's own data terms. Spitch processes data in the United States and does
-  not say how long it keeps a recording. Google's terms for **unpaid** accounts let it use what is sent to improve its products and let people
+  optional backup for English questions. Voice questions are sent as audio to one speech company, ElevenLabs, for transcription, under its own
+  data terms; so is the text of an answer that a computer voice reads out. Google does not get the recording of a spoken question; a voice
+  note that is uploaded as a claim does go to Google, where claim checking runs. A question that is tapped on the voice screen sends no sound.
+  ElevenLabs' terms let it use what it is sent, voices included, to improve its services unless the account switches this off; whether the live account has done
+  so has not been checked. Google's terms for **unpaid** accounts let it use what is sent to improve its products and let people
   read it; paid accounts are excluded from that. The tests of 29 December 2026 used an unpaid account and invented questions only. A public
   service must use a paid one; the live account has not been checked. ElevenLabs keeps request history (audio, transcripts and the
   spoken answer text) by default; its zero-retention mode is enterprise-only and is requested only when
@@ -91,17 +93,19 @@ Required for submission. Be candid: honest limits score better than hidden ones.
 - Languages: English supported; Pidgin partial; Hausa, Yoruba and Igbo experimental. Matching for ha/yo/ig mostly
   needs translation: the offline glossary (not reviewed by native speakers) improves ranking of short questions only; held-out recall stays 0. Typed QA auto-detects the five language codes and translates validated answer statements back into the question language with a machine-translation caveat; English frames (headlines, caveats, clarification prompts and source lines) remain English-only in typed search until native review.
 - **Voice languages.** Only English is spoken by default. Pidgin, Hausa, Yoruba and Igbo questions are accepted and answered in
-  writing. Their voices are **experimental and off**. In a trial on 2026-12-27 with real services and computer-made questions,
+  writing. Their voices are **experimental and off**. They are meant to be native speakers' recordings; a computer voice is used only after a
+  native speaker has approved it, and never in Igbo. In a trial on 2026-12-27 with real services and computer-made questions,
   English and Pidgin were heard word for word, Igbo nearly, Hausa partly and Yoruba not at all; two of eight questions were
   answered, and the other six got "not found", a question back or a refusal. Replies took 7 to 22 seconds. On 2026-12-29, with the
   expected language given and five prepared questions in each language, spoken by a computer, 11 of 20 were recognised, 6 led to “Did you mean …?”, 3 to
-  the usual search, and none was taken for the wrong question. Later repairs were tested with scripted services only. **No native speaker has checked the wording, the translations or the voices.** On the live site a Nigerian language is
+  the usual search, and none was taken for the wrong question. So mishearing is likely; the five questions can also be tapped. Later repairs were tested with scripted services only. **No native speaker has checked the wording, the translations or the voices.** On the live site a Nigerian language is
   spoken only after at least three real speakers have tried five prepared questions without a wrong answer. None has passed yet.
 - **Recorded voices.** InfoTrust can play a native speaker's recording of a prepared answer, only with the speaker's written consent for public
   use. Voices are never cloned or imitated, and recordings and forms stay in private storage. There are none yet.
 - **Typed questions in Pidgin, Hausa, Yoruba and Igbo.** 117 of 176 new questions were handled rightly on the first run with a scripted model; the
   search was repaired afterwards. A test with the real model stopped after 12 of 100 questions, all English, so the real model has not been
   measured in these four languages (`EVALUATION_REPORT.md` §4i).
+- Voice depends on one outside speech company. When it fails there is no spoken service, only typing.
 - Voice has not been tested by real people, with real accents, in noisy places or on real phones. A cough can stop it; very deep or
   very quick voices sometimes cannot interrupt it with one short word (a tap can). The opt-in hands-free wake word is
   experimental: it caught about 73% of the wakes on recordings it had not seen, with about 0.9 false ones an hour on

@@ -74,7 +74,7 @@ def site(monkeypatch, tmp_path):
         db.add(page)
         db.commit()
         ids = SimpleNamespace(source=source.id, page=page.id)
-    settings = Settings(app_env="test", enable_dev_auth=True, jwt_dev_secret="x", gemini_api_key="unused",
+    settings = Settings(app_env="test", enable_dev_auth=True, jwt_dev_secret="x", gemini_api_key="unused", elevenlabs_api_key="unused",
                         qa_trace_enabled=False)
     model = Model()
     monkeypatch.setattr(qa, "get_qa_pipeline", lambda _: QuestionAnsweringPipeline(model))

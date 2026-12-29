@@ -107,7 +107,7 @@ def test_what_a_service_does_not_bill_is_not_counted():
     other = Meter(service(lambda _: httpx.Response(503), []), max_usd=1.0)
     for voice in (gemini(google), eleven(other)):
         with pytest.raises(VoiceProviderError):
-            voice.synthesize("Kedu", "ig")
+            voice.synthesize("Sannu", "ha")
     assert (google.spent, google.calls[0].certain, google.stopped) == (0, True, "")
     assert other.spent > 0 and not other.calls[0].certain
 

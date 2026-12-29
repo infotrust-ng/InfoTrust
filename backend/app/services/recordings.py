@@ -8,7 +8,8 @@ They are kept in the private storage, never in the repository, with one list (``
 - the list says that the speaker agreed in writing to public use, and
 - the sound is the very file that was put there.
 
-A computer-made clip can be put there too, once a native speaker has approved that clip. Nothing
+A computer-made clip can be put there too, once a native speaker has approved that clip. Not in Igbo,
+which only people may speak here. Nothing
 here sends a recording to a speech service: a speaker's voice is never copied or imitated.
 """
 
@@ -33,6 +34,7 @@ logger = logging.getLogger(__name__)
 
 FOLDER = "voice-recordings"
 MANIFEST = f"{FOLDER}/manifest.json"
+PEOPLE_ONLY = frozenset({"ig"})  # languages in which no computer's clip may be played
 _KEEP_SECONDS = 300.0  # so a recording that is withdrawn is silent within five minutes
 _RETRY_SECONDS = 60.0
 
@@ -110,6 +112,8 @@ def _usable(name: str, language: str, settings: Settings) -> Recording | None:
     if not texts.approved(name, language):
         return None
     recording = _recordings(settings).get(f"{name}.{language}")
+    if recording and language in PEOPLE_ONLY and recording.made_by != "speaker":
+        return None
     return recording if recording and recording.code == texts.code(name, language) else None
 
 

@@ -37,6 +37,9 @@ from .voice import SynthesizedAudio, Transcript, VoiceProviderError
 # "yo" with HTTP 400 (unsupported_language), and then nothing is spoken at all. Igbo is on
 # neither list, and eleven_multilingual_v2 does not accept the setting for these languages.
 _SPOKEN_AS = {"eleven_v3": frozenset({"ha"})}
+# Never spoken by ElevenLabs, whatever the settings say (owner, 2026-12-29): Igbo is on none of its lists, and
+# its voices only guess at it.
+_NEVER_SPOKEN = frozenset({"ig"})
 # Scribe has no Pidgin of its own and writes it down as English.
 _LISTENED_FOR_AS = {"pcm": "en"}
 # Only these models can be told about more than one language.
@@ -89,6 +92,7 @@ class ElevenLabsVoiceProvider:
         timeout_seconds: float = 30.0,
         max_response_bytes: int = 8 * 1024 * 1024,
         zero_retention: bool = False,
+        key_terms: tuple[str, ...] = (),
         transport: httpx.BaseTransport | None = None,
         observer: CallObserver | None = None,
     ) -> None:
@@ -103,6 +107,8 @@ class ElevenLabsVoiceProvider:
         self.timeout_seconds = timeout_seconds
         self.max_response_bytes = max_response_bytes
         self.zero_retention = zero_retention
+        # Words to listen for, at an extra price. Only scripts/voice_hearing.py tries them; InfoTrust sends none.
+        self.key_terms = key_terms
         self.transport = transport
         # Hook (model, purpose, status) for call accounting; never sees content.
         self.observer = observer
@@ -128,6 +134,8 @@ class ElevenLabsVoiceProvider:
             also = dict.fromkeys(_LISTENED_FOR_AS.get(code, code) for code in others)
             if also := [code for code in also if code != expected]:
                 data["secondary_language_codes"] = also  # sent as one form field each
+        if self.key_terms:
+            data["keyterms"] = list(self.key_terms)
         body = self._request_json(
             "POST",
             "/speech-to-text",
@@ -154,6 +162,8 @@ class ElevenLabsVoiceProvider:
     def synthesize(self, text: str, language: str) -> SynthesizedAudio:
         if not self._api_key:
             raise VoiceProviderError("CONFIGURATION_ERROR")
+        if language in _NEVER_SPOKEN:
+            raise VoiceProviderError("SPEECH_LANGUAGE_UNSUPPORTED")
         payload = {"text": text, "model_id": self.tts_model}
         if language in _SPOKEN_AS.get(self.tts_model, ()):
             payload["language_code"] = language

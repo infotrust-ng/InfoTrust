@@ -223,7 +223,7 @@ def test_tone_marks_capitals_and_punctuation_do_not_count(db, monkeypatch):
 # --- in the answer ------------------------------------------------------------------------------
 
 def _worded(db, response, *, entered_by="voice", **switches):
-    settings = Settings(app_env="test", enable_dev_auth=True, jwt_dev_secret="x", gemini_api_key="x", **switches)
+    settings = Settings(app_env="test", enable_dev_auth=True, jwt_dev_secret="x", elevenlabs_api_key="x", **switches)
     body = SimpleNamespace(entered_by=entered_by, text=response.original_question)
     return qa._worded(response, body, db, settings)
 
@@ -234,7 +234,8 @@ def test_an_approved_text_is_spoken_only_with_the_voice_on_and_written_otherwise
     text = texts.PREPARED["president"].say["ha"]
     on_and_passed = {"voice_speak_hausa": True, "voice_computer_languages": "en,ha"}
     before = _worded(db, response, **on_and_passed)
-    assert before["speech"]["text"] != text and before["local"]["answer"] is None  # its translation failed
+    # Its translation failed. The English answer is shown, and not spoken to somebody who asked in Hausa.
+    assert before["speech"] is None and before["local"]["answer"] is None
     _approve(monkeypatch)
     # Not even a computer voice that has passed says it: that takes a recording, or an approved clip.
     written = _worded(db, response, **on_and_passed)
@@ -248,7 +249,7 @@ def test_an_approved_text_is_spoken_only_with_the_voice_on_and_written_otherwise
     # A person approved these words: only the other notice is left.
     assert len(before["local"]["caveats"]) == 2 and len(off["local"]["caveats"]) == 1
     typed = _worded(db, response, entered_by="keyboard", **on_and_passed)
-    assert typed == before | {"speech": typed["speech"]} and typed["speech"]["text"] != text
+    assert typed == before | {"speech": typed["speech"]} and typed["speech"]["language"] == "en"  # "Listen" reads what is shown
 
 
 def test_a_failure_never_costs_the_answer(monkeypatch):

@@ -1640,3 +1640,111 @@ test('a service that never replies is given up on, and an unplugged microphone i
   assert.deepEqual([h.session.getSnapshot().phase, h.session.getSnapshot().message, h.phone.micOpen], ['error', MIC_FAILED, false]);
   h.session.dispose();
 });
+
+// --- Tapping a question, or yes and no --------------------------------------------------------
+
+const PREPARED = {
+  en: { questions: ['When is the presidential election?', 'What time does voting start and end?'], yes: 'Yes', no: 'No' },
+  ha: { questions: ['Yaushe ne zaɓen shugaban ƙasa?', 'Da ƙarfe nawa ake fara zaɓe kuma a ƙare?'], yes: 'Eh', no: "A'a" },
+};
+const withQuestions = (deps = {}) => multilingual({ checkStatus: async () => ({ available: true, replies: REPLIES, prepared: PREPARED }), ...deps });
+const done = (h) => h.phone.until(() => !['thinking', 'speaking'].includes(h.session.getSnapshot().phase), 10000);
+
+test('a question can be tapped before anything is said, and no microphone is opened for it', async () => {
+  const h = withQuestions();
+  assert.deepEqual(h.session.getSnapshot().questions, []);
+  await h.session.loadQuestions();
+  assert.deepEqual([h.session.getSnapshot().questions, h.session.getSnapshot().phase], [PREPARED.en.questions, 'idle']);
+  h.session.choose(PREPARED.en.questions[1]);
+  await done(h);
+  const snap = h.session.getSnapshot();
+  assert.deepEqual([h.sent.texts, h.sent.ask, h.sent.transcribe], [[PREPARED.en.questions[1]], ['en'], 0]);
+  assert.deepEqual([snap.phase, snap.transcript, snap.turns, snap.language], ['idle', PREPARED.en.questions[1], 1, 'en']);
+  assert.deepEqual([h.phone.opened, h.phone.micOpen], [0, false], 'a tap on a question is no leave to listen');
+  assert.deepEqual(snap.questions, [], 'the answer is on the screen');
+  // The orb still starts a conversation, in the language that is known by now.
+  await h.speak('And in Lagos?', 'en', true);
+  assert.deepEqual([h.phone.opened, h.sent.texts.at(-1), h.sent.expected], [1, 'And in Lagos?', ['en']]);
+  h.session.dispose();
+});
+
+test('tapping a question works when the microphone is blocked', async () => {
+  const h = withQuestions({ createMic: () => ({ open: async () => { throw Object.assign(new Error('no'), { name: 'NotAllowedError' }); }, close() {} }) });
+  await h.session.loadQuestions();
+  await h.session.start();
+  assert.deepEqual([h.session.getSnapshot().phase, h.session.getSnapshot().questions], ['error', PREPARED.en.questions]);
+  h.session.choose(PREPARED.en.questions[0]);
+  await done(h);
+  assert.deepEqual([h.session.getSnapshot().phase, h.session.getSnapshot().answer !== ''], ['idle', true]);
+  h.session.dispose();
+});
+
+test('the questions come back, in the language of the conversation, when somebody was not heard', async () => {
+  const h = withQuestions();
+  await h.speak('Yaushe ne zaɓen gwamna?', 'ha', true, true);
+  assert.deepEqual(h.session.getSnapshot().questions, [], 'they are no help beside a good answer');
+  await h.speak('Ik bouw niet.', 'ha', false, false);
+  assert.deepEqual([h.sent.spoken.at(-1), h.session.getSnapshot().questions], ['again ha', PREPARED.ha.questions]);
+  h.session.choose(PREPARED.ha.questions[0]);
+  await done(h);
+  assert.deepEqual([h.sent.texts.at(-1), h.sent.ask.at(-1)], [PREPARED.ha.questions[0], 'ha']);
+  assert.deepEqual([h.session.getSnapshot().questions, h.session.getSnapshot().phase, h.phone.micOpen], [[], 'listening', true]);
+  h.session.dispose();
+});
+
+test('a tapped question stops what InfoTrust was saying or working out', async () => {
+  const h = withQuestions();
+  let late;
+  const { ask } = h.session.deps;
+  h.session.deps.ask = (text, ...rest) => (text === 'Who won?' ? new Promise((resolve) => { late = resolve; }) : ask(text, ...rest));
+  await h.session.loadQuestions();
+  h.session.snap = { ...h.session.snap, questions: ['Who won?', ...PREPARED.en.questions] };
+  h.session.choose('Who won?');
+  await settle();
+  h.session.snap = { ...h.session.snap, questions: PREPARED.en.questions };
+  h.session.choose(PREPARED.en.questions[0]);
+  await done(h);
+  late({ outcome: 'answered', display: [{ role: 'statement', text: 'Somebody won.' }], speech: null });
+  await settle();
+  assert.equal(h.session.getSnapshot().transcript, PREPARED.en.questions[0]);
+  assert.ok(!h.session.getSnapshot().answer.includes('Somebody won'));
+  assert.deepEqual(h.sent.spoken, ['answer in en']);
+  h.session.dispose();
+});
+
+test('only the listed questions can be tapped, and an older server lists none', async () => {
+  const h = withQuestions();
+  await h.session.loadQuestions();
+  h.session.choose('Who should I vote for?');
+  h.session.confirm(true); // nothing was asked back
+  await settle();
+  assert.deepEqual([h.sent.texts, h.session.getSnapshot().phase], [[], 'idle']);
+  h.session.dispose();
+  const older = multilingual();
+  await older.session.loadQuestions();
+  assert.deepEqual([older.session.getSnapshot().questions, older.session.getSnapshot().yesNo], [[], null]);
+  older.session.dispose();
+  const off = withQuestions({ checkStatus: async () => ({ available: false, code: 'VOICE_NOT_CONFIGURED', prepared: PREPARED }) });
+  await off.session.loadQuestions();
+  assert.deepEqual([off.session.getSnapshot().questions, off.session.getSnapshot().phase], [[], 'idle']);
+  off.session.dispose();
+});
+
+test('"Did you mean…?" is answered by tapping yes or no, in its own language', async () => {
+  for (const yes of [true, false]) {
+    const h = unsure();
+    h.session.deps.checkStatus = async () => ({ available: true, replies: REPLIES, prepared: PREPARED });
+    await h.speak(h.near, 'ha', true);
+    assert.deepEqual([h.session.getSnapshot().yesNo, h.session.getSnapshot().questions], [PREPARED.ha, []]);
+    h.session.confirm(yes);
+    await done(h);
+    assert.deepEqual(h.sent.texts, yes ? [h.near, MEANT.question] : [h.near]);
+    assert.equal(h.sent.spoken.at(-1), yes ? 'answer in ha' : 'again ha');
+    assert.equal(h.session.getSnapshot().yesNo, null);
+    assert.deepEqual(h.session.getSnapshot().questions, yes ? [] : PREPARED.ha.questions, 'after a no, the five questions are the way out');
+    h.session.confirm(true); // a second tap does nothing
+    await settle();
+    assert.equal(h.sent.texts.length, yes ? 2 : 1);
+    h.session.dispose();
+  }
+});

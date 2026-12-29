@@ -53,7 +53,7 @@ def fresh():
 
 @pytest.fixture
 def settings(tmp_path):
-    return Settings(app_env="test", enable_dev_auth=True, jwt_dev_secret="x", gemini_api_key="x", voice_speak_hausa=True,
+    return Settings(app_env="test", enable_dev_auth=True, jwt_dev_secret="x", elevenlabs_api_key="x", voice_speak_hausa=True,
                     storage_backend="local", local_storage_dir=str(tmp_path / "private"), voice_audio_cache_mb=0)
 
 
@@ -218,6 +218,20 @@ def test_a_computers_clip_needs_the_native_speaker_who_approved_it(monkeypatch, 
     assert heard(settings) and json.loads(store.get_object(recordings.MANIFEST))[CLIP]["made_by"] == "computer"
     with pytest.raises(ValidationError):
         recordings.Recording(code="c", sha256="s", made_by="computer")
+
+
+@needs_ffmpeg
+def test_no_computers_clip_is_taken_or_played_in_igbo(monkeypatch, settings, store, folder, capsys):
+    clip, text = "president.ig", texts.PREPARED["president"].say["ig"]
+    approve(monkeypatch, clip)
+    (folder / f"{CLIP}.wav").rename(folder / f"{clip}.wav")
+    assert tool.main(["add", str(folder), "--computer", "--approved-by", "7"], store) == 1
+    assert "no computer may speak Igbo" in capsys.readouterr().err
+    assert put(store, folder) == 0 and heard(settings, text, "ig")  # a person may
+    listed = json.loads(store.get_object(recordings.MANIFEST))
+    entry = {key: listed[clip][key] for key in ("code", "sha256")} | {"made_by": "computer", "approved_by": "7"}
+    store.put_object(recordings.MANIFEST, json.dumps({clip: entry}).encode(), "application/json")
+    assert heard(settings, text, "ig") is None  # however it got onto the list
 
 
 def test_a_recording_never_reaches_a_speech_service():

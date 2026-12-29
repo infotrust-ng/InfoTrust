@@ -5,12 +5,12 @@ InfoTrust is an electoral claim-verification **system**, not a single model. It 
 submissions, ranks them for human review, matches them to earlier published fact-checks, retrieves approved evidence,
 produces evidence-grounded **preliminary** assessments, and publishes only human-approved reports with verifiable
 integrity hashes.
-- **Components:** Google Gemini `gemini-3.5-flash-lite` (pinned; multimodal claim extraction, translation and question answering),
-  `gemini-3.5-transcribe` (speech-to-text) and `gemini-3.8-flash-tts` (text-to-speech) when the Gemini voice path is used.
-  Online voice speech-to-text and text-to-speech: ElevenLabs (`scribe_v3`; `eleven_multilingual_v2` for English) when
-  `ELEVENLABS_API_KEY` is set. Experimental voices, **off by default**: Pidgin (`eleven_multilingual_v2`, an English voice),
-  Hausa and Yoruba (`eleven_v3`), Igbo (Gemini text-to-speech). The speech provider never writes the answer, it only transcribes and reads the validated
-  QA answer. Spitch is built in as an option for the four Nigerian languages; it is off and was never tried with a real key. (Provider names are disclosed here for responsible-AI transparency; the UI itself is branded InfoTrust Voice.)
+- **Components:** Google Gemini `gemini-3.5-flash-lite` (pinned; multimodal claim extraction, translation and question answering).
+  Voice: ElevenLabs is the only speech service. `scribe_v3` hears all five languages; `eleven_multilingual_v2` speaks English. In Pidgin, Hausa,
+  Yoruba and Igbo only native speakers' approved recordings of the prepared answers are meant to be played, and other answers are shown in writing; there are
+  no recordings yet, so these languages are silent. ElevenLabs voices for Pidgin (`eleven_multilingual_v2`, an English voice), Hausa and Yoruba (`eleven_v3`) are
+  experimental and **off** until a native speaker approves them. Igbo is never spoken by a computer. The speech service never writes the answer, it only transcribes
+  and reads the validated QA answer. (Provider names are disclosed here for responsible-AI transparency; the UI itself is branded InfoTrust Voice.)
   TypeSafe JEV `jev-1.14.0` (the only judge of claims; with it off, every claim goes to a person. Published evaluation
   results were measured with the earlier Gemini judge). Deterministic rules: triage `triage-v1`,
   matching `match-v2` (lexical, with an offline Hausa/Yoruba/Igbo/Pidgin election glossary), evidence gate, temporal eligibility, fact grounding, citation validation. Media metadata inspection.
@@ -107,7 +107,8 @@ not been measured. Details: `EVALUATION_REPORT.md` §4i.
   Mitigations: reviewer-only display, must-confirm, label and date shown, never automatic.
 - **Missed match** (recall 0.29): duplicated reviewer effort, but safe.
 - **Misheard speech:** a question that is not understood must not be answered. The app then asks again. A lost "not" is the most
-  dangerous case: one Yoruba test question lost it with every service tried, and the app asks for it to be repeated.
+  dangerous case: one Yoruba test question lost it with every service tried, and the app asks for it to be repeated. As a backup, the five
+  prepared questions can be tapped on the voice screen, and “Did you mean …?” has a Yes and a No to tap.
 - **Wrong verdict:** no supported↔false flips and no definitive verdict without eligible evidence in the benchmark.
   The dominant error is **false abstention** (39% with an ideal judge). Users bear the lost usefulness; nobody is
   wrongly labelled.

@@ -92,6 +92,10 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
   const unavailable = snap.phase === 'unavailable';
 
   useEffect(() => {
+    if (open) void engine.loadQuestions();
+  }, [open, engine]);
+
+  useEffect(() => {
     if (!open) engine.endConversation();
     // The capability check and microphone request both happen in start(), i.e.
     // after an explicit Start/click. Checking here would put an await before
@@ -214,6 +218,13 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
           )}
         </div>
 
+        {snap.yesNo && (
+          <div className="flex flex-wrap items-center justify-center gap-2" role="group" aria-label="Yes or no" lang={snap.language ?? undefined}>
+            <button type="button" className="voice-control" onClick={() => engine.confirm(true)}>{snap.yesNo.yes}</button>
+            <button type="button" className="voice-control" onClick={() => engine.confirm(false)}>{snap.yesNo.no}</button>
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center justify-center gap-2">
           {listening && (
             <button type="button" className="voice-control" onClick={() => engine.finish()}>
@@ -255,6 +266,16 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
           </button>
         </div>
 
+        {!blocked && snap.questions.length > 0 && (
+          <div className="flex w-full max-w-2xl flex-wrap items-center justify-center gap-2" role="group" aria-label="Or tap a question">
+            <p className="w-full text-center text-xs text-emerald-200/80" aria-hidden="true">Or tap a question</p>
+            {snap.questions.map((question) => (
+              <button key={question} type="button" className="voice-control" lang={snap.language ?? 'en'} onClick={() => engine.choose(question)}>
+                {question}
+              </button>
+            ))}
+          </div>
+        )}
 
         {handsFree && <HandsFreeSwitch handsFree={handsFree} />}
 
@@ -269,9 +290,11 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
           </p>
           <p>
             The sound is checked on this device. Only when it hears you speak, or you press “Send now”, is that
-            recording sent to a speech company outside InfoTrust, sometimes to two, to turn it into text. The words
-            are then sent to an outside AI service to find the answer. InfoTrust does not store the recording, but
-            these companies may keep what they receive under their own terms. Please do not say anything private.
+            recording sent to a speech company outside InfoTrust to turn it into text. The words are then sent to
+            another company’s AI service to find and translate the answer. Answers that a computer voice reads out
+            are sent to the speech company too. InfoTrust does not store the recording, but these companies may keep
+            what they receive under their own terms. Please do not say anything private. If you tap a question
+            instead, no sound is sent.
             Your last three questions are remembered only until you close this screen.
           </p>
           <p>

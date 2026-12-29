@@ -110,7 +110,7 @@ Track 1 evaluation: `cd backend && python tests/evals/track1/run_track1_eval.py 
 | JEV (the only claim judge) | `JEV_ENABLED`, `JEV_ENDPOINT`, `JEV_API_KEY`/`TYPESAFE_API_KEY`, `JEV_MODEL`, `JEV_VERSION` |
 | Retrieval | `RETRIEVAL_TIMEOUT_MS`, `RETRIEVAL_MAX_ATTEMPTS`, `RETRIEVAL_CANDIDATE_LIMIT` |
 | Blockchain | `BLOCKCHAIN_RPC_URL`, `BLOCKCHAIN_CHAIN_ID` (42161), `BLOCKCHAIN_CONTRACT_ADDRESS`, `BLOCKCHAIN_PRIVATE_KEY`, `BATCH_*` |
-| Voice (online only) | `VOICE_ENABLED`, `VOICE_SPEAK_ENGLISH` (on), `VOICE_SPEAK_PIDGIN`, `VOICE_SPEAK_HAUSA`, `VOICE_SPEAK_YORUBA`, `VOICE_SPEAK_IGBO` (off: answered in writing), `VOICE_COMPUTER_LANGUAGES`, `GEMINI_TRANSCRIBE_MODEL`, `GEMINI_TTS_MODEL`, `GEMINI_TTS_VOICE`, `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_TTS_MODEL`, `ELEVENLABS_STT_MODEL`, `ELEVENLABS_AGENT_ID`, `VOICE_AGENT_TOOL_SECRET`, `VOICE_TOKEN_SECRET`, `VOICE_MAX_*`; optional and off: `SPITCH_API_KEY`, `SPITCH_HEARS`, `SPITCH_SPEAKS`, `SPITCH_VOICES`, `SPITCH_PIDGIN_CODE` |
+| Voice (online only) | `VOICE_ENABLED`, `VOICE_SPEAK_ENGLISH` (on), `VOICE_SPEAK_PIDGIN`, `VOICE_SPEAK_HAUSA`, `VOICE_SPEAK_YORUBA`, `VOICE_SPEAK_IGBO` (off: answered in writing), `VOICE_COMPUTER_LANGUAGES`, `ELEVENLABS_API_KEY` (the only speech service), `ELEVENLABS_VOICE_ID`, `ELEVENLABS_TTS_MODEL`, `ELEVENLABS_STT_MODEL`, `ELEVENLABS_AGENT_ID`, `VOICE_AGENT_TOOL_SECRET`, `VOICE_TOKEN_SECRET`, `VOICE_MAX_*`; switched off: `SPITCH_API_KEY`, `SPITCH_HEARS`, `SPITCH_SPEAKS`, `SPITCH_VOICES`, `SPITCH_PIDGIN_CODE` |
 
 Production refuses `AI_MOCK_MODE=true` and development auth. Deployment is described in `Docs/DEPLOYMENT.md` and
 `Docs/PRODUCTION_RELEASE_RUNBOOK.md`. Running a deployment is a separate, owner-authorised step.
@@ -170,11 +170,11 @@ claims are kept in their original language, and verification needs live translat
 
 **Voice.** People may ask in any of the five languages. For now only English answers are spoken aloud; Pidgin, Hausa, Yoruba
 and Igbo are answered in writing on the voice screen. In those four, InfoTrust recognises five common questions. If what it heard is
-nearly one of them, it asks “Did you mean …?” and answers only after a yes. Their voices are **experimental and switched off**:
+nearly one of them, it asks “Did you mean …?” and answers only after a yes. The five questions, and the yes and no, can also be tapped. Their voices are **experimental and switched off**:
 tested with computer-made voices only, and **no native speaker has approved the wording or the speech**. Each has its own switch
 (`VOICE_SPEAK_*`), which on the live site works only after at least three real speakers have tried the five questions without one wrong
-answer. A native speaker's recording can be used instead of a computer voice, with written consent
-([guide](Docs/RECORDING_GUIDE.md)); there are none yet. The voice screen has no language buttons; it follows the language that is spoken.
+answer. These languages are to be spoken by native speakers' recordings, with written consent ([guide](Docs/RECORDING_GUIDE.md)); there
+are none yet. A computer voice is used only after a native speaker has approved it, and never in Igbo. The voice screen has no language buttons; it follows the language that is spoken.
 
 **Typed questions** accept the five language codes
 (`en`, `pcm`, `ha`, `yo`, `ig`) and are auto-detected when no language is selected; validated answer statements are

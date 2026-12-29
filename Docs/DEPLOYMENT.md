@@ -99,12 +99,14 @@ Before deploying to production, ensure the following checks pass:
 5. **Secrets Hygiene**:
    - Never commit `.env` files. Only commit `.env.example` templates ([backend/.env.example](../backend/.env.example), [frontend/.env.example](../frontend/.env.example), [blockchain/.env.example](../blockchain/.env.example)).
 6. **Voice (ElevenLabs)**:
-   - `ELEVENLABS_API_KEY` enables the voice orb. `ELEVENLABS_VOICE_ID` must be a
+   - `ELEVENLABS_API_KEY` enables the voice orb. It is the only speech service: without it, voice is off even if
+     `GEMINI_API_KEY` is set. `ELEVENLABS_VOICE_ID` must be a
      voice the plan may use (free-tier keys cannot use library voices; 402/403 is
      reported as `VOICE_FORBIDDEN`).
    - `GEMINI_API_KEY` should belong to a project with billing switched on: a free one allows 15 requests a minute, and Google may
      use and read what is sent (see [VOICE_FIRST.md](VOICE_FIRST.md) §5).
-   - Optional, off: `SPITCH_API_KEY` with `SPITCH_HEARS` and `SPITCH_SPEAKS`. Get Spitch's written permission for public use first.
+   - In the ElevenLabs account, switch off the use of your data for training (*Terms and Privacy*, *Data use*).
+   - Leave `SPITCH_HEARS` and `SPITCH_SPEAKS` empty. Spitch stays switched off.
    - Optional: `ELEVENLABS_AGENT_ID` for Conversational AI mode and
      `VOICE_AGENT_TOOL_SECRET` for its server-side RAG tool. With no secret the
      tool endpoint stays closed (fail closed).

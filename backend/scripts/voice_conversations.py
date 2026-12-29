@@ -51,7 +51,7 @@ from app.modules.ai.providers.language import GeminiLanguageProvider  # noqa: E4
 from app.modules.ai.providers.promptly import SLOW_TEXT, SecondChanceLanguage, SecondChanceTranslation  # noqa: E402
 from app.modules.ai.providers.qa import create_gemini_qa_provider  # noqa: E402
 from app.modules.ai.providers.translation import GeminiTranslationProvider  # noqa: E402
-from app.modules.ai.providers.voice import VoiceProviderError  # noqa: E402
+from app.modules.ai.providers.voice import GeminiVoiceProvider, VoiceProviderError  # noqa: E402
 from app.modules.ai.qa_schemas import AnswerRequest, FollowUpRequest, UnderstandingRequest  # noqa: E402
 from app.modules.ai.schemas import TextInput  # noqa: E402
 from app.modules.ai.translation_schemas import TranslationRequest  # noqa: E402
@@ -182,6 +182,13 @@ def as_uploaded(wav: bytes) -> tuple[bytes, str]:
     return done.stdout, "audio/ogg"
 
 
+def gemini_voice(settings: Settings) -> GeminiVoiceProvider:
+    """For test clips only. InfoTrust itself has no Google voice, and speaks no Igbo with a computer's voice."""
+    return GeminiVoiceProvider(
+        api_key=settings.gemini_api_key.strip(), transcribe_model=settings.gemini_transcribe_model, tts_model=settings.gemini_tts_model,
+        tts_voice=settings.gemini_tts_voice, timeout_seconds=settings.voice_timeout_seconds)
+
+
 def application(setup: Settings, meter: Meter):
     """The production application with the simulator's records. Every request it makes passes ``meter``.
 
@@ -192,7 +199,7 @@ def application(setup: Settings, meter: Meter):
         _env_file=None, app_env="test", enable_dev_auth=True, jwt_dev_secret="simulated", ai_mock_mode=False,
         rate_limit_enabled=False, retrieval_mode="fts", voice_token_secret="part-c", groq_api_key="",
         voice_speak_pidgin=True, voice_speak_hausa=True, voice_speak_yoruba=True, voice_speak_igbo=True,  # to test them all
-        voice_computer_languages=",".join(LANGUAGES),
+        voice_computer_languages=",".join(code for code in LANGUAGES if code != "ig"),
         **{name: getattr(setup, name) for name in (
             "gemini_api_key", "gemini_model", "gemini_transcribe_model", "gemini_tts_model", "gemini_tts_voice", "elevenlabs_api_key",
             "elevenlabs_voice_id", "elevenlabs_tts_model", "elevenlabs_nigerian_tts_model", "elevenlabs_stt_model", "voice_timeout_seconds")})
@@ -204,7 +211,7 @@ def application(setup: Settings, meter: Meter):
         skip_detection_for_plain_english=True, translation_pipeline=translation)
 
     def voice(_settings, language=None):
-        service = build_voice_provider(settings, language)
+        service = gemini_voice(settings) if language == "ig" else build_voice_provider(settings, language)
         service.transport = meter
         return service
 

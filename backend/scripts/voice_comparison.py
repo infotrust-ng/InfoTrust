@@ -58,7 +58,7 @@ from app.modules.ai.translation_schemas import TranslationRequest
 from app.modules.ai.prepared_texts import PREPARED
 from app.modules.ai.question_match import NIGERIAN, match_question
 from app.modules.ai.spoken_language import read_language
-from app.services.voice import VOICE_LANGUAGES, build_voice_provider, pcm_to_wav
+from app.services.voice import VOICE_LANGUAGES, pcm_to_wav
 
 MOST_CALLS, MOST_USD = 60, 0.50
 TRIAL = Path("~/infotrust-voice/trial")
@@ -99,8 +99,7 @@ class Comparison:
         self.key = setup.elevenlabs_api_key
         self.rows: list[dict] = []
         self.client, self.translation, self.voice = part_c.application(setup, meter)
-        only_gemini = setup.model_copy(update={"elevenlabs_api_key": ""})
-        self.gemini = build_voice_provider(only_gemini)
+        self.gemini = part_c.gemini_voice(setup)
         self.gemini.transport = meter
         self.scribe = self.voice(None)
 

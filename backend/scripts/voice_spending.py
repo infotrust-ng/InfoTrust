@@ -42,6 +42,9 @@ MOST_TOKENS_OUT = 16_384
 # on 2026-12-28); nothing says what its dialogue address costs, so it is counted at almost four times that.
 A_CHARACTER = {"eleven_v3": 0.08 / 1000, "eleven_multilingual_v2": 0.10 / 1000, "eleven_v4": 0.30 / 1000}
 A_SECOND_HEARD = {"scribe_v3": 0.20 / 3600}
+# On top of that, with words to listen for: $0.05 an hour (elevenlabs.io/pricing/api, read on 2026-12-29; the page about the
+# address says 20%, which is less). Above 100 words there would be a least price for each recording.
+KEY_TERMS_A_SECOND, MOST_KEY_TERMS = 0.05 / 3600, 100
 # https://developers.spitch.app/pricing, read on 2026-12-29: a second of sound, made or heard.
 SPITCH_SPOKEN, SPITCH_HEARD = 0.0014, 0.00042
 
@@ -181,7 +184,10 @@ class Meter(httpx.BaseTransport):
                 return None, "the length of a recording was not known"
             told = re.findall(rb'name="(?:secondary_)?language_codes?"\r\n\r\n([\w-]+)\r\n', request.content)
             call = Call(service, "listening", model, audio_seconds=self.audio_seconds, language=" ".join(code.decode() for code in told))
-            call.usd = call.audio_seconds * A_SECOND_HEARD[model]
+            key_terms = request.content.count(b'name="keyterms"')
+            if key_terms > MOST_KEY_TERMS:
+                return None, f"there is no price for {key_terms} key terms"
+            call.usd = call.audio_seconds * (A_SECOND_HEARD[model] + (KEY_TERMS_A_SECOND if key_terms else 0))
             return call, ""
         if service == "spitch" and path == "/v1/speech":
             payload = json.loads(request.content)

@@ -119,7 +119,7 @@ def ask(monkeypatch):
     monkeypatch.setattr(qa, "_answer_turn", lambda body, *_: ("goes on", body.text, body.selected_language))
 
     def ask(text, language, entered_by="voice", **switches):
-        settings = Settings(app_env="test", enable_dev_auth=True, jwt_dev_secret="x", gemini_api_key="x", **switches)
+        settings = Settings(app_env="test", enable_dev_auth=True, jwt_dev_secret="x", elevenlabs_api_key="x", **switches)
         body = qa.AskQuestionInput(text=text, selected_language=language, entered_by=entered_by)
         return qa._answer_in_conversation(body, SimpleNamespace(state=SimpleNamespace(request_id="c")), None, settings, None)
 

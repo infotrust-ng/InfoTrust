@@ -12,14 +12,17 @@ from datetime import UTC, datetime
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from app.api.v1 import voice as voice_api
 from app.core.config import Settings, get_settings
 from app.main import app
+from app.modules.ai.prepared_texts import PREPARED
 from app.modules.ai.providers.qa import MockQAProvider
 from app.modules.ai.providers.voice import GeminiVoiceProvider, speak_prompt
 from app.modules.ai.qa import QuestionAnsweringPipeline
 from app.modules.ai.qa_schemas import QuestionInput
+from app.modules.ai.question_match import match_question
 from app.modules.ai.spoken_answer import spoken_answer
 from app.modules.ai.spoken_language import words_of
 from app.services import voice as voice_service
@@ -34,9 +37,9 @@ def _settings(**overrides) -> Settings:
         app_env="test",
         enable_dev_auth=True,
         jwt_dev_secret="test-secret",
-        gemini_api_key="test-key-not-real",
+        elevenlabs_api_key="test-key-not-real",
         voice_token_secret="voice-test-secret",
-        voice_computer_languages="en,pcm,ha,yo,ig",
+        voice_computer_languages="en,pcm,ha,yo",
     )
     values.update(overrides)
     return Settings(**values)
@@ -81,8 +84,9 @@ def client_with(monkeypatch):
     def make(handler=None, **settings_overrides):
         settings = _settings(**settings_overrides)
         recorder = _Recorder(handler or _text_reply("hello"))
+        # Any service will do: these tests are about what InfoTrust does with its words and its sound.
         provider = GeminiVoiceProvider(
-            api_key=settings.gemini_api_key,
+            api_key="test-key-not-real",
             transcribe_model=settings.gemini_transcribe_model,
             tts_model=settings.gemini_tts_model,
             transport=httpx.MockTransport(recorder),
@@ -121,7 +125,7 @@ def test_token_derived_from_provider_key_when_no_dedicated_secret():
     settings = _settings(voice_token_secret="")
     token = voice_service.mint_speech_token("Text.", "en", settings)
     assert token and voice_service.verify_speech_token("Text.", "en", token, settings)
-    assert voice_service.mint_speech_token("Text.", "en", _settings(voice_token_secret="", gemini_api_key="")) is None
+    assert voice_service.mint_speech_token("Text.", "en", _settings(voice_token_secret="", elevenlabs_api_key="", gemini_api_key="g")) is None
 
 
 def _mock_answer():
@@ -146,12 +150,12 @@ def test_speech_binding_covers_exact_display_text():
     short = voice_service.speech_binding(response, settings, conversation=True)
     assert short["text"] == spoken_answer(response) != response.display_text
     assert voice_service.verify_speech_token(short["text"], short["language"], short["speech_token"], settings)
-    assert voice_service.speech_binding(response, _settings(gemini_api_key="")) is None
+    assert voice_service.speech_binding(response, _settings(elevenlabs_api_key="")) is None
     assert voice_service.speech_binding(response, _settings(voice_speak_english=False)) is None
 
 
 def test_qa_endpoint_returns_no_speech_binding_when_voice_unconfigured():
-    settings = _settings(gemini_api_key="", ai_mock_mode=True)
+    settings = _settings(elevenlabs_api_key="", ai_mock_mode=True)
     app.dependency_overrides[get_settings] = lambda: settings
     try:
         res = TestClient(app).post("/api/v1/qa/ask", json={"text": "When do polling units open in Lagos?"})
@@ -169,7 +173,7 @@ def test_qa_endpoint_returns_no_speech_binding_when_voice_unconfigured():
     ("/api/v1/voice/speak", {"json": {"text": "Hello there.", "language": "en", "speech_token": "v1.1.abcdefghij"}}),
 ])
 def test_unconfigured_voice_is_unavailable(path, kwargs):
-    app.dependency_overrides[get_settings] = lambda: _settings(gemini_api_key="")
+    app.dependency_overrides[get_settings] = lambda: _settings(elevenlabs_api_key="")
     try:
         res = TestClient(app).post(path, **kwargs)
     finally:
@@ -181,7 +185,7 @@ def test_unconfigured_voice_is_unavailable(path, kwargs):
 
 
 def test_status_reports_unavailable_and_online_only():
-    app.dependency_overrides[get_settings] = lambda: _settings(gemini_api_key="")
+    app.dependency_overrides[get_settings] = lambda: _settings(elevenlabs_api_key="")
     try:
         data = TestClient(app).get("/api/v1/voice/status").json()["data"]
     finally:
@@ -209,7 +213,7 @@ def test_the_wake_greeting_is_signed_and_speakable(client_with):
 
 
 def test_there_is_no_spoken_reply_without_voice():
-    replies = voice_service.voice_status(_settings(gemini_api_key=""))["replies"]
+    replies = voice_service.voice_status(_settings(elevenlabs_api_key=""))["replies"]
     nothing = dict.fromkeys(("greeting", "thanks", "switched", "which_language", "languages", "say_again", "offer_typing"))
     assert replies.pop("written")["ha"]["offer_typing"]  # what cannot be said can be read
     assert replies.pop("by_language") == {code: nothing for code in ("pcm", "ha", "yo", "ig")}
@@ -409,7 +413,7 @@ def test_plausible_duration_bounds():
 
 def test_only_english_is_spoken_unless_a_language_is_switched_on():
     """Owner, 2026-12-28: no native speaker has passed the others."""
-    settings = Settings(app_env="test", enable_dev_auth=True, jwt_dev_secret="x", gemini_api_key="x")
+    settings = Settings(app_env="test", enable_dev_auth=True, jwt_dev_secret="x", elevenlabs_api_key="x")
     assert settings.voice_speech_languages == ["en"]
     status = voice_service.voice_status(settings)
     assert (status["speech_languages"], status["experimental_languages"]) == (["en"], [])
@@ -419,7 +423,7 @@ def test_only_english_is_spoken_unless_a_language_is_switched_on():
 @pytest.mark.parametrize("name,code", [("pidgin", "pcm"), ("hausa", "ha"), ("yoruba", "yo"), ("igbo", "ig")])
 def test_each_voice_has_its_own_switch_and_stays_experimental(monkeypatch, name, code):
     monkeypatch.setenv(f"VOICE_SPEAK_{name.upper()}", "true")
-    status = voice_service.voice_status(Settings(app_env="test", enable_dev_auth=True, jwt_dev_secret="x", gemini_api_key="x"))
+    status = voice_service.voice_status(Settings(app_env="test", enable_dev_auth=True, jwt_dev_secret="x", elevenlabs_api_key="x"))
     assert (status["speech_languages"], status["experimental_languages"]) == (["en", code], [code])
 
 
@@ -434,7 +438,9 @@ def test_the_list_of_languages_does_not_promise_a_voice_that_is_off(all_recorded
         replies = voice_service.voice_status(_settings(**switches))["replies"]
         return replies["languages"]["text"], [code for code, own in replies["by_language"].items() if own["languages"]]
 
-    assert said() == (voice_service.LANGUAGES_REPLY, ["pcm", "ha", "yo", "ig"])
+    # Igbo has recordings here, but no computer's voice for any other answer.
+    text, own = said()
+    assert "I speak English, Pidgin, Hausa and Yoruba, and answer in writing in the others." in text and own == ["pcm", "ha", "yo", "ig"]
     text, own = said(**ENGLISH_ONLY)
     assert "I speak English, and answer in writing in the others." in text and own == []
     text, own = said(**ENGLISH_ONLY | {"voice_speak_hausa": True, "voice_speak_pidgin": True})
@@ -450,19 +456,67 @@ def test_a_language_whose_voice_is_off_is_still_listened_to(client_with):
     assert res.status_code == 200 and res.json()["data"]["language"] == "ha" and len(recorder.requests) == 1
 
 
-@pytest.mark.parametrize(("language", "both", "gemini_only", "eleven_only"), [
-    ("en", ("elevenlabs", "eleven_multilingual_v2"), "gemini", "elevenlabs"),
-    ("pcm", ("elevenlabs", "eleven_multilingual_v2"), "gemini", "elevenlabs"),
-    ("ha", ("elevenlabs", "eleven_v3"), "gemini", "elevenlabs"),
-    ("yo", ("elevenlabs", "eleven_v3"), "gemini", "elevenlabs"),
-    ("ig", ("gemini", "gemini-3.8-flash-tts"), "gemini", "elevenlabs"),
-])
-def test_each_language_is_spoken_by_a_service_that_lists_it(language, both, gemini_only, eleven_only):
-    provider = voice_api.get_speech_provider(_settings(elevenlabs_api_key="e"), language)
-    assert (provider.provider, provider.tts_model) == both
-    assert voice_api.get_speech_provider(_settings(), language).provider == gemini_only
-    only = _settings(gemini_api_key="", elevenlabs_api_key="e")
-    assert voice_api.get_speech_provider(only, language).provider == eleven_only
+@pytest.mark.parametrize(("language", "model"), [
+    ("en", "eleven_multilingual_v2"), ("pcm", "eleven_multilingual_v2"), ("ha", "eleven_v3"), ("yo", "eleven_v3")])
+def test_elevenlabs_alone_hears_and_speaks_whatever_other_keys_there_are(language, model):
+    both = _settings(gemini_api_key="g", spitch_api_key="s")
+    listener, speaker = voice_api.get_voice_provider(both), voice_api.get_speech_provider(both, language)
+    assert (listener.provider, listener.stt_model) == ("elevenlabs", "scribe_v3")
+    assert (speaker.provider, speaker.tts_model, getattr(speaker, "backup", None)) == ("elevenlabs", model, None)
+
+
+def test_google_never_takes_the_place_of_the_voice_service():
+    google_only = _settings(elevenlabs_api_key="", gemini_api_key="g")
+    assert not voice_service.voice_configured(google_only)
+    status = voice_service.voice_status(google_only)
+    assert (status["available"], status["provider"], status["code"]) == (False, None, "VOICE_NOT_CONFIGURED")
+    for language in (None, "en", "pcm", "ha", "yo", "ig"):
+        with pytest.raises(voice_service.VoiceUnavailable):
+            voice_service.build_voice_provider(google_only, language)
+
+
+def test_when_hearing_fails_nobody_else_is_asked(client_with):
+    client, _, recorder = client_with(lambda _request: httpx.Response(503), gemini_api_key="g", spitch_api_key="s")
+    res = client.post("/api/v1/voice/transcribe?hint=ha", content=_wav(1), headers={"content-type": "audio/wav"})
+    assert res.status_code == 503 and res.json()["error"]["code"] == "VOICE_PROVIDER_ERROR"
+    assert 1 <= len(recorder.requests) <= 2
+
+
+# --- Igbo -----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("named", ["ig", "en,ig", "en, pcm, ha, yo, ig"])
+def test_no_setting_can_let_a_computer_speak_igbo(named):
+    with pytest.raises(ValidationError):
+        _settings(voice_computer_languages=named)
+
+
+def test_an_igbo_answer_is_only_ever_shown_unless_somebody_recorded_it(client_with, monkeypatch):
+    client, settings, recorder = client_with(_audio_reply)
+    text = "Ntuli aka ga-adị n'abalị 16 nke Jenụwarị 2027."
+    assert settings.voice_speak_igbo and voice_service.bind_speech(text, "ig", settings) is None
+    # Not even with a signature that was made some other way.
+    token = voice_service.mint_speech_token(text, "ig", settings)
+    asked = {"text": text, "language": "ig", "speech_token": token}
+    assert client.post("/api/v1/voice/speak", json=asked).status_code == 422 and not recorder.requests
+    recorded = PREPARED["president"].say["ig"]
+    monkeypatch.setattr(voice_service, "is_recorded", lambda *_: True)
+    monkeypatch.setattr(voice_service, "recorded_speech", lambda *_: b"a person")
+    binding = voice_service.bind_speech(recorded, "ig", settings)
+    assert client.post("/api/v1/voice/speak", json=binding).content == b"a person" and not recorder.requests
+
+
+# --- the five questions to tap ----------------------------------------------------
+
+
+def test_the_status_lists_the_five_questions_in_each_language():
+    prepared = voice_service.voice_status(_settings())["prepared"]
+    assert list(prepared) == ["en", "pcm", "ha", "yo", "ig"]
+    for language, offered in prepared.items():
+        assert offered["questions"] == [question.ask[language][0] for question in PREPARED.values()] and len(offered["questions"]) == 5
+        assert offered["yes"] and offered["no"] and offered["yes"] != offered["no"]
+        if language != "en":  # a tap asks exactly the prepared question, so nothing is asked back
+            assert all(match_question(question, language).exact for question in offered["questions"])
 
 
 @pytest.mark.parametrize("words,language,clear", [
@@ -483,7 +537,9 @@ def test_fixed_replies_are_signed_in_every_language(all_recorded):
     assert set(replies) == {"pcm", "ha", "yo", "ig"}
     for code, pair in replies.items():
         assert set(pair) == {"greeting", "thanks", "switched", "which_language", "languages", "say_again", "offer_typing"}
-        for binding in pair.values():
+        # Nobody is asked to record a greeting: it is said in English, before the language is known.
+        assert [key for key, binding in pair.items() if binding is None] == (["greeting"] if code == "ig" else [])
+        for binding in filter(None, pair.values()):
             assert binding["language"] == code
             assert voice_service.verify_speech_token(binding["text"], code, binding["speech_token"], settings)
 
@@ -496,6 +552,8 @@ def test_only_the_list_names_a_language(all_recorded):
     names = {"english", "turanci", "bekee", "oyinbo", "geesi", "pidgin", "hausa", "yoruba", "yarbanci", "igbo"}
     for version in versions:
         for key, binding in version.items():
+            if binding is None:  # the Igbo greeting, which is never said
+                continue
             named = names & set(words_of(binding["text"]))
             assert len(named) == 5 if key == "languages" else not named, binding["text"]
     assert replies["greeting"]["text"] == "Hi, I'm InfoTrust. Which language would you like to speak?"

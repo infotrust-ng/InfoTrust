@@ -6,7 +6,9 @@
 | Comparison with the new language settings | **Run on 2026-12-27, stopped by itself after 15 calls.** Cost $0.0091. Results below |
 | The rest of the comparison, about 39 calls, with `eleven_v4` | **Approved for one run, NOT RUN.** The free check that must come first is refused: the key lacks the permission “Models: read”. Rehearsed without paid calls: 39 calls, at most $0.13 |
 | **The five prepared questions in four languages** | **Run once on 2026-12-29: 38 calls, $0.0436.** The owner dropped the models check for it. Results below |
-| **Spitch, ElevenLabs and Gemini side by side**, 232 calls | **Ready, NOT RUN: there is no Spitch key, and the Google key is still on a free account.** Rehearsed without paid calls: Spitch about $0.18 (limit $1.00), the two others about $0.18 (limit $0.45) |
+| Spitch, ElevenLabs and Gemini side by side, 232 calls | **Dropped on 2026-12-29, never run.** ElevenLabs is the only speech service |
+| **Hearing: speakers' recordings with ElevenLabs** | **Ready, NOT RUN: there are no recordings yet** |
+| **Hearing: one private test of Spitch** in Hausa, Yoruba and Igbo, 17 calls | **Ready, NOT RUN: there is no Spitch key.** Rehearsed: about $0.02 of its free $1 credit |
 | Full test, about 1,250 calls | **NOT RUN.** Not planned before the submission |
 
 Parts A and B used scripted services. Part C tests whether real services understand the
@@ -89,21 +91,32 @@ python scripts/voice_comparison.py --prepared --run --max-calls 39 --max-usd 0.5
 
 It says nothing about real speakers. A good result does not switch a language on.
 
-## Three services side by side
+## How well are the five questions heard?
 
-Each service speaks the five questions and two new “not” questions in each language, and the **other two** listen, so that none is tested on its own voice.
-Recordings that were already paid for are used again. It needs `SPITCH_API_KEY`, and billing switched on at Google; a free account would stop it.
+`backend/scripts/voice_hearing.py`. It plays recordings of the five questions to a speech service, tells it the language, and matches the words as the app does.
+For each language it reports: **right**, **asked back** (“Did you mean …?”), **WRONG MATCH**, or another answer (the usual search).
+
+**With the speakers' own recordings, ElevenLabs only.** The file names and the form are in [RECORDING_GUIDE.md](RECORDING_GUIDE.md). `--agreed` names the speakers
+whose signed form allows this test; every other file is left out.
 
 ```bash
 cd backend
-python scripts/voice_services.py                                                   # counts only
-python scripts/voice_services.py --rehearse --keep ~/infotrust-voice/rehearsal
-python scripts/voice_services.py --run --keep ~/infotrust-voice/services           # paid, once
+python scripts/voice_hearing.py --recordings FOLDER --agreed 7 8 9                         # counts only
+python scripts/voice_hearing.py --recordings FOLDER --agreed 7 8 9 --run --keep ~/infotrust-voice/hearing            # paid
+python scripts/voice_hearing.py --recordings FOLDER --agreed 7 8 9 --key-terms --run --keep ~/infotrust-voice/terms  # paid, a quarter more
 ```
 
-It can be done in two halves: `--without-spitch` first, and later `--rest-of` with that folder. Nothing is then paid for twice.
+Sixty recordings of five seconds cost about $0.017, or $0.021 with the key terms. Ask the owner before using `--key-terms`.
 
-For each language and service it reports the words heard right, the right question, wrong matches, whether “not” was kept, the delay and the cost.
+**Spitch, once, in private.** The same computer-made questions that ElevenLabs has already heard, in Hausa, Yoruba and Igbo; nothing is sent to ElevenLabs again.
+
+```bash
+python scripts/voice_hearing.py --computer --spitch --rehearse --keep ~/infotrust-voice/rehearsal
+python scripts/voice_hearing.py --computer --spitch --run --keep ~/infotrust-voice/spitch    # free credit, once
+```
+
+“Clearly better” was fixed before the test: no wrong match, at least 2 more of the 5 questions right, and at least 10 points more of the words. ElevenLabs has an
+advantage in Hausa and Yoruba, because those questions are spoken by its own voices. The result does not switch Spitch on.
 
 ## The comparison
 
@@ -205,8 +218,8 @@ In `backend/.env` on your own computer. That file is not in Git. Never paste a k
 
 | Name | Needed? | What for |
 |---|---|---|
-| `GEMINI_API_KEY` | **Yes** | Understanding, answering and translating; speaking Igbo |
-| `ELEVENLABS_API_KEY` | **Yes** | Listening, and speaking the other four languages |
+| `GEMINI_API_KEY` | **Yes** | Understanding, answering and translating. Also the computer voice that *asks* the Igbo test questions; it never speaks for InfoTrust |
+| `ELEVENLABS_API_KEY` | **Yes** | Listening in every language, and speaking English, Pidgin, Hausa and Yoruba |
 
 `voice_roundtrip.py` also needs `ENABLE_DEV_AUTH=true` and any text for `JWT_DEV_SECRET`, as in
 `backend/.env.example`. No other key is used. A free Gemini key may be too slow for this many calls, and Google may use what is sent with it.

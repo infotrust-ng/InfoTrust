@@ -11,7 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.modules.ai.prepared_texts import LANGUAGES, in_english, spoken_texts  # noqa: E402
+from app.modules.ai.prepared_texts import LANGUAGES, PREPARED, in_english, spoken_texts  # noqa: E402
 
 START = """# Recording guide
 
@@ -37,6 +37,18 @@ because InfoTrust already speaks it with a computer voice.
 
 6. A recording stops being used by itself when its words change, when INEC's page changes, or when its day has passed.
    If a speaker changes their mind, run `python scripts/voice_recordings.py remove --speaker 7` the same day.
+
+**The five questions** (`ask-president` and so on) are different. InfoTrust never plays them. They only test whether ElevenLabs, the
+company that turns speech into text for InfoTrust, understands that language.
+
+- Keep them in a folder of their own, and add the speaker's number to each name: `ask-president.ha.7.m4a`.
+- First sign in to ElevenLabs and switch off the use of your data for training: "Terms and Privacy", then "Data use". The form
+  promises that nobody trains a computer voice with these recordings.
+- Send only the recordings of speakers who said yes to that company on the form. The tool needs their numbers:
+
+  ```
+  python scripts/voice_hearing.py --recordings FOLDER --agreed 7 8 9          # counts the cost, sends nothing
+  ```
 
 A recording does not switch a language on. That needs three real speakers who have tried all five questions, with no wrong
 answer (see `PHONE_TEST.md`).
@@ -67,6 +79,9 @@ InfoTrust gives sourced information about Nigerian elections. It is not INEC and
 - InfoTrust may play my recordings **in public**: in its app and website, in its AI4Elections submission, and in its demo video.
 - InfoTrust may cut silence and change the file format. It will not change my words.
 - InfoTrust will **not** clone or imitate my voice, will not use it to train a computer voice, and will not let others do so.
+- **Test of the five questions.** Only if I say yes below, InfoTrust may send my recordings of the five questions to a speech company,
+  which turns them into text. This shows whether InfoTrust understands my language. That company may keep them under its own terms.
+  My other recordings are not sent to any speech company.
 - My recordings and this form are kept in private storage. My name is not published unless I ask for it in writing.
 - I may change my mind at any time, without giving a reason. InfoTrust then stops using my recordings and deletes them. It cannot
   take back copies that other people have already made, or a video that has already been handed in.
@@ -82,6 +97,8 @@ InfoTrust gives sourced information about Nigerian elections. It is not INEC and
 | Language recorded | {language} |
 | I have read this form, or it was read to me in a language I understand (yes or no) | |
 | I agree to the public use described above (yes or no) | |
+| My five questions may be sent to ElevenLabs, a company in the United States, for the test (yes or no) | |
+| My five questions may also be sent to Spitch, another speech company, for the same test (yes or no) | |
 | Signature and date | |
 | Name and signature of the team member | |
 """
@@ -90,12 +107,17 @@ InfoTrust gives sourced information about Nigerian elections. It is not INEC and
 def page(language: str) -> str:
     rows = [f"| {number} | `{name}.{language}` | {text} | {in_english(name)} |"
             for number, (name, text) in enumerate(spoken_texts(language).items(), 1)]
+    questions = [f"| {number} | `ask-{name}.{language}` | {prepared.ask[language][0]} | {prepared.ask['en'][0]} |"
+                 for number, (name, prepared) in enumerate(PREPARED.items(), len(rows) + 1)]
     title = LANGUAGES[language]
     return "\n".join([
         '<div style="page-break-before: always"></div>', "", f"## {title}", "",
         "Thank you for lending InfoTrust your voice. Please sign the form at the end of this page first.", "",
         TIPS, f"**Say these {len(rows)} sentences in {title}.** The English is only there to show what they mean.", "",
-        "| | File name | Say exactly this | In English |", "|---|---|---|---|", *rows, "", FORM.format(language=title)])
+        "| | File name | Say exactly this | In English |", "|---|---|---|---|", *rows, "",
+        f"**Then ask these {len(questions)} questions**, as you would ask a neighbour, but in exactly these words. InfoTrust does not play them to "
+        "anybody. They test whether it understands you. Leave them out if you do not want them sent to a speech company (see the form).", "",
+        "| | File name | Ask exactly this | In English |", "|---|---|---|---|", *questions, "", FORM.format(language=title)])
 
 
 def guide() -> str:

@@ -23,6 +23,18 @@ because InfoTrust already speaks it with a computer voice.
 6. A recording stops being used by itself when its words change, when INEC's page changes, or when its day has passed.
    If a speaker changes their mind, run `python scripts/voice_recordings.py remove --speaker 7` the same day.
 
+**The five questions** (`ask-president` and so on) are different. InfoTrust never plays them. They only test whether ElevenLabs, the
+company that turns speech into text for InfoTrust, understands that language.
+
+- Keep them in a folder of their own, and add the speaker's number to each name: `ask-president.ha.7.m4a`.
+- First sign in to ElevenLabs and switch off the use of your data for training: "Terms and Privacy", then "Data use". The form
+  promises that nobody trains a computer voice with these recordings.
+- Send only the recordings of speakers who said yes to that company on the form. The tool needs their numbers:
+
+  ```
+  python scripts/voice_hearing.py --recordings FOLDER --agreed 7 8 9          # counts the cost, sends nothing
+  ```
+
 A recording does not switch a language on. That needs three real speakers who have tried all five questions, with no wrong
 answer (see `PHONE_TEST.md`).
 
@@ -69,6 +81,16 @@ Thank you for lending InfoTrust your voice. Please sign the form at the end of t
 | 15 | `which-language.pcm` | Abeg, which language you wan make we talk? | Please, which language would you like us to speak? |
 | 16 | `languages.pcm` | You fit ask me for English, Pidgin, Hausa, Yoruba or Igbo. Which one you want? | You can ask me in English, Pidgin, Hausa, Yoruba or Igbo. Which one would you like? |
 
+**Then ask these 5 questions**, as you would ask a neighbour, but in exactly these words. InfoTrust does not play them to anybody. They test whether it understands you. Leave them out if you do not want them sent to a speech company (see the form).
+
+| | File name | Ask exactly this | In English |
+|---|---|---|---|
+| 17 | `ask-president.pcm` | When dem go do presidential election? | When is the presidential election? |
+| 18 | `ask-governor.pcm` | When governorship election go be? | When is the governorship election? |
+| 19 | `ask-hours.pcm` | Wetin time voting dey start and end? | What time does voting start and end? |
+| 20 | `ask-pvc.pcm` | Wetin I go carry go vote? | What must I bring to vote? |
+| 21 | `ask-fingerprint.pcm` | If the machine no read my fingerprint nko? | What if the machine does not read my fingerprint? |
+
 **Consent form** (a person fills this in and signs it before recording)
 
 InfoTrust gives sourced information about Nigerian elections. It is not INEC and not a political party.
@@ -77,6 +99,9 @@ InfoTrust gives sourced information about Nigerian elections. It is not INEC and
 - InfoTrust may play my recordings **in public**: in its app and website, in its AI4Elections submission, and in its demo video.
 - InfoTrust may cut silence and change the file format. It will not change my words.
 - InfoTrust will **not** clone or imitate my voice, will not use it to train a computer voice, and will not let others do so.
+- **Test of the five questions.** Only if I say yes below, InfoTrust may send my recordings of the five questions to a speech company,
+  which turns them into text. This shows whether InfoTrust understands my language. That company may keep them under its own terms.
+  My other recordings are not sent to any speech company.
 - My recordings and this form are kept in private storage. My name is not published unless I ask for it in writing.
 - I may change my mind at any time, without giving a reason. InfoTrust then stops using my recordings and deletes them. It cannot
   take back copies that other people have already made, or a video that has already been handed in.
@@ -92,6 +117,8 @@ InfoTrust gives sourced information about Nigerian elections. It is not INEC and
 | Language recorded | Pidgin |
 | I have read this form, or it was read to me in a language I understand (yes or no) | |
 | I agree to the public use described above (yes or no) | |
+| My five questions may be sent to ElevenLabs, a company in the United States, for the test (yes or no) | |
+| My five questions may also be sent to Spitch, another speech company, for the same test (yes or no) | |
 | Signature and date | |
 | Name and signature of the team member | |
 
@@ -133,6 +160,16 @@ Thank you for lending InfoTrust your voice. Please sign the form at the end of t
 | 15 | `which-language.ha` | Yi haƙuri, da wane harshe kake so mu yi magana? | Please, which language would you like us to speak? |
 | 16 | `languages.ha` | Kana iya tambaya ta da Turanci, Pidgin, Hausa, Yarbanci ko Igbo. Wanne kake so? | You can ask me in English, Pidgin, Hausa, Yoruba or Igbo. Which one would you like? |
 
+**Then ask these 5 questions**, as you would ask a neighbour, but in exactly these words. InfoTrust does not play them to anybody. They test whether it understands you. Leave them out if you do not want them sent to a speech company (see the form).
+
+| | File name | Ask exactly this | In English |
+|---|---|---|---|
+| 17 | `ask-president.ha` | Yaushe ne zaɓen shugaban ƙasa? | When is the presidential election? |
+| 18 | `ask-governor.ha` | Yaushe ne zaɓen gwamna? | When is the governorship election? |
+| 19 | `ask-hours.ha` | Da ƙarfe nawa ake fara zaɓe kuma a ƙare? | What time does voting start and end? |
+| 20 | `ask-pvc.ha` | Me zan zo da shi domin kaɗa ƙuri'a? | What must I bring to vote? |
+| 21 | `ask-fingerprint.ha` | Idan na'urar ba ta karanta zanen yatsana ba fa? | What if the machine does not read my fingerprint? |
+
 **Consent form** (a person fills this in and signs it before recording)
 
 InfoTrust gives sourced information about Nigerian elections. It is not INEC and not a political party.
@@ -141,6 +178,9 @@ InfoTrust gives sourced information about Nigerian elections. It is not INEC and
 - InfoTrust may play my recordings **in public**: in its app and website, in its AI4Elections submission, and in its demo video.
 - InfoTrust may cut silence and change the file format. It will not change my words.
 - InfoTrust will **not** clone or imitate my voice, will not use it to train a computer voice, and will not let others do so.
+- **Test of the five questions.** Only if I say yes below, InfoTrust may send my recordings of the five questions to a speech company,
+  which turns them into text. This shows whether InfoTrust understands my language. That company may keep them under its own terms.
+  My other recordings are not sent to any speech company.
 - My recordings and this form are kept in private storage. My name is not published unless I ask for it in writing.
 - I may change my mind at any time, without giving a reason. InfoTrust then stops using my recordings and deletes them. It cannot
   take back copies that other people have already made, or a video that has already been handed in.
@@ -156,6 +196,8 @@ InfoTrust gives sourced information about Nigerian elections. It is not INEC and
 | Language recorded | Hausa |
 | I have read this form, or it was read to me in a language I understand (yes or no) | |
 | I agree to the public use described above (yes or no) | |
+| My five questions may be sent to ElevenLabs, a company in the United States, for the test (yes or no) | |
+| My five questions may also be sent to Spitch, another speech company, for the same test (yes or no) | |
 | Signature and date | |
 | Name and signature of the team member | |
 
@@ -197,6 +239,16 @@ Thank you for lending InfoTrust your voice. Please sign the form at the end of t
 | 15 | `which-language.yo` | Ẹ jọ̀ọ́, èdè wo ni ẹ fẹ́ ká sọ? | Please, which language would you like us to speak? |
 | 16 | `languages.yo` | Ẹ lè bi mí ní Gẹ̀ẹ́sì, Pidgin, Hausa, Yorùbá tàbí Igbo. Èwo ni ẹ fẹ́? | You can ask me in English, Pidgin, Hausa, Yoruba or Igbo. Which one would you like? |
 
+**Then ask these 5 questions**, as you would ask a neighbour, but in exactly these words. InfoTrust does not play them to anybody. They test whether it understands you. Leave them out if you do not want them sent to a speech company (see the form).
+
+| | File name | Ask exactly this | In English |
+|---|---|---|---|
+| 17 | `ask-president.yo` | Ìgbà wo ni ìdìbò ààrẹ? | When is the presidential election? |
+| 18 | `ask-governor.yo` | Ìgbà wo ni ìdìbò gómìnà? | When is the governorship election? |
+| 19 | `ask-hours.yo` | Aago mélòó ni ìdìbò máa bẹ̀rẹ̀, aago mélòó ni yóò sì parí? | What time does voting start and end? |
+| 20 | `ask-pvc.yo` | Kí ni mo gbọ́dọ̀ mú wá láti dìbò? | What must I bring to vote? |
+| 21 | `ask-fingerprint.yo` | Tí ẹ̀rọ náà kò bá ka ìka ọwọ́ mi ńkọ́? | What if the machine does not read my fingerprint? |
+
 **Consent form** (a person fills this in and signs it before recording)
 
 InfoTrust gives sourced information about Nigerian elections. It is not INEC and not a political party.
@@ -205,6 +257,9 @@ InfoTrust gives sourced information about Nigerian elections. It is not INEC and
 - InfoTrust may play my recordings **in public**: in its app and website, in its AI4Elections submission, and in its demo video.
 - InfoTrust may cut silence and change the file format. It will not change my words.
 - InfoTrust will **not** clone or imitate my voice, will not use it to train a computer voice, and will not let others do so.
+- **Test of the five questions.** Only if I say yes below, InfoTrust may send my recordings of the five questions to a speech company,
+  which turns them into text. This shows whether InfoTrust understands my language. That company may keep them under its own terms.
+  My other recordings are not sent to any speech company.
 - My recordings and this form are kept in private storage. My name is not published unless I ask for it in writing.
 - I may change my mind at any time, without giving a reason. InfoTrust then stops using my recordings and deletes them. It cannot
   take back copies that other people have already made, or a video that has already been handed in.
@@ -220,6 +275,8 @@ InfoTrust gives sourced information about Nigerian elections. It is not INEC and
 | Language recorded | Yoruba |
 | I have read this form, or it was read to me in a language I understand (yes or no) | |
 | I agree to the public use described above (yes or no) | |
+| My five questions may be sent to ElevenLabs, a company in the United States, for the test (yes or no) | |
+| My five questions may also be sent to Spitch, another speech company, for the same test (yes or no) | |
 | Signature and date | |
 | Name and signature of the team member | |
 
@@ -261,6 +318,16 @@ Thank you for lending InfoTrust your voice. Please sign the form at the end of t
 | 15 | `which-language.ig` | Biko, kedu asụsụ ị chọrọ ka anyị sụọ? | Please, which language would you like us to speak? |
 | 16 | `languages.ig` | Ị nwere ike ịjụ m ajụjụ na Bekee, Pidgin, Hausa, Yoruba maọbụ Igbo. Kedu nke ị chọrọ? | You can ask me in English, Pidgin, Hausa, Yoruba or Igbo. Which one would you like? |
 
+**Then ask these 5 questions**, as you would ask a neighbour, but in exactly these words. InfoTrust does not play them to anybody. They test whether it understands you. Leave them out if you do not want them sent to a speech company (see the form).
+
+| | File name | Ask exactly this | In English |
+|---|---|---|---|
+| 17 | `ask-president.ig` | Kedu mgbe a ga-eme ntuli aka onyeisi ala? | When is the presidential election? |
+| 18 | `ask-governor.ig` | Kedu mgbe a ga-eme ntuli aka gọvanọ? | When is the governorship election? |
+| 19 | `ask-hours.ig` | Kedu elekere ịtụ vootu na-amalite na nke ọ na-akwụsị? | What time does voting start and end? |
+| 20 | `ask-pvc.ig` | Gịnị ka m ga-ewete iji tụọ vootu? | What must I bring to vote? |
+| 21 | `ask-fingerprint.ig` | Ọ bụrụ na igwe ahụ agụghị akara mkpịsị aka m? | What if the machine does not read my fingerprint? |
+
 **Consent form** (a person fills this in and signs it before recording)
 
 InfoTrust gives sourced information about Nigerian elections. It is not INEC and not a political party.
@@ -269,6 +336,9 @@ InfoTrust gives sourced information about Nigerian elections. It is not INEC and
 - InfoTrust may play my recordings **in public**: in its app and website, in its AI4Elections submission, and in its demo video.
 - InfoTrust may cut silence and change the file format. It will not change my words.
 - InfoTrust will **not** clone or imitate my voice, will not use it to train a computer voice, and will not let others do so.
+- **Test of the five questions.** Only if I say yes below, InfoTrust may send my recordings of the five questions to a speech company,
+  which turns them into text. This shows whether InfoTrust understands my language. That company may keep them under its own terms.
+  My other recordings are not sent to any speech company.
 - My recordings and this form are kept in private storage. My name is not published unless I ask for it in writing.
 - I may change my mind at any time, without giving a reason. InfoTrust then stops using my recordings and deletes them. It cannot
   take back copies that other people have already made, or a video that has already been handed in.
@@ -284,5 +354,7 @@ InfoTrust gives sourced information about Nigerian elections. It is not INEC and
 | Language recorded | Igbo |
 | I have read this form, or it was read to me in a language I understand (yes or no) | |
 | I agree to the public use described above (yes or no) | |
+| My five questions may be sent to ElevenLabs, a company in the United States, for the test (yes or no) | |
+| My five questions may also be sent to Spitch, another speech company, for the same test (yes or no) | |
 | Signature and date | |
 | Name and signature of the team member | |

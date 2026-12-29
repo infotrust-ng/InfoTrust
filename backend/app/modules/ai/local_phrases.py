@@ -11,6 +11,7 @@ it stops being listed in ``voice_experimental_languages``. Change wording here o
 asks for something to be repeated, in other words than people use to say "repeat that":
 InfoTrust could otherwise hear its own voice give that command. "offer_typing" comes when that did
 not help. "check" asks "did you mean" one of the five prepared questions, which takes the place of ``{question}``.
+"yes" and "no" are the two buttons under it. They are never spoken.
 """
 
 from __future__ import annotations
@@ -51,6 +52,8 @@ PHRASES: dict[str, dict[str, str]] = {
         "say_again": "Abeg, I no hear you well. Ask me one more time.",
         "offer_typing": "Abeg, I still no hear you well. You fit type your question instead.",
         "check": "Na this one you dey ask: “{question}”",
+        "yes": "Yes",
+        "no": "No",
     },
     "ha": {
         "greeting": "Sannu! Ni ne InfoTrust. Me kake so ka sani game da zaɓe?",
@@ -91,6 +94,8 @@ PHRASES: dict[str, dict[str, str]] = {
         "say_again": "Yi haƙuri, ban ji sosai ba. Don Allah a sake tambaya.",
         "offer_typing": "Yi haƙuri, har yanzu ban ji sosai ba. Kana iya rubuta tambayarka.",
         "check": "Shin kana nufin: “{question}”",
+        "yes": "Eh",
+        "no": "A'a",
     },
     "yo": {
         "greeting": "Ẹ káàbọ̀! Èmi ni InfoTrust. Kí ni ẹ fẹ́ mọ̀ nípa ìdìbò?",
@@ -130,6 +135,8 @@ PHRASES: dict[str, dict[str, str]] = {
         "say_again": "Ẹ jọ̀ọ́, mi ò gbọ́ yín dáadáa. Ẹ béèrè lẹ́ẹ̀kan sí i.",
         "offer_typing": "Ẹ jọ̀ọ́, mi ò tíì gbọ́ yín dáadáa. Ẹ lè tẹ ìbéèrè yín dípò rẹ̀.",
         "check": "Ṣé ohun tí ẹ ń béèrè ni: “{question}”",
+        "yes": "Bẹ́ẹ̀ ni",
+        "no": "Rárá",
     },
     "ig": {
         "greeting": "Nnọọ! Abụ m InfoTrust. Gịnị ka ị chọrọ ịma gbasara ntuli aka?",
@@ -170,6 +177,8 @@ PHRASES: dict[str, dict[str, str]] = {
         "say_again": "Ndo, anụghị m gị nke ọma. Biko jụọ m ọzọ.",
         "offer_typing": "Ndo, anụbeghị m gị nke ọma. Ị nwere ike ide ajụjụ gị kama.",
         "check": "Ọ bụ ihe a ka ị na-ajụ: “{question}”",
+        "yes": "Ee",
+        "no": "Mba",
     },
 }
 

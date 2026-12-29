@@ -44,7 +44,7 @@ table{border-collapse:collapse;width:100%;margin:12px 0}td{border:1px solid #505
 @media print{body{font-size:10pt;line-height:1.3}main{padding:0;max-width:none}h1{font-size:22pt}h2{break-after:avoid;font-size:15pt;margin-top:18px;padding-top:8px}
 .items{margin-top:8px}.items>li{padding:5px 0}.items b.n{font-size:12pt}.say{font-size:11.5pt;line-height:1.3}.means{font-size:9.5pt}p{margin:4px 0}li{margin:2px 0}
 .ticks{margin-top:4px}.ticks span::before{width:12px;height:12px;border-width:1.5px;vertical-align:-2px}.first{padding:6px 10px;margin:8px 0}.line{height:1.5em}
-#record .ticks{position:absolute;right:0;top:4px;margin:0}#record>li{position:relative;padding-right:96px}}
+.record .ticks{position:absolute;right:0;top:4px;margin:0}.record>li{position:relative;padding-right:96px}}
 """
 
 
@@ -72,10 +72,13 @@ def checklist(language: str) -> str:
     record = [item(str(number), f'<p class="say" lang="{language}">{escape(text)}</p>',
                    f'<p class="means">{escape(in_english(key))}</p>', ticks("Recorded"))
               for number, (key, text) in enumerate(said.items(), 1)]
+    questions = [item(str(number), f'<p class="say" lang="{language}">{escape(prepared.ask[language][0])}</p>',
+                      f'<p class="means">{escape(prepared.ask["en"][0])}</p>', ticks("Recorded"))
+                 for number, prepared in enumerate(PREPARED.values(), len(record) + 1)]
     asked = [item(letter, f"<p><b>{about}</b></p>", f'<p class="means">The right answer: {answer}</p>',
                   ticks("Right", "It asked me again", "Wrong")) for letter, (about, answer) in zip("ABCDE", TRY)]
     return page(f"{name} speaker checklist", f"A checklist in plain English for somebody who grew up speaking {name}. It lists 5 answers to correct, "
-                f"{len(record)} sentences to record and 5 questions to try, about voting in Nigeria. Black on white, made for a phone or for printing.", f"""
+                f"{len(record)} sentences and 5 questions to record, and 5 questions to try, about voting in Nigeria. Black on white, made for a phone or for printing.", f"""
 <h1>{name} speaker checklist</h1>
 <p>Thank you for helping. InfoTrust answers questions about the 2027 elections in Nigeria and shows INEC's own page as the source. It is not
 INEC and not a political party. We need people who grew up speaking {name}, and who are 18 or older.</p>
@@ -86,7 +89,7 @@ INEC and not a political party. We need people who grew up speaking {name}, and 
 If something is wrong, write the whole sentence the way you would say it.</p>
 <ul class="items">{"".join(answers)}</ul>
 
-<h2>2. Record {len(record)} sentences</h2>
+<h2>2. Record {len(record)} sentences and 5 questions</h2>
 <p class="first"><b>Wait for our message before you record.</b> We first put your corrections in and send you the final words. Please also sign
 the consent form that we send you. Without it we cannot use your voice.</p>
 <ol>
@@ -99,16 +102,20 @@ the consent form that we send you. Without it we cannot use your voice.</p>
 <li>Name each recording with its number, or send them in this order. Send them only to us, not to a group.</li>
 </ol>
 <p>If a sentence sounds wrong to you, do not record it. Tell us.</p>
-<ul class="items" id="record">{"".join(record)}</ul>
+<ul class="items record">{"".join(record)}</ul>
+<p class="first"><b>Now the 5 questions.</b> Ask them as you would ask a neighbour, but in exactly these words. InfoTrust does not play them
+to anybody. We send them to a speech company to test whether InfoTrust understands you. If you do not want that, leave them out and write
+“no” on the consent form.</p>
+<ul class="items record">{"".join(questions)}</ul>
 
 <h2>3. Try 5 questions</h2>
 <p>Open InfoTrust with the link that we send you, and tap to talk. Ask about each of these in {name}, <b>in your own words</b> and at your own
 speed. Do not read the question from this page.</p>
-<p class="first">InfoTrust sends what you say to speech companies outside InfoTrust, which turn it into text. If you do not want that, leave this
+<p class="first">InfoTrust sends what you say to a speech company outside InfoTrust, which turns it into text. If you do not want that, leave this
 part out. Please do not say your name or anything private.</p>
 <ul class="items">{"".join(asked)}</ul>
-<p>“It asked me again” means that it asked you to repeat, asked whether you meant something, or offered typing. That is not wrong: say yes or
-no and go on. “Wrong” means another date, time or fact, the answer to another question, or another language. If it was wrong, tell us what you
+<p>“It asked me again” means that it asked you to repeat, asked whether you meant something, or offered typing. That is not wrong: say or tap
+yes or no and go on. Please do not tap one of the 5 questions on the screen: we want to know whether it understands your voice. “Wrong” means another date, time or fact, the answer to another question, or another language. If it was wrong, tell us what you
 asked and what it said.</p>
 <p>What was the worst thing about it?</p>
 <p class="line"></p>""")

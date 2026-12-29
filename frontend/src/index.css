@@ -325,6 +325,7 @@ html.reduced-motion ::after {
   z-index: 60;
   display: flex;
   flex-direction: column;
+  overflow-y: auto; /* a small phone, a long answer or the questions to tap */
   background:
     radial-gradient(1200px 700px at 50% -10%, rgba(16, 185, 129, 0.22), transparent 60%),
     radial-gradient(900px 600px at 85% 110%, rgba(20, 184, 166, 0.18), transparent 60%),

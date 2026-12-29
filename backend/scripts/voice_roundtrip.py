@@ -2,9 +2,9 @@
 
 It stops by itself before it could cost more than ``--max-usd`` (see ``voice_spending.py``).
 
-    python scripts/voice_roundtrip.py            # every experimental language
-    python scripts/voice_roundtrip.py ig ha      # only these
-    python scripts/voice_roundtrip.py ig --keep out/   # also save the audio for native speakers
+    python scripts/voice_roundtrip.py            # Pidgin, Hausa and Yoruba; no computer voice may speak Igbo
+    python scripts/voice_roundtrip.py ha yo      # only these
+    python scripts/voice_roundtrip.py ha --keep out/   # also save the audio for native speakers
 
 A low score here means the voice is unusable. A high one does NOT mean it is right: the
 same mistakes can be made both ways, so a native speaker must still listen to the audio.
@@ -40,11 +40,12 @@ def words(text: str) -> list[str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("languages", nargs="*", metavar="language", help="pcm, ha, yo or ig")
+    parser.add_argument("languages", nargs="*", metavar="language", help="pcm, ha or yo")
     parser.add_argument("--keep", type=Path)
     parser.add_argument("--max-usd", type=float, default=0.50, help="never spend more than this (default 0.50)")
     args = parser.parse_args()
-    if unknown := set(args.languages) - set(PHRASES):
+    spoken = [code for code in PHRASES if code != "ig"]
+    if unknown := set(args.languages) - set(spoken):
         parser.error(f"unknown language: {', '.join(sorted(unknown))}")
     settings, failed = load(get_settings), False
     meter = Meter(httpx.HTTPTransport(), max_usd=args.max_usd)
@@ -52,7 +53,7 @@ def main() -> int:
         args.keep.mkdir(parents=True, exist_ok=True)
     listener = build_voice_provider(settings)
     listener.transport = meter
-    for language in args.languages or list(PHRASES):
+    for language in args.languages or spoken:
         speaker = build_voice_provider(settings, language)
         speaker.transport = meter
         print(f"\n{language}: spoken by {speaker.provider} {speaker.tts_model}")

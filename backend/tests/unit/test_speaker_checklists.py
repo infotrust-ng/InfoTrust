@@ -15,12 +15,13 @@ from app.modules.ai.prepared_texts import PREPARED, spoken_texts  # noqa: E402
 
 
 @pytest.mark.parametrize("language", ["pcm", "ha", "yo", "ig"])
-def test_each_list_has_5_answers_16_sentences_and_5_questions(language):
+def test_each_list_has_5_answers_16_sentences_and_5_questions_to_record_and_try(language):
     page = checklist(language)
-    correct, record, attempt = (part.split("</ul>")[0] for part in page.split('<ul class="items"')[1:])
+    correct, record, ask, attempt = (part.split("</ul>")[0] for part in page.split('<ul class="items')[1:])
     said = lambda part: [unescape(text) for text in re.findall(r'<p class="say"[^>]*>(.*?)</p>', part)]  # noqa: E731
     assert said(correct) == [prepared.say[language] for prepared in PREPARED.values()]
     assert said(record) == list(spoken_texts(language).values()) and len(said(record)) == 16
+    assert said(ask) == [prepared.ask[language][0] for prepared in PREPARED.values()] and '<b class="n">21</b>' in ask
     assert attempt.count("The right answer") == 5
 
 
@@ -40,4 +41,6 @@ def test_they_are_in_plain_words():
 def test_the_consent_form_keeps_every_promise():
     form = consent()
     assert all(words in form for words in ("18 or older", "<b>in public</b>", "<b>not</b> clone or imitate", "change my mind", "keeps this signed form"))
-    assert form.count("<tr>") == 8
+    # Sound goes to a speech company only after a yes to that company, and never the recordings of the answers.
+    assert "Only if I say yes below" in form and "other recordings are not sent to any speech company" in form
+    assert all(f"sent to {name}" in form for name in ("ElevenLabs", "Spitch")) and form.count("<tr>") == 10

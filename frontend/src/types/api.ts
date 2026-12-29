@@ -566,8 +566,10 @@ export interface VoiceStatus {
   max_upload_bytes: number;
   max_duration_ms: number;
   /** Voice-first additions; absent on older deployments (the UI treats them as unavailable). */
-  provider?: 'elevenlabs' | 'gemini' | null;
+  provider?: 'elevenlabs' | null;
   wake_phrase?: string;
+  /** The five questions to tap, and yes and no, in each language. Absent on older deployments. */
+  prepared?: Partial<Record<QALanguage, { questions: string[]; yes: string; no: string }>>;
   /** Fixed replies that are not answers, signed for /voice/speak. Absent on older deployments. */
   replies?: FixedReplies & {
     /** The same replies in Pidgin, Hausa, Yoruba and Igbo. */

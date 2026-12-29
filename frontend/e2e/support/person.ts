@@ -1,7 +1,7 @@
 import type { BrowserContext, Page } from '@playwright/test'
 import { loudnessTo, random, speech, cough, mmhmm, word } from '../../tests/support/soundLab.mjs'
 import { GREETING, LANGUAGES_OFFERED, WHICH_LANGUAGE } from '../../src/services/voiceSession'
-import { stubVoiceApi } from './fakeMic'
+import { PREPARED, stubVoiceApi } from './fakeMic'
 
 /**
  * A person the test can make speak at any moment, in a real Chromium. The page's microphone
@@ -151,7 +151,7 @@ export async function scriptApi(context: BrowserContext, lines: Heard[], { askMs
   const sign = (text: string, language: string) => ({ text, language, speech_token: 'v1.9999999999.sig' })
   await context.route('**/api/v1/voice/status**', (route) => route.fulfill({ json: { data: {
     available: true, mode: 'online_only', provider: 'elevenlabs', code: null, message: null,
-    speech_languages: Object.keys(REPLY), max_upload_bytes: 5_000_000, wake_phrase: 'hey infotrust',
+    speech_languages: Object.keys(REPLY), max_upload_bytes: 5_000_000, wake_phrase: 'hey infotrust', prepared: PREPARED,
     replies: {
       greeting: sign(GREETING, 'en'), thanks: null, switched: sign(REPLY.en, 'en'),
       which_language: sign(WHICH_LANGUAGE, 'en'), languages: sign(LANGUAGES_OFFERED, 'en'),

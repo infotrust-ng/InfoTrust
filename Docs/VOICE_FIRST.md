@@ -204,18 +204,23 @@ After that:
 
 In typed search the language is still asked for, but only when it cannot be detected.
 
-| Language | Spoken by (first key that is set) | On that service's own language list |
+**One speech company.** Since 2026-12-29 ElevenLabs is the only service that hears and speaks for InfoTrust. There is no other service behind
+it: without `ELEVENLABS_API_KEY`, or when ElevenLabs does not answer, voice says so and offers typing. Google finds and translates answers; it
+never gets the recording of a spoken question.
+
+| Language | Heard by | Spoken by |
 |---|---|---|
-| English | ElevenLabs `ELEVENLABS_TTS_MODEL`, Gemini | yes |
-| Hausa | ElevenLabs `ELEVENLABS_NIGERIAN_TTS_MODEL`, Gemini | both |
-| Yoruba | ElevenLabs `ELEVENLABS_NIGERIAN_TTS_MODEL`, Gemini | on ElevenLabs' list, but the service refuses to be told `yo` |
-| Igbo | Gemini, ElevenLabs | Gemini only |
-| Pidgin | ElevenLabs `ELEVENLABS_TTS_MODEL`, Gemini | neither; read by the English voice |
+| English | ElevenLabs Scribe | ElevenLabs `ELEVENLABS_TTS_MODEL` |
+| Pidgin | the same | Approved native recordings. ElevenLabs (`ELEVENLABS_TTS_MODEL`, an English voice) only after a native speaker has approved it |
+| Hausa, Yoruba | the same | Approved native recordings. ElevenLabs (`ELEVENLABS_NIGERIAN_TTS_MODEL`) only after a native speaker has approved it |
+| Igbo | the same | **Approved native recordings only. Never a computer voice:** the code refuses before anything is sent |
+
+Everything else is shown in writing.
 
 ElevenLabs v3 is told which language it is reading (`language_code`) for Hausa only. Its documentation
 lists Yoruba too, but on 2026-12-27 the live service answered `yo` with HTTP 400, "Model 'eleven_v3' does
 not support language_code 'yo'", and then nothing is spoken. The setting is never sent with
-`eleven_multilingual_v2`, which does not support it, nor for Igbo.
+`eleven_multilingual_v2`, which does not support it.
 
 - The search is unchanged: the question is translated for retrieval, the English answer is
   checked, and only then translated. If the translation fails a check (numbers, names,
@@ -243,12 +248,17 @@ page changes. **None is approved yet**, so none is used: [VOICE_PREPARED_ANSWERS
 | Another question | The usual checked answer. Spoken only if the computer voice of that language has passed (`VOICE_COMPUTER_LANGUAGES`), otherwise in writing |
 | None of the five languages | Asks to repeat; the second time in a row it offers typing. It never guesses |
 
+**Tapping instead of speaking.** Mishearing is likely in Hausa, Yoruba and Igbo, so the voice screen also shows the five questions as buttons, in the
+language of the conversation (English until it is known). A tapped question is sent as words: no sound leaves the device and the microphone is not opened.
+“Did you mean …?” has a Yes and a No to tap, in that language. The buttons are hidden while an answer is on the screen. The words for yes and no have not
+been read by native speakers.
+
 English keeps the behaviour it had. Its voice was left on by the owner; it has not had the test with three speakers either.
 
 **Whose voice.** For a prepared answer, a “Did you mean …?” and a few fixed phrases (16 sentences in each language), a native
 speaker's recording is played if there is one. It needs an approved text, a signed form for public use and an unchanged source, all
 checked each time (`app/services/recordings.py`). Without a recording, a computer clip is played only if a native speaker approved that
-very clip. Otherwise the answer is shown in writing. No voice is cloned or imitated. Recordings and forms are kept in private
+very clip; in Igbo not even then. Otherwise the answer is shown in writing. No voice is cloned or imitated. Recordings and forms are kept in private
 storage, never in git: [RECORDING_GUIDE.md](RECORDING_GUIDE.md).
 
 ### Microphone permission
@@ -411,15 +421,15 @@ Speech costs voice credits on every call, so words that were already spoken are 
 |---|---|
 | `VOICE_SPEAK_ENGLISH` | Speak English answers aloud. Default `true`. |
 | `VOICE_SPEAK_PIDGIN`, `VOICE_SPEAK_HAUSA`, `VOICE_SPEAK_YORUBA`, `VOICE_SPEAK_IGBO` | The same for each other language. Default `false`: answered in writing. In production each also needs a passed test with three real speakers. They replace `VOICE_SPEECH_LANGUAGES`, which is no longer read. |
-| `VOICE_COMPUTER_LANGUAGES` | Languages in which the computer voice may speak answers that nobody checked beforehand. Default `en`. |
-| `ELEVENLABS_API_KEY` | Enables voice. Empty = the orb reports unavailable. |
+| `VOICE_COMPUTER_LANGUAGES` | Languages in which the computer voice may speak answers that nobody checked beforehand. Default `en`. Add `pcm`, `ha` or `yo` only after a native speaker has approved that voice. `ig` is refused. |
+| `ELEVENLABS_API_KEY` | Enables voice, hearing and speaking. Empty = the orb reports unavailable; no other service takes over. |
 | `ELEVENLABS_VOICE_ID` | Voice used for answers. Free-tier keys cannot use library voices. |
 | `ELEVENLABS_TTS_MODEL` | Default `eleven_multilingual_v2`. |
 | `ELEVENLABS_STT_MODEL` | Default `scribe_v3`. |
 | `ELEVENLABS_ZERO_RETENTION` | Enterprise-only Zero Retention Mode. Default `false`; see *Provider data retention* below. |
 | `ELEVENLABS_AGENT_ID` | Optional ConvAI agent; empty = pipeline mode. |
 | `VOICE_AGENT_TOOL_SECRET` | Required for the agent RAG tool; empty closes it. |
-| `SPITCH_API_KEY` | Optional second speech service for the four Nigerian languages. A key alone changes nothing. |
+| `SPITCH_API_KEY` | A second speech service, **switched off**. A key alone changes nothing. |
 | `SPITCH_HEARS`, `SPITCH_SPEAKS` | The languages Spitch may hear and speak, such as `ha,yo,ig`. Default empty: off. |
 | `SPITCH_VOICES` | Its voice for each language. Default `pcm=boma,ha=amina,yo=sade,ig=ngozi`. Nobody has listened to them yet. |
 | `SPITCH_PIDGIN_CODE` | The language code sent for Pidgin. Default `pcm`, the ISO 639 code; not confirmed by Spitch. |
@@ -427,9 +437,17 @@ Speech costs voice credits on every call, so words that were already spoken are 
 | `VOICE_AUDIO_CACHE_MB` | Memory for reused spoken audio, per process. Default `32`; `0` turns reuse off. |
 | `VOICE_AUDIO_CACHE_SECONDS` | How long spoken audio is reused. Default `86400` (one day). |
 
-### Spitch (optional, off, never tried with a real key)
+### Key terms (not used)
 
-[Spitch](https://spitch.app) can hear and speak Pidgin, Hausa, Yoruba and Igbo. The code is ready and tested with stand-ins only.
+Scribe can be given a list of words to expect, such as INEC, PVC and BVAS (`keyterms`). It costs extra: ElevenLabs' price page says $0.05 an hour on top of
+$0.20 (read on 2026-12-29). That is about $0.07 more for 1,000 questions of five seconds. The site does not use it. `scripts/voice_hearing.py --key-terms` can try it on
+speakers' recordings, after the owner has agreed to the cost.
+
+### Spitch (switched off, not part of the submission)
+
+[Spitch](https://spitch.app) can hear and speak Pidgin, Hausa, Yoruba and Igbo. The code stays, tested with stand-ins only, but is off: ElevenLabs is the only
+speech service. One private test of its hearing in Hausa, Yoruba and Igbo is prepared (`scripts/voice_hearing.py --computer --spitch`), with its free credit only.
+If it were ever switched on:
 
 - **It is always told the language**, because it is only used when the language is known: the one the person asked for or is speaking. If it
   is not known, the usual service listens first and names it. Without a language Spitch is not called.
@@ -452,9 +470,9 @@ What its official pages say (read on 2026-12-29):
 
 | What | To whom |
 |---|---|
-| A recording of a question | ElevenLabs; Google if ElevenLabs is not set up; Spitch if it is on. Sometimes two of them |
+| A recording of a question | ElevenLabs, sometimes twice: once more with a better language hint if it was not understood. Nothing if a question is tapped |
 | The words of a typed or spoken question, and the answer to be translated | Google (Gemini). English questions may go to Groq as a backup if it is set up |
-| The text of a spoken answer | ElevenLabs, Google or Spitch |
+| The text of an answer that a computer voice reads out | ElevenLabs. Nothing for a native speaker's recording or a written answer |
 
 **A free Google account is not suitable for the public.** Google's terms (23 March 2026) say that content sent to its unpaid services is
 used to improve Google's products, that people may read it, and that sensitive or personal information must not be sent. With a paid
@@ -462,6 +480,9 @@ account it is not used for that. A free account also allows only 15 requests a m
 development environment was on a free account on 2026-12-29. Check the live one in Google AI Studio, under the project's billing.
 
 ### Provider data retention
+
+**Switch off training first.** ElevenLabs' terms allow it to use what is sent, voices included, to improve its services unless the account says no. The switch is in the
+account under *Terms and Privacy*, *Data use*. Do this before the public or the native speakers are heard. The free plan is for non-commercial use only.
 
 By default ElevenLabs keeps request history for TTS and STT; its Zero Retention
 Mode docs say "Customers by default have history preservation enabled", and that
