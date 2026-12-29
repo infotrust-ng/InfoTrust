@@ -51,6 +51,11 @@ def get_speech_provider(settings: AppConfig, language: str):
     return get_voice_provider(settings)
 
 
+def get_spitch(settings: AppConfig):
+    """Spitch, which hears the languages named in ``SPITCH_HEARS``; None if it is not used."""
+    return voice_service.build_spitch(settings)
+
+
 class SpeakInput(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
     language: Language
@@ -301,7 +306,7 @@ async def transcribe(
         async with provider_slot_async(settings):
             result = await run_in_threadpool(
                 voice_service.transcribe, provider, audio, request.headers.get("content-type"), duration_ms, language,
-                settings, hint=hint,
+                settings, hint=hint, spitch=get_spitch(settings),
             )
     except voice_service.VoiceRequestRejected as error:
         return _rejected(request, error)

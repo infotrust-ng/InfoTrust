@@ -31,6 +31,7 @@ from app.modules.ai.local_answer import local_spoken_answer
 from app.modules.ai.local_phrases import PHRASES, phrase
 from app.modules.ai.providers.elevenlabs_voice import ElevenLabsVoiceProvider
 from app.modules.ai.providers.promptly import SLOW_LISTENING, SLOW_SPEAKING, second_chance
+from app.modules.ai.providers.spitch_voice import SpitchVoiceProvider
 from app.modules.ai.providers.voice import GeminiVoiceProvider, Transcript, VoiceProviderError
 from app.modules.ai.qa_schemas import QAResponse
 from app.modules.ai.qa_validation import clarification
@@ -141,6 +142,8 @@ _SPOKEN_BY = {"ha": ("elevenlabs", "gemini"), "yo": ("elevenlabs", "gemini"), "i
 
 def speech_provider_name(settings: Settings, language: str) -> str | None:
     """Who speaks this language, best documented first, among the keys that are set."""
+    if settings.uses_spitch(language, to="speak"):
+        return "spitch"
     keys = {"elevenlabs": settings.elevenlabs_api_key, "gemini": settings.gemini_api_key}
     choices = _SPOKEN_BY.get(language, ("elevenlabs", "gemini"))
     return next((name for name in choices if keys[name].strip()), None)
@@ -152,13 +155,28 @@ def has_own_speaker(settings: Settings, language: str) -> bool:
     return name != voice_provider_name(settings) or (name == "elevenlabs" and language in _SPOKEN_BY)
 
 
+def build_spitch(settings: Settings, language: str | None = None, backup=None) -> SpitchVoiceProvider | None:
+    """Spitch, to listen or with ``language`` to speak; None if it is not used."""
+    if not settings.spitch_api_key.strip() or not (settings.spitch_hears.strip() or settings.spitch_speaks.strip()):
+        return None
+    voices = dict(pair.split("=") for pair in settings.spitch_voices.split(",") if pair)
+    return SpitchVoiceProvider(api_key=settings.spitch_api_key, voice=voices.get(language or "", ""),
+                               pidgin_code=settings.spitch_pidgin_code, backup=backup)
+
+
 def build_voice_provider(
     settings: Settings, language: str | None = None
-) -> GeminiVoiceProvider | ElevenLabsVoiceProvider:
-    """The provider for transcription, or with ``language`` the one that speaks it."""
+) -> GeminiVoiceProvider | ElevenLabsVoiceProvider | SpitchVoiceProvider:
+    """The provider for transcription, or with ``language`` the one that speaks it.
+
+    Spitch never listens alone: ``transcribe`` gets it as ``spitch``, beside this one.
+    """
     provider = speech_provider_name(settings, language) if language else voice_provider_name(settings)
     if provider is None:
         raise VoiceUnavailable("VOICE_NOT_CONFIGURED")
+    if provider == "spitch":
+        usual = settings.model_copy(update={"spitch_speaks": ""})
+        return build_spitch(settings, language, backup=build_voice_provider(usual, language))
     if provider == "elevenlabs":
         return ElevenLabsVoiceProvider(
             api_key=settings.elevenlabs_api_key.strip(),
@@ -441,6 +459,39 @@ def _listen(
     return (second, True) if clear else (first, False)
 
 
+def _spitch_hears(spitch, audio: bytes, mime: str, language: str | None, settings: Settings) -> Transcript | None:
+    """What Spitch heard in this language; None if the usual service has to say what it was.
+
+    It writes everything down as the language that it is told. So its words count only if they are clearly in
+    that language. Somebody who changes the language, a short reply and "speak English" go to the usual service.
+    """
+    if spitch is None or not settings.uses_spitch(language, to="hear"):
+        return None
+    try:
+        heard = spitch.transcribe(audio, mime, language)
+    except VoiceProviderError as error:
+        logger.warning("voice.spitch.failed", extra={"voice": {"code": error.code, "language": language}})
+        return None
+    return heard if match_question(heard.text, language) or read_language(heard.text) == (language, True) else None
+
+
+def _hear(provider, spitch, audio: bytes, mime: str, language: str | None, hint: str | None,
+          settings: Settings) -> tuple[Transcript, bool, str]:
+    """What was said, whether it makes sense, and which service heard it."""
+    if (heard := _spitch_hears(spitch, audio, mime, language or hint, settings)) is not None:
+        return heard, True, spitch.provider
+    if language:
+        return second_chance(lambda: provider.transcribe(audio, mime, language), slow_after=SLOW_LISTENING,
+                             after_failure=False), True, provider.provider
+    heard, understood = _listen(provider, audio, mime, hint)
+    if hint is None and understood and match_question(heard.text, None) is None:
+        # The usual service has found out which language it is. Now Spitch can be told.
+        found, clear = read_language(heard.text, heard.language)
+        if clear and (again := _spitch_hears(spitch, audio, mime, found, settings)) is not None:
+            return again, True, spitch.provider
+    return heard, understood, provider.provider
+
+
 def transcribe(
     provider: GeminiVoiceProvider,
     audio: bytes,
@@ -450,6 +501,7 @@ def transcribe(
     settings: Settings,
     *,
     hint: str | None = None,
+    spitch: SpitchVoiceProvider | None = None,
 ) -> TranscriptionResult:
     """``language`` is final: the words are taken to be in it. ``hint`` only helps to hear them.
 
@@ -459,11 +511,7 @@ def transcribe(
     mime = validate_audio(audio, content_type, declared_duration_ms, settings)
     started = perf_counter()
     try:
-        if language:
-            result, understood = second_chance(
-                lambda: provider.transcribe(audio, mime, language), slow_after=SLOW_LISTENING, after_failure=False), True
-        else:
-            result, understood = _listen(provider, audio, mime, hint)
+        result, understood, heard_by = _hear(provider, spitch, audio, mime, language, hint, settings)
     except VoiceProviderError as error:
         raise _unavailable(error) from None
     text = without_repeats(" ".join(result.text.split()))[: settings.voice_max_transcript_chars]
@@ -478,7 +526,7 @@ def transcribe(
         text=text,
         language=resolved_language,
         language_source="user_selected" if language else "provider_detected",
-        provider=provider.provider,
+        provider=heard_by,
         model=result.model,
         mock=False,
         elapsed_ms=(perf_counter() - started) * 1000,
@@ -538,14 +586,23 @@ def pcm_to_wav(pcm: bytes, sample_rate_hz: int) -> bytes:
     return buffer.getvalue()
 
 
-def synthesize(
-    provider: GeminiVoiceProvider,
-    text: str,
-    language: str,
-    speech_token: str,
-    settings: Settings,
-) -> bytes:
-    """Speak exactly ``text`` if it carries a valid token from the QA endpoint."""
+def synthesize(provider, text: str, language: str, speech_token: str, settings: Settings) -> bytes:
+    """Speak exactly ``text`` if it carries a valid token from the QA endpoint.
+
+    When a service that has a ``backup`` fails, that one speaks, after the same checks. Its sound is
+    kept under its own name.
+    """
+    try:
+        return _synthesize(provider, text, language, speech_token, settings)
+    except VoiceUnavailable as error:
+        backup = getattr(provider, "backup", None)
+        if backup is None:
+            raise
+        logger.warning("voice.speak.backup", extra={"voice": {"code": error.code, "language": language}})
+        return _synthesize(backup, text, language, speech_token, settings)
+
+
+def _synthesize(provider, text: str, language: str, speech_token: str, settings: Settings) -> bytes:
     cached = cached_speech(provider, text, language, speech_token, settings)  # checks the token too
     if cached is not None:
         return cached

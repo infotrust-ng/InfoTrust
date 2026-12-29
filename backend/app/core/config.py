@@ -137,6 +137,15 @@ class Settings(BaseSettings):
     # beforehand. A language that is on but not named here speaks only the prepared texts that have a
     # recording or an approved clip (services/recordings.py), and answers all else in writing.
     voice_computer_languages: str = Field(default="en", pattern=r"^\s*(?:(?:en|pcm|ha|yo|ig)\s*(?:,\s*|$))*$")
+    # Spitch, a speech service for Nigerian languages. It hears and speaks only the languages named here,
+    # and the services above take over whenever it fails. Empty lists or no key: it is not used at all.
+    spitch_api_key: str = ""
+    spitch_hears: str = Field(default="", pattern=r"^\s*(?:(?:pcm|ha|yo|ig)\s*(?:,\s*|$))*$")
+    spitch_speaks: str = Field(default="", pattern=r"^\s*(?:(?:pcm|ha|yo|ig)\s*(?:,\s*|$))*$")
+    spitch_voices: str = Field(default="pcm=boma,ha=amina,yo=sade,ig=ngozi",
+                               pattern=r"^(?:(?:pcm|ha|yo|ig)=[a-z0-9_]{1,64}(?:,|$)){4}$")
+    # Its documentation asks for ISO 639 codes but never says which one Pidgin has.
+    spitch_pidgin_code: str = Field(default="pcm", pattern=r"^[A-Za-z][A-Za-z-]{1,15}$")
     voice_experimental_languages: list[str] = Field(default_factory=lambda: ["pcm", "ha", "yo", "ig"])
     # Private submission storage. "s3" (S3-compatible), "azure" (Blob Storage)
     # or "local" (single-host demo: private directory, files 0600, never served
@@ -247,6 +256,11 @@ class Settings(BaseSettings):
         from app.modules.ai.voice_trials import passed
 
         return [code for code, on in switches.items() if on and (self.app_env != "production" or passed(code))]
+
+    def uses_spitch(self, language: str | None, *, to: str) -> bool:
+        """Whether Spitch is meant to "hear" or to "speak" this language."""
+        named = {"hear": self.spitch_hears, "speak": self.spitch_speaks}[to]
+        return bool(self.spitch_api_key.strip()) and language in {code.strip() for code in named.split(",") if code.strip()}
 
     @property
     def voice_computer_speaks(self) -> list[str]:
