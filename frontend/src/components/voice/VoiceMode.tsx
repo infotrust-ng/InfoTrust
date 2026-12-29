@@ -269,9 +269,11 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
           </p>
           <p>
             The sound is checked on this device. Only when it hears you speak, or you press “Send now”, is that
-            recording sent to InfoTrust’s online speech service to be transcribed. InfoTrust does not store it;
-            the speech service may keep it under its own terms. Your last three questions are remembered only
-            until you close this screen.
+            recording sent to a speech company that turns it into text: ElevenLabs, Google or Spitch, and
+            sometimes two of them. The words are then sent to an AI service, such as Google’s, to find the answer.
+            InfoTrust does not store the recording, but these companies may keep what they receive under their own
+            terms. Please do not say anything private. Your last three questions are remembered only until you
+            close this screen.
           </p>
           <p>
             With Hands-free on, the microphone also stays open while voice is closed and InfoTrust is on screen.
