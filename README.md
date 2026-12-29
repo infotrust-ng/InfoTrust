@@ -110,7 +110,7 @@ Track 1 evaluation: `cd backend && python tests/evals/track1/run_track1_eval.py 
 | JEV (the only claim judge) | `JEV_ENABLED`, `JEV_ENDPOINT`, `JEV_API_KEY`/`TYPESAFE_API_KEY`, `JEV_MODEL`, `JEV_VERSION` |
 | Retrieval | `RETRIEVAL_TIMEOUT_MS`, `RETRIEVAL_MAX_ATTEMPTS`, `RETRIEVAL_CANDIDATE_LIMIT` |
 | Blockchain | `BLOCKCHAIN_RPC_URL`, `BLOCKCHAIN_CHAIN_ID` (42161), `BLOCKCHAIN_CONTRACT_ADDRESS`, `BLOCKCHAIN_PRIVATE_KEY`, `BATCH_*` |
-| Voice (online only) | `VOICE_ENABLED`, `VOICE_SPEAK_ENGLISH` (on), `VOICE_SPEAK_PIDGIN`, `VOICE_SPEAK_HAUSA`, `VOICE_SPEAK_YORUBA`, `VOICE_SPEAK_IGBO` (off: answered in writing), `VOICE_COMPUTER_LANGUAGES`, `GEMINI_TRANSCRIBE_MODEL`, `GEMINI_TTS_MODEL`, `GEMINI_TTS_VOICE`, `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_TTS_MODEL`, `ELEVENLABS_STT_MODEL`, `ELEVENLABS_AGENT_ID`, `VOICE_AGENT_TOOL_SECRET`, `VOICE_TOKEN_SECRET`, `VOICE_MAX_*` |
+| Voice (online only) | `VOICE_ENABLED`, `VOICE_SPEAK_ENGLISH` (on), `VOICE_SPEAK_PIDGIN`, `VOICE_SPEAK_HAUSA`, `VOICE_SPEAK_YORUBA`, `VOICE_SPEAK_IGBO` (off: answered in writing), `VOICE_COMPUTER_LANGUAGES`, `GEMINI_TRANSCRIBE_MODEL`, `GEMINI_TTS_MODEL`, `GEMINI_TTS_VOICE`, `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_TTS_MODEL`, `ELEVENLABS_STT_MODEL`, `ELEVENLABS_AGENT_ID`, `VOICE_AGENT_TOOL_SECRET`, `VOICE_TOKEN_SECRET`, `VOICE_MAX_*`; optional and off: `SPITCH_API_KEY`, `SPITCH_HEARS`, `SPITCH_SPEAKS`, `SPITCH_VOICES`, `SPITCH_PIDGIN_CODE` |
 
 Production refuses `AI_MOCK_MODE=true` and development auth. Deployment is described in `Docs/DEPLOYMENT.md` and
 `Docs/PRODUCTION_RELEASE_RUNBOOK.md`. Running a deployment is a separate, owner-authorised step.
@@ -149,7 +149,8 @@ loaded into the evidence corpus or shown in the application as real election inf
 - Triage under-ranks some urgent claims written in unfamiliar phrasing (10 of 25 urgent test items below "high").
 - Fact-checking often abstains: some claims that approved evidence supports still receive "insufficient evidence".
 - Voice: in a small trial with real speech services and computer-made questions, Yoruba was not understood and Hausa only
-  partly; replies took 7 to 22 seconds. No real person or phone has been tested yet. A cough can still stop the spoken answer.
+  partly; replies took 7 to 22 seconds. When the service was told the language, 11 of 20 prepared questions in Pidgin, Hausa, Yoruba and Igbo were
+  recognised, 9 led to a question back or the usual search, and none to the wrong question. No real person or phone has been tested yet. A cough can still stop the spoken answer.
 - C2PA content credentials are detected but their signatures are not verified; there is no deepfake detection.
 - Live Gemini QA and ElevenLabs voice are configured on the production deployment and
   live questions were answered from approved INEC documents on 2026-12-19. The evidence is still small: 14 approved
@@ -181,7 +182,7 @@ translated back into the question language with a machine-translation caveat. En
 clarification prompts and source lines) remain English-only in typed search until native review. On the voice screen a short
 frame in the person's language is used; native speakers have not checked it either. The English text and the source are always shown
 next to a translated answer. In tests with 176 new typed questions in the four languages, a scripted model and the real INEC pages, 117 were
-right on the first run; the search was then improved
+right on the first run; the search was then improved. The real model has not been measured in these languages yet
 ([evaluation](docs/submission/EVALUATION_REPORT.md), §4i).
 
 Automated axe-core scans (WCAG 2.0/2.1/2.2 A/AA) report 0 critical/serious violations on the public

@@ -419,9 +419,47 @@ Speech costs voice credits on every call, so words that were already spoken are 
 | `ELEVENLABS_ZERO_RETENTION` | Enterprise-only Zero Retention Mode. Default `false`; see *Provider data retention* below. |
 | `ELEVENLABS_AGENT_ID` | Optional ConvAI agent; empty = pipeline mode. |
 | `VOICE_AGENT_TOOL_SECRET` | Required for the agent RAG tool; empty closes it. |
+| `SPITCH_API_KEY` | Optional second speech service for the four Nigerian languages. A key alone changes nothing. |
+| `SPITCH_HEARS`, `SPITCH_SPEAKS` | The languages Spitch may hear and speak, such as `ha,yo,ig`. Default empty: off. |
+| `SPITCH_VOICES` | Its voice for each language. Default `pcm=boma,ha=amina,yo=sade,ig=ngozi`. Nobody has listened to them yet. |
+| `SPITCH_PIDGIN_CODE` | The language code sent for Pidgin. Default `pcm`, the ISO 639 code; not confirmed by Spitch. |
 | `VOICE_WAKE_PHRASE` | Default `hey infotrust`. |
 | `VOICE_AUDIO_CACHE_MB` | Memory for reused spoken audio, per process. Default `32`; `0` turns reuse off. |
 | `VOICE_AUDIO_CACHE_SECONDS` | How long spoken audio is reused. Default `86400` (one day). |
+
+### Spitch (optional, off, never tried with a real key)
+
+[Spitch](https://spitch.app) can hear and speak Pidgin, Hausa, Yoruba and Igbo. The code is ready and tested with stand-ins only.
+
+- **It is always told the language**, because it is only used when the language is known: the one the person asked for or is speaking. If it
+  is not known, the usual service listens first and names it. Without a language Spitch is not called.
+- It gets a list of special words: INEC, PVC, BVAS and election words in that language.
+- What it heard counts only if it is one of the five prepared questions or clearly the expected language. Otherwise the usual service listens
+  to the same recording. If Spitch is busy, refuses or takes more than 8 seconds, the usual service hears or speaks instead.
+- All other checks stay the same: source, dates, numbers, "not", and the switch for each language's voice.
+
+What its official pages say (read on 2026-12-29):
+
+| | |
+|---|---|
+| Price | Hearing $0.0252 a minute, speaking $0.084 a minute; $1 free credit |
+| Limits at first | 3 requests at once; 180 seconds of sound a minute each for hearing and speaking, for the whole account |
+| Pidgin | Four Pidgin voices are listed. **No page gives the code for Pidgin or says that it can be heard.** Ask Spitch |
+| Data | Processed in the United States. Not used for training unless the account agrees. Request logs are kept 30 days. **How long a recording sent for hearing is kept is not stated.** InfoTrust asks it not to keep the speech it makes |
+| Public use | The terms (section 10) forbid commercial use, "including but not limited to display, distribution, performance", **unless expressly authorised. Get their written permission before the public or the judges hear it** |
+
+### What is sent to which company
+
+| What | To whom |
+|---|---|
+| A recording of a question | ElevenLabs; Google if ElevenLabs is not set up; Spitch if it is on. Sometimes two of them |
+| The words of a typed or spoken question, and the answer to be translated | Google (Gemini). English questions may go to Groq as a backup if it is set up |
+| The text of a spoken answer | ElevenLabs, Google or Spitch |
+
+**A free Google account is not suitable for the public.** Google's terms (23 March 2026) say that content sent to its unpaid services is
+used to improve Google's products, that people may read it, and that sensitive or personal information must not be sent. With a paid
+account it is not used for that. A free account also allows only 15 requests a minute for a model, which is about three questions. The key in the
+development environment was on a free account on 2026-12-29. Check the live one in Google AI Studio, under the project's billing.
 
 ### Provider data retention
 

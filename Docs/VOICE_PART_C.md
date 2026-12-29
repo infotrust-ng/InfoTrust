@@ -5,7 +5,8 @@
 | Small trial, 43 calls | **Run on 2026-12-27.** Known cost $0.056, at most $0.10. Results below |
 | Comparison with the new language settings | **Run on 2026-12-27, stopped by itself after 15 calls.** Cost $0.0091. Results below |
 | The rest of the comparison, about 39 calls, with `eleven_v4` | **Approved for one run, NOT RUN.** The free check that must come first is refused: the key lacks the permission “Models: read”. Rehearsed without paid calls: 39 calls, at most $0.13 |
-| **The five prepared questions in four languages, 38 calls** (new, 2026-12-29) | **NOT RUN.** Meant to use the approved run instead of the row above. It does not need `eleven_v4`, but the owner's rule was to stop while the models check is refused, and on 2026-12-29 it still was. Rehearsed without paid calls: 38 calls, about $0.05 |
+| **The five prepared questions in four languages** | **Run once on 2026-12-29: 38 calls, $0.0436.** The owner dropped the models check for it. Results below |
+| **Spitch, ElevenLabs and Gemini side by side**, 232 calls | **Ready, NOT RUN: there is no Spitch key.** Rehearsed without paid calls: Spitch about $0.18 (limit $1.00), the two others about $0.18 (limit $0.45) |
 | Full test, about 1,250 calls | **NOT RUN.** Not planned before the submission |
 
 Parts A and B used scripted services. Part C tests whether real services understand the
@@ -72,7 +73,35 @@ python scripts/voice_comparison.py --prepared --rehearse --max-calls 39 --keep ~
 python scripts/voice_comparison.py --prepared --run --max-calls 39 --max-usd 0.50 --keep ~/infotrust-voice/prepared   # paid, once
 ```
 
+**Result of the one run (2026-12-29). Do not run it again.** No service refused a language.
+
+| | Words heard | Answers at once | Asks “Did you mean …?” | Usual answer | Wrong question |
+|---|---|---|---|---|---|
+| Pidgin | 90% | 3 | 0 | 2 | **0** |
+| Hausa | 70% | 1 | 3 | 1 | **0** |
+| Yoruba | 67% | 3 | 2 | 0 | **0** |
+| Igbo | 88% | 2 | 3 | 0 | **0** |
+
+- The script first printed Pidgin as 3, 1, 1. It took “When time voting day start and end?” for Pidgin; the app reads it as English and gives the usual answer. The script now does what the app does.
+- Hausa lost the word for “election” (zaɓe) again, in all four questions that have it.
+- The two “not” questions matched none of the five. The Yoruba one lost its “not”: “Ṣé mo kọ́lé dìbò fún Elo Miriam?”
+- Hearing took 0.4 to 0.9 s; the very first call took 15.8 s.
+
 It says nothing about real speakers. A good result does not switch a language on.
+
+## Three services side by side
+
+Each service speaks the five questions and two new “not” questions in each language, and the **other two** listen, so that none is tested on its own voice.
+Recordings that were already paid for are used again. It needs `SPITCH_API_KEY`, and billing switched on at Google; a free account would stop it.
+
+```bash
+cd backend
+python scripts/voice_services.py                                                   # counts only
+python scripts/voice_services.py --rehearse --keep ~/infotrust-voice/rehearsal
+python scripts/voice_services.py --run --keep ~/infotrust-voice/services           # paid, once
+```
+
+For each language and service it reports the words heard right, the right question, wrong matches, whether “not” was kept, the delay and the cost.
 
 ## The comparison
 

@@ -41,9 +41,9 @@ p{margin:8px 0}ol,ul{margin:10px 0;padding-left:1.5em}li{margin:5px 0}
 .line{border-bottom:1px solid #50555f;height:2em;margin:0}
 .first{background:#fff3c4;padding:12px 16px;margin:14px 0;break-inside:avoid}
 table{border-collapse:collapse;width:100%;margin:12px 0}td{border:1px solid #50555f;padding:10px;vertical-align:top}td+td{width:45%}
-@media print{body{font-size:10pt;line-height:1.35}main{padding:0;max-width:none}h1{font-size:22pt}h2{break-after:avoid;font-size:15pt;margin-top:18px;padding-top:8px}
-.items{margin-top:8px}.items>li{padding:6px 0}.items b.n{font-size:12pt}.say{font-size:12pt;line-height:1.35}.means{font-size:9.5pt}p{margin:4px 0}li{margin:2px 0}
-.ticks{margin-top:4px}.ticks span::before{width:12px;height:12px;border-width:1.5px;vertical-align:-2px}.first{padding:6px 10px;margin:8px 0}.line{height:1.7em}
+@media print{body{font-size:10pt;line-height:1.3}main{padding:0;max-width:none}h1{font-size:22pt}h2{break-after:avoid;font-size:15pt;margin-top:18px;padding-top:8px}
+.items{margin-top:8px}.items>li{padding:5px 0}.items b.n{font-size:12pt}.say{font-size:11.5pt;line-height:1.3}.means{font-size:9.5pt}p{margin:4px 0}li{margin:2px 0}
+.ticks{margin-top:4px}.ticks span::before{width:12px;height:12px;border-width:1.5px;vertical-align:-2px}.first{padding:6px 10px;margin:8px 0}.line{height:1.5em}
 #record .ticks{position:absolute;right:0;top:4px;margin:0}#record>li{position:relative;padding-right:96px}}
 """
 

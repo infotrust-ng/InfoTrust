@@ -14,14 +14,16 @@ For the team. Written 28 December 2026, updated 29 December. The new section for
 | Pidgin, Hausa, Yoruba, Igbo, **by voice** | Only a language that has passed | “A language speaks only after three real speakers have tried its five questions without one wrong answer.” Until then: “It answers in writing.” |
 
 **No Nigerian language has passed yet** (29 December 2026). If one passes before the demo, ask one of its five prepared questions, and say whose
-voice it is: “a native speaker's recording” or “a computer voice”. In our small test in December Yoruba was not understood without help and
-Hausa only partly, so practise with the person who will speak.
+voice it is: “a native speaker's recording” or “a computer voice”. On 29 December a computer voice asked the five questions in each language, and
+InfoTrust knew which language to expect. It recognised 3 of 5 in Pidgin, 1 in Hausa, 3 in Yoruba and 2 in Igbo. For the others it asked “Did you mean …?” or
+searched as usual. It never took one for the wrong question. Real people may do better or worse, so practise with the person who will speak.
 
 ## The day before
 
 - [ ] Put the video, with captions, **on the laptop and on a phone**. Play it once with the internet off.
 - [ ] Make a screenshot of each step: the question, the answer, the source button, INEC's page. Put them in the same folder.
-- [ ] Look at the credit and limits left at ElevenLabs and Google.
+- [ ] Look at the credit and limits left at ElevenLabs and Google. **Google must have billing switched on**: a free account stops after about three
+      questions a minute.
 - [ ] Charge a phone with mobile data from **another network** than the venue's. Try its hotspot with the laptop.
 - [ ] Try the real microphone and loudspeaker in the browser you will use. Allow the microphone for the site.
 - [ ] Agree who speaks, who watches the laptop, and who holds the hotspot phone.

@@ -184,6 +184,7 @@ _FAILURE_CODES = (
     "INCOMPLETE_RESPONSE",
     "INCONSISTENT_RELEVANCE",
     "INVALID_SOURCE_SPAN",
+    "LANGUAGE_UNKNOWN",
     "MALFORMED_RESPONSE",
     "MOCK_FIXTURE_MISSING",
     "MODALITY_CONTEXT_LOSS",
@@ -377,6 +378,8 @@ _VOICE_CODES: dict[str, str] = {
             "low_transcription_confidence",
             "low_confidence_key_term",
             "language_undetermined",
+            # Spitch is never called without a language; the usual service listens instead.
+            "LANGUAGE_UNKNOWN",
             "language_not_supported_for_speech",
             "selected_language_mismatch",
         ),

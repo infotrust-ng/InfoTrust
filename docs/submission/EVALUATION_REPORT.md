@@ -289,7 +289,23 @@ scripted services only. Method and full results: `Docs/VOICE_SIMULATION_REPORT.m
 never gave an answer without an approved source, a changed number or an answer to another question. With only English spoken it asked “Did you mean …?” 191 times
 in 720 conversations; each time it was the right question, and it answered only after a yes. All pass marks were met except one: in the first set of 240,
 2 of 36 interruptions did not stop the speech in time (94.4%; the mark is 95%). Over all 720 it was 3 of 97 (96.9%). **No real person has tried
-this, no native speaker has approved a text, and there are no recordings yet**, so no Nigerian language's voice is switched on.
+this, no native speaker has approved a text, and there are no recordings yet**, so no Nigerian language's voice is switched on. The interruption
+timing was left as it is.
+
+**Five prepared questions, real speech services (2026-12-29, 38 calls, $0.0436).** A computer voice asked each question once; ElevenLabs Scribe
+listened and was told which language to expect; the words were matched as the app matches them. No answers were made in this run.
+
+| Language | Words heard | Recognised | “Did you mean …?” | Usual search | Wrong question | Usual delay of hearing |
+|---|---|---|---|---|---|---|
+| Nigerian Pidgin | 90% | 3 of 5 | 0 | 2 | **0** | 0.5 s |
+| Hausa | 70% | 1 of 5 | 3 | 1 | **0** | 0.6 s |
+| Yoruba | 67% | 3 of 5 | 2 | 0 | **0** | 0.6 s |
+| Igbo | 88% | 2 of 5 | 3 | 0 | **0** | 0.6 s |
+
+The very first call took 15.8 s. Two questions with a “not” (one Hausa, one Yoruba) matched none of the five, as they should; the Yoruba one lost
+its “not” in the hearing. Five sentences a language, all from computer voices that nobody has approved, are far too few for a rate, and say nothing about real
+speakers. Spitch, a Nigerian speech service, was added as an option for these languages but **has not been tried**: there was no key. So no comparison
+between services can be given.
 
 ### 4i. Typed questions in Pidgin, Hausa, Yoruba and Igbo (2026-12-29)
 176 questions, 44 in each language, written as people type (small letters, no tone marks, some English) and before any was run. Each went through
@@ -308,6 +324,11 @@ none does now.
 
 **What this does not show.** The model and the translator were scripted: they gave the right reading of each question, and quoted something unrelated
 whenever the search let them. (Mistakes in these scripted parts were corrected before the first set was scored.) How well the real model understands these sentences has not been measured. No native speaker has checked the questions or the answers.
+
+**With the real model and translator (2026-12-29, stopped).** 100 new questions, 20 in each language including English, were frozen before the run,
+with “not” questions, questions without an approved answer and questions that look like another topic. The run stopped itself after 6, all English, because the
+free Google account allows 15 requests a minute. First-run result: **3 right, 3 not answered** (two “not found”, one asked for a place and scope), **0 wrong**; the other
+94 were not asked. Questions took 3 to 22 seconds. Six English questions say nothing about the four other languages.
 
 ## 5. Human-in-the-loop impact
 No consenting reviewers were available, so **no human time study was done** and no time-saving percentage is claimed.

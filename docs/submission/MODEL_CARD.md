@@ -10,13 +10,13 @@ integrity hashes.
   Online voice speech-to-text and text-to-speech: ElevenLabs (`scribe_v3`; `eleven_multilingual_v2` for English) when
   `ELEVENLABS_API_KEY` is set. Experimental voices, **off by default**: Pidgin (`eleven_multilingual_v2`, an English voice),
   Hausa and Yoruba (`eleven_v3`), Igbo (Gemini text-to-speech). The speech provider never writes the answer, it only transcribes and reads the validated
-  QA answer. (Provider names are disclosed here for responsible-AI transparency; the UI itself is branded InfoTrust Voice.)
+  QA answer. Spitch is built in as an option for the four Nigerian languages; it is off and was never tried with a real key. (Provider names are disclosed here for responsible-AI transparency; the UI itself is branded InfoTrust Voice.)
   TypeSafe JEV `jev-1.14.0` (the only judge of claims; with it off, every claim goes to a person. Published evaluation
   results were measured with the earlier Gemini judge). Deterministic rules: triage `triage-v1`,
   matching `match-v2` (lexical, with an offline Hausa/Yoruba/Igbo/Pidgin election glossary), evidence gate, temporal eligibility, fact grounding, citation validation. Media metadata inspection.
   RFC 8785 / SHA-256 / Merkle integrity, with an Arbitrum One anchor contract.
 - **Version / date:** AI4Elections submission build, 2026-12-12 (triage `triage-v1`, matching `match-v2`); voice and
-  languages updated 2026-12-28.
+  languages updated 2026-12-29.
 - **Authors:** InfoTrust team, with AI coding assistants (see the README disclosure).
 - **No model was trained or fine-tuned** by the team.
 
@@ -84,9 +84,19 @@ When the speech service was told which language to expect, the average for the s
 to 69% of the words. No answer lacked an approved source and no number was changed. **No native speaker has checked any of
 the four languages, and no real person or phone has been tested.** Details: `EVALUATION_REPORT.md` §4h.
 
+**Five prepared questions in each language, 2026-12-29** (computer voices, ElevenLabs listening, told which language to expect):
+
+| Language | Words heard | Recognised | “Did you mean …?” | Usual search | Wrong question |
+|---|---|---|---|---|---|
+| Nigerian Pidgin | 90% | 3 of 5 | 0 | 2 | **0** |
+| Hausa | 70% | 1 of 5 | 3 | 1 | **0** |
+| Yoruba | 67% | 3 of 5 | 2 | 0 | **0** |
+| Igbo | 88% | 2 of 5 | 3 | 0 | **0** |
+
 **Typed questions in the four languages, 2026-12-29** (176 new questions, real INEC pages, *scripted* model and translator): on the first
-run 34 of 44 were right in Pidgin, 28 in Hausa, 28 in Yoruba and 27 in Igbo. The search was repaired afterwards. The real model's understanding
-of these questions has not been measured. Details: `EVALUATION_REPORT.md` §4i.
+run 34 of 44 were right in Pidgin, 28 in Hausa, 28 in Yoruba and 27 in Igbo. The search was repaired afterwards. A test with the real model
+stopped after 6 of 100 new questions, all English (3 right, 3 not answered, none wrong), so its understanding of the four languages has
+not been measured. Details: `EVALUATION_REPORT.md` §4i.
 
 ## Error analysis
 - **False positive** (a harmless or legitimate post placed high): reviewer time is spent. No content is removed or
@@ -135,7 +145,8 @@ non-public result.
 ## Ethical and legal considerations
 Nonpartisan by construction (above). There is no persuasion or targeting feature. Data protection follows **NDPA 2023**
 principles: authentication, data minimisation, private object storage, 30-day retention with automatic purge and
-redaction, no media content in logs, and credential redaction. Electoral law: the system does not declare results or
+redaction, no media content in logs, and credential redaction. Questions go to outside companies (Google; ElevenLabs for voice) under their
+terms; a public service needs a paid Google account (`SAFETY_AND_LIMITATIONS.md` §3). Electoral law: the system does not declare results or
 eligibility, and no live electoral system is accessed. Public pages of electoral commissions were read for evidence only. Misuse risks
 (using matching to attack opponents, presenting preliminary labels as verdicts, using the tool for profiling) are
 mitigated by reviewer-only matching, the private preliminary design, a published-only corpus and the absence of any

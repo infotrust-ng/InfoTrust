@@ -106,6 +106,7 @@ flowchart LR
 12. **Voice (online only).** A voice-first orb (button or `V`): microphone capture, started only by a click → online
     transcription (ElevenLabs Scribe when its key is set, otherwise Gemini) → the same grounded QA path as typed questions
     → online speech of the exact validated answer text, bound to an HMAC speech token (ElevenLabs, otherwise Gemini TTS).
+    Spitch can be switched on for the four Nigerian languages, with these services as backup; it is off and untested.
     The person can talk over the answer. **Languages:** a question may be spoken in English, Pidgin, Hausa, Yoruba or Igbo.
     Each language's voice has its own switch and only English is on by default; the other four are answered in writing, in
     their own language. If the words are none of the five languages, nothing is answered and the person is asked to repeat.
@@ -149,6 +150,8 @@ manifest and hash-checked quote references (full text withheld while the licence
 - **Voice:** simulated conversations use the real session, speech detector and backend code with scripted language and speech
   services, computer voices and simulated echo and noise. Paid tests with the real speech services are small, capped in
   calls and dollars, and use computer voices only. No person has been recorded. Results: `EVALUATION_REPORT.md` §4h.
+- **Typed questions with the real model:** 100 questions and the rules for right, safe and wrong were frozen in Git before the first request. Only
+  first-run results are reported, and a stopped run may only ask what it has not asked yet. Results so far: §4i.
 - **Providers:** routine tests use mocks and recorded responses. No complete live-provider acceptance result is
   claimed: production Gemini is configured and live questions were answered from approved INEC documents on 2026-12-19, but claim checking has not run in production, and the previously compromised credential
   and exhausted budget remain risk factors until replacement is confirmed.

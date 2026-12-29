@@ -134,6 +134,7 @@
     "INVALID_SOURCE_SPAN": "automatic_check_failed",
     "JEV_DISABLED_OR_UNCONFIGURED": "automatic_check_failed",
     "LANGUAGE_MISMATCH": "translation_failed",
+    "LANGUAGE_UNKNOWN": "automatic_check_failed",
     "MALFORMED_RESPONSE": "automatic_check_failed",
     "MISSING_CREDENTIALS": "automatic_check_failed",
     "MOCK_FIXTURE_MISSING": "automatic_check_failed",
@@ -253,6 +254,7 @@
         "INVALID_SOURCE_SPAN": "automatic_check_failed",
         "JEV_DISABLED_OR_UNCONFIGURED": "automatic_check_failed",
         "LANGUAGE_MISMATCH": "translation_failed",
+        "LANGUAGE_UNKNOWN": "automatic_check_failed",
         "MALFORMED_RESPONSE": "automatic_check_failed",
         "MISSING_CREDENTIALS": "automatic_check_failed",
         "MOCK_FIXTURE_MISSING": "automatic_check_failed",
@@ -406,6 +408,7 @@
       "codes": {
         "FABRICATED_SOURCE_REFERENCE": "answer_unavailable",
         "FRAMING_TEMPLATES_UNAVAILABLE": "answer_unavailable",
+        "LANGUAGE_UNKNOWN": "confirm_transcript",
         "PROVIDER_VOICE_FORBIDDEN": "answer_unavailable",
         "UNGROUNDED_NAME": "answer_unavailable",
         "UNGROUNDED_NUMBER": "answer_unavailable",

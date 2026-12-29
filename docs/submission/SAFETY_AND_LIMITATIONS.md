@@ -67,8 +67,13 @@ Required for submission. Be candid: honest limits score better than hidden ones.
 ## 3. Privacy and data protection
 - **Personal data collected:** account subject identifier, submitted content (may contain personal data the user includes), timestamps. No profiling.
   Where email sign-up is enabled, the email address and password are held by the identity provider (Supabase), not by
-  InfoTrust. Voice questions are sent as audio to the online speech provider (ElevenLabs, or Google Gemini) for
-  transcription, under that provider's own data terms. ElevenLabs keeps request history (audio, transcripts and the
+  InfoTrust.
+- **Outside companies:** the words of a question, typed or spoken, are sent to Google (Gemini) to find and translate the answer; Groq is an
+  optional backup for English questions. Voice questions are sent as audio to an online speech provider (ElevenLabs or Google; Spitch is an
+  option, switched off) for transcription, under that provider's own data terms. Spitch processes data in the United States and does
+  not say how long it keeps a recording. Google's terms for **unpaid** accounts let it use what is sent to improve its products and let people
+  read it; paid accounts are excluded from that. The tests of 29 December 2026 used an unpaid account and invented questions only. A public
+  service must use a paid one; the live account has not been checked. ElevenLabs keeps request history (audio, transcripts and the
   spoken answer text) by default; its zero-retention mode is enterprise-only and is requested only when
   `ELEVENLABS_ZERO_RETENTION=true`.
 - **Lawful basis (NDPA 2023):** the user's request to verify content (consent at submission), minimised to what verification needs.
@@ -88,13 +93,15 @@ Required for submission. Be candid: honest limits score better than hidden ones.
 - **Voice languages.** Only English is spoken by default. Pidgin, Hausa, Yoruba and Igbo questions are accepted and answered in
   writing. Their voices are **experimental and off**. In a trial on 2026-12-27 with real services and computer-made questions,
   English and Pidgin were heard word for word, Igbo nearly, Hausa partly and Yoruba not at all; two of eight questions were
-  answered, and the other six got "not found", a question back or a refusal. Replies took 7 to 22 seconds. Later repairs were tested with scripted services
-  only. **No native speaker has checked the wording, the translations or the voices.** On the live site a Nigerian language is
+  answered, and the other six got "not found", a question back or a refusal. Replies took 7 to 22 seconds. On 2026-12-29, with the
+  expected language given and five prepared questions in each language, spoken by a computer, 11 of 20 were recognised, 6 led to “Did you mean …?”, 3 to
+  the usual search, and none was taken for the wrong question. Later repairs were tested with scripted services only. **No native speaker has checked the wording, the translations or the voices.** On the live site a Nigerian language is
   spoken only after at least three real speakers have tried five prepared questions without a wrong answer. None has passed yet.
 - **Recorded voices.** InfoTrust can play a native speaker's recording of a prepared answer, only with the speaker's written consent for public
   use. Voices are never cloned or imitated, and recordings and forms stay in private storage. There are none yet.
 - **Typed questions in Pidgin, Hausa, Yoruba and Igbo.** 117 of 176 new questions were handled rightly on the first run with a scripted model; the
-  search was repaired afterwards, and the real model has not been measured on them (`EVALUATION_REPORT.md` §4i).
+  search was repaired afterwards. A test with the real model stopped after 6 of 100 questions, all English, so the real model has not been
+  measured in these four languages (`EVALUATION_REPORT.md` §4i).
 - Voice has not been tested by real people, with real accents, in noisy places or on real phones. A cough can stop it; very deep or
   very quick voices sometimes cannot interrupt it with one short word (a tap can). The opt-in hands-free wake word is
   experimental: it caught about 73% of the wakes on recordings it had not seen, with about 0.9 false ones an hour on

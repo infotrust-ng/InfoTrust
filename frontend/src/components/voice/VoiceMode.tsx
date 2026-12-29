@@ -269,10 +269,9 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
           </p>
           <p>
             The sound is checked on this device. Only when it hears you speak, or you press “Send now”, is that
-            recording sent to a speech company that turns it into text: ElevenLabs, Google or Spitch, and
-            sometimes two of them. The words are then sent to an AI service, such as Google’s, to find the answer.
-            InfoTrust does not store the recording, but these companies may keep what they receive under their own
-            terms. Please do not say anything private. Your last three questions are remembered only until you
+            recording sent to a speech company outside InfoTrust, sometimes to two, to turn it into text. The words
+            are then sent to an outside AI service to find the answer. InfoTrust does not store the recording, but
+            these companies may keep what they receive under their own terms. Please do not say anything private. Your last three questions are remembered only until you
             close this screen.
           </p>
           <p>
