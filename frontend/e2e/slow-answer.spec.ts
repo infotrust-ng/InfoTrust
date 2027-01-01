@@ -31,6 +31,8 @@ async function ask(page: Page, ...answers: ((route: Route) => unknown)[]) {
   await page.goto('/')
   await expectAppRendered(page)
   await page.locator('#search-input').fill(QUESTION)
+  // From here on time passes only in runFor, however busy the computer is.
+  await page.clock.pauseAt(Date.now() + 3_600_000)
   await page.locator('#search-input').press('Enter')
   await expect.poll(() => sent.length).toBe(1)
   return sent
