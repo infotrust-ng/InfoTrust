@@ -261,6 +261,8 @@ the backend are the real code; people, echo, noise and networks are simulated, a
 | Seventeen sets, voices of all five languages on, 2026-12-27 | 4,080 | All pass marks met. In the first sixteen sets (3,840): language requests followed 100% of 5,804 (95.1% when said only once), automatic switches 99.9% of 4,892, interruptions that stop the speech within 0.3 s 99.6% of 2,456 |
 | Code of 2026-12-28, all voices on | 240 | All pass marks met |
 | Code of 2026-12-28, **only English spoken (the default)** | 240 | 172 answers spoken and 712 given in writing only. None was wrong, changed or without a source; no switched-off language was spoken |
+| Code of 2027-01-01, all voices on | 240 | All pass marks met; 117 of 118 interruptions stopped the speech in time |
+| Code of 2027-01-01, **only English spoken (the default)** | 240 | **One pass mark missed:** 33 of 35 interruptions stopped the speech in time (94.3%; the target is 95%). 159 answers spoken and 788 given in writing only. None was wrong, changed or without a source |
 
 These sentences were written together with the word lists, so near-perfect language figures are **not a prediction** for real
 speech. On sentences not used while building, Pidgin was read correctly 18 of 20 times.

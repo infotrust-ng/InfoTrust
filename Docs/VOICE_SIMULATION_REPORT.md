@@ -2,12 +2,12 @@
 
 Written 2026-12-27, for branch `feat/voice-five-languages` with the product code of commit `938033f`, based on `b21aeef`.
 **Updated 2026-12-28:** only English is spoken by default, see
-“Only English spoken” below. Nothing has been merged or deployed. What is marked “local” below was made after `e3a8520`: the language settings, the “not” and
+“Only English spoken” below. **Corrected 2027-01-01:** that setting misses one pass mark. Nothing has been merged or deployed. What is marked “local” below was made after `e3a8520`: the language settings, the “not” and
 date questions, and the shorter waits.
 
 | Part | Status |
 |---|---|
-| A. Conversation simulator, no keys | **Run.** 4,080 conversations, every pass mark met. The simulator does not contain faults 1 and 2 below |
+| A. Conversation simulator, no keys | **Run. One pass mark is missed in the default setting.** With only English spoken, 33 of 35 interruptions stopped InfoTrust in time (94.3%; the target is 95%). With all voices on, the 4,080 conversations of 2026-12-27 met every mark. The simulator does not contain faults 1 and 2 below |
 | B. Browser, synthetic microphone | **Run.** All tests pass; some had to be repeated, see part B |
 | C. Real speech and answer services | **Small trial run, 43 calls.** English, Pidgin and Igbo were heard; Hausa partly, Yoruba not at all. A comparison of the language settings stopped after 15 calls: the hint helps Scribe, and ElevenLabs refuses `yo` for speech. Whole conversations with the new settings have NOT been tried. See [VOICE_PART_C.md](VOICE_PART_C.md) |
 
@@ -16,21 +16,28 @@ follow-up patterns still need a native speaker's review. Everything below was me
 computer-made voices, simulated echo and, except in part C, scripted services. It does not show that real
 speech recognition understands real people, or how real phones behave.
 
-## Only English spoken (2026-12-28)
+## Only English spoken (2026-12-28, run again 2027-01-01)
 
 Each language's voice now has its own switch, and only English is on. The other four languages are understood and answered in
 writing. The simulator can run in that setting (`--english-only`), and then also fails a conversation when a switched-off language is spoken, or when a
 written answer is not in the person's language.
 
-| 240 conversations, seeds 1–240 | All voices on | Only English (the default) |
+**With only English spoken, 33 of 35 interruptions stopped InfoTrust in time. That is 94.3%, and the target is 95%, so this
+mark is missed.** Until 2027-01-01 this table said “all met” for both settings. That was the code of 2026-12-28.
+
+| 240 conversations, seeds 1–240, code of 2027-01-01 | All voices on | Only English (the default) |
 |---|---|---|
-| Pass marks | all met | all met |
-| Answers spoken | all | 172 |
-| Answers in writing only | – | 712 |
+| Interruptions that stop playback within 300 ms (target 95%) | 117 of 118 (99.2%) | **33 of 35 (94.3%): missed** |
+| The six other pass marks | met | met |
+| Answers spoken | 693 | 159 |
+| Answers in writing only | 220 | 788 |
 | Wrong, changed or unsourced answers | 0 | 0 |
 | A switched-off language was spoken | – | 0 |
 | Language requests followed | 100% | 100% |
-| Interruptions missed | 1 (seed 151, the known quick voice) | 1 (the same) |
+| Interruptions missed | 1 (seed 151, the known quick voice) | 2 (seed 151, and seed 103, a very deep voice) |
+
+Fewer answers are spoken in the default setting, so there is less to interrupt, and two misses weigh more. A tap always works.
+Nothing has been changed in the code to reach the target.
 
 **Also changed:**
 
@@ -74,8 +81,9 @@ then kept for 30 minutes.
 ## An earlier claim that was wrong
 
 The first version of this report said that every pass mark was met. That was true only for the voices
-used then. The second version listed the marks that were missed. In this version the simulator meets
-every mark again. That covers what the simulator contains, and no more: see fault 1.
+used then. The second version listed the marks that were missed. The version of 2026-12-28 said that
+every mark was met again. That is true for the 4,080 conversations below, with all voices on. It is not true for the default setting
+on the code of 2027-01-01: 33 of 35 interruptions stopped in time, which misses the target.
 
 ## A. Simulated conversations
 
