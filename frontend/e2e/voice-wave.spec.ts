@@ -244,7 +244,7 @@ test('when the internet drops in a conversation the microphone closes, and it wo
   await expect.poll(live).toBe(0)
   await orb(page).click({ force: true }) // a tap opens nothing without internet
   await expect.poll(live).toBe(0)
-  await expect(voice.getByRole('group')).toHaveCount(0) // no question to tap that could not be answered
+  await expect(voice.getByRole('group', { name: 'Or tap a question' })).toHaveCount(0) // no question to tap that could not be answered
   await context.setOffline(false)
   await page.getByRole('button', { name: 'Start listening' }).click()
   await expect(page.getByTestId('voice-mic')).toHaveText('Microphone open', { timeout: 15_000 })
