@@ -34,8 +34,9 @@ written answer is not in the person's language.
 
 **Also changed:**
 
-- An answer whose source gives a last date that has passed now says so and refers to INEC. Without this, InfoTrust would from
-  1 January have gone on sending people to collect voter cards until “31 December 2026”.
+- An answer whose source gives a last date that has passed now says so and refers to INEC. Without this, InfoTrust
+  would go on sending people to collect voter cards after the last day, which is now 7 January 2027. *Note of 1 January 2027: the
+  results in this report are from before the extension, when INEC's notice said 31 December 2026. INEC later extended the date.*
 - The title over an answer is “Verified answer” only when an approved source answered the question.
 - The voice screen shows “translated by computer” with a translated written answer.
 - Five prepared answers in five languages are written, but **none is approved, so none is used**: [VOICE_PREPARED_ANSWERS.md](VOICE_PREPARED_ANSWERS.md).

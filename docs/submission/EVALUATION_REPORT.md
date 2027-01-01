@@ -381,8 +381,10 @@ audit, screen-reader walkthrough and usability test with disabled participants h
    not answer it and asks again.
 8. A cough of a kind not used for tuning was taken for speech in 115 of 150 simulated cases (77%). InfoTrust falls silent for about
    2 seconds and then goes on. Some very deep or very quick voices cannot stop it with one short word; a tap can.
-9. Before 2026-12-28 an answer could repeat a deadline that had passed (INEC's notice for collecting voter cards ends on 31 December
-   2026). Such an answer now says that the last date has passed and refers to INEC.
+9. Before 2026-12-28 an answer could repeat a deadline that had passed, such as the last day for collecting voter cards, now 7 January
+   2027. Such an answer now says that the last date has passed and refers to INEC. The latest day on an approved INEC page counts, so a
+   reviewer must approve an extension before InfoTrust knows it. *Note of 1 January 2027: the earlier tests used INEC's first notice, with
+   31 December 2026. INEC later extended the date.*
 
 ## 9. Reproducibility
 ```bash

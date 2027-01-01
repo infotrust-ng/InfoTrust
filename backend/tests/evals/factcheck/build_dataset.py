@@ -14,6 +14,8 @@ Labelling rules (agent BENCH, 2026-12-11):
 * Withheld documents never count as evidence. Claims answerable only from them are
   "unverified" and questions answerable only from them are "not answerable".
 * Every label is "agent-labelled, pending human review". No human has reviewed them.
+* Claims and questions about collecting voter cards keep the day on INEC's page of December
+  2026 (31 December). INEC later extended it to 7 January 2027, after this snapshot.
 
 Run:  INFOTRUST_FACTCHECK_SNAPSHOT=/private/full_snapshot.json python backend/tests/evals/factcheck/build_dataset.py
 """

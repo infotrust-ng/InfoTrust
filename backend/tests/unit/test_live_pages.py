@@ -33,7 +33,11 @@ DATA = Path(__file__).parents[1] / "evals/official/data"
 
 
 def _pages(version):
-    """The pages as first approved, or with the cleaner text crawled the next day."""
+    """The pages as first approved, or with the cleaner text crawled the next day.
+
+    They are INEC's words of December 2026, with 31 December as the last day for collecting voter
+    cards. INEC later extended it to 7 January 2027 (see test_expired_dates.py).
+    """
     pages = json.loads((DATA / "inec_pages_20261218.json").read_text())["pages"]
     if version == "clean":
         newer = {p["url"]: p for p in json.loads((DATA / "inec_pages_20261219.json").read_text())["pages"]}

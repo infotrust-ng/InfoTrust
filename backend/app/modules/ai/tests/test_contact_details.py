@@ -8,6 +8,7 @@ from app.modules.ai.plain_english import is_plain_english
 CONTACT = (
     "Call Hotlines Toll-Free & Direct Lines Dial 4632 0700-CALL-INEC +234 908 444 4333 +234 905 085 8629 Email Support "
     "Written Inquiries & Reports iccc@inec.gov.ng Headquarters Plot 436 Zambezi Crescent, Maitama District, Abuja")
+# INEC's notice of December 2026, word for word. INEC later extended the last day to 7 January 2027.
 COLLECTION = (
     "PVC collection will take place in all Wards from Monday, 7th to Sunday, 13th December, 2026, between 9.00am and "
     "3.00pm daily. After this period, PVC collection will return to the Commission's LGA offices from Monday, 14th to "
