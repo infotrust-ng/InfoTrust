@@ -88,8 +88,12 @@ const GithubIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' })
   </svg>
 );
 
-// Long enough for a correct answer on a slow mobile connection.
-const QA_SEARCH_TIMEOUT_MS = 45_000;
+// After this long the page says that it is still checking.
+const QA_STILL_CHECKING_MS = 3_000;
+// Most answers take under 10 seconds. The first one after a quiet time needs about 25 more, while
+// the server starts. Nobody should wait longer than this. The server finishes the answer and keeps
+// it, so a second try is usually quick.
+const QA_SEARCH_TIMEOUT_MS = 30_000;
 
 /** Turn transport/provider failures into honest, non-technical citizen copy. */
 function describeQaFailure(err: any): string {
@@ -99,6 +103,9 @@ function describeQaFailure(err: any): string {
     return SUBMISSIONS_OPEN
       ? 'Grounded answers are not configured on this deployment. You can still search published reports or submit a claim for human review.'
       : 'Grounded answers are not configured on this deployment. You can still search published reports.';
+  }
+  if (code === 'PROVIDER_BUSY') {
+    return 'Many people are asking questions right now. No answer was guessed; please try again in a few seconds.';
   }
   if (code === 'RETRIEVAL_TIMEOUT') {
     return 'The evidence search took too long. No answer was guessed; please try again.';
@@ -156,6 +163,9 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   const [qaResponse, setQaResponse] = useState<QAResponse | null>(null);
   const [qaError, setQaError] = useState<string | null>(null);
   const [qaQuestion, setQaQuestion] = useState<string | null>(null);
+  const [qaStillChecking, setQaStillChecking] = useState(false);
+  // The question to ask once more, when another try can help.
+  const [qaRetry, setQaRetry] = useState<{ query: string; aloud: boolean; language?: QALanguage } | null>(null);
   const [searchValidation, setSearchValidation] = useState<string | null>(null);
   const qaAbortRef = useRef<AbortController | null>(null);
 
@@ -483,7 +493,12 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       setQaError(null);
       return;
     }
+    await askQuestion(query, spoken !== undefined, language);
+  };
+
+  const askQuestion = async (query: string, aloud: boolean, language?: QALanguage) => {
     if (qaLoading) return; // one grounded request at a time; prevents duplicate submissions
+    setQaRetry(null);
     setSearchValidation(null);
     setQaResponse(null);
     setQaError(null);
@@ -505,7 +520,9 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       didTimeout = true;
       controller.abort();
     }, QA_SEARCH_TIMEOUT_MS);
+    const slowTimer = window.setTimeout(() => setQaStillChecking(true), QA_STILL_CHECKING_MS);
 
+    setQaStillChecking(false);
     setQaLoading(true);
     try {
       const qa = await askQaAction({
@@ -513,13 +530,15 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         // The backend detects en/pcm/ha/yo/ig and answers in that language, unless
         // it could not tell and the person has just picked one.
         selected_language: language,
-        entered_by: spoken !== undefined ? 'voice' : 'keyboard',
-        transcript_confirmed: spoken !== undefined ? true : undefined,
+        entered_by: aloud ? 'voice' : 'keyboard',
+        transcript_confirmed: aloud ? true : undefined,
       }, controller.signal);
       setQaResponse(qa);
+      if (qa.outcome === 'unavailable') setQaRetry({ query, aloud, language });
     } catch (err: any) {
       if (didTimeout) {
-        setQaError('The grounded-answer service did not respond within 45 seconds. No answer was guessed; please try again.');
+        setQaError('This is taking too long, so we stopped waiting. No answer was guessed; please try again.');
+        setQaRetry({ query, aloud, language });
       } else if (controller.signal.aborted) {
         // User cleared the search or left the page: no error banner.
       } else if (err?.statusCode === 429) {
@@ -533,14 +552,26 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         );
       } else {
         setQaError(describeQaFailure(err));
+        if (err?.code !== 'QA_NOT_CONFIGURED' && (!err?.statusCode || err.statusCode >= 500)) setQaRetry({ query, aloud, language });
       }
       setQaResponse(null);
     } finally {
       window.clearTimeout(timer);
+      window.clearTimeout(slowTimer);
       if (qaAbortRef.current === controller) qaAbortRef.current = null;
       setQaLoading(false);
     }
   };
+
+  const tryAgain = qaRetry && (
+    <button
+      type="button"
+      onClick={() => askQuestion(qaRetry.query, qaRetry.aloud, qaRetry.language)}
+      className="flex-shrink-0 min-h-6 text-xs text-emerald-700 hover:underline cursor-pointer font-medium"
+    >
+      Try again
+    </button>
+  );
 
   const submitRef = useRef(handleSearchSubmit);
   submitRef.current = handleSearchSubmit;
@@ -1503,6 +1534,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 setQaResponse(null);
                 setQaError(null);
                 setQaQuestion(null);
+                setQaRetry(null);
                 setSearchValidation(null);
               }}
               className="text-emerald-700 hover:underline cursor-pointer font-medium"
@@ -1513,12 +1545,16 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
           {/* Grounded Electoral Intelligence (POST /api/v1/qa/ask) */}
           {qaLoading && (
-            <div role="status" aria-live="polite" className="bg-emerald-50/80 border border-emerald-200/90 rounded-2xl p-4 text-emerald-950 flex items-center gap-3 animate-pulse shadow-xs">
+            <div role="status" aria-live="polite" className={`bg-emerald-50/80 border border-emerald-200/90 rounded-2xl p-4 text-emerald-950 flex items-center gap-3 shadow-xs ${qaStillChecking ? '' : 'animate-pulse'}`}>
               <Cpu className="w-5 h-5 text-emerald-700 animate-spin" />
               <div className="text-xs">
-                <div className="font-bold text-emerald-900">Searching verified election information...</div>
+                <div className="font-bold text-emerald-900">
+                  {qaStillChecking ? 'Still checking…' : 'Searching verified election information...'}
+                </div>
                 <div className="text-emerald-700 text-[11px]">
-                  {say('Searching approved official sources and published human-reviewed findings.')}
+                  {qaStillChecking
+                    ? say('This can take up to 30 seconds. There is no need to ask again.')
+                    : say('Searching approved official sources and published human-reviewed findings.')}
                 </div>
               </div>
             </div>
@@ -1661,12 +1697,15 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     ? say('Conflicting Evidence')
                     : qaResponse.outcome === 'out_of_scope' || qaResponse.outcome === 'abstain_not_electoral'
                     ? say('Out of Electoral Scope')
+                    : qaResponse.outcome === 'unavailable'
+                    ? say('No Answer Right Now')
                     : say('Insufficient Official Evidence')}
                 </span>
               </div>
               <p className="text-sm text-neutral-800 font-medium" lang={qaResponse.local?.language}>
                 {qaResponse.local?.headline ?? extractPlainText(qaResponse.headline)}
               </p>
+              {tryAgain}
               {qaResponse.clarifications && qaResponse.clarifications.length > 0 && (
                 <div className="space-y-1.5 pt-2 border-t border-amber-200/60">
                   {qaResponse.clarifications.map((cl, idx) => (
@@ -1705,13 +1744,14 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           )}
 
           {qaError && (
-            <div role="alert" aria-live="assertive" className="p-3 bg-neutral-100 border border-neutral-200 rounded-xl text-neutral-600 text-xs flex items-center justify-between">
+            <div role="alert" aria-live="assertive" className="p-3 bg-neutral-100 border border-neutral-200 rounded-xl text-neutral-600 text-xs flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-amber-500" />
                 <span>
                   {say(qaError)} {say('Published-report search remains available.')}
                 </span>
               </div>
+              {tryAgain}
             </div>
           )}
 

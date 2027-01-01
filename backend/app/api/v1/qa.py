@@ -686,7 +686,7 @@ def _answer_question(
             "diagnostics": known.diagnostics.model_copy(update={"correlation_id": correlation_id}),
         })
     else:
-        response = pipeline.answer(plan, evidence)
+        response = pipeline.answer(plan, evidence, found=candidates)
         if shared:
             cache.put(shared, response)
     if response.outcome == "unavailable":

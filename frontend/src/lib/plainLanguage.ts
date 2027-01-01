@@ -75,8 +75,15 @@ export const PLAIN: Record<string, string> = {
     'We cannot answer right now. We did not guess an answer. You can still send us something to check.',
   'The grounded-answer service is temporarily unavailable. No answer was guessed; you can still search published reports.':
     'We cannot answer right now. We did not guess an answer. You can still look through our reports.',
-  'The grounded-answer service did not respond within 45 seconds. No answer was guessed; please try again.':
-    'This took too long. We did not guess an answer. Please try again.',
+  'This is taking too long, so we stopped waiting. No answer was guessed; please try again.':
+    'Sorry, this is taking too long. We did not guess an answer. Please try again.',
+  'Many people are asking questions right now. No answer was guessed; please try again in a few seconds.':
+    'Sorry, many people are asking right now. Please try again in a few seconds.',
+  'No Answer Right Now': 'We cannot answer right now',
+
+  // While an answer is being looked up
+  'This can take up to 30 seconds. There is no need to ask again.':
+    'Please wait. This can take up to 30 seconds. You do not need to ask again.',
 
   // Why infoTrust
   'Cryptographic Integrity in an Age of Disinformation': 'Why you can trust what you read here',

@@ -133,6 +133,39 @@ def test_the_question_model_is_asked_twice_at_most_for_one_slow_attempt():
     assert ResilientQAProvider(inner).understand("q").value == "read" and len(asked) == 1
 
 
+def test_a_slow_step_never_costs_more_requests_than_before():
+    """A request beside a slow one uses up the second try. Then the backup model gets its turn."""
+    asked = []
+
+    class Down(GeminiQAProvider):
+        def understand(self, request):
+            asked.append(request)
+            time.sleep(0.1)
+            raise GeminiProviderError("PROVIDER_TIMEOUT", True)
+
+    provider = Down(GeminiConfig(api_key="k", model="m"))
+    for limits, most in (({"max_attempts": 2, "slow_after": 0.03}, 2), ({"max_attempts": 3, "slow_after": 0.03}, 3),
+                         ({"max_attempts": 2}, 2)):
+        asked.clear()
+        with pytest.raises(ProviderError) as failure:
+            ResilientQAProvider(provider, sleep=lambda _: None, **limits).understand("q")
+        assert failure.value.code == "PROVIDER_TIMEOUT" and len(asked) == most
+
+
+def test_a_reached_limit_is_not_made_worse_by_a_second_request_beside_it():
+    asked = []
+
+    class Full(GeminiQAProvider):
+        def understand(self, request):
+            asked.append(request)
+            raise GeminiProviderError("RATE_LIMIT", True)
+
+    with pytest.raises(ProviderError) as failure:
+        ResilientQAProvider(Full(GeminiConfig(api_key="k", model="m")), max_attempts=2, slow_after=5,
+                            sleep=lambda _: None).understand("q")
+    assert failure.value.code == "RATE_LIMIT" and len(asked) == 2
+
+
 def test_one_connection_is_shared_and_keeps_no_cookies(monkeypatch):
     monkeypatch.setattr(connections, "_client", None)
     with connections.client_for(None, 10) as (one, seconds), connections.client_for(None, 20) as (two, _):

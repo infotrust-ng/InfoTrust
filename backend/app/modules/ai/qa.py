@@ -20,6 +20,7 @@ never question text, evidence text or credentials.
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from threading import BoundedSemaphore
 from time import monotonic
 from uuid import NAMESPACE_URL, UUID, uuid5
@@ -29,14 +30,17 @@ from pydantic import ValidationError
 from .awaited_result import WHEN_IS_IT, still_ahead
 from .chambers import AS_NATIONAL_ASSEMBLY, NOTE as CHAMBER_NOTE
 from .contact_details import garbled_number, number_list, phone_numbers, with_exception
-from .countdown import countdown_event, days_left
-from .expired import collection_ended, election_passed, ended
+from .countdown import countdown_event, dates_in, days_left
+from .expired import (
+    asks_collection, collection_details, collection_ended, election_passed, ended, extension, latest,
+    unsourced_download_day, with_extension,
+)
 from .follow_up import completed_question, needs_earlier
 from .handoff import HIGH_IMPACT_TOPICS
 from .language import LanguagePipeline
+from .kept_translations import keep, recall
 from .plain_english import is_clear_pidgin, is_plain_english
 from .prepared_texts import PREPARED
-from .kept_translations import keep, recall
 from .providers.base import ProviderError
 from .providers.promptly import beside
 from .providers.qa import ProviderReply, QAProvider
@@ -114,6 +118,7 @@ QA_PIPELINE_CODES: tuple[str, ...] = (
     "translation_error",
     "translation_not_configured",
     "translation_rejected",
+    "unsourced_download_day",
 )
 QA_LANGUAGE_FAILURE_PREFIX = "language_"
 
@@ -360,7 +365,8 @@ class QuestionAnsweringPipeline:
 
     # --- step 2: answer from backend evidence ----------------------------
 
-    def answer(self, plan: QuestionPlan, evidence: list[QAEvidence]) -> QAResponse:
+    def answer(self, plan: QuestionPlan, evidence: list[QAEvidence], found: Sequence[QAEvidence] = ()) -> QAResponse:
+        """``found``: everything that the search found. The model never sees it; code looks there for a later last day."""
         start = monotonic()
         plan = QuestionPlan.model_validate(plan.model_dump(), strict=True)
         audit: dict = {"codes": list(plan.codes)}
@@ -454,6 +460,12 @@ class QuestionAnsweringPipeline:
             return failed()
 
         outcome = model.outcome
+        sourced = [s for s in model.statements if not unsourced_download_day(
+            s.text, [by_local[sid].excerpt for sid in s.source_ids])]
+        if len(sourced) < len(model.statements):
+            codes.append("unsourced_download_day")
+            model = model.model_copy(update={"statements": sourced})
+            outcome = "partially_answered" if sourced else "insufficient_evidence"
         if outcome == "out_of_scope":
             # The question step already judged this an election question. Calling it
             # off-topic here would tell a voter a fair question is not allowed, when
@@ -472,16 +484,30 @@ class QuestionAnsweringPipeline:
         if outcome == "insufficient_evidence" and where is not None:
             return failed()
         asked = [plan.question.text, *(query.text for query in plan.retrieval.queries)]
+        # Approved text in force, whether or not it was sent to the model.
+        in_force = list({e.evidence_id: e for e in [*selected, *found]
+                         if e.citable and not e.superseded and e.temporal_status == "record"}.values())
+        said: list[tuple[str, QAEvidence]] = []
+        if outcome in ("insufficient_evidence", "conflicting_evidence"):
+            current = [_page(e) for e in selected if not e.superseded]
+            over = collection_ended(asked, current, plan.question.asked_at, map(_page, in_force))
+            if over:
+                said = [(over, _from_page(latest("PVC collection", current, map(_page, in_force)).page, in_force))]
+            elif outcome == "conflicting_evidence" and asks_collection(asked):
+                # An extension does not contradict the notice that it extends.
+                said = [(text, _from_page(page, in_force)) for text, page in collection_details(
+                    current, plan.question.asked_at, map(_page, in_force))]
+        if said:
+            ids = {e.evidence_id: sid for sid, e in by_local.items()}
+            for _, e in said:
+                if e.evidence_id not in ids:
+                    ids[e.evidence_id] = f"S{len(by_local) + 1}"
+                    by_local[ids[e.evidence_id]] = e
+            model = model.model_copy(update={"conflicts": [], "statements": [
+                ModelStatement(text=text, source_ids=[ids[e.evidence_id]]) for text, e in said]})
+            outcome = "answered"
         if outcome in ("out_of_scope", "insufficient_evidence"):
-            for sid, e in by_local.items():
-                over = None if e.superseded else collection_ended(
-                    asked, [(e.publisher, e.excerpt)], plan.question.asked_at, [other.excerpt for other in selected])
-                if over:
-                    model = model.model_copy(update={"statements": [ModelStatement(text=over, source_ids=[sid])]})
-                    outcome = "answered"
-                    break
-            else:
-                return self._response(plan, outcome, audit, start, under_review=under_review)
+            return self._response(plan, outcome, audit, start, under_review=under_review)
 
         if outcome == "conflicting_evidence":
             return self._response(plan, outcome, audit, start, sources=selected,
@@ -516,7 +542,8 @@ class QuestionAnsweringPipeline:
             sentence = days_left(" ".join(s.text.text for s in statements), plan.question.asked_at)
             if sentence:
                 statements.append(statements[-1].model_copy(update={"text": PlainText(text=sentence, lang="en")}))
-        statements = _with_ended_periods(statements, selected, plan.question.asked_at)
+        statements = _with_last_days(statements, in_force, sources, plan.question.asked_at)
+        sources = {item: sources[item] for s in statements for item in s.source_ids}
         for conflict in model.conflicts:
             for sid in conflict.source_ids:
                 sources[by_local[sid].evidence_id] = by_local[sid]
@@ -757,18 +784,52 @@ def _with_exact_contacts(statements, by_local) -> list[tuple[str, list[str]]]:
     return result
 
 
-def _with_ended_periods(statements, selected, asked_at) -> list[AnswerStatement]:
-    """Statements about a period that is over give way to one sentence that says so."""
+def _page(e: QAEvidence) -> tuple[str, str]:
+    return e.publisher, e.excerpt
+
+
+def _from_page(page: tuple[str, str], evidence: list[QAEvidence]) -> QAEvidence:
+    return next(e for e in evidence if _page(e) == page)
+
+
+def _with_last_days(statements, in_force, sources, asked_at) -> list[AnswerStatement]:
+    """Nobody is sent somewhere after the last day, or told an old last day after an extension.
+
+    ``sources`` gains the page that gives the latest day.
+    """
     current: list[AnswerStatement] = []
+    extended = None
+
+    def add(statement, text=None, e=None):
+        if e is not None:
+            sources.setdefault(e.evidence_id, e)
+        if text is None or text not in [s.text.text for s in current]:
+            current.append(statement if text is None else statement.model_copy(
+                update={"text": PlainText(text=text, lang="en")}))
+
     for statement in statements:
         text = statement.text.text
-        over = ended(text, [(e.publisher, e.excerpt) for e in selected if e.evidence_id in statement.source_ids],
-                     asked_at, [e.excerpt for e in selected])
-        if over is None:
-            current.append(statement)
-        said = over or election_passed(text, asked_at)
-        if said and said not in [s.text.text for s in current]:
-            current.append(statement.model_copy(update={"text": PlainText(text=said, lang="en")}))
+        cited = [_page(sources[item]) for item in statement.source_ids]
+        newest = latest(text, cited, map(_page, in_force))
+        by = _from_page(newest.page, [*in_force, *sources.values()]) if newest else None
+        if over := ended(text, cited, asked_at, map(_page, in_force)):
+            add(statement.model_copy(update={"source_ids": [by.evidence_id]}), over, by)
+            continue
+        if sentence := extension(newest, asked_at):
+            extended = (statement.model_copy(update={"source_ids": [by.evidence_id], "outdated": False}), sentence, by,
+                        newest.day)
+            if (corrected := with_extension(text, newest, asked_at)) == sentence:
+                add(*extended[:3])
+                continue
+            if corrected:
+                add(statement.model_copy(update={
+                    "source_ids": list(dict.fromkeys([*statement.source_ids, by.evidence_id]))}), corrected, by)
+                continue
+        add(statement)
+        if passed := election_passed(text, asked_at):
+            add(statement, passed)
+    if extended and extended[3] not in {day for s in current for day in dates_in(s.text.text)}:
+        add(*extended[:3])
     return current
 
 

@@ -47,6 +47,7 @@ def test_qa_and_voice_use_the_same_rules():
 def test_days_and_times_match_however_they_are_written():
     from app.modules.ai.grounding import statement_issues
 
+    # INEC's notice of December 2026. INEC later extended the last day to 7 January 2027.
     notice = ("PVC collection will take place from Monday, 7th to Sunday, 13th December, 2026, between 9.00am and "
               "3.00pm daily, then from Monday, 14th to Thursday, 31st December, 2026.")
     for text in ("Collection runs from Monday, 14th to Thursday, 31st December, 2026.",
@@ -68,3 +69,21 @@ def test_round_numbers_match_however_they_are_written():
     for text in ("There are 177 polling units.", "There are 177M polling units.", "There are 178K polling units.",
                  "There are 100K voters.", "There are 22K parties."):
         assert "UNGROUNDED_NUMBER" in statement_issues(text, page, []), text
+
+
+def test_a_notice_in_capitals_names_the_same_month_day_and_card():
+    """INEC's extension of 1 January 2027. Every correct sentence about it was refused before."""
+    from app.modules.ai.grounding import statement_issues
+
+    notice = ("EXTENSION OF THE PERIOD FOR THE COLLECTION OF PERMANENT VOTERS' CARD (PVC) THE DATE HAS BEEN EXTENDED FROM "
+              "THURSDAY, THE 31ST OF DECEMBER 2026 TO THURSDAY, THE 7TH OF JANUARY 2027")
+    for text in ("INEC has extended PVC collection to 7 January 2027.", "Collection of PVCs ends on Thursday, January 7, 2027.",
+                 "The collection of Permanent Voter Cards (PVCs) is extended from 31 December 2026 to the 7th of January 2027."):
+        assert statement_issues(text, notice, []) == [], text
+    for text, issue in (("PVC collection ends on 8 January 2027.", "UNGROUNDED_NUMBER"),
+                        ("PVC collection ends on 7 January 2028.", "UNGROUNDED_NUMBER"),
+                        ("PVC collection ends on 7 February 2027.", "UNGROUNDED_NAME"),
+                        ("PVC collection ends on Friday, 7 January 2027.", "UNGROUNDED_NAME"),
+                        ("PVC collection in Kano ends on 7 January 2027.", "UNGROUNDED_NAME"),
+                        ("The Temporary Voter Card ends on 7 January 2027.", "UNGROUNDED_NAME")):
+        assert statement_issues(text, notice, []) == [issue], text
