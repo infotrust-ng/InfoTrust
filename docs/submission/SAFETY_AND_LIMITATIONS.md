@@ -2,7 +2,7 @@
 
 Required for submission. Be candid: honest limits score better than hidden ones.
 
-*Draft update of 28 and 29 December 2026: voice, languages, and which documents are approved. The signature in section 6 is from
+*Draft update of 28 and 29 December 2026 and 1 January 2027 (answers saved on the device, section 3): voice, languages, and which documents are approved. The signature in section 6 is from
 13 December 2026 and covers the earlier text until the signatory confirms this one.*
 
 ## 1. Compliance with hackathon rules
@@ -78,6 +78,13 @@ Required for submission. Be candid: honest limits score better than hidden ones.
   service must use a paid one; the live account has not been checked. ElevenLabs keeps request history (audio, transcripts and the
   spoken answer text) by default; its zero-retention mode is enterprise-only and is requested only when
   `ELEVENLABS_ZERO_RETENTION=true`.
+- **Saved on the person's own device:** so that they can be read without internet, the website keeps the latest 50 questions with
+  their answers, and up to 20 questions without an answer, as text in the browser. InfoTrust does not receive this list. The
+  person can delete it or switch saving off in "My past questions". A question with what looks like a phone number, NIN or voter card number is
+  not saved. Such a number in an answer is saved only if it stands in the official source that the answer cites (INEC's own
+  line, for example) and the person did not type it. When the device is online, the numbers of the sources behind the saved answers are sent, to
+  learn whether they are still in use, and up to five saved questions about dates may be asked again. **Limits:** anyone who
+  uses the same device and browser can read the list, and other private details that a person types, such as a name, are not recognised.
 - **Lawful basis (NDPA 2023):** the user's request to verify content (consent at submission), minimised to what verification needs.
 - **Minimisation and access:** submissions and preliminary results are visible only to the uploader and authorised
   reviewers. Matching and published reports contain only reviewed, published claim text.
