@@ -9,7 +9,7 @@
  *    limited, so at most five questions are asked each time, the newest first.
  */
 import type { CommonAnswer, QAResponse, SavedSourcesCheck } from '../types/api';
-import { containsDay, savedAnswers, type SavedAnswer } from './savedAnswers.ts';
+import { containsDay, savedAnswers, saysSomethingNew, type SavedAnswer } from './savedAnswers.ts';
 
 export const MAX_ASKED = 5;
 const HOUR = 3_600_000;
@@ -68,7 +68,7 @@ async function run(api: UpkeepApi, now: () => number): Promise<void> {
     }
     if (['answered', 'partially_answered'].includes(response.outcome)) await savedAnswers.keep(answer.question, response, true);
     // A question back, or "the service is down", says nothing about the old answer.
-    else if (!['needs_clarification', 'clarification_needed', 'unavailable'].includes(response.outcome)) await savedAnswers.forget(answer);
+    else if (saysSomethingNew(response)) await savedAnswers.forget(answer);
   }
 }
 

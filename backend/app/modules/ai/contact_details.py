@@ -7,6 +7,7 @@ Every part of "4632 0700 (CALL-INEC)" is in the source, yet nobody can dial it: 
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 
 # "0700-CALL-INEC", "+234 908 444 4333", "0803 123 4567", and a short code after "dial".
 _LETTERS = r"0[789]00(?:[- ]?[A-Z]{2,})+"
@@ -18,6 +19,8 @@ _DIALLED = re.compile(r"\+?\d(?:[ ()-]{0,2}\d){6,}")
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _EXCEPTION = re.compile(r"\b(?:excluding|except(?: for)?)\s+[a-z][a-z ]{2,50}?(?=[.,;]|$)")
 _DIGITS = re.compile(r"\d+")
+_BETWEEN = r"[\s().+-]*"
+_LONG_DIGITS = re.compile(rf"\d(?:{_BETWEEN}\d){{4,}}")
 
 
 def _plain(value: str) -> str:
@@ -57,6 +60,18 @@ def number_list(source: str) -> str | None:
         return None
     listed = numbers[0] if len(numbers) == 1 else ", ".join(numbers[:-1]) + " or " + numbers[-1]
     return f"You can call {listed}."
+
+
+def source_numbers(sentence: str, pages: Iterable[str]) -> list[str]:
+    """The long numbers of a sentence that stand in one of these pages, digits only.
+
+    A phone never saves an answer that seems to hold somebody's phone number. INEC's own line is
+    the exception, and only the server can tell: it has the page. Spaces may differ.
+    """
+    pages = list(pages)
+    found = dict.fromkeys(re.sub(r"\D", "", number) for number in _LONG_DIGITS.findall(sentence))
+    return [digits for digits in found
+            if any(re.search(rf"(?<!\d){_BETWEEN.join(digits)}(?!\d)", page) for page in pages)]
 
 
 def unknown_email(statement: str, source: str) -> bool:

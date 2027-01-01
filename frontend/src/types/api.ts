@@ -491,6 +491,8 @@ export interface QAAnswerStatement {
   translation?: StringOrPlainText | null;
   source_ids: string[];
   outdated: boolean;
+  /** Digits of the long numbers in this sentence that stand in the cited official page. */
+  source_numbers?: string[];
 }
 
 export interface QACaveat {

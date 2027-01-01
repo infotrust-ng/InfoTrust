@@ -5,7 +5,8 @@
  *
  * What is kept: the latest 50 answers that came from approved sources. Never errors, questions
  * back, anything that looks like a phone number, NIN or voter card number, or an answer that
- * gives the old last day for collecting voter cards.
+ * gives the old last day for collecting voter cards. A number that stands in the official page
+ * behind the answer, such as INEC's own line, is allowed, unless the person typed it.
  *
  * When the browser does not let the site save (blocked or full), the list still works until
  * the page is closed, and the page says so.
@@ -13,8 +14,8 @@
 import type { CommonAnswer, QAAnswerSource, QAResponse, StringOrPlainText } from '../types/api';
 import { answerStore, type AnswerStore } from './offlineCache.ts';
 import { safeStorage } from '../lib/safeStorage.ts';
-import { givesOldCollectionDay, hasDay } from '../lib/answerDates.ts';
-import { looksPrivate } from '../lib/privateNumbers.ts';
+import { daysIn, givesOldCollectionDay, hasDay } from '../lib/answerDates.ts';
+import { looksPrivate, withoutNumbers } from '../lib/privateNumbers.ts';
 import { findQuestion, questionKey, type Match } from '../lib/questionMatch.ts';
 
 export const MAX_ANSWERS = 50;
@@ -107,9 +108,40 @@ async function savingStored(): Promise<boolean> {
 
 const savingOn = async () => savingHere ?? (await savingStored());
 
-/** Turns an answer into what may be kept of it, or says why it may not. */
-export function toSaved(question: string, response: QAResponse, now: Date): SavedAnswer | 'private' | 'old-date' | 'no-answer' {
-  if (!['answered', 'partially_answered'].includes(response.outcome) || !response.statements?.length) return 'no-answer';
+const isAnswer = (response: QAResponse) =>
+  ['answered', 'partially_answered'].includes(response.outcome) && Boolean(response.statements?.length);
+
+/** False for a question back and for "the service is down": they say nothing about an older answer. */
+export const saysSomethingNew = (response: QAResponse) =>
+  !['needs_clarification', 'clarification_needed', 'unavailable'].includes(response.outcome);
+
+const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const facts = (text: string, near: Date) =>
+  JSON.stringify([
+    [...new Set(daysIn(text, near))].sort(),
+    [...new Set(text.match(/\d+(?::\d+)?/g)?.filter((number) => !/^20\d\d$/.test(number)))].sort(),
+    (text.match(/\b(?:not?|never|nobody|cannot|can't|without)\b/gi) ?? []).length,
+  ]);
+
+/**
+ * How a new answer differs from the saved one that the person has just read: in its dates,
+ * numbers or a "not"; only in its words; not at all; or there is no answer any more.
+ */
+export function changeSince(saved: SavedAnswer, response: QAResponse): 'facts' | 'words' | 'same' | 'gone' {
+  if (!isAnswer(response)) return 'gone';
+  const before = englishTexts(saved).join(' ');
+  const after = response.statements!.map((statement) => textOf(statement.text)).join(' ');
+  if (plain(before) === plain(after)) return 'same';
+  const near = new Date(saved.savedAt);
+  return facts(before, near) === facts(after, near) ? 'words' : 'facts';
+}
+
+/**
+ * Turns an answer into what may be kept of it, or says why it may not. `typed`: what the person
+ * has asked before in this conversation; a number in it is theirs, also when a page has it too.
+ */
+export function toSaved(question: string, response: QAResponse, now: Date, typed: readonly string[] = []): SavedAnswer | 'private' | 'old-date' | 'no-answer' {
+  if (!isAnswer(response)) return 'no-answer';
   const answer: SavedAnswer = {
     key: questionKey(question),
     question: question.trim(),
@@ -117,7 +149,7 @@ export function toSaved(question: string, response: QAResponse, now: Date): Save
     language: response.original_language,
     headline: textOf(response.headline),
     partial: response.outcome === 'partially_answered',
-    statements: response.statements.map((statement) => ({
+    statements: response.statements!.map((statement) => ({
       text: textOf(statement.translation) || textOf(statement.text),
       english: textOf(statement.text),
       sourceIds: statement.source_ids ?? [],
@@ -130,8 +162,11 @@ export function toSaved(question: string, response: QAResponse, now: Date): Save
     savedAt: now.toISOString(),
     checkedAt: now.toISOString(),
   };
-  const texts = [answer.question, ...answer.wordings, answer.headline, ...answer.caveats, ...answer.statements.flatMap((s) => [s.text, s.english])];
-  if (!answer.key || texts.some(looksPrivate)) return 'private';
+  const asked = [answer.question, ...answer.wordings];
+  const official = response.statements!.flatMap((statement) => statement.source_numbers ?? [])
+    .filter((digits) => ![...asked, ...typed].some((text) => withoutNumbers(text, [digits]) !== text.normalize('NFKC')));
+  const answered = [answer.headline, ...answer.caveats, ...answer.statements.flatMap((s) => [s.text, s.english])];
+  if (!answer.key || [...asked, ...answered.map((text) => withoutNumbers(text, official))].some(looksPrivate)) return 'private';
   return isOld(answer) ? 'old-date' : answer;
 }
 
@@ -145,13 +180,13 @@ const stillWanted = async (key: string) =>
   [...(await all<SavedAnswer>('answers')), ...(await all<WaitingQuestion>('waiting'))].some((entry) => entry.key === key);
 
 /** `update`: a new answer to a question that is already saved, whatever the switch says. */
-async function keep(question: string, response: QAResponse, update = false): Promise<Kept> {
-  const answer = toSaved(question, response, new Date());
+async function keep(question: string, response: QAResponse, update = false, typed: readonly string[] = []): Promise<Kept> {
+  const answer = toSaved(question, response, new Date(), typed);
   let kept: Kept;
   if (typeof answer === 'string') {
     kept = answer;
-    // An earlier answer to the same question is now known to be out of date.
-    if (answer === 'old-date') await remove('answers', questionKey(question));
+    // An earlier answer to the same question is now known to be out of date, or has lost its source.
+    if (answer === 'old-date' || (answer === 'no-answer' && saysSomethingNew(response))) await remove('answers', questionKey(question));
   } else if (update ? !(await stillWanted(answer.key)) : !(await savingOn())) {
     kept = 'off';
   } else {

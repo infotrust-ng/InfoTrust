@@ -13,7 +13,8 @@ import { AuditProofModal } from '../common/AuditProofModal';
 import { ClaimSubmissionModal } from '../common/ClaimSubmissionModal';
 import { SUBMISSIONS_OPEN } from '../../lib/features';
 import { ListenToAnswerButton } from '../common/ListenToAnswerButton';
-import { OfflineAnswer, SaveNote, WaitingNotice, lookUpOffline, type OfflineReply } from '../offline/OfflineAnswer';
+import { ChangeNote, OfflineAnswer, SaveNote, WaitingNotice, lookUpOffline, savedOnScreen, type NewerAnswer, type OfflineReply } from '../offline/OfflineAnswer';
+import { changeSince, savedAnswers, saysSomethingNew } from '../../services/savedAnswers';
 import { didNotArrive } from '../../services/offlineCache';
 import { VOICE_NEEDS_INTERNET } from '../../services/voiceAssistant';
 import { VoiceWave } from '../common/VoiceWave';
@@ -93,6 +94,8 @@ const GithubIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' })
 
 // After this long the page says that it is still checking.
 const QA_STILL_CHECKING_MS = 3_000;
+// A late answer: until it comes, show the saved answer to the same question, if there is one.
+const QA_SHOW_SAVED_MS = 5_000;
 // Most answers take under 10 seconds. The first one after a quiet time needs about 25 more, while
 // the server starts. Nobody should wait longer than this. The server finishes the answer and keeps
 // it, so a second try is usually quick.
@@ -171,8 +174,14 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   const [qaResponse, setQaResponse] = useState<QAResponse | null>(null);
   const [qaError, setQaError] = useState<string | null>(null);
   const [qaQuestion, setQaQuestion] = useState<string | null>(null);
-  // InfoTrust could not be reached: a saved answer, or the kept question.
+  // InfoTrust is slow or could not be reached: a saved answer, or the kept question.
   const [offlineReply, setOfflineReply] = useState<OfflineReply | null>(null);
+  const offlineRef = useRef<OfflineReply | null>(null);
+  const showOffline = (reply: OfflineReply | null) => {
+    offlineRef.current = reply;
+    setOfflineReply(reply);
+  };
+  const [newerAnswer, setNewerAnswer] = useState<NewerAnswer | null>(null);
   const [qaStillChecking, setQaStillChecking] = useState(false);
   // The question to ask once more, when another try can help.
   const [qaRetry, setQaRetry] = useState<{ query: string; aloud: boolean } | null>(null);
@@ -485,7 +494,6 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
     }, 100);
 
     const query = (spoken ?? past ?? searchQuery).trim();
-    setOfflineReply(null);
     if (!query) {
       setSearchValidation('Enter a question or claim before checking. Empty searches are not sent.');
       setQaResponse(null);
@@ -510,6 +518,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   const askQuestion = async (query: string, aloud: boolean) => {
     if (qaLoading) return; // one grounded request at a time; prevents duplicate submissions
     setQaRetry(null);
+    showOffline(null);
+    setNewerAnswer(null);
     setSearchValidation(null);
     setQaResponse(null);
     setQaError(null);
@@ -532,6 +542,12 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       controller.abort();
     }, QA_SEARCH_TIMEOUT_MS);
     const slowTimer = window.setTimeout(() => setQaStillChecking(true), QA_STILL_CHECKING_MS);
+    const savedTimer = window.setTimeout(async () => {
+      const match = await savedAnswers.find(query);
+      // Nothing to show, or the answer came, or the search was cleared, in the meantime.
+      if (!match || qaAbortRef.current !== controller || controller.signal.aborted) return;
+      showOffline({ question: query, match, kept: null, choice: null, state: 'checking' });
+    }, QA_SHOW_SAVED_MS);
 
     setQaStillChecking(false);
     setQaLoading(true);
@@ -544,14 +560,28 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         entered_by: aloud ? 'voice' : 'keyboard',
         transcript_confirmed: aloud ? true : undefined,
       }, controller.signal);
+      const early = offlineRef.current;
+      const read = savedOnScreen(early);
+      if (!saysSomethingNew(qa) && read) {
+        showOffline({ ...early!, state: 'no-news' }); // the saved answer stays beside the reply
+      } else {
+        if (read) setNewerAnswer({ savedAt: read.savedAt, change: changeSince(read, qa) });
+        showOffline(null);
+      }
       setQaResponse(qa);
       if (qa.outcome === 'unavailable') setQaRetry({ query, aloud });
     } catch (err: any) {
-      if ((didTimeout || didNotArrive(err)) && (didTimeout || !controller.signal.aborted)) {
+      const cleared = controller.signal.aborted && !didTimeout;
+      const early = offlineRef.current;
+      if (early && !cleared) {
+        // Already on the screen, perhaps with the person's yes or no: only the state changes.
+        if (didTimeout || didNotArrive(err)) showOffline({ ...early, state: 'unreachable' });
+        else showOffline(savedOnScreen(early) ? { ...early, state: 'no-news' } : null);
+      } else if (!cleared && (didTimeout || didNotArrive(err))) {
         const reply = await lookUpOffline(query);
         // Cleared, or another question asked, while the saved answers were read.
         if (qaAbortRef.current !== controller || (controller.signal.aborted && !didTimeout)) return;
-        setOfflineReply(reply);
+        showOffline(reply);
       }
       if (didTimeout) {
         setQaError('This is taking too long, so we stopped waiting. No answer was guessed; please try again.');
@@ -575,6 +605,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
     } finally {
       window.clearTimeout(timer);
       window.clearTimeout(slowTimer);
+      window.clearTimeout(savedTimer);
       if (qaAbortRef.current === controller) qaAbortRef.current = null;
       setQaLoading(false);
     }
@@ -1572,7 +1603,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 setQaResponse(null);
                 setQaError(null);
                 setQaQuestion(null);
-                setOfflineReply(null);
+                showOffline(null);
+                setNewerAnswer(null);
                 setQaRetry(null);
                 setSearchValidation(null);
               }}
@@ -1583,7 +1615,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           </div>
 
           {/* Grounded Electoral Intelligence (POST /api/v1/qa/ask) */}
-          {qaLoading && (
+          {qaLoading && (!offlineReply || offlineReply.choice === 'no') && (
             <div role="status" aria-live="polite" className={`bg-emerald-50/80 border border-emerald-200/90 rounded-2xl p-4 text-emerald-950 flex items-center gap-3 shadow-xs ${qaStillChecking ? '' : 'animate-pulse'}`}>
               <Cpu className="w-5 h-5 text-emerald-700 animate-spin" />
               <div className="text-xs">
@@ -1598,6 +1630,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               </div>
             </div>
           )}
+
+          {newerAnswer && <ChangeNote newer={newerAnswer} />}
 
           {qaResponse && (qaResponse.outcome === 'answered' || qaResponse.outcome === 'partially_answered') && (
             <div role="status" aria-live="polite" className="bg-white border-2 border-emerald-600/30 rounded-2xl p-5 sm:p-6 shadow-sm space-y-3.5 animate-in fade-in duration-200">
@@ -1765,11 +1799,24 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
           {qaResponse && <SaveNote question={qaQuestion} onOpenPastQuestions={onOpenPastQuestions} />}
 
-          {offlineReply && (
-            <OfflineAnswer reply={offlineReply} isOnline={isOnline} onAsk={askPast} onOpenPastQuestions={onOpenPastQuestions} />
+          {offlineReply && !(offlineReply.state === 'checking' && offlineReply.choice === 'no') && (
+            <OfflineAnswer
+              reply={offlineReply}
+              isOnline={isOnline}
+              onChoose={(choice) => {
+                showOffline({ ...offlineReply, choice });
+                if (choice === 'yes') return;
+                void savedAnswers.wait(offlineReply.question).then((kept) => {
+                  // The state may have changed while the question was being kept.
+                  if (offlineRef.current?.question === offlineReply.question) showOffline({ ...offlineRef.current, kept });
+                });
+              }}
+              onAsk={askPast}
+              onOpenPastQuestions={onOpenPastQuestions}
+            />
           )}
 
-          {qaError && !offlineReply && (
+          {qaError && (!offlineReply || offlineReply.state === 'no-news') && (
             <div role="alert" aria-live="assertive" className="p-3 bg-neutral-100 border border-neutral-200 rounded-xl text-neutral-600 text-xs flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-amber-500" />

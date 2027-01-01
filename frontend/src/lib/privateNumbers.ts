@@ -17,3 +17,13 @@ export function looksPrivate(text: string): boolean {
   if (LONG_NUMBER.test(rest) || NAMED_NUMBER.test(rest) || SPOKEN_NUMBER.test(rest)) return true;
   return (rest.match(CARD_NUMBER) ?? []).some((found) => (found.match(/\d/g) ?? []).length >= 6);
 }
+
+/**
+ * The text without the numbers that stand in the official page behind it, such as INEC's own
+ * line. `numbers` holds their digits; in the text they may have spaces or dashes in between.
+ */
+export function withoutNumbers(text: string, numbers: readonly string[]): string {
+  return numbers
+    .filter((digits) => /^\d{5,}$/.test(digits))
+    .reduce((rest, digits) => rest.replace(new RegExp(`(?<!\\d)${[...digits].join('[\\s().+-]*')}(?!\\d)`, 'g'), ' … '), text.normalize('NFKC'));
+}

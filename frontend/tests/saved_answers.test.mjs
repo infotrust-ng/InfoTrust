@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { savedAnswers, toSaved, MAX_ANSWERS } from '../src/services/savedAnswers.ts';
+import { changeSince, savedAnswers, toSaved, MAX_ANSWERS } from '../src/services/savedAnswers.ts';
 import { bringUpToDate, MAX_ASKED } from '../src/services/savedAnswersUpkeep.ts';
 
 // Node has no IndexedDB, so this is also how a browser with blocked storage behaves:
@@ -64,6 +64,41 @@ test('nothing is saved with a phone number, NIN or voter card number, or while s
   assert.strictEqual(await savedAnswers.keep('When is the election?', reply(DATE)), 'off');
   assert.strictEqual(await savedAnswers.wait('When is the election?'), 'off');
   assert.deepStrictEqual([await questions(), await savedAnswers.waiting()], [[], []]);
+});
+
+test('a number in the cited official page is kept, but never one that the person typed', async () => {
+  await fresh();
+  const line = (text, numbers) => reply(text, { statements: [{ text: { text }, translation: null, source_ids: ['s1'], outdated: false, source_numbers: numbers }] });
+  const inec = line('You can call INEC on +234 908 444 4333.', ['2349084444333']);
+  assert.strictEqual(await savedAnswers.keep('How do I call INEC?', inec), 'page');
+  // The same page does not make another number in the answer safe.
+  assert.strictEqual(await savedAnswers.keep('Who can help?', line('Call +234 908 444 4333 or 0803 123 4567.', ['2349084444333'])), 'private');
+  // Typed in this question, or earlier in the conversation.
+  assert.strictEqual(await savedAnswers.keep('Is +234 908 444 4333 the INEC line?', inec), 'private');
+  assert.strictEqual(await savedAnswers.keep('Whose number is that?', inec, false, ['Who is 234-908-444-4333?']), 'private');
+  assert.strictEqual(await savedAnswers.keep('Whose number is it?', { ...inec, understood_as: 'Whose number is 2349084444333?' }), 'private');
+  assert.deepStrictEqual(await questions(), ['How do I call INEC?']);
+});
+
+test('a new answer is compared with the saved one that the person has read', () => {
+  const saved = (text) => toSaved('Q?', reply(text), new Date('2027-01-02T09:00:00Z'));
+  const change = (before, after) => changeSince(saved(before), reply(after));
+  assert.strictEqual(change(DATE, 'The presidential election is on 16 January 2027'), 'same');
+  assert.strictEqual(change(DATE, 'INEC will hold the presidential election on January 16, 2027.'), 'words');
+  assert.strictEqual(change(DATE, 'The presidential election is on 20 February 2027.'), 'facts');
+  assert.strictEqual(change('Collection ends on 31 March 2027.', 'Collection was extended from 31 March 2027 to 7 April 2027.'), 'facts');
+  assert.strictEqual(change('Voting starts at 8:30.', 'Voting starts at 9:30.'), 'facts');
+  assert.strictEqual(change('You can vote without it.', 'You can vote with it.'), 'facts');
+  assert.strictEqual(changeSince(saved(DATE), reply('', { outcome: 'insufficient_evidence', statements: [] })), 'gone');
+});
+
+test('a saved answer goes when InfoTrust no longer finds it, and stays after a question back', async () => {
+  await fresh();
+  await savedAnswers.keep('When is the election?', reply(DATE));
+  for (const outcome of ['needs_clarification', 'unavailable']) await savedAnswers.keep('When is the election?', reply('', { outcome, statements: [] }));
+  assert.strictEqual((await questions()).length, 1);
+  await savedAnswers.keep('When is the election?', reply('', { outcome: 'insufficient_evidence', statements: [] }));
+  assert.deepStrictEqual(await questions(), []);
 });
 
 test('the old last day for voter cards is never kept, also not in place of a good answer', async () => {

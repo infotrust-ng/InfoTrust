@@ -532,7 +532,7 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const res = await apiClient.askQa(body, { token, signal });
     // Kept on this device only. A spoken "What about Lagos?" is kept as the whole question.
     const asked = (body.earlier_questions?.length && res.data.understood_as) || body.text;
-    void savedAnswers.keep(asked, res.data);
+    void savedAnswers.keep(asked, res.data, false, [body.text, ...(body.earlier_questions ?? []).map((earlier) => earlier.question)]);
     if (res.data.outcome !== 'unavailable') void savedAnswers.stopWaiting(body.text);
     return res.data;
   };

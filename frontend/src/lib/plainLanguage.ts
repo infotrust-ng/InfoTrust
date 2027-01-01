@@ -88,6 +88,14 @@ export const PLAIN: Record<string, string> = {
   // Saved questions and answers, read without the internet
   'You are offline.': 'You have no internet now.',
   'We could not reach InfoTrust.': 'We could not connect to InfoTrust.',
+  'The answer is taking longer than usual. Still checking for a newer answer.': 'This is taking long. Still checking for a newer answer.',
+  'InfoTrust has no newer answer right now.': 'We have no newer answer right now.',
+  'The answer has changed. Please use this new one.': 'The answer has changed. Use this new one.',
+  'The answer has changed: the approved sources no longer give the saved one. Please do not use it.':
+    'The answer has changed. Our sources no longer say what you saved. Do not use the old answer.',
+  'The answer has changed in its wording. Its dates and numbers are the same.':
+    'The words of the answer have changed. The dates and numbers are the same.',
+  'This is the newest answer. It has not changed.': 'This is the newest answer. It has not changed.',
   'This is an answer that you got before.': 'You got this answer before.',
   'This is a saved common answer.': 'This is an answer that we saved for you.',
   'There is no saved answer to this question on this device. No answer was guessed.':

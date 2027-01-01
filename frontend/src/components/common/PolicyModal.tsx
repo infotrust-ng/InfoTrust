@@ -191,7 +191,8 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({
               </p>
               <ul className="list-disc pl-5 space-y-1">
                 <li>Open “My past questions” to delete them, or to switch saving off.</li>
-                <li>A question or answer that seems to contain a phone number, NIN or voter card number is not saved.</li>
+                <li>A question that seems to contain a phone number, NIN or voter card number is not saved.</li>
+                <li>An answer with such a number is saved only if the number stands in the official source behind it, like INEC’s own line, and you did not type it.</li>
                 <li>When you are online, the website sends the numbers of the sources behind your saved answers, to learn whether they are still in use. If our sources have changed, it may ask up to five of your saved questions about dates again, to bring their answers up to date. Nothing says who you are.</li>
               </ul>
             </div>

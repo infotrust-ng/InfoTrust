@@ -33,18 +33,22 @@ interface Server {
   changedAt: string | null
   common: unknown[]
   offline: boolean
+  /** Milliseconds before a question is answered. */
+  slow: number
 }
 
 const COMMON = [{ id: 'hours.en', language: 'en', questions: ['What time do polling units open and close?', 'What time does voting start and end?'], text: 'Voting starts at 8:30 in the morning and ends at 2:30 in the afternoon.', english: 'Voting starts at 8:30 in the morning and ends at 2:30 in the afternoon.', sources: [{ ...SOURCE, evidence_id: 's2' }], recording_url: null }]
 
 async function serve(context: BrowserContext, more: Partial<Server> = {}): Promise<Server> {
-  const server: Server = { asked: [], checked: [], answers: {}, gone: [], changedAt: null, common: COMMON, offline: false, ...more }
+  const server: Server = { asked: [], checked: [], answers: {}, gone: [], changedAt: null, common: COMMON, offline: false, slow: 0, ...more }
   for (const [language, item] of Object.entries(FIVE)) server.answers[item.asked] ??= answer(DATE, {}, item.said, language)
   await stubApi(context, 'healthy')
   await stubFont(context)
-  await context.route('**/api/v1/qa/ask', (route) => {
+  await context.route('**/api/v1/qa/ask', async (route) => {
     const { text } = route.request().postDataJSON() as { text: string }
     server.asked.push(text)
+    if (server.slow) await new Promise((resolve) => setTimeout(resolve, server.slow))
+    if (server.offline) return route.abort('internetdisconnected')
     const found = server.answers[text]
     return found ? route.fulfill({ json: { data: found } }) : route.fulfill({ json: { data: answer('', { outcome: 'insufficient_evidence', statements: [], sources: [] }) } })
   })
@@ -239,6 +243,78 @@ test('the font is used when it loads at once', async ({ page, context }) => {
   await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--font-loaded'))).toBe('1')
 })
 
+test('a slow answer: the saved one is shown after 5 seconds, and the new one takes its place', async ({ page, context }) => {
+  const server = await serve(context)
+  await open(page)
+  await saveOne(page, FIVE.ha.asked)
+  server.slow = 8_000
+  server.answers[FIVE.ha.asked] = answer('The presidential election is on 20 February 2027.')
+  const asked = Date.now()
+  await ask(page, FIVE.ha.asked)
+  await expect(card(page)).toContainText(FIVE.ha.said, { timeout: 7_000 })
+  expect(Date.now() - asked).toBeGreaterThan(4_500)
+  await expect(reply(page)).toContainText('Still checking for a newer answer.')
+  await expect(page.getByTestId('saved-answer-age')).toHaveText(/^Saved on \d{1,2} \w+ 20\d\d\. This may have changed\.$/)
+  await expect(page.getByTestId('change-note')).toHaveText(/^The answer has changed\. Use this new one\. The saved one was from \d{1,2} \w+ 20\d\d\.$/, { timeout: 7_000 })
+  await expect(page.getByText('The presidential election is on 20 February 2027.').first()).toBeVisible()
+  await expect(card(page)).toHaveCount(0)
+  await expect.poll(async () => (await stored(page, 'answers')).map((a) => a.statements[0].english)).toEqual(['The presidential election is on 20 February 2027.'])
+
+  // Asked again: this time nothing has changed.
+  await ask(page, FIVE.ha.asked)
+  await expect(card(page)).toBeVisible({ timeout: 7_000 })
+  await expect(page.getByTestId('change-note')).toContainText('It has not changed.', { timeout: 7_000 })
+})
+
+test('a slow answer to a similar question: still a question first, and "no" waits for the new answer', async ({ page, context }) => {
+  const server = await serve(context)
+  server.answers[FIVE.en.again] = answer(DATE)
+  await open(page)
+  await saveOne(page, FIVE.en.asked)
+  server.slow = 9_000
+  await ask(page, FIVE.en.again)
+  await expect(reply(page)).toContainText('Is this what you asked before?', { timeout: 7_000 })
+  await expect(reply(page)).toContainText('Still checking for a newer answer.')
+  await expect(card(page)).toHaveCount(0)
+  await page.getByRole('button', { name: 'No, my question is different' }).click()
+  await expect(reply(page)).toHaveCount(0)
+  await expect(page.getByText('Still checking…')).toBeVisible()
+  await expect(page.getByText(DATE).first()).toBeVisible({ timeout: 7_000 })
+  await expect(page.getByTestId('change-note')).toHaveCount(0) // no saved answer was read
+  await expect.poll(() => stored(page, 'waiting')).toEqual([])
+})
+
+test('a slow answer that never comes: the saved one stays, and the page says so', async ({ page, context }) => {
+  const server = await serve(context)
+  await open(page)
+  await saveOne(page, FIVE.en.asked)
+  server.slow = 7_500
+  await ask(page, FIVE.en.asked)
+  await expect(reply(page)).toContainText('Still checking for a newer answer.', { timeout: 7_000 })
+  server.offline = true // the connection breaks before the answer arrives
+  await expect(reply(page)).toContainText('We could not connect to InfoTrust.', { timeout: 7_000 })
+  await expect(card(page)).toContainText(DATE)
+  await expect(page.getByTestId('change-note')).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test("INEC's own number can be read offline, and the same number typed by the person is not saved", async ({ page, context }) => {
+  const server = await serve(context)
+  const line = 'You can call INEC on +234 908 444 4333.'
+  const withLine = answer(line, { statements: [{ text: { text: line, lang: 'en' }, translation: null, source_ids: ['s1'], outdated: false, source_numbers: ['2349084444333'] }] })
+  const typed = 'Is +234 908 444 4333 the number of INEC?'
+  server.answers['How do I call INEC?'] = server.answers[typed] = withLine
+  await open(page)
+  await saveOne(page, 'How do I call INEC?')
+  await ask(page, typed)
+  await expect(page.getByTestId('save-note')).toContainText('We did not save this.')
+  expect((await stored(page, 'answers')).map((a) => a.question)).toEqual(['How do I call INEC?'])
+  await network(context, server, false)
+  await page.reload()
+  await ask(page, 'How do I call INEC?')
+  await expect(card(page)).toContainText(line)
+})
+
 test('errors, questions back and "not found" are not saved', async ({ page, context }) => {
   const server = await serve(context)
   server.answers['When is it?'] = answer('', { outcome: 'needs_clarification', statements: [], sources: [], headline: 'Which election do you mean?' })
@@ -314,10 +390,21 @@ test('the new last day is kept, and from 8 January the page first says that it i
   await page.clock.setSystemTime(new Date('2027-01-07T23:30:00Z')) // 00:30 on 8 January in Nigeria
   await ask(page, question)
   await expect(page.getByTestId('saved-answer-passed')).toContainText('The last day in this answer is over: 7 January 2027. Please check with INEC for any new date.')
-  const order = await card(page).innerText()
-  expect(order.indexOf('is over')).toBeLessThan(order.indexOf('INEC extended'))
+  // Opened again on 8 January without internet: by asking, and from the list. The passed date comes first.
+  await page.reload()
+  await expectAppRendered(page)
+  const passedFirst = async () => {
+    const lines = (await card(page).innerText()).split('\n').filter((text) => text.trim())
+    expect(lines[0]).toMatch(/^The last day in this answer is over: 7 January 2027\. Please check with INEC for any new date\./)
+    expect(lines[1]).toBe('Saved on 5 January 2027. This may have changed.')
+    expect(lines.findIndex((text) => text.includes('INEC extended'))).toBeGreaterThan(1)
+  }
+  await ask(page, question)
+  await passedFirst()
   await openList(page)
   await expect(list(page)).toContainText('Its date has passed')
+  await list(page).getByRole('button', { name: question }).click()
+  await expect(list(page).getByTestId('saved-answer-passed')).toBeVisible()
 })
 
 test('online again: a changed date is brought up to date, and a withdrawn source removes the answer', async ({ page, context }) => {
