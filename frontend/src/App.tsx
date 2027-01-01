@@ -23,6 +23,8 @@ import { OfflineNotice } from './components/common/OfflineNotice';
 import { NewVersionNotice } from './components/common/NewVersionNotice';
 import { canAccessTab, isAnonymous } from './lib/access';
 import { VoiceMode } from './components/voice/VoiceMode';
+import { PastQuestions } from './components/offline/PastQuestions';
+import { useSavedAnswersUpkeep } from './hooks/useSavedAnswers';
 import { handsFree } from './services/wake/handsFreeInstance';
 import { X, ArrowLeft } from 'lucide-react';
 
@@ -36,7 +38,8 @@ function parseRoute(pathname: string): { mode: 'portal' | 'report'; reportId: st
 }
 
 const AppContent: React.FC = () => {
-  const { currentUser } = useApi();
+  const { currentUser, isOnline } = useApi();
+  useSavedAnswersUpkeep(isOnline);
   const initialRoute = typeof window === 'undefined'
     ? { mode: 'portal' as const, reportId: null }
     : parseRoute(window.location.pathname);
@@ -54,6 +57,9 @@ const AppContent: React.FC = () => {
   const [voiceOpen, setVoiceOpen] = useState(false);
   // True when "InfoTrust" opened voice: it starts listening without a tap.
   const [voiceWoken, setVoiceWoken] = useState(false);
+  const [pastOpen, setPastOpen] = useState(false);
+  // A past question to ask now; a new object each time, so the same one can be asked twice.
+  const [askNow, setAskNow] = useState<{ question: string } | null>(null);
   const wake = useMemo(() => handsFree(), []);
   const wakeState = useSyncExternalStore(wake.subscribe, wake.getState);
 
@@ -256,6 +262,21 @@ const AppContent: React.FC = () => {
           setVoiceOpen(false);
           setVoiceWoken(false);
         }}
+        onOpenPastQuestions={() => {
+          setVoiceOpen(false);
+          setVoiceWoken(false);
+          setPastOpen(true);
+        }}
+      />
+      <PastQuestions
+        open={pastOpen}
+        isOnline={isOnline}
+        onClose={() => setPastOpen(false)}
+        onAsk={(question) => {
+          setPastOpen(false);
+          showPortal();
+          setAskNow({ question });
+        }}
       />
       {/* View Mode Router */}
       <AppErrorBoundary scope="section" resetKey={`${viewMode}:${publicReportId ?? ''}`}>
@@ -264,6 +285,8 @@ const AppContent: React.FC = () => {
           onSelectReport={handleSelectReport}
           onOpenWorkspace={() => setViewMode('expert')}
           onOpenA11y={() => setA11yOpen(true)}
+          onOpenPastQuestions={() => setPastOpen(true)}
+          askNow={askNow}
           onOpenAuth={(intent = 'general') => {
             setAuthIntent(intent);
             setAuthModalOpen(true);
@@ -372,6 +395,7 @@ const AppContent: React.FC = () => {
                 <PublicPortalView
                   onSelectReport={handleSelectReport}
                   onOpenWorkspace={() => setViewMode('expert')}
+                  onOpenPastQuestions={() => setPastOpen(true)}
                   onOpenAuth={() => {
                     setAuthIntent('general');
                     setAuthModalOpen(true);

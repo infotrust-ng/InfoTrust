@@ -29,7 +29,7 @@ from pydantic import ValidationError
 
 from .awaited_result import WHEN_IS_IT, still_ahead
 from .chambers import AS_NATIONAL_ASSEMBLY, NOTE as CHAMBER_NOTE
-from .contact_details import garbled_number, number_list, phone_numbers, with_exception
+from .contact_details import garbled_number, number_list, phone_numbers, source_numbers, with_exception
 from .countdown import countdown_event, dates_in, days_left
 from .expired import (
     asks_collection, collection_details, collection_ended, election_passed, ended, extension, latest,
@@ -652,6 +652,9 @@ class QuestionAnsweringPipeline:
             )
             for e in sources
         ]
+        official = {e.evidence_id: " ".join((e.excerpt, *e.steps)) for e in sources if e.kind == "official_source"}
+        statements = [s.model_copy(update={"source_numbers": source_numbers(
+            s.text.text, [official[i] for i in s.source_ids if i in official])}) for s in statements]
         headline = PlainText(text=HEADLINES[outcome], lang="en")
         display = [DisplayBlock(role="headline", text=headline)]
         display += [DisplayBlock(role="clarification", text=c.prompt) for c in plan.clarifications]

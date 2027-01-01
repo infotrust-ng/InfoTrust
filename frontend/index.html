@@ -7,9 +7,22 @@
     <link rel="manifest" href="/manifest.json" />
     
     <!-- Typography: Roboto Family -->
+    <script>
+      // The page waits for this style sheet. With a dead signal that took about 45 seconds of
+      // blank page, so after 3 seconds it starts without, and uses the font when it arrives.
+      // (Loading it like this from the start makes Chrome skip the offline copy on a first reload.)
+      setTimeout(function () {
+        var font = document.getElementById('font-css');
+        if (!font || font.sheet) return;
+        var later = font.cloneNode();
+        later.media = 'print';
+        later.onload = function () { later.media = 'all'; };
+        font.replaceWith(later);
+      }, 3000);
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;0,700;0,900;1,400&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;0,700;0,900;1,400&display=swap" rel="stylesheet" id="font-css" />
 
     <!-- PWA & Native Mobile Settings -->
     <!-- WCAG 2.2 1.4.4: never disable pinch-zoom or text scaling. -->

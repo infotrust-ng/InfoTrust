@@ -130,6 +130,8 @@ export async function stubVoiceApi(context: BrowserContext, options: StubVoiceOp
     const p = url.pathname
     if (p.endsWith('/health/live')) return route.fulfill({ json: { status: 'ok' } })
     if (p.endsWith('/health/ready')) return route.fulfill({ json: { status: 'ready' } })
+    if (p.endsWith('/saved-answers/common')) return route.fulfill({ json: { data: { answers: [] } } })
+    if (p.endsWith('/saved-answers/check')) return route.fulfill({ json: { data: { gone: [], changed_at: null, now: new Date().toISOString() } } })
     if (p.endsWith('/feed')) return route.fulfill({ json: { data: { items: [], next_cursor: null, updated_since: null } } })
     // Capability probes added with the voice-first interface. The stub must answer
     // them like the real API, or the browser logs a 404 that the console guard flags.

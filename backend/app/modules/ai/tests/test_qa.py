@@ -8,6 +8,7 @@ from uuid import UUID
 import pytest
 from pydantic import ValidationError
 
+from app.modules.ai.contact_details import source_numbers
 from app.modules.ai.language import LanguagePipeline
 from app.modules.ai.local_answer import local_spoken_answer
 from app.modules.ai.providers.language import MockLanguageProvider
@@ -52,6 +53,21 @@ def no_diagnostics_in_display(response: QAResponse):
 
 
 # --- supported -------------------------------------------------------------
+
+
+def test_only_a_number_in_the_cited_official_page_is_marked_as_sourced():
+    """So that a phone may save INEC's own line, and nobody else's number."""
+    page = "Call INEC on +234 908 444 4333 or 4632."
+    assert source_numbers("You can call INEC on +2349084444333.", [page]) == ["2349084444333"]
+    assert source_numbers("Call 0803 123 4567 or +234 908 444 4333.", [page]) == ["2349084444333"]
+    assert source_numbers("Call 908 444 433.", [page]) == source_numbers("Call 0803 123 4567.", []) == []
+
+    said, page = (f"{text} Call +234 908 444 4333 for help." for text in (STATEMENT, EXCERPT))
+    answer = model_answer(statements=[{"text": said, "source_ids": ["S1"]}])
+    for evidence, expected in (official(excerpt=page), ["2349084444333"]), (report(excerpt=page), []):
+        response = run(evidence=[evidence], ans=answer)[1]
+        assert [s.source_numbers for s in response.statements] == [expected]
+    assert run()[1].statements[0].source_numbers == []
 
 
 def test_supported_question_is_answered_with_cited_official_source():

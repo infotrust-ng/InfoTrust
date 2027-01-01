@@ -3,6 +3,7 @@ import type {
   AuthConfig,
   AuthMe,
   ClaimDetailResponse,
+  CommonAnswer,
   DocumentApprovalRequest,
   DocumentApprovalResult,
   ApprovedPage,
@@ -18,6 +19,7 @@ import type {
   QARetrievalRunSummary,
   QASpeechBinding,
   QaStatus,
+  SavedSourcesCheck,
   VoiceAgentSession,
   VoiceStatus,
   VoiceTranscription,
@@ -540,6 +542,19 @@ export class ApiClient {
       body: JSON.stringify(body),
       ...options,
     });
+  }
+
+  /** Only the numbers of the sources are sent, never a question. */
+  async checkSavedSources(evidenceIds: string[], options?: RequestOptions) {
+    return this.request<SavedSourcesCheck>('/api/v1/saved-answers/check', {
+      method: 'POST',
+      body: JSON.stringify({ evidence_ids: evidenceIds }),
+      ...options,
+    });
+  }
+
+  async getCommonAnswers(options?: RequestOptions) {
+    return this.request<{ answers: CommonAnswer[] }>('/api/v1/saved-answers/common', { method: 'GET', ...options });
   }
 
   async getQaRuns(limit: number = 20, options?: RequestOptions) {

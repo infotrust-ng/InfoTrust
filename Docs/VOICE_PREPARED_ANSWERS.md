@@ -40,7 +40,7 @@ numbers. So prepared answers make the words safer, not faster.
 writing. It is used for spoken questions only.
 
 **The pages.** The texts were written from INEC's election calendar and voter education pages as approved on 19 December 2026. If the
-live site holds another version, the server logs `voice.prepared.source_changed` and uses no text from that page. Somebody
+live site holds another version, the server logs `prepared_texts.source_changed` and uses no text from that page. Somebody
 must then compare the texts with the new page, and update its fingerprint in the same file. That cancels the old approvals.
 
 The part below is printed by `python -m app.modules.ai.prepared_texts`. Do not change it by hand; a test compares the two.

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Mic, MicOff, RotateCcw, X } from 'lucide-react';
+import { History, Mic, MicOff, RotateCcw, X } from 'lucide-react';
 import { useApi } from '../../context/ApiContext';
+import { useSay } from '../../context/AccessibilityContext';
 import { defaultApiClient } from '../../services/api';
 import { loadVoiceStatus } from '../../services/voiceStatus';
 import { createConversationMic } from '../../services/conversationMic';
@@ -8,7 +9,7 @@ import { encodeOpus } from '../../services/opus';
 import { playAudio } from '../../services/voiceRecorder';
 import { makeCuePlayer } from '../../services/voiceCue';
 import { VoiceSession, VoicePhase } from '../../services/voiceSession';
-import type { VoiceAnswer } from '../../services/voiceAssistant';
+import { VOICE_NEEDS_INTERNET, type VoiceAnswer } from '../../services/voiceAssistant';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { VoiceOrb } from './VoiceOrb';
 import { HandsFreeSwitch } from './HandsFreeSwitch';
@@ -38,6 +39,7 @@ interface VoiceModeProps {
   /** Opened by saying "InfoTrust": greet, then listen; the microphone is already allowed. */
   autoStart?: boolean;
   handsFree?: HandsFree;
+  onOpenPastQuestions?: () => void;
 }
 
 /**
@@ -45,7 +47,8 @@ interface VoiceModeProps {
  * grounded answer. The normal text UI is hidden while this is open; closing it
  * (Escape, the End button, or "Type instead") restores it.
  */
-export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart = false, handsFree }) => {
+export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart = false, handsFree, onOpenPastQuestions }) => {
+  const say = useSay();
   const { askQaAction, isOnline, qaAvailable, qaMessage } = useApi();
   const live = useRef({ askQaAction, isOnline });
   useEffect(() => {
@@ -133,10 +136,17 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
+  // Nothing can be heard without internet, so the microphone closes. An answer that is being read out may finish.
+  const { phase } = snap;
+  useEffect(() => {
+    if (open && !isOnline && (phase === 'listening' || phase === 'requesting')) engine.stop();
+  }, [open, isOnline, phase, engine]);
+
   if (!open) return null;
 
-  const caption =
-    snap.message ||
+  const caption = !isOnline
+    ? say(VOICE_NEEDS_INTERNET)
+    : snap.message ||
     (blocked
       ? qaMessage ||
         'Grounded question answering is not configured on this deployment, so voice answers are unavailable. Search and published reports still work.'
@@ -169,7 +179,9 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
         <VoiceOrb
           phase={snap.phase}
           level={snap.level}
-          onClick={() => engine.tap()}
+          onClick={() => {
+            if (isOnline || busy) engine.tap(); // without internet a tap can still stop the voice
+          }}
         />
 
         <p className="voice-caption" aria-live="polite">
@@ -181,7 +193,7 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
         {/* Not read out by itself: a screen reader would be talking into the open microphone. */}
         <p className="voice-mic" data-open={snap.micOpen} data-testid="voice-mic">
           {snap.micOpen ? <Mic className="h-3.5 w-3.5" aria-hidden="true" /> : <MicOff className="h-3.5 w-3.5" aria-hidden="true" />}
-          <span>{snap.micOpen ? 'Microphone open' : `Microphone off${snap.phase === 'idle' && !snap.message ? '. Tap the orb to talk.' : ''}`}</span>
+          <span>{snap.micOpen ? 'Microphone open' : `Microphone off${isOnline && snap.phase === 'idle' && !snap.message ? '. Tap the orb to talk.' : ''}`}</span>
         </p>
 
         <div className="w-full max-w-2xl space-y-3">
@@ -218,7 +230,7 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
           )}
         </div>
 
-        {snap.yesNo && (
+        {isOnline && snap.yesNo && (
           <div className="flex flex-wrap items-center justify-center gap-2" role="group" aria-label="Yes or no" lang={snap.language ?? undefined}>
             <button type="button" className="voice-control" onClick={() => engine.confirm(true)}>{snap.yesNo.yes}</button>
             <button type="button" className="voice-control" onClick={() => engine.confirm(false)}>{snap.yesNo.no}</button>
@@ -231,6 +243,7 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
               <span>Send now</span>
             </button>
           )}
+          {isOnline && (
           <button
             type="button"
             className="voice-control"
@@ -248,25 +261,35 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
                 : 'Start listening'}
             </span>
           </button>
+          )}
 
-          {(blocked || unavailable) && (
+          {isOnline && (blocked || unavailable) && (
             <button type="button" className="voice-control" onClick={() => window.location.reload()}>
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
               <span>Reload page</span>
             </button>
           )}
 
+          {isOnline && (
           <button type="button" className="voice-control" onClick={() => void engine.retry()}>
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
             <span>{busy ? 'Restart' : 'Try again'}</span>
           </button>
+          )}
+
+          {onOpenPastQuestions && (!isOnline || unavailable) && (
+            <button type="button" className="voice-control" onClick={onOpenPastQuestions}>
+              <History className="h-4 w-4" aria-hidden="true" />
+              <span>My past questions</span>
+            </button>
+          )}
 
           <button type="button" className="voice-control" data-variant="danger" onClick={onClose}>
             <span>Type instead</span>
           </button>
         </div>
 
-        {!blocked && snap.questions.length > 0 && (
+        {isOnline && !blocked && snap.questions.length > 0 && (
           <div className="flex w-full max-w-2xl flex-wrap items-center justify-center gap-2" role="group" aria-label="Or tap a question">
             <p className="w-full text-center text-xs text-emerald-200/80" aria-hidden="true">Or tap a question</p>
             {snap.questions.map((question) => (
@@ -286,7 +309,7 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
           <p>
             The microphone stays open during the whole conversation, also while InfoTrust is speaking, so that
             you can interrupt. It closes when you close this screen, press “Stop listening” or say nothing for
-            about 20 seconds. The screen always shows whether it is open, and one tap opens it again.
+            about 20 seconds, or when the internet is gone. The screen always shows whether it is open, and one tap opens it again.
           </p>
           <p>
             The sound is checked on this device. Only when it hears you speak, or you press “Send now”, is that
@@ -295,7 +318,11 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
             are sent to the speech company too. InfoTrust does not store the recording, but these companies may keep
             what they receive under their own terms. Please do not say anything private. If you tap a question
             instead, no sound is sent.
-            Your last three questions are remembered only until you close this screen.
+          </p>
+          <p>
+            Your last three questions are sent along to understand the next one, until you close this screen.
+            InfoTrust saves your questions and its answers, as text, on this device, so that you can read them
+            without internet. You can delete them, or switch saving off, in “My past questions”.
           </p>
           <p>
             With Hands-free on, the microphone also stays open while voice is closed and InfoTrust is on screen.

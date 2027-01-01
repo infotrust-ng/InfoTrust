@@ -13,6 +13,10 @@ import type { QALanguage } from '../types/api';
 
 export const VOICE_UNAVAILABLE_MESSAGE = 'Voice is unavailable — online service required.';
 
+/** Said when the device is offline. Typing and the saved questions still work. */
+export const VOICE_NEEDS_INTERNET =
+  'Hearing a new question needs the internet. Offline, you can type your question or open “My past questions”.';
+
 /**
  * Read-only amplitude tap for the waveform (a Web Audio AnalyserNode in the
  * browser). It only drives the visualizer: nothing is recognised or

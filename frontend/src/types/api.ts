@@ -491,6 +491,8 @@ export interface QAAnswerStatement {
   translation?: StringOrPlainText | null;
   source_ids: string[];
   outdated: boolean;
+  /** Digits of the long numbers in this sentence that stand in the cited official page. */
+  source_numbers?: string[];
 }
 
 export interface QACaveat {
@@ -527,6 +529,25 @@ export interface QAResponse {
   did_you_mean?: { question: string; language: QALanguage } | null;
   /** Exact validated answer text the backend will speak, bound by an HMAC token. Null when not speakable. */
   speech?: QASpeechBinding | null;
+}
+
+/** One of InfoTrust's common answers, for use without the internet (GET /api/v1/saved-answers/common). */
+export interface CommonAnswer {
+  id: string;
+  language: QALanguage;
+  questions: string[];
+  text: string;
+  english: string;
+  sources: QAAnswerSource[];
+  /** A native speaker's approved recording. There are none yet. */
+  recording_url: string | null;
+}
+
+/** Which sources of saved answers are no longer in use (POST /api/v1/saved-answers/check). */
+export interface SavedSourcesCheck {
+  gone: string[];
+  changed_at: string | null;
+  now: string;
 }
 
 export interface QASpeechBinding {

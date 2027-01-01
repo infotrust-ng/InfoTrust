@@ -183,7 +183,8 @@ def _corrected_by_another_page(db):
     new = _page(old.source_id, old.reviewed_by, "https://www.inecnigeria.org/press/new-date", "New date: 23 January 2027.")
     db.add(new)
     db.flush()
-    db.add(DocumentSupersession(older_document_id=old.id, newer_document_id=new.id, approved_at=NOW, provenance="t"))
+    db.add(DocumentSupersession(older_document_id=old.id, newer_document_id=new.id, approved_at=NOW, provenance="t",
+                                approved_by=old.reviewed_by, effective_at=NOW))
 
 
 @pytest.mark.parametrize("change", [_changed, _withdrawn, _not_reviewed, _switched_off, _newer_version, _corrected_by_another_page])

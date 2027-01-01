@@ -216,6 +216,29 @@ test('Stop listening releases the mic and Start listening asks again', () => wit
   await page.getByRole('button', { name: 'Close voice mode' }).click()
 }))
 
+test('when the internet drops in a conversation the microphone closes, and it works again afterwards', () => withMic(FILES.silence, {}, async (page, context) => {
+  await stubVoiceApi(context)
+  await instrument(page)
+  await page.goto('/')
+  await page.getByRole('button', { name: /Talk to InfoTrust/ }).click()
+  const voice = page.getByRole('dialog', { name: 'InfoTrust Voice' })
+  const live = () => page.evaluate(() => (window as any).__tracks.filter((track: MediaStreamTrack) => track.readyState === 'live').length)
+  await page.getByRole('button', { name: 'Start listening' }).click()
+  await expect(orb(page)).toHaveAttribute('data-phase', 'listening', { timeout: 15_000 })
+  await context.setOffline(true)
+  await expect(voice).toContainText('We need the internet to hear a new question.')
+  await expect(page.getByTestId('voice-mic')).toHaveText('Microphone off')
+  await expect.poll(live).toBe(0)
+  await orb(page).click({ force: true }) // a tap opens nothing without internet
+  await expect.poll(live).toBe(0)
+  await expect(voice.getByRole('group')).toHaveCount(0) // no question to tap that could not be answered
+  await context.setOffline(false)
+  await page.getByRole('button', { name: 'Start listening' }).click()
+  await expect(page.getByTestId('voice-mic')).toHaveText('Microphone open', { timeout: 15_000 })
+  await page.getByRole('button', { name: 'Close voice mode' }).click()
+  await expect.poll(live).toBe(0)
+}))
+
 test('Start listening is enabled and asks for the mic when grounded answers are offline', () => withMic(FILES.silence, {}, async (page, context) => {
   await stubVoiceApi(context, { qaAvailable: false })
   await instrument(page)

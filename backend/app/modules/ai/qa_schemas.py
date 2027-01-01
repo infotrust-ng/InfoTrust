@@ -361,6 +361,7 @@ class AnswerStatement(QAContract):
     translation: PlainText | None = None  # machine translation, never replaces text
     source_ids: list[UUID] = Field(min_length=1)
     outdated: bool = False
+    source_numbers: list[str] = []  # long numbers that stand in a cited official page, digits only
 
 
 class AnswerSource(QAContract):
