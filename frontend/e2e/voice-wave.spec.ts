@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { setHost } from './support/helpers'
 import { FILES, dir, instrument, stubVoiceApi, watchConsole, withMic } from './support/fakeMic'
+import { givePerson, say } from './support/person'
 
 /**
  * The voice-first orb: the real controller state drives the orb, and the live
@@ -46,11 +47,6 @@ async function sample(page: Page, ms: number) {
 async function sendNow(page: Page) {
   await page.getByRole('button', { name: 'Send now' }).click()
 }
-
-/** The fake microphone repeats its file for ever. A person who waits for the answer is quiet. */
-const talking = (page: Page, on: boolean) => page.evaluate((on) => {
-  for (const track of (window as any).__tracks as MediaStreamTrack[]) track.enabled = on
-}, on)
 
 function save(key: string, value: unknown) {
   const all = fs.existsSync(RESULTS) ? JSON.parse(fs.readFileSync(RESULTS, 'utf8')) : {}
@@ -106,7 +102,7 @@ test('quiet speech: the orb moves with varying heights and the turn works end to
   expect(errors).toEqual([])
 }))
 
-test('a follow-up carries the earlier question, with no working notes on screen', () => withMic(FILES.quiet, {}, async (page, context) => {
+test('a follow-up carries the earlier question, with no working notes on screen', () => withMic(FILES.silence, {}, async (page, context) => {
   await stubVoiceApi(context)
   const bodies: Array<{ text: string; earlier_questions?: unknown }> = []
   const heard = ['When is the presidential election?', 'What about governorship?', 'When do polls open?']
@@ -130,12 +126,10 @@ test('a follow-up carries the earlier question, with no working notes on screen'
       sources: [],
     } } })
   })
-  await instrument(page)
+  await givePerson(page) // speaks only when told to, and is quiet while waiting for an answer
   await openVoice(page)
-  await page.waitForTimeout(1500)
-  await sendNow(page)
+  await say(page, 'question')
   await expect(page.getByLabel('You said')).toHaveText(/When is the presidential election/, { timeout: 15_000 })
-  await talking(page, false)
   await expect(page.locator('.voice-caption > .sr-only')).toHaveText('Checking')
   await expect(page.getByText('Checking approved sources')).toHaveCount(0)
   release()
@@ -144,11 +138,8 @@ test('a follow-up carries the earlier question, with no working notes on screen'
   await expect(page.locator('.voice-answer')).toContainText('retrieved 18 December 2026')
   // The microphone is open again by itself, and the person asks the next question.
   await expect(orb(page)).toHaveAttribute('data-phase', 'listening', { timeout: 15_000 })
-  await talking(page, true)
-  await page.waitForTimeout(1500)
-  await sendNow(page)
+  await say(page, 'question')
   await expect(page.getByLabel('You said')).toHaveText(/What about governorship/, { timeout: 15_000 })
-  await talking(page, false)
   await expect(page.getByText(/governorship election is on 6 February 2027/)).toBeVisible({ timeout: 45_000 })
   await expect(page.getByText('Understood as')).toHaveCount(0)
   expect(bodies[0].earlier_questions).toBeUndefined()
