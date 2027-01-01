@@ -604,7 +604,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         );
       } else {
         setQaError(describeQaFailure(err));
-        if (err?.code !== 'QA_NOT_CONFIGURED' && (!err?.statusCode || err.statusCode >= 500)) setQaRetry({ query, aloud, language });
+        if (didNotArrive(err) || (err?.code !== 'QA_NOT_CONFIGURED' && (!err?.statusCode || err.statusCode >= 500))) setQaRetry({ query, aloud, language });
       }
       setQaResponse(null);
     } finally {
