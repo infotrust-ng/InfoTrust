@@ -117,7 +117,7 @@ def _db_session():
 
 
 def test_get_qa_pipeline_wires_language_and_translation(monkeypatch):
-    monkeypatch.setattr(qa_api, "create_gemini_qa_provider", lambda cfg: _FakeQAProvider())
+    monkeypatch.setattr(qa_api, "create_gemini_qa_provider", lambda cfg, **limits: _FakeQAProvider())
     monkeypatch.setattr(qa_api, "GeminiLanguageProvider", lambda cfg: _FakeLanguageProvider())
     monkeypatch.setattr(qa_api, "GeminiTranslationProvider", lambda cfg: _FakeTranslationProvider())
 

@@ -34,6 +34,7 @@ from ..qa_schemas import (
 )
 from .base import ProviderError
 from .gemini import GeminiProvider, GeminiProviderError, GeminiUsage
+from .promptly import second_chance
 
 logger = logging.getLogger("app.modules.ai.qa")
 T = TypeVar("T")
@@ -114,6 +115,7 @@ class ResilientQAProvider:
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
         jitter: Callable[[], float] = random.random,
+        slow_after: float | None = None,
     ):
         if not 1 <= max_attempts <= 5:
             raise ValueError("max_attempts must be between 1 and 5")
@@ -127,6 +129,8 @@ class ResilientQAProvider:
         self.acquire_timeout = acquire_timeout
         self._slots = threading.BoundedSemaphore(max_concurrency)
         self._sleep, self._clock, self._jitter = sleep, clock, jitter
+        # After this many seconds the first request is sent a second time, and the first reply counts.
+        self.slow_after = slow_after
 
     def understand(self, request: UnderstandingRequest) -> ProviderReply:
         return self._run("understand", lambda: self.inner.understand(request))
@@ -142,12 +146,23 @@ class ResilientQAProvider:
             logger.warning("qa.provider.saturated", extra={"qa": {"stage": stage}})
             raise ProviderError("CONCURRENCY_LIMIT", retryable=True)
         try:
+            requests: list[str] = []
+
+            def send() -> ProviderReply:
+                requests.append(stage)
+                return call()
+
             start = self._clock()
-            for attempt in range(1, self.max_attempts + 1):
+            while True:
                 try:
-                    return replace(call(), attempts=attempt)
+                    reply = (second_chance(send, slow_after=self.slow_after, after_failure=False)
+                             if not requests and self.slow_after else send())
+                    return replace(reply, attempts=len(requests))
                 except ProviderError as error:
-                    if not error.retryable or attempt == self.max_attempts:
+                    # A request beside a slow one counts as well, so that one step never costs
+                    # more requests than ``max_attempts``.
+                    attempt = len(requests)
+                    if not error.retryable or attempt >= self.max_attempts:
                         raise
                     delay = self._jitter() * min(
                         self.max_delay, self.base_delay * 2 ** (attempt - 1)
@@ -163,7 +178,6 @@ class ResilientQAProvider:
                         extra={"qa": {"stage": stage, "code": error.code, "attempt": attempt}},
                     )
                     self._sleep(delay)
-            raise AssertionError("unreachable")  # pragma: no cover
         finally:
             self._slots.release()
 
