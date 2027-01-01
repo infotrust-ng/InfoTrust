@@ -31,7 +31,8 @@ from .chambers import AS_NATIONAL_ASSEMBLY, NOTE as CHAMBER_NOTE
 from .contact_details import garbled_number, number_list, phone_numbers, with_exception
 from .countdown import countdown_event, dates_in, days_left
 from .expired import (
-    asks_collection, collection_details, collection_ended, election_passed, ended, extension, latest, with_extension,
+    asks_collection, collection_details, collection_ended, election_passed, ended, extension, latest,
+    unsourced_download_day, with_extension,
 )
 from .follow_up import completed_question, needs_earlier
 from .handoff import HIGH_IMPACT_TOPICS
@@ -107,6 +108,7 @@ QA_PIPELINE_CODES: tuple[str, ...] = (
     "translation_error",
     "translation_not_configured",
     "translation_rejected",
+    "unsourced_download_day",
 )
 QA_LANGUAGE_FAILURE_PREFIX = "language_"
 
@@ -427,6 +429,12 @@ class QuestionAnsweringPipeline:
             return failed()
 
         outcome = model.outcome
+        sourced = [s for s in model.statements if not unsourced_download_day(
+            s.text, [by_local[sid].excerpt for sid in s.source_ids])]
+        if len(sourced) < len(model.statements):
+            codes.append("unsourced_download_day")
+            model = model.model_copy(update={"statements": sourced})
+            outcome = "partially_answered" if sourced else "insufficient_evidence"
         if outcome == "out_of_scope":
             # The question step already judged this an election question. Calling it
             # off-topic here would tell a voter a fair question is not allowed, when

@@ -29,6 +29,13 @@ _PERIOD = re.compile(
 _COLLECTION = re.compile(r"\bPVC collection\b|\bcollection of (?:the )?(?:PVCs?|permanent voter)", re.IGNORECASE)
 # Downloading or printing a card is something else than collecting one.
 _DOWNLOAD = re.compile(r"\b(?:download|print)", re.IGNORECASE)
+_COLLECT = re.compile(r"\b(?:collect|pick(?:ing|ed)? (?:it |them )?up)", re.IGNORECASE)
+_CARD = re.compile(r"\bPVCs?\b|\bcards?\b", re.IGNORECASE)
+_MONTH = "|".join(name for name in calendar.month_name if name)
+# Any day, also without its year.
+_ANY_DAY = re.compile(
+    rf"\b(?:(?P<d1>\d{{1,2}})(?:st|nd|rd|th)?,? (?:of )?(?P<m1>{_MONTH})|(?P<m2>{_MONTH}),? (?P<d2>\d{{1,2}})(?:st|nd|rd|th)?)\b",
+    re.IGNORECASE)
 # "The election is on 16 January 2027", said on 17 January.
 _ELECTION_ON = re.compile(
     rf"\belections? (?:is|are|will (?:be|hold|take place)|takes? place|holds?)\b(?: \w+){{0,3}}? (?:on|for) (?:\w+day,? )?{DATE_PATTERN}",
@@ -163,6 +170,33 @@ def collection_details(cited: Iterable[Page], asked_at: datetime, others: Iterab
                 text = re.sub(r"^After this period, ", "", text)
                 said.append((text[:1].upper() + text[1:], page))
     return [*said[:1], (sentence, found.page)]
+
+
+def unsourced_download_day(statement: str, excerpts: Iterable[str]) -> bool:
+    """A day for downloading a voter card that no cited page gives for downloading.
+
+    INEC's extension of 1 January 2027 is about collecting. Every number in "Downloading ends on
+    7 January 2027" stands on that page, and the sentence is still wrong.
+    """
+    if not _CARD.search(statement):
+        return False
+    given = {day for excerpt in excerpts for day, about in _days_about(excerpt) if about == "download"}
+    return any(about == "download" and day not in given for day, about in _days_about(statement))
+
+
+def _days_about(text: str) -> list[tuple[tuple[int, str], str | None]]:
+    """Each day in a text, and whether it is about downloading or collecting: the nearest such word before
+    it in the sentence, or else the first one after it."""
+    found = []
+    for sentence in re.split(r"(?<=[.!?;]) ", " ".join(text.split())):
+        words = sorted([(m.start(), "download") for m in _DOWNLOAD.finditer(sentence)]
+                       + [(m.start(), "collect") for m in _COLLECT.finditer(sentence)])
+        for match in _ANY_DAY.finditer(sentence):
+            before = [about for at, about in words if at < match.start()]
+            after = [about for at, about in words if at > match.start()]
+            day = int(match["d1"] or match["d2"]), (match["m1"] or match["m2"]).casefold()
+            found.append((day, before[-1] if before else after[0] if after else None))
+    return found
 
 
 def election_passed(statement: str, asked_at: datetime) -> str | None:

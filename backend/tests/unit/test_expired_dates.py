@@ -10,7 +10,7 @@ import pytest
 from app.api.v1 import qa
 from app.core.config import Settings
 from app.db.models import Document
-from app.modules.ai.expired import collection_ended, election_passed, ended, last_day, latest, with_extension
+from app.modules.ai.expired import collection_ended, election_passed, ended, last_day, latest, unsourced_download_day, with_extension
 from app.modules.ai.providers.qa import ProviderReply
 from app.modules.ai.qa import QuestionAnsweringPipeline
 from app.modules.ai.qa_schemas import ModelAnswer, ModelConflict, ModelQuestionUnderstanding
@@ -220,6 +220,40 @@ def test_downloading_is_left_alone(ask, extended):
     said = "You can download your PVC if you applied for a replacement on the CVR Portal."
     for asked in (STILL_OPEN[1], NOW_CLOSED[1]):
         assert ask("How do I download my PVC?", said, asked, page="Downloadable PVC")[1] == [said]
+
+
+# --- the last day for downloading: nothing is said until INEC's own page with it is approved ---
+
+NO_DAY = ["You can download your PVC until 15 January 2027.", "Downloading a PVC ends on 7 January 2027.",
+          "The last day to download your PVC is 7 January.", "You can download your PVC until January 7, 2027.",
+          "Downloadable PVCs close on 31 December 2026.", "PVC collection and download end on 7 January 2027."]
+
+
+@pytest.mark.parametrize("said", NO_DAY)
+def test_no_last_day_for_downloading_without_a_page_that_gives_it(ask, extended, said):
+    for question, page in (("When does downloading the PVC end?", "Downloadable PVC"), ("How do I download my PVC?", "Downloadable PVC"),
+                           ("When does PVC collection and download end?", "7TH OF JANUARY")):
+        outcome, statements, _ = ask(question, said, STILL_OPEN[0], page=page)
+        assert outcome in ("insufficient_evidence", "unavailable") and statements == [], (question, page, statements)
+
+
+def test_the_newspapers_day_for_downloading_is_on_no_page_that_was_read():
+    texts = [page["text"] for name in ("first", "clean") for page in _pages(name)] + [EXTENSION]
+    assert all(unsourced_download_day(said, texts) for said in NO_DAY)
+
+
+def test_once_inec_publishes_the_day_for_downloading_it_may_be_given():
+    page = "The portal for the downloadable PVC closes on Friday, 15th January, 2027. Collection ends on 7th January, 2027."  # made up
+    assert not unsourced_download_day("You can download your PVC until 15 January 2027.", [page])
+    assert unsourced_download_day("You can download your PVC until 7 January 2027.", [page])
+
+
+@pytest.mark.parametrize("said", [
+    "You can collect your PVC until 7 January 2027.", "You can download your PVC on the portal or collect it until 7 January 2027.",
+    "Collection ends on 7 January 2027. Some people can download their PVC.", "You can download your PVC on the CVR Portal.",
+    "Download the observers' guide before 10 January 2027.", "PVC collection ends on 7 January 2027, and only some cards can be downloaded."])
+def test_other_days_are_not_taken_for_a_download_day(said):
+    assert not unsourced_download_day(said, [EXTENSION])
 
 
 DAYS = ["31 December 2026", "31st December, 2026", "December 31, 2026", "Thursday, 31 December 2026", "Thursday, the 31st of December 2026",
