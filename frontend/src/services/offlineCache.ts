@@ -217,3 +217,13 @@ export function isUnreachable(err: unknown): boolean {
   if (e.code === 'NETWORK_ERROR' || e.statusCode === 0) return true;
   return typeof e.statusCode === 'number' && e.statusCode >= 500;
 }
+
+/**
+ * True when a question did not get through to InfoTrust: no connection, a gateway's error
+ * page, or a page that is not ours (a network's log-in or "your data is finished" page).
+ * An error that InfoTrust itself sends, such as "search is down", did get through.
+ */
+export function didNotArrive(err: unknown): boolean {
+  const code = (err as { code?: string } | null)?.code ?? '';
+  return ['UNEXPECTED_RESPONSE', 'MALFORMED_RESPONSE'].includes(code) || (isUnreachable(err) && ['NETWORK_ERROR', 'HTTP_ERROR'].includes(code));
+}

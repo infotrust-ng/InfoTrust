@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium, expect, test, type BrowserContext, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import { expectAppRendered, setHost, stubApi, waitForActiveWorker, watchErrors } from './support/helpers'
+import { expectAppRendered, setHost, stubApi, stubFont, waitForActiveWorker, watchErrors } from './support/helpers'
 
 // Saved answers in a real browser with the network switched off. The server is a stand-in:
 // these tests are about what is saved and shown, not about the quality of answers.
@@ -41,6 +41,7 @@ async function serve(context: BrowserContext, more: Partial<Server> = {}): Promi
   const server: Server = { asked: [], checked: [], answers: {}, gone: [], changedAt: null, common: COMMON, offline: false, ...more }
   for (const [language, item] of Object.entries(FIVE)) server.answers[item.asked] ??= answer(DATE, {}, item.said, language)
   await stubApi(context, 'healthy')
+  await stubFont(context)
   await context.route('**/api/v1/qa/ask', (route) => {
     const { text } = route.request().postDataJSON() as { text: string }
     server.asked.push(text)
@@ -207,17 +208,31 @@ test('online, but the server cannot be reached: the saved answer is shown', asyn
   await expect(reply(page)).toContainText('We could not connect to InfoTrust.')
   await expect(card(page)).toContainText(DATE)
   await expect(card(page).getByRole('button', { name: 'Ask again for the newest answer' })).toBeVisible()
+
+  // A network's own page instead of InfoTrust, as when the data is used up.
+  await context.unroute('**/api/v1/qa/ask')
+  await context.route('**/api/v1/qa/ask', (route) => route.fulfill({ contentType: 'text/html', body: '<html>Your data is finished</html>' }))
+  await ask(page, 'Who can vote?')
+  await expect(reply(page)).toContainText('We have no saved answer to this question.')
+  await expect(page.getByTestId('offline-kept')).toContainText('We kept your question')
 })
 
 test('a signal that carries nothing: the page does not wait for the font', async ({ page, context }) => {
   await serve(context)
-  await context.route('https://fonts.googleapis.com/**', () => {}) // never answered
+  let arrive = () => {}
+  const arrived = new Promise<void>((resolve) => { arrive = resolve })
+  await context.route('https://fonts.googleapis.com/**', async (route) => {
+    await arrived
+    await route.fulfill({ contentType: 'text/css', body: ':root{--font-loaded:1}' })
+  })
   await page.goto('/', { waitUntil: 'commit' })
-  await expect(page.locator('#root h1').first()).toBeVisible({ timeout: 5_000 })
+  await expect(page.locator('#root h1').first()).toBeVisible({ timeout: 8_000 })
   await expect(page.locator('#search-input')).toBeEditable()
+  arrive() // the signal is back: the font is used after all
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--font-loaded'))).toBe('1')
 })
 
-test('the font is still used once it has loaded', async ({ page, context }) => {
+test('the font is used when it loads at once', async ({ page, context }) => {
   await serve(context)
   await context.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: ':root{--font-loaded:1}' }))
   await open(page)

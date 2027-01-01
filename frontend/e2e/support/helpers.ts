@@ -30,9 +30,16 @@ export async function stubApi(context: BrowserContext, mode: 'down' | 'html' | '
     if (mode === 'html') return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><html></html>' })
     if (url.pathname.endsWith('/health/live')) return route.fulfill({ json: { status: 'ok' } })
     if (url.pathname.endsWith('/health/ready')) return route.fulfill({ json: { status: 'ready' } })
+    if (url.pathname.endsWith('/saved-answers/common')) return route.fulfill({ json: { data: { answers: [] } } })
+    if (url.pathname.endsWith('/saved-answers/check')) return route.fulfill({ json: { data: { gone: [], changed_at: null, now: new Date().toISOString() } } })
     if (url.pathname.endsWith('/feed')) return route.fulfill({ json: { data: { items: [], next_cursor: null, updated_since: null } } })
     return route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND', message: 'not found' } } })
   })
+}
+
+/** An empty font style sheet, at once. Google's server is no part of what these tests check, and can be slow. */
+export async function stubFont(context: BrowserContext) {
+  await context.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }))
 }
 
 export async function expectAppRendered(page: Page) {

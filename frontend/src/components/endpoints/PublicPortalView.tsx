@@ -14,7 +14,7 @@ import { ClaimSubmissionModal } from '../common/ClaimSubmissionModal';
 import { SUBMISSIONS_OPEN } from '../../lib/features';
 import { ListenToAnswerButton } from '../common/ListenToAnswerButton';
 import { OfflineAnswer, SaveNote, WaitingNotice, lookUpOffline, type OfflineReply } from '../offline/OfflineAnswer';
-import { isUnreachable } from '../../services/offlineCache';
+import { didNotArrive } from '../../services/offlineCache';
 import { VOICE_NEEDS_INTERNET } from '../../services/voiceAssistant';
 import { VoiceWave } from '../common/VoiceWave';
 import { calculateReportHash } from '../../services/crypto';
@@ -529,7 +529,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       }, controller.signal);
       setQaResponse(qa);
     } catch (err: any) {
-      if ((didTimeout || isUnreachable(err)) && (didTimeout || !controller.signal.aborted)) {
+      if ((didTimeout || didNotArrive(err)) && (didTimeout || !controller.signal.aborted)) {
         const reply = await lookUpOffline(query);
         // Cleared, or another question asked, while the saved answers were read.
         if (qaAbortRef.current !== controller || (controller.signal.aborted && !didTimeout)) return;

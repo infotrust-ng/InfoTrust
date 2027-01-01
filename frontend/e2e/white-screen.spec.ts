@@ -6,6 +6,7 @@ import {
   loadedScriptSrc,
   setHost,
   stubApi,
+  stubFont,
   waitForActiveBuild,
   waitForActiveWorker,
   waitForServiceWorkerControl,
@@ -16,6 +17,7 @@ import {
 test.beforeEach(async ({ request, context }) => {
   await setHost(request, { build: 'A', rewrite: 'fixed', navigationStatus: 200 })
   await stubApi(context, 'healthy')
+  await stubFont(context)
 })
 
 test.describe('service worker and application shell', () => {
