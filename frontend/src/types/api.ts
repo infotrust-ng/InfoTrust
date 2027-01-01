@@ -522,6 +522,25 @@ export interface QAResponse {
   speech?: QASpeechBinding | null;
 }
 
+/** One of InfoTrust's common answers, for use without the internet (GET /api/v1/saved-answers/common). */
+export interface CommonAnswer {
+  id: string;
+  language: QALanguage;
+  questions: string[];
+  text: string;
+  english: string;
+  sources: QAAnswerSource[];
+  /** A native speaker's approved recording. There are none yet. */
+  recording_url: string | null;
+}
+
+/** Which sources of saved answers are no longer in use (POST /api/v1/saved-answers/check). */
+export interface SavedSourcesCheck {
+  gone: string[];
+  changed_at: string | null;
+  now: string;
+}
+
 export interface QASpeechBinding {
   text: string;
   language: QALanguage;

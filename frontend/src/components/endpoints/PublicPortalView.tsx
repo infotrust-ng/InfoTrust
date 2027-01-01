@@ -13,11 +13,15 @@ import { AuditProofModal } from '../common/AuditProofModal';
 import { ClaimSubmissionModal } from '../common/ClaimSubmissionModal';
 import { SUBMISSIONS_OPEN } from '../../lib/features';
 import { ListenToAnswerButton } from '../common/ListenToAnswerButton';
+import { OfflineAnswer, SaveNote, WaitingNotice, lookUpOffline, type OfflineReply } from '../offline/OfflineAnswer';
+import { isUnreachable } from '../../services/offlineCache';
+import { VOICE_NEEDS_INTERNET } from '../../services/voiceAssistant';
 import { VoiceWave } from '../common/VoiceWave';
 import { calculateReportHash } from '../../services/crypto';
 import {
   Search,
   Mic,
+  History,
   X,
   Plus,
   Compass,
@@ -119,6 +123,9 @@ interface PublicPortalViewProps {
   onOpenAuth: (intent?: 'submit' | 'general') => void;
   onSubmitClaim: () => void;
   onOpenA11y?: () => void;
+  onOpenPastQuestions: () => void;
+  /** A past question that the person wants to send now. */
+  askNow?: { question: string } | null;
 }
 
 type VerificationType = 'text' | 'link' | 'media' | 'audio';
@@ -129,6 +136,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   onOpenAuth,
   onSubmitClaim,
   onOpenA11y,
+  onOpenPastQuestions,
+  askNow,
 }) => {
   const { fetchFeed, askQaAction, currentUser, displayName, logout, isOnline, usingCachedData, qaAvailable } = useApi();
   const {
@@ -155,6 +164,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   const [qaResponse, setQaResponse] = useState<QAResponse | null>(null);
   const [qaError, setQaError] = useState<string | null>(null);
   const [qaQuestion, setQaQuestion] = useState<string | null>(null);
+  // InfoTrust could not be reached: a saved answer, or the kept question.
+  const [offlineReply, setOfflineReply] = useState<OfflineReply | null>(null);
   const [searchValidation, setSearchValidation] = useState<string | null>(null);
   const qaAbortRef = useRef<AbortController | null>(null);
 
@@ -443,9 +454,9 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
   // "Check claim" pressed mid-recording: transcribe, then check what was said.
   const checkWhenTranscribedRef = useRef(false);
-  const handleSearchSubmit = async (e?: React.FormEvent, spoken?: string) => {
+  const handleSearchSubmit = async (e?: React.FormEvent, spoken?: string, past?: string) => {
     if (e) e.preventDefault();
-    if (spoken === undefined && (voicePhase === 'recording' || voicePhase === 'transcribing')) {
+    if (spoken === undefined && past === undefined && (voicePhase === 'recording' || voicePhase === 'transcribing')) {
       checkWhenTranscribedRef.current = true;
       if (voicePhase === 'recording') stopListening();
       setVoiceNotice('Transcribing, then checking what you said…');
@@ -463,7 +474,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       }
     }, 100);
 
-    const query = (spoken ?? searchQuery).trim();
+    const query = (spoken ?? past ?? searchQuery).trim();
+    setOfflineReply(null);
     if (!query) {
       setSearchValidation('Enter a question or claim before checking. Empty searches are not sent.');
       setQaResponse(null);
@@ -517,6 +529,12 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       }, controller.signal);
       setQaResponse(qa);
     } catch (err: any) {
+      if ((didTimeout || isUnreachable(err)) && (didTimeout || !controller.signal.aborted)) {
+        const reply = await lookUpOffline(query);
+        // Cleared, or another question asked, while the saved answers were read.
+        if (qaAbortRef.current !== controller || (controller.signal.aborted && !didTimeout)) return;
+        setOfflineReply(reply);
+      }
       if (didTimeout) {
         setQaError('The grounded-answer service did not respond within 45 seconds. No answer was guessed; please try again.');
       } else if (controller.signal.aborted) {
@@ -543,6 +561,14 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
   const submitRef = useRef(handleSearchSubmit);
   submitRef.current = handleSearchSubmit;
+
+  const askPast = (question: string) => {
+    setSearchQuery(question);
+    void submitRef.current(undefined, undefined, question);
+  };
+  useEffect(() => {
+    if (askNow) askPast(askNow.question);
+  }, [askNow]);
 
   const handleActionSubmit = () => {
     setClaimModalOpen(true);
@@ -578,6 +604,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
     if (isListening) {
       stopListening();
       setVoiceNotice('Transcribing online...');
+    } else if (!isOnline) {
+      setVoiceNotice(say(VOICE_NEEDS_INTERNET));
     } else {
       checkWhenTranscribedRef.current = false; // a cancelled recording never checks the next one
       setVoiceNotice('Recording... Speak your statement or claim, then press the microphone again to finish.');
@@ -1379,6 +1407,17 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           <p id="search-help" className="mt-2.5 text-center text-[11px] sm:text-xs text-emerald-100/90">
             <strong className="font-semibold text-white">Ask questions.</strong> {say('Get evidence-backed answers with sources.')} <span className="text-emerald-200/80">{say('Or paste a claim to verify.')}</span>
           </p>
+          <p className="mt-1 text-center">
+            <button
+              type="button"
+              onClick={onOpenPastQuestions}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-white underline underline-offset-2 hover:text-emerald-100 cursor-pointer"
+            >
+              <History className="w-3.5 h-3.5" aria-hidden="true" />
+              My past questions
+            </button>
+          </p>
+          {isOnline && !qaLoading && !offlineReply && <WaitingNotice onAsk={askPast} onOpenPastQuestions={onOpenPastQuestions} />}
 
           {/* Honest deployment state: do not let a citizen type a full question and
               only then discover that grounded answering is not configured. */}
@@ -1502,6 +1541,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 setQaResponse(null);
                 setQaError(null);
                 setQaQuestion(null);
+                setOfflineReply(null);
                 setSearchValidation(null);
               }}
               className="text-emerald-700 hover:underline cursor-pointer font-medium"
@@ -1684,7 +1724,13 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             </div>
           )}
 
-          {qaError && (
+          {qaResponse && <SaveNote question={qaQuestion} onOpenPastQuestions={onOpenPastQuestions} />}
+
+          {offlineReply && (
+            <OfflineAnswer reply={offlineReply} isOnline={isOnline} onAsk={askPast} onOpenPastQuestions={onOpenPastQuestions} />
+          )}
+
+          {qaError && !offlineReply && (
             <div role="alert" aria-live="assertive" className="p-3 bg-neutral-100 border border-neutral-200 rounded-xl text-neutral-600 text-xs flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-amber-500" />

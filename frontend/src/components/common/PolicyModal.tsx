@@ -184,6 +184,16 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({
               <p>
                 Raw user uploads are retained in secure, non-public object storage only as long as required to complete claim extraction and audit sign-off.
               </p>
+
+              <h3 className="font-bold text-neutral-950 text-sm">3. Questions saved on your device</h3>
+              <p>
+                So that you can read them offline, this website saves your latest 50 questions and answers on your own device. InfoTrust does not receive this list. Anyone who uses the same device and browser can read it.
+              </p>
+              <ul className="list-disc pl-5 space-y-1">
+                <li>Open “My past questions” to delete them, or to switch saving off.</li>
+                <li>A question or answer that seems to contain a phone number, NIN or voter card number is not saved.</li>
+                <li>When you are online, the website sends the numbers of the sources behind your saved answers, to learn whether they are still in use. If our sources have changed, it may ask up to five of your saved questions about dates again, to bring their answers up to date. Nothing says who you are.</li>
+              </ul>
             </div>
           )}
 
