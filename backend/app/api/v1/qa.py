@@ -606,7 +606,7 @@ def _answer_question(
                 },
             )
 
-    response: QAResponse = pipeline.answer(plan, evidence)
+    response: QAResponse = pipeline.answer(plan, evidence, found=candidates)
     if response.outcome == "unavailable":
         categories = {"RATE_LIMIT": "rate_limit", "PROVIDER_TIMEOUT": "timeout",
                       "PROVIDER_UNAVAILABLE": "unavailable", "PROVIDER_REJECTED": "rejected",
