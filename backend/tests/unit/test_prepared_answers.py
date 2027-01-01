@@ -20,6 +20,7 @@ from app.modules.ai import prepared_texts as texts
 from app.modules.ai.qa_schemas import AnswerSource, QADiagnostics, QAResponse
 from app.modules.ai.spoken_language import words_of
 from app.services import voice as voice_service
+from app.services.document_lifecycle import acquisition_series_key
 from app.services.prepared_answers import prepared_answer
 
 NOW = datetime(2027, 1, 8, 12, tzinfo=timezone.utc)
@@ -48,7 +49,7 @@ def db():
 def _page(source, reviewer, url, text, version=1):
     return Document(source_id=source, title="t", text_content=text, canonical_url=url, content_hash=uuid.uuid4().hex * 2,
                     normalisation_version="t", retrieved_at=NOW, reviewed_by=reviewer, reviewed_at=NOW, is_public=True,
-                    series_key=url, version_number=version)
+                    series_key=acquisition_series_key(url), version_number=version)
 
 
 def _response(name, language, said=None, outcome="answered", caveats=(), **source):
@@ -196,6 +197,33 @@ def test_a_change_to_the_source_cancels_the_approval_in_every_language(db, monke
             assert _said(db, name, language) is None, (name, language)
         else:
             assert _said(db, name, language)
+
+
+def test_an_approved_text_is_used_while_its_source_is_unchanged_and_not_after_a_real_change(db, monkeypatch):
+    """As on the live site: the first copy of the page, in other words, is still public beside the second."""
+    _approve(monkeypatch)
+    page = _calendar(db)
+    page.version_number = 2
+    text, source, reviewer, url = page.text_content, page.source_id, page.reviewed_by, page.canonical_url
+    db.add(_page(source, reviewer, url, "An earlier wording of the calendar."))
+    db.commit()
+
+    def used():
+        return {_said(db, "president", language) == texts.PREPARED["president"].say[language] for language in texts.LANGUAGES}
+
+    assert used() == {True}
+    waiting = _page(source, reviewer, url, text.replace("January 16", "January 23"), 3)
+    assert waiting.text_content != text
+    waiting.is_public, waiting.reviewed_at, waiting.reviewed_by = False, None, None
+    db.add(waiting)
+    db.commit()
+    assert used() == {True}  # nobody has approved the new copy yet
+    waiting.is_public, waiting.reviewed_at, waiting.reviewed_by = True, NOW, reviewer
+    db.commit()
+    assert used() == {False}  # INEC's page really says something else now
+    db.add(_page(source, reviewer, url, text, 4))
+    db.commit()
+    assert used() == {True}  # the page is back to the words the text was written from
 
 
 # --- any doubt ----------------------------------------------------------------------------------
