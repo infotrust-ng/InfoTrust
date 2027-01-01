@@ -580,7 +580,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       const early = offlineRef.current;
       if (early && !cleared) {
         // Already on the screen, perhaps with the person's yes or no: only the state changes.
-        if (didTimeout || didNotArrive(err)) showOffline({ ...early, state: 'unreachable' });
+        if (didTimeout || didNotArrive(err)) showOffline({ ...early, state: navigator.onLine ? 'unreachable' : 'offline' });
         else showOffline(savedOnScreen(early) ? { ...early, state: 'no-news' } : null);
       } else if (!cleared && (didTimeout || didNotArrive(err))) {
         const reply = await lookUpOffline(query);
@@ -625,6 +625,11 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       Try again
     </button>
   );
+
+  // What went wrong, with "Try again". Without internet, or beside a saved answer, the saved part says it.
+  const qaExplained =
+    Boolean(qaError) &&
+    (!offlineReply || offlineReply.state === 'no-news' || (offlineReply.state === 'unreachable' && !savedOnScreen(offlineReply)));
 
   const submitRef = useRef(handleSearchSubmit);
   submitRef.current = handleSearchSubmit;
@@ -1823,10 +1828,23 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
           {qaResponse && <SaveNote question={qaQuestion} onOpenPastQuestions={onOpenPastQuestions} />}
 
+          {qaExplained && (
+            <div role="alert" aria-live="assertive" className="p-3 bg-neutral-100 border border-neutral-200 rounded-xl text-neutral-600 text-xs flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-amber-500" />
+                <span>
+                  {say(qaError!)} {say('Published-report search remains available.')}
+                </span>
+              </div>
+              {tryAgain}
+            </div>
+          )}
+
           {offlineReply && !(offlineReply.state === 'checking' && offlineReply.choice === 'no') && (
             <OfflineAnswer
               reply={offlineReply}
               isOnline={isOnline}
+              explained={qaExplained}
               onChoose={(choice) => {
                 showOffline({ ...offlineReply, choice });
                 if (choice === 'yes') return;
@@ -1838,18 +1856,6 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               onAsk={askPast}
               onOpenPastQuestions={onOpenPastQuestions}
             />
-          )}
-
-          {qaError && (!offlineReply || offlineReply.state === 'no-news') && (
-            <div role="alert" aria-live="assertive" className="p-3 bg-neutral-100 border border-neutral-200 rounded-xl text-neutral-600 text-xs flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-amber-500" />
-                <span>
-                  {say(qaError)} {say('Published-report search remains available.')}
-                </span>
-              </div>
-              {tryAgain}
-            </div>
           )}
 
           {searchValidation ? (

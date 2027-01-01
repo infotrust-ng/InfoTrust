@@ -219,6 +219,9 @@ test('online, but the server cannot be reached: the saved answer is shown', asyn
   await ask(page, 'Who can vote?')
   await expect(reply(page)).toContainText('We have no saved answer to this question.')
   await expect(page.getByTestId('offline-kept')).toContainText('We kept your question')
+  // One way to ask once more, beside what went wrong.
+  await expect(page.getByRole('alert').getByRole('button', { name: 'Try again' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Send my question now' })).toHaveCount(0)
 })
 
 test('a signal that carries nothing: the page does not wait for the font', async ({ page, context }) => {
