@@ -47,6 +47,10 @@ _CLOCK = re.compile(r"\b(\d{1,2})(?:[.:](\d{2}))?\s*([ap])\.?m\b", re.IGNORECASE
 _ROUNDED = re.compile(r"(?<![\w.,])(\d{1,3})([KM])(?![A-Za-z0-9])")
 
 
+# One card, written four ways: "Permanent Voter Cards", "PERMANENT VOTERS' CARD", "PVCs", "PVC".
+_VOTER_CARD = re.compile(r"\bPermanent Voters?(?:['\u2019]s?)? Cards?\b|\bPVCs\b", re.IGNORECASE)
+
+
 def _clock(match: re.Match) -> str:
     hour = int(match[1])
     if not 1 <= hour <= 12:
@@ -55,12 +59,12 @@ def _clock(match: re.Match) -> str:
 
 
 def same_form(text: str) -> str:
-    """Write days, times and round numbers one way: "14th" as "14", "177K" as "177,000".
+    """Write days, times, round numbers and the voter card one way: "14th" as "14", "177K" as "177,000".
 
     Only the writing changes. Another day, time or amount, or AM for PM, does not match.
     """
     text = _ROUNDED.sub(lambda m: m[1] + (",000" if m[2] == "K" else ",000,000"), text)
-    return _CLOCK.sub(_clock, _ORDINAL.sub(r"\1", text))
+    return _CLOCK.sub(_clock, _ORDINAL.sub(r"\1", _VOTER_CARD.sub("PVC", text)))
 
 
 def statement_issues(text: str, cited_excerpts: str, known_urls: Iterable[str]) -> list[str]:
@@ -78,6 +82,7 @@ def statement_issues(text: str, cited_excerpts: str, known_urls: Iterable[str]) 
     text, cited_excerpts = same_form(text), same_form(cited_excerpts)
     if any(not has_token(cited_excerpts, n) for n in NUMBER.findall(text)):
         issues.append("UNGROUNDED_NUMBER")
-    if any(not has_token(cited_excerpts, p) for p in PROPER.findall(text)):
+    # INEC prints some notices in capitals: "THE 7TH OF JANUARY 2027" names the same month as "7 January 2027".
+    if any(not has_token(cited_excerpts, p) and not has_token(cited_excerpts, p.upper()) for p in PROPER.findall(text)):
         issues.append("UNGROUNDED_NAME")
     return issues
