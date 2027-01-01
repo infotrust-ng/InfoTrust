@@ -29,6 +29,7 @@ from app.db.models import AuditEvent, Document, DocumentSupersession, ReportVers
 from app.modules.ai.qa_prompts import ANSWER_VERSION
 from app.modules.ai.qa_schemas import QAResponse
 from app.services.temporal_query import LAGOS
+from app.services.text_terms import STOPWORDS
 
 REUSABLE = frozenset({"answered", "partially_answered"})
 BACKUP_SECONDS = 300  # an answer from the backup model makes way for the main one sooner
@@ -53,6 +54,47 @@ def answer_key(db: Session, settings: Settings, text: str, language: str | None,
     question = re.sub(r"\s+", " ", text.casefold()).strip(" \t?.!\"'“”")
     parts = [question, language, now.astimezone(LAGOS).date().isoformat(), settings.gemini_model, settings.groq_model,
              settings.retrieval_mode, ANSWER_VERSION, evidence_version(db)]
+    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
+
+
+# Everything somebody may say when they only want to know when a national election is.
+_ONLY_ASKS_WHEN = frozenset(
+    "when what which date day dates exact exactly election elections presidential president governorship governor "
+    "governors gubernatorial general nigeria nigerian nigerians hold holds held holding take taking place conduct "
+    "conducted conducting scheduled schedule set fixed happen happening coming upcoming next going inec tell know "
+    "want like find out will would shall does please polls poll vote voting".split())
+
+
+# "When was the election fixed?" asks about the day somebody fixed it.
+_CHANGES_THE_QUESTION = re.compile(
+    r"\b(?:not|if|before|after|did|was|were|had|has|have|been|or|other|another|again|then)\b|n['’]t\b")
+
+
+def same_question_key(db: Session, settings: Settings, plan, analysis, evidence: list, now: datetime) -> str | None:
+    """A key shared by every wording of one question: when is this national election?
+
+    "When is the presidential election?" and "What date did INEC fix for the presidential
+    election?" have one answer. The search and the evidence checks still run for each of
+    them, and the sources they chose are part of the key. Only the sentence that was already
+    written from those sources and checked is not written again. Any other word in the
+    question ("in Kano", "postponed", "tomorrow", "did") means there is no shared key.
+    """
+    wanted = analysis.fact_requests
+    if (len(wanted) != 1 or wanted[0].predicate != "election.date" or wanted[0].subject or wanted[0].supplied
+            or analysis.clock.mode != "current" or analysis.requires_history or analysis.premise_bearing
+            or analysis.states or analysis.parties or analysis.person_names or len(analysis.election_types) != 1
+            or plan.result_awaited or plan.without_ai or plan.codes or not evidence):
+        return None
+    english = [query.text for query in plan.retrieval.queries if query.language == "en"]
+    for text in english:
+        words = re.findall(r"[^\W_]+", text.casefold())
+        if any(word not in _ONLY_ASKS_WHEN and word not in STOPWORDS and word not in map(str, analysis.target_years)
+               for word in words) or _CHANGES_THE_QUESTION.search(text.casefold()):
+            return None
+    parts = ["when", analysis.election_types, analysis.target_years, plan.language, plan.language_source,
+             plan.high_impact, plan.as_national_assembly, sorted(str(item.evidence_id) for item in evidence),
+             now.astimezone(LAGOS).date().isoformat(), settings.gemini_model, settings.groq_model, ANSWER_VERSION,
+             evidence_version(db)]
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
 
@@ -87,6 +129,10 @@ class AnswerCache:
         # Only answers a model wrote and every check passed; never test data, a fallback
         # used in an outage, a question back, or "we could not find this".
         if response.outcome not in REUSABLE or found.mock or found.answer_prompt_version is None:
+            return
+        # The English answer stood in for a translation that failed. The next person should
+        # get another try, not the same English answer for half an hour.
+        if any(caveat.key == "translation_unavailable" for caveat in response.caveats):
             return
         backup = any(version.startswith("groq/") for version in found.model_versions)
         seconds = min(self.seconds, BACKUP_SECONDS) if backup else self.seconds
