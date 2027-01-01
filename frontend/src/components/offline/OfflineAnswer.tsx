@@ -15,7 +15,7 @@ const SIDE_BUTTON =
 /** Looks for a saved answer. With no match, the question is kept so that it can be sent later. */
 export async function lookUpOffline(question: string): Promise<OfflineReply> {
   const match = await savedAnswers.find(question);
-  return { question, match, kept: match ? null : await savedAnswers.wait(question), choice: null, state: 'unreachable' };
+  return { question, match, kept: match ? null : await savedAnswers.wait(question), choice: null, state: navigator.onLine ? 'unreachable' : 'offline' };
 }
 
 export interface OfflineReply {
@@ -24,8 +24,8 @@ export interface OfflineReply {
   kept: Kept | null;
   /** What the person said to "Is this what you asked before?". */
   choice: 'yes' | 'no' | null;
-  /** The server is slow and still working; it could not be reached; or it had no answer to give. */
-  state: 'checking' | 'unreachable' | 'no-news';
+  /** The server is slow and still working; there was no internet; the server did not answer; or it had no answer to give. */
+  state: 'checking' | 'offline' | 'unreachable' | 'no-news';
 }
 
 /** The saved answer that is on the screen: the same question, or a similar one after a yes. */
@@ -35,13 +35,15 @@ export const savedOnScreen = (reply: OfflineReply | null): SavedAnswer | null =>
 interface OfflineAnswerProps {
   reply: OfflineReply;
   isOnline: boolean;
+  /** The page already says above what went wrong, with "Try again". */
+  explained: boolean;
   onChoose: (choice: 'yes' | 'no') => void;
   onAsk: (question: string) => void;
   onOpenPastQuestions: () => void;
 }
 
 /** Shown while an answer is late, or in its place when InfoTrust cannot be reached. It never makes an answer up. */
-export const OfflineAnswer: React.FC<OfflineAnswerProps> = ({ reply, isOnline, onChoose, onAsk, onOpenPastQuestions }) => {
+export const OfflineAnswer: React.FC<OfflineAnswerProps> = ({ reply, isOnline, explained, onChoose, onAsk, onOpenPastQuestions }) => {
   const say = useSay();
   const { question, match, kept, choice, state } = reply;
   const checking = state === 'checking';
@@ -70,10 +72,12 @@ export const OfflineAnswer: React.FC<OfflineAnswerProps> = ({ reply, isOnline, o
 
   return (
     <div role="status" data-testid="offline-answer" className="bg-amber-50/70 border border-amber-200 rounded-2xl p-5 shadow-sm space-y-3 text-sm text-neutral-900">
-      <p className="text-xs text-neutral-700 flex items-center gap-1.5">
-        {sign}
-        {where}
-      </p>
+      {!explained && (
+        <p className="text-xs text-neutral-700 flex items-center gap-1.5">
+          {sign}
+          {where}
+        </p>
+      )}
       {match && choice !== 'no' ? (
         <>
           <p className="font-bold">{match.item.common ? 'Is this what you want to know?' : 'Is this what you asked before?'}</p>
@@ -99,10 +103,12 @@ export const OfflineAnswer: React.FC<OfflineAnswerProps> = ({ reply, isOnline, o
                 : say('Your question cannot be saved on this device. Keep this page open to send it later.')}
           </p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={MAIN_BUTTON} disabled={!isOnline} onClick={() => onAsk(question)}>
-              <Send className="h-4 w-4" aria-hidden="true" />
-              {isOnline ? 'Send my question now' : 'Send when you are back online'}
-            </button>
+            {!explained && (
+              <button type="button" className={MAIN_BUTTON} disabled={!isOnline} onClick={() => onAsk(question)}>
+                <Send className="h-4 w-4" aria-hidden="true" />
+                {isOnline ? 'Send my question now' : 'Send when you are back online'}
+              </button>
+            )}
             <button type="button" className={SIDE_BUTTON} onClick={onOpenPastQuestions}>
               <History className="h-4 w-4" aria-hidden="true" />
               My past questions
