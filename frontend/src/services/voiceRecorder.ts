@@ -4,7 +4,7 @@
  * device. Browser-only (not loaded by Node tests).
  */
 import type { LevelSource, Playback, RecorderLike, Recording } from './voiceAssistant';
-import { outputBus, primeAudioContext, runningAudioContext } from './audioContext';
+import { outputBus, primeAudioContext, runningAudioContext } from './audioContext.ts';
 
 /**
  * Waveform metering only: an AnalyserNode reads amplitude so the visualizer
@@ -188,23 +188,26 @@ export function playAudio(audio: Blob): Playback {
     cleanup();
     fail(new Error('playback failed'));
   };
-  el.play().catch((e) => {
-    cleanup();
-    fail(e);
-  });
+  let paused = false;
+  const start = () =>
+    el.play().catch((e) => {
+      // A noise paused it before it had begun. That is no failure: resume() starts it again.
+      if (paused && e?.name === 'AbortError') return;
+      cleanup();
+      fail(e);
+    });
+  void start();
   return {
     done,
     get level() {
       return level;
     },
     pause() {
+      paused = true;
       el.pause();
     },
     resume() {
-      el.play().catch((e) => {
-        cleanup();
-        fail(e);
-      });
+      void start();
     },
     stop() {
       el.pause();

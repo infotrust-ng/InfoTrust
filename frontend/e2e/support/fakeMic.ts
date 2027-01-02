@@ -159,7 +159,9 @@ export async function instrument(page: Page) {
     const gum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
     navigator.mediaDevices.getUserMedia = async (c) => {
       w.__gumCalls += 1
-      const s = await gum(c)
+      // The browser's automatic volume makes a quiet voice as loud as a loud one after a second or two.
+      const audio = typeof c?.audio === 'object' ? { ...c.audio, autoGainControl: false } : c?.audio
+      const s = await gum({ ...c, audio })
       w.__tracks.push(...s.getTracks())
       return s
     }
