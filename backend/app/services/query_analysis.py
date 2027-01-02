@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 
 from app.modules.ai.countdown import countdown_event
 from app.services.fact_grounding import FactRequest, requests as fact_requests_of
+from app.services.question_wording import IN_THE_NAME_OF, WHO_DESCRIBES, usual_words
 from app.services.temporal_query import TemporalQuery, interpret
 from app.services.text_terms import STOPWORDS, content_terms
 
@@ -66,7 +67,9 @@ FACT_PATTERNS: dict[str, re.Pattern] = {
     "date": re.compile(
         r"\b(when|what date|what time|date|time|hours?|timetable|schedule|day|month|year)\b"
         r"|\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b"
-        r"|\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\b",
+        r"|\b(?:january|february|march|april|june|july|august|september|october|november|december)\b"
+        # "May I vote for my father?" is not about the month.
+        r"|\b(?:in|of|by|until|since|next|last|this|\d{1,2}(?:st|nd|rd|th)?)\s+may\b|\bmay\s+\d",
         re.IGNORECASE,
     ),
     "result": re.compile(
@@ -101,6 +104,9 @@ FACT_PATTERNS: dict[str, re.Pattern] = {
     ),
     "first": re.compile(r"\b(first|since|history|ever)\b", re.IGNORECASE),
 }
+
+_MAY_VOTE = re.compile(r"\b(?:can|could|may|might|must|should|able|allow(?:ed)?|let|cannot|need|bring|required?)\b", re.IGNORECASE)
+_TO_VOTE = re.compile(r"\bvote\b(?!\s+(?:counts?|shares?|tall(?:y|ies)|margins?|totals?)\b)", re.IGNORECASE)
 
 # "How can I contact INEC?" asks for contact details, not a polling procedure.
 CONTACT_ASK = re.compile(
@@ -453,9 +459,13 @@ def analyze_question(
     event = countdown_event(text)  # the date is needed; code counts the days
     if event:
         text = f"When is the {event}?"
+    text = usual_words(text)
     facts: set[str] = set()
     for name, pattern in FACT_PATTERNS.items():
-        if pattern.search(text):
+        asked = WHO_DESCRIBES.sub(" ", IN_THE_NAME_OF.sub(" ", text)) if name == "identity" else text
+        if name == "result" and _MAY_VOTE.search(text):
+            asked = _TO_VOTE.sub(" ", text)  # it asks whether somebody may vote, not how people voted
+        if pattern.search(asked):
             facts.add(name)
     if CONTACT_ASK.search(text):
         facts.add("contact")

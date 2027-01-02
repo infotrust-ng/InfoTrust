@@ -115,7 +115,8 @@ results must never be presented as official results.
    request per 10 s, robots checked; no terms page exists). The snapshot was taken read-only. *Agent-labelled* by "agent
    BENCH" without access to the verifier code. **Approvals are simulated:** 7 documents are marked approved only inside
    an isolated benchmark database, and 10 are kept withheld to test that withheld evidence is never used. These are
-   **not genuine reviewer approvals**; in the real system all 17 are unreviewed.
+   **not genuine reviewer approvals**. (The live site has its own approvals, made later by a reviewer: 14 INEC
+   documents by 2026-12-19. The benchmark does not use them.)
 4. **Preprocessing:** navigation and boilerplate removed; text SHA-256 recorded per document.
 5. **Uses:** offline regression of the verification pipeline. **Must not** be used as a source of truth about INEC
    facts, or as proof that any document was approved.

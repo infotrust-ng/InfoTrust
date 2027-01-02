@@ -1,0 +1,57 @@
+{
+  "en": {
+    "questions": [
+      "When is the presidential election?",
+      "When is the governorship election?",
+      "What time does voting start and end?",
+      "What must I bring to vote?",
+      "What if the machine does not read my fingerprint?"
+    ],
+    "yes": "Yes",
+    "no": "No"
+  },
+  "pcm": {
+    "questions": [
+      "When dem go do presidential election?",
+      "When governorship election go be?",
+      "Wetin time voting dey start and end?",
+      "Wetin I go carry go vote?",
+      "If the machine no read my fingerprint nko?"
+    ],
+    "yes": "Yes",
+    "no": "No"
+  },
+  "ha": {
+    "questions": [
+      "Yaushe ne zaɓen shugaban ƙasa?",
+      "Yaushe ne zaɓen gwamna?",
+      "Da ƙarfe nawa ake fara zaɓe kuma a ƙare?",
+      "Me zan zo da shi domin kaɗa ƙuri'a?",
+      "Idan na'urar ba ta karanta zanen yatsana ba fa?"
+    ],
+    "yes": "Eh",
+    "no": "A'a"
+  },
+  "yo": {
+    "questions": [
+      "Ìgbà wo ni ìdìbò ààrẹ?",
+      "Ìgbà wo ni ìdìbò gómìnà?",
+      "Aago mélòó ni ìdìbò máa bẹ̀rẹ̀, aago mélòó ni yóò sì parí?",
+      "Kí ni mo gbọ́dọ̀ mú wá láti dìbò?",
+      "Tí ẹ̀rọ náà kò bá ka ìka ọwọ́ mi ńkọ́?"
+    ],
+    "yes": "Bẹ́ẹ̀ ni",
+    "no": "Rárá"
+  },
+  "ig": {
+    "questions": [
+      "Kedu mgbe a ga-eme ntuli aka onyeisi ala?",
+      "Kedu mgbe a ga-eme ntuli aka gọvanọ?",
+      "Kedu elekere ịtụ vootu na-amalite na nke ọ na-akwụsị?",
+      "Gịnị ka m ga-ewete iji tụọ vootu?",
+      "Ọ bụrụ na igwe ahụ agụghị akara mkpịsị aka m?"
+    ],
+    "yes": "Ee",
+    "no": "Mba"
+  }
+}

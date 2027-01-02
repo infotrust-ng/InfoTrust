@@ -126,6 +126,92 @@ def test_stt_forwards_explicit_language():
     assert seen_language["has"] is True
 
 
+def _field(request: httpx.Request, name: str) -> list[str]:
+    """Every value of one form field, as the service receives them."""
+    parts = request.content.split(b"--" + request.headers["content-type"].split("boundary=")[1].encode())
+    return [part.split(b"\r\n\r\n", 1)[1].strip().decode() for part in parts if f'name="{name}"\r\n'.encode() in part]
+
+
+@pytest.mark.parametrize(("expected", "code", "also"), [
+    ("ha", "ha", ["en", "yo", "ig"]),
+    ("yo", "yo", ["en", "ha", "ig"]),
+    ("en", "en", ["ha", "yo", "ig"]),
+    ("pcm", "en", ["ha", "yo", "ig"]),  # Scribe has no Pidgin: it writes it down as English
+])
+def test_stt_is_told_what_to_expect_and_what_else_may_be_spoken(expected, code, also):
+    provider, seen = _provider(lambda _request: httpx.Response(200, json={"text": "x", "language_code": "hau"}))
+    provider.transcribe(b"x" * 64, "audio/webm", expected, tuple(c for c in voice_service.VOICE_LANGUAGES if c != expected))
+    assert _field(seen[0], "language_code") == [code]
+    assert _field(seen[0], "secondary_language_codes") == also
+
+
+def test_an_stt_model_for_one_language_is_not_tied_to_it_in_a_conversation():
+    provider, seen = _provider(lambda _request: httpx.Response(200, json={"text": "x"}), stt_model="scribe_v2")
+    provider.transcribe(b"x" * 64, "audio/webm", "ha", ("en", "yo"))
+    provider.transcribe(b"x" * 64, "audio/webm", "ha")  # chosen by the person, for good
+    assert [_field(request, "language_code") for request in seen] == [[], ["ha"]]
+    assert _field(seen[0], "secondary_language_codes") == []
+
+
+@pytest.mark.parametrize(("reported", "odds", "language", "foreign", "unsure"), [
+    ("hau", 0.97, "ha", False, False),
+    ("eng", 0.23, None, False, True),  # Igbo, in the trial
+    ("nld", 0.99, None, True, False),  # Yoruba, in the trial
+    ("spa", 0.38, None, True, True),   # Hausa, in the trial
+    ("yor", None, "yo", False, False),
+    (None, None, None, False, False),
+])
+def test_stt_says_how_much_its_guess_is_worth(reported, odds, language, foreign, unsure):
+    provider, _ = _provider(lambda _request: httpx.Response(
+        200, json={"text": "x", "language_code": reported, "language_probability": odds}))
+    heard = provider.transcribe(b"x" * 64, "audio/webm")
+    assert (heard.language, heard.foreign, heard.unsure) == (language, foreign, unsure)
+
+
+@pytest.mark.parametrize(("model", "language", "sent"), [
+    ("eleven_v3", "ha", "ha"),
+    ("eleven_v3", "yo", None),  # refused by the live service, whatever its documentation says
+    ("eleven_v3", "en", None),
+    ("eleven_multilingual_v2", "ha", None),  # does not support the setting
+    ("eleven_multilingual_v2", "yo", None),
+    ("eleven_multilingual_v2", "en", None),
+])
+def test_tts_is_told_the_language_only_where_the_model_supports_it(model, language, sent):
+    provider, seen = _provider(lambda _request: httpx.Response(200, content=b"\x00\x00" * 100), tts_model=model)
+    provider.synthesize("Sannu.", language)
+    assert json.loads(seen[0].content).get("language_code") == sent
+
+
+@pytest.mark.parametrize("model", ["eleven_v3", "eleven_multilingual_v2", "eleven_v4"])
+def test_it_never_speaks_igbo(model):
+    provider, seen = _provider(lambda _request: httpx.Response(200, content=b"\x00\x00" * 100), tts_model=model)
+    with pytest.raises(VoiceProviderError) as raised:
+        provider.synthesize("Nnọọ.", "ig")
+    assert raised.value.code == "SPEECH_LANGUAGE_UNSUPPORTED" and not seen  # nothing was sent, so nothing is paid
+
+
+def test_key_terms_are_sent_only_when_they_are_asked_for():
+    provider, seen = _provider(lambda _request: httpx.Response(200, json={"text": "x"}))
+    provider.transcribe(b"x" * 64, "audio/ogg", "ha")
+    provider.key_terms = ("INEC", "zaɓen gwamna")
+    provider.transcribe(b"x" * 64, "audio/ogg", "ha")
+    without, with_terms = (request.content for request in seen)
+    assert b"keyterms" not in without and with_terms.count(b'name="keyterms"') == 2 and "zaɓen gwamna".encode() in with_terms
+    assert voice_service.build_voice_provider(_settings()).key_terms == ()  # InfoTrust never pays for them
+
+
+@pytest.mark.parametrize("language", ["en", "pcm", "ha", "yo"])
+def test_the_configured_voices_get_the_right_language_setting(language):
+    provider = voice_service.build_voice_provider(_settings(gemini_api_key=""), language)
+    seen = []
+    provider.transport = httpx.MockTransport(
+        lambda request: seen.append(json.loads(request.content)) or httpx.Response(200, content=b"\x00\x00" * 100))
+    provider.synthesize("Sannu.", language)
+    assert (seen[0]["model_id"], seen[0].get("language_code")) == {
+        "en": ("eleven_multilingual_v2", None), "pcm": ("eleven_multilingual_v2", None),
+        "ha": ("eleven_v3", "ha"), "yo": ("eleven_v3", None)}[language]
+
+
 @pytest.mark.parametrize(
     "status,code",
     [

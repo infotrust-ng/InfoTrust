@@ -13,6 +13,10 @@ import type { QALanguage } from '../types/api';
 
 export const VOICE_UNAVAILABLE_MESSAGE = 'Voice is unavailable — online service required.';
 
+/** Said when the device is offline. Typing and the saved questions still work. */
+export const VOICE_NEEDS_INTERNET =
+  'Hearing a new question needs the internet. Offline, you can type your question or open “My past questions”.';
+
 /**
  * Read-only amplitude tap for the waveform (a Web Audio AnalyserNode in the
  * browser). It only drives the visualizer: nothing is recognised or
@@ -41,7 +45,12 @@ export interface VoiceAnswer {
   /** Publisher/URL citations from the grounded QA response, shown (not read) in voice mode. */
   sources?: Array<{ publisher?: string; url?: string }>;
   understood_as?: string;
+  original_language?: string;
+  /** The answer and its notices in the person's language. The only version there is when its voice is switched off. */
+  local?: { answer?: string | null; caveats?: string[] } | null;
   clarifications?: Array<{ kind?: string }>;
+  /** Not answered yet: this prepared question is, once the person has said yes. */
+  did_you_mean?: { question: string; language: QALanguage } | null;
 }
 
 export interface Recording {
@@ -60,6 +69,9 @@ export interface RecorderLike {
 
 export interface Playback {
   done: Promise<void>;
+  /** Silent at once, and able to go on from the same place. */
+  pause(): void;
+  resume(): void;
   stop(): void;
   /** Level of the generated answer audio while it plays, when supported. */
   readonly level?: LevelSource | null;

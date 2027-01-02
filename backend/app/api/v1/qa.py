@@ -25,6 +25,7 @@ from app.modules.ai.awaited_result import WHEN_IS_IT, asks_who_won
 from app.modules.ai.chambers import AS_NATIONAL_ASSEMBLY, asks_chamber_date
 from app.modules.ai.config import GeminiConfig
 from app.modules.ai.language import LanguagePipeline
+from app.modules.ai.local_answer import local_wording
 from app.modules.ai.providers.groq import BackupLanguageProvider, BackupQAProvider, GroqConfig, GroqProvider
 from app.modules.ai.providers.language import GeminiLanguageProvider
 from app.modules.ai.providers.qa import MockQAProvider, create_gemini_qa_provider
@@ -33,8 +34,11 @@ from app.modules.ai.providers.translation import GeminiTranslationProvider
 from app.modules.ai.qa import QuestionAnsweringPipeline
 from app.modules.ai.follow_up import MAX_EARLIER, without_link
 from app.modules.ai.qa_schemas import (
-    ClarificationPrompt, DisplayBlock, EarlierQuestion, PlainText, QAResponse, QuestionInput,
+    ClarificationPrompt, DisplayBlock, EarlierQuestion, PlainText, QAResponse, QuestionInput, QuestionPlan,
 )
+from app.modules.ai.prepared_texts import PREPARED, check
+from app.modules.ai.qa_validation import clarification
+from app.modules.ai.question_match import Match, match_question
 from app.modules.ai.spoken_answer import UNDATED_GUIDANCE
 from app.modules.ai.translation import TranslationPipeline
 from app.schemas.common import DataEnvelope
@@ -52,6 +56,7 @@ from app.modules.ai.turns import check_reply, turn_type
 from app.services.contest_names import read_contest_names
 from app.services.query_analysis import analyze_question
 from app.services.temporal_query import LAGOS
+from app.services.prepared_answers import prepared_answer
 from app.services.voice import bind_speech, speech_binding
 
 logger = logging.getLogger(__name__)
@@ -277,8 +282,14 @@ def answer_for_voice(
 
 def _answer_in_conversation(body: AskQuestionInput, request: Request, db: Session, settings: Settings, slot):
     """Read misheard or misspelt election names correctly, keeping the voter's own words."""
+    if body.entered_by == "voice":
+        near = match_question(body.text, body.selected_language)
+        if near is not None and not near.exact:
+            return _did_you_mean(near, body, request, db, settings)
+        if near is not None:
+            body = body.model_copy(update={"selected_language": near.language})
     if body.selected_language not in (None, "en"):
-        return _answer_follow_up(body, request, db, settings, slot)
+        return _answer_turn(body, request, db, settings, slot)  # those names are English mishearings
     read = body.model_copy(update={
         "text": read_contest_names(body.text),
         "earlier_questions": [e.model_copy(update={"question": read_contest_names(e.question)})
@@ -291,6 +302,33 @@ def _answer_in_conversation(body: AskQuestionInput, request: Request, db: Sessio
         if not result["data"].get("understood_as"):
             result["data"]["understood_as"] = read.text
     return result
+
+
+def _did_you_mean(near: Match, body: AskQuestionInput, request: Request, db: Session, settings: Settings):
+    """Almost one of the prepared questions: ask whether it was meant. Nothing is looked up or answered.
+
+    After a yes, the client asks ``did_you_mean.question``, which is then an exact match.
+    """
+    pipeline = get_qa_pipeline(settings)
+    correlation_id = getattr(request.state, "request_id", None) or str(uuid.uuid4())
+    question = QuestionInput(
+        question_id=uuid.uuid4(), text=body.text, selected_language=near.language, entered_by="voice",
+        transcript_confirmed=body.transcript_confirmed, asked_at=datetime.now(timezone.utc), correlation_id=correlation_id)
+    response = pipeline.answer(QuestionPlan(
+        question=question, status="needs_clarification", language=near.language, language_source="user_selected",
+        high_impact=False, codes=[], provider=pipeline.provider.provider, model=pipeline.provider.model,
+        mock=pipeline.uses_mock, understanding=None, retrieval=None,
+        clarifications=[clarification("did_you_mean", PREPARED[near.name].ask["en"][0])]), [])
+    record_retrieval_run(
+        db, settings=settings, correlation_id=correlation_id, question_id=question.question_id, question_text=body.text,
+        language=near.language, outcome=response.outcome, candidates=[], selection=None, retriever="did_you_mean",
+        response_diagnostics=response.diagnostics)
+    words = check(near.name, near.language)
+    data = response.model_dump(mode="json") | {
+        "speech": bind_speech(words, near.language, settings),
+        "local": local_wording(response) | {"clarifications": [words], "answer": words},
+        "did_you_mean": {"question": near.question, "language": near.language}}
+    return {"data": data, "request_id": correlation_id}
 
 
 def _answer_turn(body: AskQuestionInput, request: Request, db: Session, settings: Settings, slot):
@@ -309,7 +347,7 @@ def _answer_turn(body: AskQuestionInput, request: Request, db: Session, settings
         if isinstance(result, dict):
             data = result["data"]
             data.update(original_question=body.text, understood_as=last, turn={"type": "more"})
-            if data.get("speech") and body.entered_by == "voice":
+            if (data.get("speech") or {}).get("language") == "en" and body.entered_by == "voice":
                 whole = " ".join(block["text"]["text"] for block in data.get("display", []))
                 data["speech"] = bind_speech(whole, data["speech"]["language"], settings) or data["speech"]
         return result
@@ -317,8 +355,8 @@ def _answer_turn(body: AskQuestionInput, request: Request, db: Session, settings
     if kind != "check" or not isinstance(result, dict):
         return result
     data = result["data"]
-    if data.get("outcome") not in ("answered", "partially_answered"):
-        return result
+    if data.get("outcome") not in ("answered", "partially_answered") or data.get("local"):
+        return result  # "Yes, that's right." is English; never put it before another language
     reply = check_reply(body.text, [item["text"]["text"] for item in data.get("statements", [])])
     if reply is None:
         return result
@@ -339,9 +377,10 @@ def _answer_follow_up(body: AskQuestionInput, request: Request, db: Session, set
     """Complete a follow-up first, so search, checks and reuse all see the whole question."""
     full = None
     english = body.selected_language in (None, "en")
-    if body.earlier_questions and english:
+    if body.earlier_questions:
         with slot():
-            full = get_qa_pipeline(settings).complete_follow_up(body.text, body.earlier_questions)
+            full = get_qa_pipeline(settings).complete_follow_up(
+                body.text, body.earlier_questions, body.selected_language or "en")
     if not full and english:
         # Searching for "And who won the presidential election?" missed what the plain
         # question finds. Without a chosen language, "so" stays: it is also a Hausa word.
@@ -388,6 +427,30 @@ def _answer(body: AskQuestionInput, request: Request, db: Session, settings: Set
             return _answer_question(body, request, db, settings, remember=remember)
 
 
+def _worded(response: QAResponse, body: AskQuestionInput, db: Session, settings: Settings) -> dict:
+    """The words for this person: on the screen in their language, and to be spoken.
+
+    Binds online speech to this exact validated answer text (see services/voice.py).
+    """
+    asked_aloud = body.entered_by == "voice"
+    speech, local = speech_binding(response, settings, conversation=asked_aloud), local_wording(response)
+    ready = None
+    if asked_aloud:
+        try:
+            ready = prepared_answer(db, response, body.text, datetime.now(timezone.utc))
+        except Exception as error:  # noqa: BLE001 - other words for an answer must never cost the answer
+            logger.warning("voice.prepared.failed", extra={"voice": {"error_type": type(error).__name__}})
+            db.rollback()
+    if ready:
+        speech = bind_speech(ready, response.original_language, settings)
+        if local:
+            # A person translated these words, or approved the translation.
+            left_out = ("machine_translation", "translation_unavailable")
+            local |= {"answer": ready, "caveats": [text for text, item in zip(local["caveats"], response.caveats, strict=True)
+                                                   if item.key not in left_out]}
+    return {"speech": speech, "local": local}
+
+
 def _reused(ready: QAResponse, body: AskQuestionInput, request: Request, db: Session, settings: Settings):
     correlation_id = getattr(request.state, "request_id", None) or str(uuid.uuid4())
     response = ready.model_copy(update={
@@ -398,8 +461,7 @@ def _reused(ready: QAResponse, body: AskQuestionInput, request: Request, db: Ses
         db, settings=settings, correlation_id=correlation_id, question_id=response.question_id,
         question_text=body.text, language=response.original_language, outcome=response.outcome,
         candidates=[], selection=None, retriever="reused", response_diagnostics=response.diagnostics)
-    data = response.model_dump(mode="json")
-    data["speech"] = speech_binding(response, settings, conversation=body.entered_by == "voice")
+    data = response.model_dump(mode="json") | _worded(response, body, db, settings)
     return {"data": data, "request_id": correlation_id}
 
 
@@ -494,7 +556,7 @@ def _answer_question(
             response = pipeline.answer(plan, [])
             data = response.model_dump(mode="json")
             persist_trace(outcome=response.outcome, response_diagnostics=response.diagnostics)
-            data["speech"] = speech_binding(response, settings, conversation=body.entered_by == "voice")
+            data |= _worded(response, body, db, settings)
             return {"data": data, "request_id": correlation_id}
         try:
             started = perf_counter()
@@ -657,6 +719,5 @@ def _answer_question(
     persist_trace(outcome=response.outcome, response_diagnostics=response.diagnostics)
     if remember is not None:
         remember(response)
-    # Binds online speech to this exact validated answer text (see services/voice.py).
-    data["speech"] = speech_binding(response, settings, conversation=body.entered_by == "voice")
+    data |= _worded(response, body, db, settings)
     return {"data": data, "request_id": correlation_id}

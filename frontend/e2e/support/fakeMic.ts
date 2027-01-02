@@ -1,4 +1,4 @@
-import { test, chromium, type BrowserContext, type Page } from '@playwright/test'
+import { test, chromium, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -15,6 +15,9 @@ import path from 'node:path'
  */
 
 const RATE = 48000
+/** As /voice/status lists them: the five questions to tap, with yes and no, in each language. */
+export const PREPARED = JSON.parse(fs.readFileSync(new URL('../fixtures/prepared-questions.json', import.meta.url), 'utf8')) as
+  Record<string, { questions: string[]; yes: string; no: string }>
 export const dir = path.join(os.tmpdir(), 'infotrust-voice-wave')
 fs.mkdirSync(dir, { recursive: true })
 
@@ -82,7 +85,7 @@ writeWav(FILES.loud, source, -4)
 writeWav(FILES.answer, speechLike(3), -6)
 
 /** A Chromium whose microphone plays `file` (looped). Fake-capture flags are per launch. */
-export async function withMic(file: string, opts: { grant?: boolean; reducedMotion?: 'reduce' } , run: (page: Page, context: BrowserContext) => Promise<void>) {
+export async function withMic(file: string, opts: { grant?: boolean; reducedMotion?: 'reduce'; device?: BrowserContextOptions } , run: (page: Page, context: BrowserContext) => Promise<void>) {
   const browser = await chromium.launch({
     // The headless shell (Playwright's default headless build) has no getUserMedia
     // ("NotSupportedError"), so use the full Chromium build in headless mode.
@@ -90,6 +93,7 @@ export async function withMic(file: string, opts: { grant?: boolean; reducedMoti
     args: ['--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${file}`],
   })
   const context = await browser.newContext({
+    ...opts.device,
     baseURL: test.info().project.use.baseURL,
     permissions: opts.grant === false ? [] : ['microphone'],
     reducedMotion: opts.reducedMotion,
@@ -126,12 +130,14 @@ export async function stubVoiceApi(context: BrowserContext, options: StubVoiceOp
     const p = url.pathname
     if (p.endsWith('/health/live')) return route.fulfill({ json: { status: 'ok' } })
     if (p.endsWith('/health/ready')) return route.fulfill({ json: { status: 'ready' } })
+    if (p.endsWith('/saved-answers/common')) return route.fulfill({ json: { data: { answers: [] } } })
+    if (p.endsWith('/saved-answers/check')) return route.fulfill({ json: { data: { gone: [], changed_at: null, now: new Date().toISOString() } } })
     if (p.endsWith('/feed')) return route.fulfill({ json: { data: { items: [], next_cursor: null, updated_since: null } } })
     // Capability probes added with the voice-first interface. The stub must answer
     // them like the real API, or the browser logs a 404 that the console guard flags.
     if (p.endsWith('/auth/config')) return route.fulfill({ json: { data: { dev_auth_enabled: true, reviewer_token_required: true, jwks_configured: false, message: null } } })
     if (p.endsWith('/qa/status')) return route.fulfill({ json: { data: { available: qaAvailable, provider: qaAvailable ? 'mock' : null, model: null, code: qaAvailable ? null : 'QA_NOT_CONFIGURED', message: qaAvailable ? null : 'Grounded question answering is not configured on this deployment.', retrieval: { available: true, approved_sources_only: true } } } })
-    if (p.endsWith('/voice/status')) return route.fulfill({ json: { data: { available: voiceAvailable, mode: 'online_only', provider: voiceAvailable ? 'elevenlabs' : null, code: voiceAvailable ? null : 'VOICE_NOT_CONFIGURED', message: voiceAvailable ? null : 'Voice is unavailable — online service required.', speech_languages: voiceAvailable ? ['en'] : [], max_upload_bytes: 5_000_000, wake_phrase: 'hey infotrust', agent: { available: false, id: null, wake_phrase: 'hey infotrust', session_endpoint: null }, replies: voiceAvailable ? { greeting: { text: "Hi, I'm InfoTrust. What would you like to know about the elections?", language: 'en', speech_token: 'v1.9999999999.hello' }, thanks: null } : { greeting: null, thanks: null } } } })
+    if (p.endsWith('/voice/status')) return route.fulfill({ json: { data: { available: voiceAvailable, mode: 'online_only', provider: voiceAvailable ? 'elevenlabs' : null, code: voiceAvailable ? null : 'VOICE_NOT_CONFIGURED', message: voiceAvailable ? null : 'Voice is unavailable — online service required.', speech_languages: voiceAvailable ? ['en'] : [], max_upload_bytes: 5_000_000, wake_phrase: 'hey infotrust', prepared: PREPARED, agent: { available: false, id: null, wake_phrase: 'hey infotrust', session_endpoint: null }, replies: voiceAvailable ? { greeting: { text: "Hi, I'm InfoTrust. Which language would you like: English, Pidgin, Hausa, Yoruba or Igbo? Or just ask me about the elections.", language: 'en', speech_token: 'v1.9999999999.hello' }, thanks: null } : { greeting: null, thanks: null } } } })
     if (p.endsWith('/voice/transcribe')) return route.fulfill({ json: { data: { transcript: 'When do polls open?', language: 'en', clarification_reasons: [], requires_confirmation: true, model: 'stub' } } })
     if (p.endsWith('/qa/ask')) {
       if (!qaAvailable) return route.fulfill({ status: 503, json: { error: { code: 'QA_NOT_CONFIGURED', message: 'Grounded question answering provider is not configured', details: null } } })
@@ -153,7 +159,9 @@ export async function instrument(page: Page) {
     const gum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
     navigator.mediaDevices.getUserMedia = async (c) => {
       w.__gumCalls += 1
-      const s = await gum(c)
+      // The browser's automatic volume makes a quiet voice as loud as a loud one after a second or two.
+      const audio = typeof c?.audio === 'object' ? { ...c.audio, autoGainControl: false } : c?.audio
+      const s = await gum({ ...c, audio })
       w.__tracks.push(...s.getTracks())
       return s
     }

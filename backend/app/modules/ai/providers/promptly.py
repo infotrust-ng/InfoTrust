@@ -1,7 +1,8 @@
-"""Keep an answer moving when an outside service is slow or fails for a moment.
+"""Keep a spoken conversation moving when an outside service is slow or fails for a moment.
 
-The language model usually answers in one to three seconds. Now and then one request takes ten,
-or comes back "503, busy" and the next one works.
+In the paid trial of 2026-12-27 the speech services usually answered in under a second or in
+about four, and once each took 11 and 12 seconds. The language model answered 503 to 4 of 18
+requests, and the next request worked.
 
 ``second_chance`` sends at most one more request: right after a momentary failure, or when the
 first one is unusually slow. Then the first good reply counts. ``beside`` starts a step while
@@ -22,8 +23,10 @@ from .base import ProviderError
 T = TypeVar("T")
 
 # Seconds after which a request is asked a second time. Well above the usual time, so that it
-# rarely costs anything.
+# rarely costs anything: listening usually takes 0.7 s, text 2.3 s and speech 4 s.
+SLOW_LISTENING = 2.0
 SLOW_TEXT = 5.0
+SLOW_SPEAKING = 5.0
 # A 503 comes back within a second or two. After a slower failure nobody should wait again.
 MOMENTARY = 2.5
 PAUSE = 0.2

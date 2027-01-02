@@ -8,7 +8,9 @@ from uuid import UUID
 import pytest
 from pydantic import ValidationError
 
+from app.modules.ai.contact_details import source_numbers
 from app.modules.ai.language import LanguagePipeline
+from app.modules.ai.local_answer import local_spoken_answer
 from app.modules.ai.providers.language import MockLanguageProvider
 from app.modules.ai.providers.qa import MockQAProvider
 from app.modules.ai.providers.translation import MockTranslationProvider
@@ -51,6 +53,21 @@ def no_diagnostics_in_display(response: QAResponse):
 
 
 # --- supported -------------------------------------------------------------
+
+
+def test_only_a_number_in_the_cited_official_page_is_marked_as_sourced():
+    """So that a phone may save INEC's own line, and nobody else's number."""
+    page = "Call INEC on +234 908 444 4333 or 4632."
+    assert source_numbers("You can call INEC on +2349084444333.", [page]) == ["2349084444333"]
+    assert source_numbers("Call 0803 123 4567 or +234 908 444 4333.", [page]) == ["2349084444333"]
+    assert source_numbers("Call 908 444 433.", [page]) == source_numbers("Call 0803 123 4567.", []) == []
+
+    said, page = (f"{text} Call +234 908 444 4333 for help." for text in (STATEMENT, EXCERPT))
+    answer = model_answer(statements=[{"text": said, "source_ids": ["S1"]}])
+    for evidence, expected in (official(excerpt=page), ["2349084444333"]), (report(excerpt=page), []):
+        response = run(evidence=[evidence], ans=answer)[1]
+        assert [s.source_numbers for s in response.statements] == [expected]
+    assert run()[1].statements[0].source_numbers == []
 
 
 def test_supported_question_is_answered_with_cited_official_source():
@@ -412,6 +429,27 @@ def test_unconfirmed_voice_transcript_requires_confirmation():
     assert response.outcome == "needs_clarification"
     confirmed, _, _ = run(q=question(entered_by="voice", transcript_confirmed=True))
     assert confirmed.status == "ready"
+
+
+@pytest.mark.parametrize(("text", "language", "asks"), [
+    ("Ik bouw niet in die boare.", None, "Sorry, I didn't hear you well."),  # a Yoruba question, as it was written down
+    ("Ik bouw niet in die boare.", "yo", "Ẹ jọ̀ọ́, mi ò gbọ́ yín dáadáa."),
+    ("What is the best jollof rice recipe?", None, None),
+    ("Yaya ake dafa shinkafa?", "ha", None),
+])
+def test_speech_that_was_not_understood_is_never_called_off_topic(text, language, asks):
+    off_topic = understanding(intent="not_electoral", topics=["unrelated"], entities=[], search_queries_en=[text])
+    for entered_by in ("voice", "keyboard"):
+        q = question(text, selected_language=language, entered_by=entered_by,
+                     transcript_confirmed=True if entered_by == "voice" else None)
+        plan, response, _ = run(text, und=off_topic, q=q)
+        if asks and entered_by == "voice":
+            assert (plan.status, plan.retrieval) == ("needs_clarification", None)
+            assert [c.kind for c in response.clarifications] == ["say_again"]
+            assert "speech_not_understood" in response.diagnostics.codes
+            assert (local_spoken_answer(response) or spoken_answer(response)).startswith(asks)
+        else:
+            assert response.outcome == "out_of_scope"
 
 
 def test_voice_flag_is_required_only_for_voice():

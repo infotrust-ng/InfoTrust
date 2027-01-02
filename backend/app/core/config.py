@@ -81,11 +81,12 @@ class Settings(BaseSettings):
     # Online-only voice (no offline/browser speech fallback). Model IDs verified
     # against this project's live models.list; see VOICE_ASSISTANT.md.
     voice_enabled: bool = True
+    # Google's voice models. InfoTrust never uses them: they only make and check test clips (backend/scripts).
     gemini_transcribe_model: str = Field(default="gemini-3.5-transcribe", pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
     gemini_tts_model: str = Field(default="gemini-3.8-flash-tts", pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
     gemini_tts_voice: str = Field(default="Kore", pattern=r"^[A-Za-z][A-Za-z0-9_-]{0,63}$")
-    # ElevenLabs provides the voice (speech in/out and the optional Conversational
-    # AI agent). InfoTrust always provides the grounded answer; the provider never
+    # ElevenLabs, the only voice service: speech in/out and the optional Conversational
+    # AI agent. InfoTrust always provides the grounded answer; the provider never
     # decides a verdict. With no key, the voice UI reports unavailable and typed
     # and search flows keep working unchanged.
     elevenlabs_api_key: str = ""
@@ -94,6 +95,9 @@ class Settings(BaseSettings):
     )
     elevenlabs_voice_id: str = Field(default="EXAVITQu4vr4xnSDxMaL", pattern=r"^[A-Za-z0-9_-]{1,64}$")
     elevenlabs_tts_model: str = Field(default="eleven_multilingual_v2", pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+    # eleven_multilingual_v2 speaks no Nigerian language. Hausa and Yoruba are on the
+    # eleven_v3 list. Igbo is on neither, and ElevenLabs never speaks it (providers/elevenlabs_voice.py).
+    elevenlabs_nigerian_tts_model: str = Field(default="eleven_v3", pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
     elevenlabs_stt_model: str = Field(default="scribe_v3", pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
     # enable_logging=false asks ElevenLabs for Zero Retention Mode, which its API
     # reference says "may only be used by enterprise customers". Off by default:
@@ -121,10 +125,31 @@ class Settings(BaseSettings):
     # 0 turns it off. About 1 MB holds 20 seconds of speech.
     voice_audio_cache_mb: int = Field(default=32, ge=0, le=512)
     voice_audio_cache_seconds: int = Field(default=86400, ge=60, le=7 * 86400)
-    # Owner decision 2026-12-11: Hausa and Igbo voice failed round-trip checks and stay
-    # unsupported until verified; Pidgin and Yoruba are offered as experimental.
-    voice_speech_languages: list[str] = Field(default_factory=lambda: ["en", "pcm", "yo"])
-    voice_experimental_languages: list[str] = Field(default_factory=lambda: ["pcm", "yo"])
+    # Whether InfoTrust speaks a language. Only English is on (owner, 2026-12-28). In production
+    # another one also needs its five questions passed by three real people
+    # (modules/ai/voice_trials.py); its switch does nothing before that. With its voice off, a
+    # language is still understood when spoken, and answered in writing.
+    voice_speak_english: bool = True
+    voice_speak_pidgin: bool = False
+    voice_speak_hausa: bool = False
+    voice_speak_yoruba: bool = False
+    voice_speak_igbo: bool = False
+    # Languages whose ElevenLabs voice a native speaker has approved for answers that nobody checked
+    # beforehand. A language that is on but not named here speaks only the prepared texts that have a
+    # recording or an approved clip (services/recordings.py), and answers all else in writing.
+    # Igbo cannot be named: ElevenLabs must never speak it.
+    voice_computer_languages: str = Field(default="en", pattern=r"^\s*(?:(?:en|pcm|ha|yo)\s*(?:,\s*|$))*$")
+    # Spitch, a speech service for Nigerian languages. SWITCHED OFF: it may not be used on the site before it has
+    # given written permission. It would hear and speak only the languages named here, and ElevenLabs would take
+    # over whenever it fails. Empty lists or no key: it is not used at all.
+    spitch_api_key: str = ""
+    spitch_hears: str = Field(default="", pattern=r"^\s*(?:(?:pcm|ha|yo|ig)\s*(?:,\s*|$))*$")
+    spitch_speaks: str = Field(default="", pattern=r"^\s*(?:(?:pcm|ha|yo|ig)\s*(?:,\s*|$))*$")
+    spitch_voices: str = Field(default="pcm=boma,ha=amina,yo=sade,ig=ngozi",
+                               pattern=r"^(?:(?:pcm|ha|yo|ig)=[a-z0-9_]{1,64}(?:,|$)){4}$")
+    # Its documentation asks for ISO 639 codes but never says which one Pidgin has.
+    spitch_pidgin_code: str = Field(default="pcm", pattern=r"^[A-Za-z][A-Za-z-]{1,15}$")
+    voice_experimental_languages: list[str] = Field(default_factory=lambda: ["pcm", "ha", "yo", "ig"])
     # Private submission storage. "s3" (S3-compatible), "azure" (Blob Storage)
     # or "local" (single-host demo: private directory, files 0600, never served
     # statically).
@@ -225,6 +250,26 @@ class Settings(BaseSettings):
                 stacklevel=2,
             )
         return self
+
+    @property
+    def voice_speech_languages(self) -> list[str]:
+        """The languages whose voice is on."""
+        switches = {"en": self.voice_speak_english, "pcm": self.voice_speak_pidgin, "ha": self.voice_speak_hausa,
+                    "yo": self.voice_speak_yoruba, "ig": self.voice_speak_igbo}
+        from app.modules.ai.voice_trials import passed
+
+        return [code for code, on in switches.items() if on and (self.app_env != "production" or passed(code))]
+
+    def uses_spitch(self, language: str | None, *, to: str) -> bool:
+        """Whether Spitch is meant to "hear" or to "speak" this language."""
+        named = {"hear": self.spitch_hears, "speak": self.spitch_speaks}[to]
+        return bool(self.spitch_api_key.strip()) and language in {code.strip() for code in named.split(",") if code.strip()}
+
+    @property
+    def voice_computer_speaks(self) -> list[str]:
+        """Those of them in which the computer voice may speak any checked answer."""
+        named = {code.strip() for code in self.voice_computer_languages.split(",")}
+        return [code for code in self.voice_speech_languages if code in named]
 
 
 @lru_cache

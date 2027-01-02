@@ -29,7 +29,7 @@ from pydantic import ValidationError
 
 from .awaited_result import WHEN_IS_IT, still_ahead
 from .chambers import AS_NATIONAL_ASSEMBLY, NOTE as CHAMBER_NOTE
-from .contact_details import garbled_number, number_list, phone_numbers, with_exception
+from .contact_details import garbled_number, number_list, phone_numbers, source_numbers, with_exception
 from .countdown import countdown_event, dates_in, days_left
 from .expired import (
     asks_collection, collection_details, collection_ended, election_passed, ended, extension, latest,
@@ -39,10 +39,12 @@ from .follow_up import completed_question, needs_earlier
 from .handoff import HIGH_IMPACT_TOPICS
 from .language import LanguagePipeline
 from .kept_translations import keep, recall
-from .plain_english import is_plain_english
+from .plain_english import is_clear_pidgin, is_plain_english
+from .prepared_texts import PREPARED
 from .providers.base import ProviderError
 from .providers.promptly import beside
 from .providers.qa import ProviderReply, QAProvider
+from .question_match import match_question
 from .qa_prompts import ANSWER_VERSION, UNDERSTAND_VERSION
 from .qa_schemas import (
     AnswerEvidence,
@@ -73,6 +75,7 @@ from .qa_validation import (
     CAVEATS,
     HEADLINES,
     REPORT_FINDINGS,
+    clarification,
     is_outdated,
     protected_spans,
     question_clarifications,
@@ -83,6 +86,7 @@ from .qa_validation import (
 )
 from .schemas import TextInput
 from .source_steps import are_voting_steps, asks_how_to_vote, asks_remote_voting, use_source_steps
+from .spoken_language import makes_sense
 from .translation import TranslationPipeline
 from .translation_prompts import VERSION as TRANSLATION_VERSION
 from .translation_schemas import TranslationRequest
@@ -110,6 +114,7 @@ QA_PIPELINE_CODES: tuple[str, ...] = (
     "language_not_selected",
     "no_citable_evidence",
     "published_reports_disagree",
+    "speech_not_understood",
     "translation_error",
     "translation_not_configured",
     "translation_rejected",
@@ -159,20 +164,20 @@ class QuestionAnsweringPipeline:
 
     def complete_follow_up(self, text: str, earlier: list[EarlierQuestion], language: str = "en") -> str | None:
         """The whole question behind a follow-up, or None to take the words as they are."""
-        if language != "en" or not needs_earlier(text, earlier):
-            return None  # the word checks only know English
+        if not needs_earlier(text, earlier, language):
+            return None
         start, full, code = monotonic(), None, None
         try:
             reply = self.provider.complete(FollowUpRequest(
                 question=text, earlier_questions=earlier, language=language))
             full = completed_question(text, earlier, ModelFollowUp.model_validate(
-                reply.value.model_dump(), strict=True))
+                reply.value.model_dump(), strict=True), language)
         except ProviderError as error:
             code = error.code
         except Exception as error:  # noqa: BLE001 - memory is a help and must never cost an answer
             code = type(error).__name__
         logger.info("qa.follow_up", extra={"qa": {
-            "completed": full is not None, "code": code, "earlier": len(earlier),
+            "completed": full is not None, "code": code, "earlier": len(earlier), "language": language,
             "elapsed_ms": round((monotonic() - start) * 1000, 1)}})
         return full
 
@@ -209,21 +214,25 @@ class QuestionAnsweringPipeline:
             self._log("qa.prepare", question, status, result.codes, start)
             return result
 
+        # A prepared question comes with its English wording, so nothing has to be translated or guessed.
+        prepared = match_question(question.text, language)
+        in_english = PREPARED[prepared.name].ask["en"][0] if prepared and prepared.exact else None
+        asked, asked_in = (in_english, "en") if in_english else (question.text, language)
         # Both steps need only the question, so neither waits for the other.
-        translated_question = self._translate_question(question, language)
+        translated_question = None if in_english else self._translate_question(question, language)
         try:
             reply = self.provider.understand(
                 UnderstandingRequest(
-                    question=question.text, language=language, asked_at=question.asked_at
+                    question=asked, language=asked_in, asked_at=question.asked_at
                 )
             )
             meta.update(model_version=reply.model_version, attempts=reply.attempts,
                         tokens=_tokens(reply))
             understanding = realign_entity_spans(
-                question.text,
+                asked,
                 ModelQuestionUnderstanding.model_validate(reply.value.model_dump(), strict=True),
             )
-            codes.extend(validate_understanding(question.text, understanding))
+            codes.extend(validate_understanding(asked, understanding))
         except ProviderError as error:
             codes.append(error.code)
             return plan("unavailable")
@@ -240,22 +249,29 @@ class QuestionAnsweringPipeline:
             HIGH_IMPACT_TOPICS.intersection(understanding.topics)
         )
         if understanding.intent == "not_electoral":
+            if question.entered_by == "voice" and not makes_sense(question.text, unsure=True):
+                # Not off topic: the speech service wrote down something nobody said.
+                codes.append("speech_not_understood")
+                return plan("needs_clarification", understanding, high_impact=high_impact,
+                            clarifications=[clarification("say_again")])
             return plan("out_of_scope", understanding, high_impact=high_impact)
         clarifications = question_clarifications(
-            question.text,
+            asked,
             understanding,
             language_unclear=unclear,
             voice_unconfirmed=question.entered_by == "voice"
             and not question.transcript_confirmed,
-            language=language,
+            language=asked_in,
         )
         if clarifications:
             return plan("needs_clarification", understanding, high_impact=high_impact,
                         clarifications=clarifications)
         queries = [RetrievalQuery(text=question.text, language=language,
                                   origin="original_question")]
+        if in_english:
+            queries.append(RetrievalQuery(text=in_english, language="en", origin="model_rewrite"))
         for text in dict.fromkeys(understanding.search_queries_en):
-            if text != question.text:
+            if text not in (question.text, in_english):
                 queries.append(RetrievalQuery(text=text, language="en", origin="model_rewrite"))
         # The model's English rewrite is the primary retrieval rendering. When
         # the question was not English and a translation pipeline is available,
@@ -325,6 +341,10 @@ class QuestionAnsweringPipeline:
         if asks_how_to_vote(question.text) or (  # saves a model call
                 self.skip_detection_for_plain_english and is_plain_english(question.text)):
             return "en", "detected", None, False
+        if (prepared := match_question(question.text, None)) is not None:
+            return prepared.language, "detected", None, False
+        if self.skip_detection_for_plain_english and is_clear_pidgin(question.text):
+            return "pcm", "detected", None, False
         if self.language_pipeline is None:
             codes.append("language_not_selected")
             return "und", "unknown", None, True
@@ -632,6 +652,9 @@ class QuestionAnsweringPipeline:
             )
             for e in sources
         ]
+        official = {e.evidence_id: " ".join((e.excerpt, *e.steps)) for e in sources if e.kind == "official_source"}
+        statements = [s.model_copy(update={"source_numbers": source_numbers(
+            s.text.text, [official[i] for i in s.source_ids if i in official])}) for s in statements]
         headline = PlainText(text=HEADLINES[outcome], lang="en")
         display = [DisplayBlock(role="headline", text=headline)]
         display += [DisplayBlock(role="clarification", text=c.prompt) for c in plan.clarifications]

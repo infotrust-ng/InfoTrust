@@ -10,7 +10,7 @@ import type { QASpeechBinding } from '../../types/api';
  * speaks text bound by the answer's speech_token. No browser speech fallback:
  * if the service fails, the button shows that voice is unavailable.
  */
-export const ListenToAnswerButton: React.FC<{ speech?: QASpeechBinding | null }> = ({ speech }) => {
+export const ListenToAnswerButton: React.FC<{ speech?: QASpeechBinding | null; label?: string; lang?: string }> = ({ speech, label, lang }) => {
   const [state, setState] = useState<'idle' | 'loading' | 'playing' | 'unavailable'>('idle');
   const playback = useRef<Playback | null>(null);
   const run = useRef(0);
@@ -61,7 +61,7 @@ export const ListenToAnswerButton: React.FC<{ speech?: QASpeechBinding | null }>
         className={`px-2.5 py-1 rounded-lg border text-xs flex items-center gap-1.5 cursor-pointer transition-colors ${
           active ? 'bg-rose-50 text-rose-700 border-rose-300' : 'bg-white hover:bg-emerald-50 text-neutral-700 border-neutral-200'
         }`}
-        aria-label={active ? 'Stop the spoken answer' : 'Listen to this answer (online)'}
+        aria-label={active ? 'Stop the spoken answer' : label ? undefined : 'Listen to this answer (online)'}
       >
         {state === 'loading' ? (
           <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
@@ -70,7 +70,7 @@ export const ListenToAnswerButton: React.FC<{ speech?: QASpeechBinding | null }>
         ) : (
           <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
         )}
-        <span>{active ? 'Stop' : 'Listen'}</span>
+        <span lang={active ? undefined : lang}>{active ? 'Stop' : (label ?? 'Listen')}</span>
       </button>
       {state === 'unavailable' && (
         <span role="alert" className="text-[11px] text-amber-900">

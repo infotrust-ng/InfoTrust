@@ -1,0 +1,67 @@
+{
+"en": [
+ ["What day should I keep free to vote for a president?", "president", ["what day is the presidential election"], "date", "What day"],
+ ["Has the governorship election been given a date yet?", "governor", ["has the governorship election been given a date"], "date", "a date"],
+ ["I'd like the date of the next governorship election.", "governor", ["date of the next governorship election"], "date", "next"],
+ ["Which day of the week and date is the presidential election?", "president", ["which day and date is the presidential election"], "date", "Which day of the week"],
+ ["My twin looks like me. Is my twin barred from voting for me?", "proxy", ["can my twin vote for me"], null, null],
+ ["Am I unable to vote for a friend who has travelled?", "proxy", ["can I vote for a friend who has travelled"], null, null],
+ ["Don't they let carers vote on behalf of old people?", "proxy", ["can carers vote on behalf of old people"], null, null],
+ ["Could my son represent me and vote?", "proxy", ["can my son vote for me"], null, null],
+ ["By when must I be at the polling unit before it closes?", "hours", ["what time do polling units close"], "date", "By when"],
+ ["Is the presidential election in three days?", "ask:date", ["is the presidential election in 3 days"], "date", "in three days"],
+ ["Which date is election day?", "ask:scope", ["which date is election day in Nigeria"], "scope", "election day"]
+],
+"pcm": [
+ ["Abeg, president election dey which day?", "president", ["which day is the presidential election"], "date", "which day"],
+ ["Dem don announce when governorship election go hold?", "governor", ["when will the governorship election hold"], "date", "when"],
+ ["I need the exact date for governorship election o", "governor", ["exact date for governorship election"], "date", "the exact date"],
+ ["Which day dem go vote new president enter?", "president", ["which day will they vote in a new president"], "date", "Which day"],
+ ["My broda dey abroad, I no go fit vote for am?", "proxy", ["can I vote for my brother who is abroad"], null, null],
+ ["Na crime if I vote with my sister card?", "proxy", ["is it a crime to vote with my sister's card"], null, null],
+ ["Dem no go allow somebody else press thumb for me?", "proxy", ["will somebody else be allowed to thumbprint a ballot for me"], null, null],
+ ["Old people no fit send dem pikin go vote?", "proxy", ["can old people send their children to vote for them"], null, null],
+ ["If I reach polling unit for evening, e go still open?", "hours", ["what time do polling units close"], "date", "evening"],
+ ["Governorship election na next tomorrow?", "ask:date", ["is the governorship election the day after tomorrow"], "date", "next tomorrow"],
+ ["Voting go start which day?", "ask:scope", ["what day does voting start"], "scope", "Voting"]
+],
+"ha": [
+ ["Wace rana zan shirya don zaɓen shugaban ƙasa?", "president", ["which day should I prepare for the presidential election"], "date", "Wace rana"],
+ ["An riga an saka ranar zaɓen gwamnoni ko?", "governor", ["has a date been set for the governorship elections"], "date", "ranar zaɓen gwamnoni"],
+ ["Ina neman ranar zaɓen gwamna mai zuwa.", "governor", ["date of the next governorship election"], "date", "ranar"],
+ ["Yaushe talakawa za su zaɓi shugaban ƙasa?", "president", ["when will the people elect the president"], null, null],
+ ["Ɗan'uwana yana ƙasar waje, ba zan iya zaɓa masa ba?", "proxy", ["can I vote for my brother who is abroad"], null, null],
+ ["Laifi ne in yi zaɓe da katin 'yar'uwata?", "proxy", ["is it a crime to vote with my sister's card"], null, null],
+ ["Tsofaffi ba za su iya aika 'ya'yansu su yi musu zaɓe ba?", "proxy", ["can old people send their children to vote for them"], null, null],
+ ["Ba wanda zai iya yin zaɓe a madadina, ko?", "proxy", ["can anyone vote on my behalf"], null, null],
+ ["Idan na isa rumfa da yamma, za ta kasance a buɗe?", "hours", ["what time do polling units close"], "date", "yamma"],
+ ["Zaɓen gwamna jibi ne?", "ask:date", ["is the governorship election the day after tomorrow"], "date", "jibi"],
+ ["Ranar zaɓe yaushe ce?", "ask:scope", ["when is election day"], "scope", "Ranar zaɓe"]
+],
+"yo": [
+ ["Ọjọ́ wo ni kí n múra sílẹ̀ fún ìdìbò ààrẹ?", "president", ["which day should I prepare for the presidential election"], "date", "Ọjọ́ wo"],
+ ["Wọ́n ti dá ọjọ́ ìdìbò gómìnà, àbí?", "governor", ["has a date been set for the governorship election"], "date", "ọjọ́ ìdìbò gómìnà"],
+ ["Mo ń wá ọjọ́ ìdìbò gómìnà tó kàn.", "governor", ["date of the next governorship election"], "date", "ọjọ́"],
+ ["Nígbà wo ni àwọn aráàlú máa yan ààrẹ?", "president", ["when will the people elect the president"], null, null],
+ ["Àbúrò mi wà l'ókè òkun, mi ò lè dìbò fún un?", "proxy", ["can I vote for my sibling who is abroad"], null, null],
+ ["Ṣé ẹ̀ṣẹ̀ ni tí mo bá fi káàdì ẹ̀gbọ́n mi dìbò?", "proxy", ["is it a crime to vote with my sister's card"], null, null],
+ ["Àwọn àgbàlagbà ò lè rán ọmọ wọn lọ dìbò fún wọn?", "proxy", ["can old people send their children to vote for them"], null, null],
+ ["Kò sí ẹni tó lè dìbò lórúkọ mi, àbí?", "proxy", ["can anyone vote in my name"], null, null],
+ ["Tí mo bá dé ibùdó ìdìbò ní ìrọ̀lẹ́, ṣé ó ṣì máa ṣí?", "hours", ["what time do polling units close"], "date", "ìrọ̀lẹ́"],
+ ["Ṣé ọ̀túnla ni ìdìbò gómìnà?", "ask:date", ["is the governorship election the day after tomorrow"], "date", "ọ̀túnla"],
+ ["Ìgbà wo ni ọjọ́ ìdìbò?", "ask:scope", ["when is election day"], "scope", "ọjọ́ ìdìbò"]
+],
+"ig": [
+ ["Olee ụbọchị m ga-akwadebe maka ntuli aka onyeisi ala?", "president", ["which day should I prepare for the presidential election"], "date", "Olee ụbọchị"],
+ ["E dola ụbọchị ntuli aka gọvanọ, ọ bụ ya?", "governor", ["has a date been set for the governorship election"], "date", "ụbọchị ntuli aka gọvanọ"],
+ ["Ana m achọ ụbọchị ntuli aka gọvanọ na-abịanụ.", "governor", ["date of the next governorship election"], "date", "ụbọchị"],
+ ["Kedu mgbe ndị obodo ga-ahọpụta onyeisi ala?", "president", ["when will the people elect the president"], null, null],
+ ["Nwanne m nọ mba ofesi, agaghị m atụrụli ya vootu?", "proxy", ["can I vote for my sibling who is abroad"], null, null],
+ ["Ọ bụ mpụ ma m jiri kaadị nwanne m tụọ vootu?", "proxy", ["is it a crime to vote with my sister's card"], null, null],
+ ["Ndị agadi enweghị ike izipu ụmụ ha ka ha tụọrọ ha vootu?", "proxy", ["can old people send their children to vote for them"], null, null],
+ ["Ọ dịghị onye nwere ike ịtụ vootu n'aha m, ọ bụ ya?", "proxy", ["can anyone vote in my name"], null, null],
+ ["Ọ bụrụ na m rute ebe ịtụ vootu n'uhuruchi, ọ ga-emeghe?", "hours", ["what time do polling units close"], "date", "uhuruchi"],
+ ["Ntuli aka gọvanọ ọ bụ nwanne echi?", "ask:date", ["is the governorship election the day after tomorrow"], "date", "nwanne echi"],
+ ["Kedu mgbe bụ ụbọchị ntuli aka?", "ask:scope", ["when is election day"], "scope", "ụbọchị ntuli aka"]
+]
+}

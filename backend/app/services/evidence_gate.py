@@ -16,6 +16,12 @@ from datetime import datetime, timezone
 from app.modules.ai.qa_schemas import QAEvidence, SourceAuthority
 from app.services.fact_grounding import UNCERTAIN, assess_facts, document_change_notice
 from app.services.query_analysis import NIGERIAN_STATES, PARTIES, PARTY_ALIASES, QueryAnalysis
+from app.services.question_wording import (
+    SOMEBODY_ELSE_WORDS,
+    about_somebody_else,
+    asks_to_vote_for_another,
+    settles_voting_for_another,
+)
 from app.services.source_authority import authority_weight, classify_source
 from app.services.text_terms import content_terms, contains_term
 
@@ -89,6 +95,12 @@ GENERIC_QUERY_TERMS = frozenset(
         "happen", "happens", "still", "used", "know", "want",
     }
 )
+# How people ask for the date of an election. When the date itself has to be bound to that
+# election (see fact_grounding), these words say nothing about which page is meant.
+DATE_FRAME = frozenset(
+    "take takes taking place hold holds held holding come comes coming pick picks picked choose chooses chose chosen fix fixes "
+    "fixed set sets schedule scheduled conduct conducted happening fall falls according inec day date week month exact exactly "
+    "people nigerians citizens voters yet".split())
 FACT_MATCHERS = {
     "date": DATE,
     "result": RESULT,
@@ -235,19 +247,44 @@ def _base(term: str) -> str:
     return term
 
 
-def _specific_overlap(analysis: QueryAnalysis, text: str) -> int:
-    specific = {
+# Voting "starts" when polling units "open".
+_OPENS = {"open", "start", "begin", "commence"}
+_CLOSES = {"close", "clos", "end", "finish", "conclude", "stop"}
+_CARD = re.compile(r"\b(?:PVCs?|voter(?:['’]?s)?\s+cards?)\b", re.IGNORECASE)
+_CARD_WORDS = {"pvc", "voter", "card"}
+_POLLS = re.compile(r"\b(?:vot(?:e|es|ing)|polls?|polling)\b", re.IGNORECASE)
+
+
+def _specific_terms(analysis: QueryAnalysis) -> set[str]:
+    framing = DATE_FRAME if any(r.predicate == "election.date" for r in analysis.fact_requests) else frozenset()
+    return {
         term for term in analysis.content_terms
-        if term not in GENERIC_QUERY_TERMS and len(term) >= 3
+        if term not in GENERIC_QUERY_TERMS and term not in framing and len(term) >= 3
     }
+
+
+def _specific_overlap(analysis: QueryAnalysis, text: str) -> int:
+    specific = _specific_terms(analysis)
     if not specific:
         return 0
+    same = 0
+    if about_somebody_else(analysis.analysis_text) and about_somebody_else(text) or (
+            asks_to_vote_for_another(analysis.analysis_text) and settles_voting_for_another(text)):
+        # One shared idea, however many words either side needs for it.
+        same = 1
+        specific = {term for term in specific if term not in SOMEBODY_ELSE_WORDS}
     evidence_terms = {_base(term) for term in content_terms(text)}
     if CONTACT.search(text):
         evidence_terms |= PHONE_WORDS
     if evidence_terms.intersection(CAPITAL):
         evidence_terms.update(CAPITAL)
-    return sum(_base(term) in evidence_terms or term in evidence_terms for term in specific)
+    if _CARD.search(analysis.analysis_text) and _CARD.search(text):
+        evidence_terms |= _CARD_WORDS
+    if _POLLS.search(analysis.analysis_text) and _POLLS.search(text):
+        for same_act in (_OPENS, _CLOSES):
+            if evidence_terms.intersection(same_act):
+                evidence_terms |= same_act
+    return same + sum(_base(term) in evidence_terms or term in evidence_terms for term in specific)
 
 
 def _evidence_years_match(analysis: QueryAnalysis, evidence: QAEvidence) -> bool:
@@ -346,11 +383,33 @@ def _fact_reasons(analysis: QueryAnalysis, evidence: QAEvidence) -> list[str]:
     return list(dict.fromkeys(reasons))
 
 
+# "Can I still register to vote?" asks whether registration is open. A page with a "Register to
+# vote" link does not say so.
+_ASKS_IF_REGISTRATION_IS_OPEN = re.compile(
+    r"\b(?:can|may|could)\s+(?:i|we|people|someone|one)\s+(?:still\s+)?register\b|\bregistration\s+(?:still\s+)?(?:open|on|ongoing|closed)\b"
+    r"|\bstill\s+register\b", re.IGNORECASE)
+_SAYS_IF_REGISTRATION_IS_OPEN = re.compile(
+    r"\bregistration\b(?!\s+areas?)[^.!?\n]{0,120}\b(?:open|ongoing|on-going|resum\w+|suspend\w*|clos\w+|end(?:s|ed)?|continu(?:es|ing)|until|deadline|start\w*|begin\w*|commenc\w+)\b"
+    r"|\b(?:open|ongoing|resum\w+|suspend\w*|clos\w+|end(?:s|ed)?|deadline|start\w*|commenc\w+)\b[^.!?\n]{0,80}\bregistration\b(?!\s+areas?)", re.IGNORECASE)
+# "Can soldiers enter a polling unit?" is only answered by a page that speaks of soldiers.
+_WHETHER_THEY_MAY = re.compile(
+    r"^\s*(?:(?:can|may|could)\s+(?:the\s+)?([a-z]{4,}s|police)\b|are\s+(?:the\s+)?([a-z]{4,}s|police)\s+(?:allowed|permitted)\b)", re.IGNORECASE)
+_ANYBODY = frozenset({"voters", "citizens", "nigerians", "persons", "residents", "polls", "elections"})
+
+
+def _leaves_out_who_or_whether(analysis: QueryAnalysis, text: str) -> bool:
+    question = analysis.analysis_text
+    if _ASKS_IF_REGISTRATION_IS_OPEN.search(question) and not _SAYS_IF_REGISTRATION_IS_OPEN.search(text):
+        return True
+    asked = _WHETHER_THEY_MAY.search(question)
+    who = (asked[1] or asked[2]).casefold() if asked else ""
+    return bool(who) and who not in _ANYBODY and _base(who) not in {_base(word) for word in re.findall(r"[a-z]+", text.casefold())}
+
+
 def _low_relevance_reasons(analysis: QueryAnalysis, evidence: QAEvidence) -> list[str]:
-    specific = {
-        term for term in analysis.content_terms
-        if term not in GENERIC_QUERY_TERMS and len(term) >= 3
-    }
+    if _leaves_out_who_or_whether(analysis, _text(evidence)):
+        return ["low_relevance"]
+    specific = _specific_terms(analysis)
     if specific and not analysis.requires_history:
         overlap = _specific_overlap(analysis, _text(evidence))
         required = 1 if len(specific) <= 2 else min(2, len(specific))
@@ -613,6 +672,10 @@ def _relationship_reasons(analysis: QueryAnalysis, evidence: QAEvidence) -> list
         if not re.search(pattern, text, re.IGNORECASE):
             reasons.extend(("instrument_mismatch", "entity_mismatch"))
             break
+    if asks_to_vote_for_another(analysis.analysis_text) and not settles_voting_for_another(text):
+        # "Can my friend vote for me?" shares "vote" and "polling unit" with the page about
+        # opening hours, and was once answered with it.
+        reasons.extend(("voting_for_another_missing", "requested_fact_missing"))
     if analysis.requires_history:
         return reasons
     if analysis.focus_terms:
@@ -971,8 +1034,11 @@ def select_evidence(
         for evidence, decision in zip(candidates, decisions)
         if decision.eligible
     ]
+    for_somebody_else = about_somebody_else(analysis.analysis_text)
     eligible.sort(
         key=lambda pair: (
+            # A page that speaks of voting for others comes before one that only speaks of voting.
+            for_somebody_else and not about_somebody_else(_text(pair[0])),
             -pair[1].score,
             -(pair[0].published_at.timestamp() if pair[0].published_at else 0.0),
             searched[pair[0].evidence_id],  # equal scores keep the order search gave them

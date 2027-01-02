@@ -184,6 +184,7 @@ _FAILURE_CODES = (
     "INCOMPLETE_RESPONSE",
     "INCONSISTENT_RELEVANCE",
     "INVALID_SOURCE_SPAN",
+    "LANGUAGE_UNKNOWN",
     "MALFORMED_RESPONSE",
     "MOCK_FIXTURE_MISSING",
     "MODALITY_CONTEXT_LOSS",
@@ -228,6 +229,7 @@ _JEV_CODES = (
     "TIMEOUT",
     "TOO_MANY_EVIDENCE_DOCUMENTS",
     "UNEXPECTED_ERROR",
+    "SPEECH_LANGUAGE_UNSUPPORTED",
     "UNSUPPORTED_ENCODING",
     "UNSUPPORTED_MODEL",
 )
@@ -361,6 +363,7 @@ _QA_CODES: dict[str, str] = {
         ),
         "choose_language",
     ),
+    "speech_not_understood": "confirm_transcript",
     **dict.fromkeys(
         ("translation_error", "translation_not_configured", "translation_rejected"),
         "answer_not_translated",
@@ -377,6 +380,10 @@ _VOICE_CODES: dict[str, str] = {
             "low_transcription_confidence",
             "low_confidence_key_term",
             "language_undetermined",
+            # Spitch is never called without a language; the usual service listens instead.
+            "LANGUAGE_UNKNOWN",
+            # ElevenLabs never speaks Igbo; the answer is on the screen.
+            "SPEECH_LANGUAGE_UNSUPPORTED",
             "language_not_supported_for_speech",
             "selected_language_mismatch",
         ),

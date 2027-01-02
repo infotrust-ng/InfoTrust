@@ -35,9 +35,14 @@ def has_token(text: str, token: str) -> bool:
     return re.search(pattern, text) is not None
 
 
+# INEC's pages write it like a name, but every language has its own word for it.
+_POLLING_UNIT = re.compile(r"\bPolling Units?\b")
+
+
 def protected_spans(text: str) -> list[str]:
     """Numbers and names that a translation must keep exactly."""
-    return list(dict.fromkeys([*NUMBER.findall(text), *PROPER.findall(text)]))
+    names = PROPER.findall(_POLLING_UNIT.sub(lambda m: m[0].lower(), text))
+    return list(dict.fromkeys([*NUMBER.findall(text), *names]))
 
 
 _ORDINAL = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)\b", re.IGNORECASE)

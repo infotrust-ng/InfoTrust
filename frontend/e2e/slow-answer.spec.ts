@@ -109,3 +109,16 @@ test('no second try is offered where it cannot help yet', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('Too many questions right now.')
   await expect(again(page)).toHaveCount(0)
 })
+
+test('another try keeps the language that the person has picked', async ({ page }) => {
+  const which = reply('needs_clarification', 'We need to check something with you first.')
+  Object.assign(which.data, { clarifications: [{ kind: 'language', prompt: text('Which language is this?') }] })
+  const sent = await ask(page, (route) => route.fulfill({ json: which }), never, answered)
+  await page.getByRole('button', { name: 'Hausa', exact: true }).click()
+  await expect.poll(() => sent.length).toBe(2)
+  await page.clock.runFor(30_500)
+  await again(page).click()
+  await expect(page.getByText('Here is what our sources say.')).toBeVisible()
+  expect(JSON.parse(sent[2])).toEqual(JSON.parse(sent[1]))
+  expect(JSON.parse(sent[2]).selected_language).toBe('ha')
+})

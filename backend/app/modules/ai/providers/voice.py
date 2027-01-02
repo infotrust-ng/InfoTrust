@@ -18,6 +18,7 @@ from dataclasses import dataclass
 import httpx
 
 from .base import ProviderError
+from .connections import client_for
 
 GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta"
 
@@ -76,8 +77,13 @@ class Transcript:
     text: str
     model: str
     # Provider-detected language (ISO 639-1 where known); None when the provider
-    # does not report one. Never inferred from the UI selection.
+    # does not report one, or is unsure of it. Never inferred from the UI selection.
     language: str | None = None
+    # The provider reported a language that is none of the five: it wrote down something
+    # else than was said ("Ik bouw niet in die boare." for a Yoruba question).
+    foreign: bool = False
+    # It named one of the five, but as more likely wrong than right.
+    unsure: bool = False
 
 
 CallObserver = Callable[[str, str, int | str], None]
@@ -110,7 +116,8 @@ class GeminiVoiceProvider:
 
     # --- public ---------------------------------------------------------
 
-    def transcribe(self, audio: bytes, mime_type: str, language: str | None = None) -> Transcript:  # noqa: ARG002 - language kept for the shared contract
+    def transcribe(self, audio: bytes, mime_type: str, language: str | None = None,
+                   others: tuple[str, ...] = ()) -> Transcript:  # noqa: ARG002 - languages kept for the shared contract
         payload = {
             "contents": [{
                 "role": "user",
@@ -165,17 +172,13 @@ class GeminiVoiceProvider:
             raise VoiceProviderError("CONFIGURATION_ERROR")
         status: int | str = "error"
         try:
-            with httpx.Client(
-                transport=self.transport,
-                timeout=self.timeout_seconds,
-                follow_redirects=False,
-                trust_env=False,
-            ) as client:
+            with client_for(self.transport, self.timeout_seconds) as (client, seconds):
                 with client.stream(
                     "POST",
                     f"{GEMINI_ENDPOINT}/models/{model}:generateContent",
                     headers={"x-goog-api-key": self._api_key},
                     json=payload,
+                    timeout=seconds,
                 ) as response:
                     status = response.status_code
                     if response.status_code == 429:

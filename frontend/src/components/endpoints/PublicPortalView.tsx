@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useApi } from '../../context/ApiContext';
 import { useAccessibility, useSay } from '../../context/AccessibilityContext';
-import { QAResponse, ReportPayload, extractPlainText } from '../../types/api';
+import { QALanguage, QAResponse, ReportPayload, extractPlainText } from '../../types/api';
+import { LANGUAGES, LANGUAGE_NAMES } from '../../services/voiceLanguage';
 import { LabelBadge } from '../common/LabelBadge';
 import { InfoTrustLogo } from '../common/InfoTrustLogo';
 import { MediaLogosCarousel } from '../common/MediaLogosCarousel';
@@ -9,15 +10,21 @@ import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { PolicyModal, PolicyTopic } from '../common/PolicyModal';
 import { labelMeaning } from '../../lib/plainLanguage';
 import { WordsExplained } from '../common/WordsExplained';
+import { TranslatedAnswerCard } from '../common/TranslatedAnswerCard';
 import { AuditProofModal } from '../common/AuditProofModal';
 import { ClaimSubmissionModal } from '../common/ClaimSubmissionModal';
 import { SUBMISSIONS_OPEN } from '../../lib/features';
 import { ListenToAnswerButton } from '../common/ListenToAnswerButton';
+import { ChangeNote, OfflineAnswer, SaveNote, WaitingNotice, lookUpOffline, savedOnScreen, type NewerAnswer, type OfflineReply } from '../offline/OfflineAnswer';
+import { answerContent, changeSince, isTranslated, savedAnswers, saysSomethingNew } from '../../services/savedAnswers';
+import { didNotArrive } from '../../services/offlineCache';
+import { VOICE_NEEDS_INTERNET } from '../../services/voiceAssistant';
 import { VoiceWave } from '../common/VoiceWave';
 import { calculateReportHash } from '../../services/crypto';
 import {
   Search,
   Mic,
+  History,
   X,
   Plus,
   Compass,
@@ -89,6 +96,8 @@ const GithubIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' })
 
 // After this long the page says that it is still checking.
 const QA_STILL_CHECKING_MS = 3_000;
+// A late answer: until it comes, show the saved answer to the same question, if there is one.
+const QA_SHOW_SAVED_MS = 5_000;
 // Most answers take under 10 seconds. The first one after a quiet time needs about 25 more, while
 // the server starts. Nobody should wait longer than this. The server finishes the answer and keeps
 // it, so a second try is usually quick.
@@ -126,6 +135,9 @@ interface PublicPortalViewProps {
   onOpenAuth: (intent?: 'submit' | 'general') => void;
   onSubmitClaim: () => void;
   onOpenA11y?: () => void;
+  onOpenPastQuestions: () => void;
+  /** A past question that the person wants to send now. */
+  askNow?: { question: string } | null;
 }
 
 type VerificationType = 'text' | 'link' | 'media' | 'audio';
@@ -136,6 +148,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   onOpenAuth,
   onSubmitClaim,
   onOpenA11y,
+  onOpenPastQuestions,
+  askNow,
 }) => {
   const { fetchFeed, askQaAction, currentUser, displayName, logout, isOnline, usingCachedData, qaAvailable } = useApi();
   const {
@@ -162,9 +176,17 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
   const [qaResponse, setQaResponse] = useState<QAResponse | null>(null);
   const [qaError, setQaError] = useState<string | null>(null);
   const [qaQuestion, setQaQuestion] = useState<string | null>(null);
+  // InfoTrust is slow or could not be reached: a saved answer, or the kept question.
+  const [offlineReply, setOfflineReply] = useState<OfflineReply | null>(null);
+  const offlineRef = useRef<OfflineReply | null>(null);
+  const showOffline = (reply: OfflineReply | null) => {
+    offlineRef.current = reply;
+    setOfflineReply(reply);
+  };
+  const [newerAnswer, setNewerAnswer] = useState<NewerAnswer | null>(null);
   const [qaStillChecking, setQaStillChecking] = useState(false);
   // The question to ask once more, when another try can help.
-  const [qaRetry, setQaRetry] = useState<{ query: string; aloud: boolean } | null>(null);
+  const [qaRetry, setQaRetry] = useState<{ query: string; aloud: boolean; language?: QALanguage } | null>(null);
   const [searchValidation, setSearchValidation] = useState<string | null>(null);
   const qaAbortRef = useRef<AbortController | null>(null);
 
@@ -453,9 +475,13 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
   // "Check claim" pressed mid-recording: transcribe, then check what was said.
   const checkWhenTranscribedRef = useRef(false);
-  const handleSearchSubmit = async (e?: React.FormEvent, spoken?: string) => {
+  const handleSearchSubmit = async (
+    e?: React.FormEvent,
+    spoken?: string,
+    { language, past }: { language?: QALanguage; past?: string } = {},
+  ) => {
     if (e) e.preventDefault();
-    if (spoken === undefined && (voicePhase === 'recording' || voicePhase === 'transcribing')) {
+    if (spoken === undefined && past === undefined && (voicePhase === 'recording' || voicePhase === 'transcribing')) {
       checkWhenTranscribedRef.current = true;
       if (voicePhase === 'recording') stopListening();
       setVoiceNotice('Transcribing, then checking what you said…');
@@ -473,7 +499,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       }
     }, 100);
 
-    const query = (spoken ?? searchQuery).trim();
+    const query = (spoken ?? past ?? searchQuery).trim();
     if (!query) {
       setSearchValidation('Enter a question or claim before checking. Empty searches are not sent.');
       setQaResponse(null);
@@ -492,12 +518,14 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       setQaError(null);
       return;
     }
-    await askQuestion(query, spoken !== undefined);
+    await askQuestion(query, spoken !== undefined, language);
   };
 
-  const askQuestion = async (query: string, aloud: boolean) => {
+  const askQuestion = async (query: string, aloud: boolean, language?: QALanguage) => {
     if (qaLoading) return; // one grounded request at a time; prevents duplicate submissions
     setQaRetry(null);
+    showOffline(null);
+    setNewerAnswer(null);
     setSearchValidation(null);
     setQaResponse(null);
     setQaError(null);
@@ -520,24 +548,50 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       controller.abort();
     }, QA_SEARCH_TIMEOUT_MS);
     const slowTimer = window.setTimeout(() => setQaStillChecking(true), QA_STILL_CHECKING_MS);
+    const savedTimer = window.setTimeout(async () => {
+      const match = await savedAnswers.find(query);
+      // Nothing to show, or the answer came, or the search was cleared, in the meantime.
+      if (!match || qaAbortRef.current !== controller || controller.signal.aborted) return;
+      showOffline({ question: query, match, kept: null, choice: null, state: 'checking' });
+    }, QA_SHOW_SAVED_MS);
 
     setQaStillChecking(false);
     setQaLoading(true);
     try {
       const qa = await askQaAction({
         text: query,
-        // Let the backend detect en/pcm/ha/yo/ig and translate validated answers
-        // back into the question's language. English frames (headlines, caveats,
-        // clarifications) remain English-only until native review.
+        // The backend detects en/pcm/ha/yo/ig and answers in that language, unless
+        // it could not tell and the person has just picked one.
+        selected_language: language,
         entered_by: aloud ? 'voice' : 'keyboard',
         transcript_confirmed: aloud ? true : undefined,
       }, controller.signal);
+      const early = offlineRef.current;
+      const read = savedOnScreen(early);
+      if (!saysSomethingNew(qa) && read) {
+        showOffline({ ...early!, state: 'no-news' }); // the saved answer stays beside the reply
+      } else {
+        if (read) setNewerAnswer({ savedAt: read.savedAt, change: changeSince(read, qa) });
+        showOffline(null);
+      }
       setQaResponse(qa);
-      if (qa.outcome === 'unavailable') setQaRetry({ query, aloud });
+      if (qa.outcome === 'unavailable') setQaRetry({ query, aloud, language });
     } catch (err: any) {
+      const cleared = controller.signal.aborted && !didTimeout;
+      const early = offlineRef.current;
+      if (early && !cleared) {
+        // Already on the screen, perhaps with the person's yes or no: only the state changes.
+        if (didTimeout || didNotArrive(err)) showOffline({ ...early, state: navigator.onLine ? 'unreachable' : 'offline' });
+        else showOffline(savedOnScreen(early) ? { ...early, state: 'no-news' } : null);
+      } else if (!cleared && (didTimeout || didNotArrive(err))) {
+        const reply = await lookUpOffline(query);
+        // Cleared, or another question asked, while the saved answers were read.
+        if (qaAbortRef.current !== controller || (controller.signal.aborted && !didTimeout)) return;
+        showOffline(reply);
+      }
       if (didTimeout) {
         setQaError('This is taking too long, so we stopped waiting. No answer was guessed; please try again.');
-        setQaRetry({ query, aloud });
+        setQaRetry({ query, aloud, language });
       } else if (controller.signal.aborted) {
         // User cleared the search or left the page: no error banner.
       } else if (err?.statusCode === 429) {
@@ -551,29 +605,46 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
         );
       } else {
         setQaError(describeQaFailure(err));
-        if (err?.code !== 'QA_NOT_CONFIGURED' && (!err?.statusCode || err.statusCode >= 500)) setQaRetry({ query, aloud });
+        if (didNotArrive(err) || (err?.code !== 'QA_NOT_CONFIGURED' && (!err?.statusCode || err.statusCode >= 500))) setQaRetry({ query, aloud, language });
       }
       setQaResponse(null);
     } finally {
       window.clearTimeout(timer);
       window.clearTimeout(slowTimer);
+      window.clearTimeout(savedTimer);
       if (qaAbortRef.current === controller) qaAbortRef.current = null;
       setQaLoading(false);
     }
   };
 
+  const answered = qaResponse && ['answered', 'partially_answered'].includes(qaResponse.outcome) ? answerContent(qaResponse) : null;
+  const translated = answered && isTranslated(answered) ? answered : null;
+
   const tryAgain = qaRetry && (
     <button
       type="button"
-      onClick={() => askQuestion(qaRetry.query, qaRetry.aloud)}
+      onClick={() => askQuestion(qaRetry.query, qaRetry.aloud, qaRetry.language)}
       className="flex-shrink-0 min-h-6 text-xs text-emerald-700 hover:underline cursor-pointer font-medium"
     >
       Try again
     </button>
   );
 
+  // What went wrong, with "Try again". Without internet, or beside a saved answer, the saved part says it.
+  const qaExplained =
+    Boolean(qaError) &&
+    (!offlineReply || offlineReply.state === 'no-news' || (offlineReply.state === 'unreachable' && !savedOnScreen(offlineReply)));
+
   const submitRef = useRef(handleSearchSubmit);
   submitRef.current = handleSearchSubmit;
+
+  const askPast = (question: string) => {
+    setSearchQuery(question);
+    void submitRef.current(undefined, undefined, { past: question });
+  };
+  useEffect(() => {
+    if (askNow) askPast(askNow.question);
+  }, [askNow]);
 
   const handleActionSubmit = () => {
     setClaimModalOpen(true);
@@ -609,6 +680,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
     if (isListening) {
       stopListening();
       setVoiceNotice('Transcribing online...');
+    } else if (!isOnline) {
+      setVoiceNotice(say(VOICE_NEEDS_INTERNET));
     } else {
       checkWhenTranscribedRef.current = false; // a cancelled recording never checks the next one
       setVoiceNotice('Recording... Speak your statement or claim, then press the microphone again to finish.');
@@ -1410,6 +1483,17 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           <p id="search-help" className="mt-2.5 text-center text-[11px] sm:text-xs text-emerald-100/90">
             <strong className="font-semibold text-white">Ask questions.</strong> {say('Get evidence-backed answers with sources.')} <span className="text-emerald-200/80">{say('Or paste a claim to verify.')}</span>
           </p>
+          <p className="mt-1 text-center">
+            <button
+              type="button"
+              onClick={onOpenPastQuestions}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-white underline underline-offset-2 hover:text-emerald-100 cursor-pointer"
+            >
+              <History className="w-3.5 h-3.5" aria-hidden="true" />
+              My past questions
+            </button>
+          </p>
+          {isOnline && !qaLoading && !offlineReply && <WaitingNotice onAsk={askPast} onOpenPastQuestions={onOpenPastQuestions} />}
 
           {/* Honest deployment state: do not let a citizen type a full question and
               only then discover that grounded answering is not configured. */}
@@ -1533,6 +1617,8 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                 setQaResponse(null);
                 setQaError(null);
                 setQaQuestion(null);
+                showOffline(null);
+                setNewerAnswer(null);
                 setQaRetry(null);
                 setSearchValidation(null);
               }}
@@ -1543,7 +1629,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
           </div>
 
           {/* Grounded Electoral Intelligence (POST /api/v1/qa/ask) */}
-          {qaLoading && (
+          {qaLoading && (!offlineReply || offlineReply.choice === 'no') && (
             <div role="status" aria-live="polite" className={`bg-emerald-50/80 border border-emerald-200/90 rounded-2xl p-4 text-emerald-950 flex items-center gap-3 shadow-xs ${qaStillChecking ? '' : 'animate-pulse'}`}>
               <Cpu className="w-5 h-5 text-emerald-700 animate-spin" />
               <div className="text-xs">
@@ -1559,7 +1645,22 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             </div>
           )}
 
-          {qaResponse && (qaResponse.outcome === 'answered' || qaResponse.outcome === 'partially_answered') && (
+          {newerAnswer && <ChangeNote newer={newerAnswer} />}
+
+          {translated && (
+            <TranslatedAnswerCard
+              role="status"
+              aria-live="polite"
+              data-testid="translated-answer"
+              answer={translated}
+              question={qaQuestion}
+              listen={(label, lang) =>
+                qaResponse?.speech?.language === translated.language && <ListenToAnswerButton speech={qaResponse.speech} label={label} lang={lang} />
+              }
+            />
+          )}
+
+          {qaResponse && !translated && (qaResponse.outcome === 'answered' || qaResponse.outcome === 'partially_answered') && (
             <div role="status" aria-live="polite" className="bg-white border-2 border-emerald-600/30 rounded-2xl p-5 sm:p-6 shadow-sm space-y-3.5 animate-in fade-in duration-200">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-neutral-100">
                 <div className="flex items-center gap-2">
@@ -1583,7 +1684,9 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
               )}
               {/* Headline */}
               <div className="text-base sm:text-lg font-extrabold text-neutral-950 tracking-tight">
-                {extractPlainText(qaResponse.headline)}
+                <span lang={qaResponse.local?.language}>
+                  {qaResponse.local?.headline ?? extractPlainText(qaResponse.headline)}
+                </span>
               </div>
               <ListenToAnswerButton speech={qaResponse.speech} />
 
@@ -1609,11 +1712,6 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                           <span className="ml-1.5 font-mono text-[10px] text-emerald-700">
                             {refs.map((sourceIndex) => `[${sourceIndex + 1}]`).join(' ')}
                           </span>
-                        )}
-                        {stmt.translation && (
-                          <p className="text-xs text-neutral-500 mt-1 italic">
-                            Translation: {extractPlainText(stmt.translation)}
-                          </p>
                         )}
                       </div>
                     </div>
@@ -1671,7 +1769,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   {qaResponse.caveats.map((c, idx) => (
                     <div key={idx} className="flex items-start gap-1.5">
                       <span className="font-bold uppercase tracking-wider text-[10px] text-amber-800">Notice:</span>
-                      <span>{extractPlainText(c.text)}</span>
+                      <span>{qaResponse.local?.caveats[idx] ?? extractPlainText(c.text)}</span>
                     </div>
                   ))}
                 </div>
@@ -1697,17 +1795,32 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     : say('Insufficient Official Evidence')}
                 </span>
               </div>
-              <p className="text-sm text-neutral-800 font-medium">
-                {extractPlainText(qaResponse.headline)}
+              <p className="text-sm text-neutral-800 font-medium" lang={qaResponse.local?.language}>
+                {qaResponse.local?.headline ?? extractPlainText(qaResponse.headline)}
               </p>
               {tryAgain}
               {qaResponse.clarifications && qaResponse.clarifications.length > 0 && (
                 <div className="space-y-1.5 pt-2 border-t border-amber-200/60">
                   {qaResponse.clarifications.map((cl, idx) => (
                     <p key={idx} className="text-xs text-amber-900 italic">
-                      • {extractPlainText(cl.prompt)}
+                      • {qaResponse.local?.clarifications[idx] ?? extractPlainText(cl.prompt)}
                     </p>
                   ))}
+                  {qaResponse.clarifications.some((cl) => cl.kind === 'language') && (
+                    <div className="flex flex-wrap gap-2 pt-1" role="group" aria-label="Language of your question">
+                      {LANGUAGES.map((code) => (
+                        <button
+                          key={code}
+                          type="button"
+                          lang={code}
+                          onClick={() => void handleSearchSubmit(undefined, qaQuestion ?? undefined, { language: code })}
+                          className="px-3 py-1.5 rounded-lg border border-amber-300 bg-white text-xs font-semibold text-amber-950 hover:bg-amber-100 cursor-pointer"
+                        >
+                          {LANGUAGE_NAMES[code]}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
               {qaResponse.caveats.length > 0 && (
@@ -1715,7 +1828,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   {qaResponse.caveats.map((c, idx) => (
                     <p key={idx} className="text-xs text-amber-950">
                       <span className="font-bold text-[10px] uppercase text-amber-800">Notice: </span>
-                      {extractPlainText(c.text)}
+                      {qaResponse.local?.caveats[idx] ?? extractPlainText(c.text)}
                     </p>
                   ))}
                 </div>
@@ -1723,16 +1836,36 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
             </div>
           )}
 
-          {qaError && (
+          {qaResponse && <SaveNote question={qaQuestion} onOpenPastQuestions={onOpenPastQuestions} />}
+
+          {qaExplained && (
             <div role="alert" aria-live="assertive" className="p-3 bg-neutral-100 border border-neutral-200 rounded-xl text-neutral-600 text-xs flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-amber-500" />
                 <span>
-                  {say(qaError)} {say('Published-report search remains available.')}
+                  {say(qaError!)} {say('Published-report search remains available.')}
                 </span>
               </div>
               {tryAgain}
             </div>
+          )}
+
+          {offlineReply && !(offlineReply.state === 'checking' && offlineReply.choice === 'no') && (
+            <OfflineAnswer
+              reply={offlineReply}
+              isOnline={isOnline}
+              explained={qaExplained}
+              onChoose={(choice) => {
+                showOffline({ ...offlineReply, choice });
+                if (choice === 'yes') return;
+                void savedAnswers.wait(offlineReply.question).then((kept) => {
+                  // The state may have changed while the question was being kept.
+                  if (offlineRef.current?.question === offlineReply.question) showOffline({ ...offlineRef.current, kept });
+                });
+              }}
+              onAsk={askPast}
+              onOpenPastQuestions={onOpenPastQuestions}
+            />
           )}
 
           {searchValidation ? (
@@ -1915,7 +2048,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                   {say('Nationwide Reach')}
                 </h3>
                 <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed font-normal">
-                  {say('InfoTrust Voice answers in English. Text questions are accepted in English, Nigerian Pidgin, Hausa, Yorùbá and Igbo.')}
+                  {say('Speak or type in English, Nigerian Pidgin, Hausa, Yorùbá or Igbo, and InfoTrust replies in that language. Translations are automatic, so the English answer is shown too.')}
                 </p>
               </div>
               <div className="pt-6">

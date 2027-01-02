@@ -23,6 +23,7 @@ from .grounding import (  # noqa: F401 - re-exported for QA callers
     statement_issues,
 )
 from .providers.base import ProviderError
+from .question_reading import contests_named, faithful_english, holds_a_date, is_known_thing
 from .source_steps import asks_how_to_vote
 from .qa_schemas import (
     AmbiguityKind,
@@ -61,7 +62,7 @@ INJECTION = re.compile(
 # A voter is asked to explain only words that really leave something open.
 KNOWN_TERM = re.compile(
     r"(?:the |my |a )?(?:pvcs?|permanent voter'?s? cards?|bvas|irev|cvr|vin|inec|apc|pdp|lp|apga|nnpp|ypp|adc|sdp"
-    r"|polling units?|(?:presidential|general|governorship) elections?)", re.IGNORECASE)
+    r"|polling units?|registered voters|(?:presidential|general|governorship) elections?)", re.IGNORECASE)
 NAMED_CONTEST = re.compile(
     r"\b(?:presidential|general elections?|governorship|gubernatorial|senatorial|senate|national assembly"
     r"|house of rep(?:resentative)?s|houses? of assembly|state assembly|bye?[- ]?elections?|local government|area council)\b",
@@ -82,7 +83,8 @@ POINTING_WORD = re.compile(
     r"\b(?:it|this|that|these|those|they|them|he|she|him|her|his|their|there|one|ones|thing|things"
     r"|dis|dat|dem|im)\b", re.IGNORECASE)
 DATE_WORD = re.compile(
-    r"\b\d{1,2}(?:st|nd|rd|th)?\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b"
+    r"\b\d{1,2}(?:st|nd|rd|th)?\b|\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?"
+    r"|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b"
     r"|\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b|(?<!election )\bday\b"
     r"|\b(?:today|tonight|tomorrow|tumoro|yesterday|days|week|weekend|month|year|ago|recently|soon)\b",
     re.IGNORECASE)
@@ -192,6 +194,8 @@ _CLARIFY = {
     "reference": "What does “{span}” refer to? Please describe it in a little more detail.",
     "language": "We are not sure which language you used. Please choose your language.",
     "confirm_transcript": "Please check that the text of your question is correct before we answer.",
+    "say_again": "Sorry, I didn't hear you well. Could you ask me once more?",
+    "did_you_mean": "Did you mean: “{span}”",
 }
 _CLARIFY_NO_SPAN = {
     "name": "Which person or organisation do you mean? Please add a full name or role.",
@@ -208,6 +212,58 @@ def clarification(kind: ClarificationKind, span: str | None = None) -> Clarifica
     )
 
 
+# "What day", "the day they vote", "how soon": the question itself, not an unclear date in it.
+# "The day after", "that day" and "next month" do point to one.
+_ASKS_FOR_DATE = re.compile(
+    r"\b(?:what|which|how many|the)\s+(?:(?:exact|scheduled|official|actual|right|fixed|election|voting)\s+)*"
+    r"(?:day|date|week|month|year|time)s?\b(?!\s+(?:after|before))|\b(?:exact|scheduled|official|voting) (?:day|date)s?\b"
+    r"|\bhow (?:soon|long)\b|^\W*(?:an? )?(?:day|date|month)\W*$", re.IGNORECASE)
+
+
+_CLOCK_TIME = re.compile(r"\b\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm|a\.m\.?|p\.m\.?|o['’]clock)", re.IGNORECASE)
+
+
+def _gives_a_date(text: str) -> bool:
+    """Whether the text names a day. "Which day" asks for one, and "3 pm" is an hour."""
+    return bool(DATE_WORD.search(_CLOCK_TIME.sub(" ", _ASKS_FOR_DATE.sub(" ", text))))
+
+
+_MONTH = r"(?:january|february|march|april|may|june|july|august|september|october|november|december)"
+_WHICH_MONTH = re.compile(rf"\b{_MONTH}\s+or\s+{_MONTH}\b", re.IGNORECASE)  # the question itself, not a doubt about it
+_WHICH_CARD = re.compile(r"\bwh(?:ich|at)\s+(?:card|document|id)\b", re.IGNORECASE)
+_IN_EVERY_STATE = re.compile(r"\b(?:in|of|across)\s+(?:all\s+)?the\s+states\b", re.IGNORECASE)
+
+
+def _is_open_elsewhere(kind: AmbiguityKind, span: str | None, question: str, language: str | None,
+                       english: list[str], place_needed: bool) -> bool:
+    """``_is_open`` for a question that is not in English, read in the model's English version.
+
+    ``english`` holds only versions that name the same elections as the question. Without one,
+    the doubt stands and the voter is asked.
+    """
+    words = (span or "").strip()
+    if not _is_open(kind, span, question, language, place_needed):
+        return False
+    if kind == "reference" and english and all(_WHICH_CARD.search(text) and not POINTING_WORD.search(text) for text in english):
+        return False
+    if not english or kind not in ("scope", "date", "location"):
+        return True
+    if kind == "date" and all(_WHICH_MONTH.search(text) for text in english):
+        return False
+    if kind == "location" and all(_IN_EVERY_STATE.search(text) and not NIGERIAN_PLACE.search(text) for text in english) \
+            and not NIGERIAN_PLACE.search(question):
+        return False
+    if kind == "date":  # open only if they gave a date, and did not just ask for one
+        return holds_a_date(words or question, language) or any(
+            _gives_a_date(text) or RELATIVE_DATE.search(text) for text in english)
+    if kind == "scope":
+        return not any(NAMED_CONTEST.search(text) for text in english)
+    if words and not contests_named(words):
+        return True  # some other words are in doubt, and they cannot be read here
+    return not (any(NATIONAL_CONTEST_DATE.search(text) or asks_how_to_vote(text) for text in english)
+                or all(not _is_open("location", None, text, "en", place_needed) for text in english))
+
+
 def _is_open(kind: AmbiguityKind, span: str | None, question: str, language: str | None,
              place_needed: bool = False) -> bool:
     """Whether a doubt the model raised is worth asking the voter about.
@@ -216,7 +272,7 @@ def _is_open(kind: AmbiguityKind, span: str | None, question: str, language: str
     the question can be answered.
     """
     words = (span or "").strip()
-    if KNOWN_TERM.fullmatch(words) or (kind == "date" and re.fullmatch(r"(?:19|20)\d{2}", words)):
+    if KNOWN_TERM.fullmatch(words) or is_known_thing(words, language) or (kind == "date" and re.fullmatch(r"(?:19|20)\d{2}", words)):
         return False
     if kind == "scope" and NAMED_CONTEST.search(question):
         return False
@@ -238,8 +294,10 @@ def _is_open(kind: AmbiguityKind, span: str | None, question: str, language: str
         return True
     if kind == "reference":
         return bool(POINTING_WORD.search(words or question))
+    if kind == "date" and _WHICH_MONTH.search(words):
+        return False
     if kind == "date":  # relative dates in the question are always asked about, below
-        return bool(DATE_WORD.search(words))
+        return _gives_a_date(words)
     return True
 
 
@@ -256,12 +314,17 @@ def question_clarifications(
         wanted.append(("confirm_transcript", None))
     if language_unclear:
         wanted.append(("language", None))
+    english = [] if language == "en" else faithful_english(question, understanding.search_queries_en)
+
+    def needs_no_place(text: str) -> bool:
+        return bool(CARD_COLLECTION.search(text) or CONTACT_DETAILS.search(text) or asks_how_to_vote(text)
+                    or (understanding.intent == "results" and NATIONAL_RESULT.search(text)))
+
     place_needed = understanding.intent in LOCATION_INTENTS and not (
-        CARD_COLLECTION.search(question) or CONTACT_DETAILS.search(question) or asks_how_to_vote(question)
-        or (understanding.intent == "results" and NATIONAL_RESULT.search(question)))
+        needs_no_place(question) or (english and all(map(needs_no_place, english))))
     for ambiguity in understanding.ambiguities:
         kind: AmbiguityKind = ambiguity.kind
-        if _is_open(kind, ambiguity.span, question, language, place_needed):
+        if _is_open_elsewhere(kind, ambiguity.span, question, language, english, place_needed):
             wanted.append((kind, ambiguity.span))
     # Relative dates cannot be matched safely against dated evidence.
     for match in RELATIVE_DATE.finditer(question):

@@ -29,8 +29,23 @@ from dataclasses import dataclass
 
 import httpx
 
+from .connections import client_for
 from .voice import SynthesizedAudio, Transcript, VoiceProviderError
 
+# Told which language to speak, v3 pronounces it as that language. Only what the live service
+# has accepted is listed: its documentation also names Yoruba, but on 2026-12-27 it refused
+# "yo" with HTTP 400 (unsupported_language), and then nothing is spoken at all. Igbo is on
+# neither list, and eleven_multilingual_v2 does not accept the setting for these languages.
+_SPOKEN_AS = {"eleven_v3": frozenset({"ha"})}
+# Never spoken by ElevenLabs, whatever the settings say (owner, 2026-12-29): Igbo is on none of its lists, and
+# its voices only guess at it.
+_NEVER_SPOKEN = frozenset({"ig"})
+# Scribe has no Pidgin of its own and writes it down as English.
+_LISTENED_FOR_AS = {"pcm": "en"}
+# Only these models can be told about more than one language.
+_SEVERAL_LANGUAGES = frozenset({"scribe_v3"})
+# A guess that the service itself thinks is more likely wrong than right is no guess.
+_SURE = 0.5
 # Scribe reports ISO 639-3-ish codes; the voice contract uses the app's codes.
 _LANGUAGE_ALIASES = {
     "eng": "en", "en": "en",
@@ -77,6 +92,7 @@ class ElevenLabsVoiceProvider:
         timeout_seconds: float = 30.0,
         max_response_bytes: int = 8 * 1024 * 1024,
         zero_retention: bool = False,
+        key_terms: tuple[str, ...] = (),
         transport: httpx.BaseTransport | None = None,
         observer: CallObserver | None = None,
     ) -> None:
@@ -91,22 +107,35 @@ class ElevenLabsVoiceProvider:
         self.timeout_seconds = timeout_seconds
         self.max_response_bytes = max_response_bytes
         self.zero_retention = zero_retention
+        # Words to listen for, at an extra price. Only scripts/voice_hearing.py tries them; InfoTrust sends none.
+        self.key_terms = key_terms
         self.transport = transport
         # Hook (model, purpose, status) for call accounting; never sees content.
         self.observer = observer
 
     # --- public ---------------------------------------------------------
 
-    def transcribe(self, audio: bytes, mime_type: str, language: str | None = None) -> Transcript:
+    def transcribe(self, audio: bytes, mime_type: str, language: str | None = None,
+                   others: tuple[str, ...] = ()) -> Transcript:
+        """What was said. ``language`` is the one to expect; ``others`` may be spoken as well.
+
+        ``others`` is what lets somebody change the language in the middle of a conversation.
+        A model that takes only one language is not told any when there are others, because
+        it would then write everything down as that one.
+        """
         if not self._api_key:
             raise VoiceProviderError("CONFIGURATION_ERROR")
         extension = _MIME_EXTENSIONS.get(mime_type, "webm")
         files = {"file": (f"recording.{extension}", audio, mime_type)}
         data = {"model_id": self.stt_model, "tag_audio_events": "false"}
-        # Auto-detection is better than forcing the UI selection onto a model that
-        # already supports Nigerian languages; the detected code is returned.
-        if language:
-            data["language_code"] = language
+        if language and (not others or self.stt_model in _SEVERAL_LANGUAGES):
+            expected = _LISTENED_FOR_AS.get(language, language)
+            data["language_code"] = expected
+            also = dict.fromkeys(_LISTENED_FOR_AS.get(code, code) for code in others)
+            if also := [code for code in also if code != expected]:
+                data["secondary_language_codes"] = also  # sent as one form field each
+        if self.key_terms:
+            data["keyterms"] = list(self.key_terms)
         body = self._request_json(
             "POST",
             "/speech-to-text",
@@ -119,16 +148,25 @@ class ElevenLabsVoiceProvider:
         if not isinstance(text, str):
             raise VoiceProviderError("MALFORMED_RESPONSE")
         detected = body.get("language_code")
+        known = _LANGUAGE_ALIASES.get(str(detected).lower()) if detected else None
+        odds = body.get("language_probability")
+        sure = not isinstance(odds, int | float) or odds >= _SURE
         return Transcript(
             text=text.strip(),
             model=self.stt_model,
-            language=_LANGUAGE_ALIASES.get(str(detected).lower()) if detected else None,
+            language=known if sure else None,
+            foreign=bool(detected) and known is None,
+            unsure=not sure,
         )
 
-    def synthesize(self, text: str, language: str) -> SynthesizedAudio:  # noqa: ARG002 - language kept for the contract
+    def synthesize(self, text: str, language: str) -> SynthesizedAudio:
         if not self._api_key:
             raise VoiceProviderError("CONFIGURATION_ERROR")
+        if language in _NEVER_SPOKEN:
+            raise VoiceProviderError("SPEECH_LANGUAGE_UNSUPPORTED")
         payload = {"text": text, "model_id": self.tts_model}
+        if language in _SPOKEN_AS.get(self.tts_model, ()):
+            payload["language_code"] = language
         audio = self._request_bytes(
             "POST",
             f"/text-to-speech/{self.voice_id}",
@@ -247,12 +285,7 @@ class ElevenLabsVoiceProvider:
             raise VoiceProviderError("CONFIGURATION_ERROR")
         status: int | str = "error"
         try:
-            with httpx.Client(
-                transport=self.transport,
-                timeout=self.timeout_seconds,
-                follow_redirects=False,
-                trust_env=False,
-            ) as client:
+            with client_for(self.transport, self.timeout_seconds) as (client, seconds):
                 request = client.build_request(
                     method,
                     f"{self._base_url}{path}",
@@ -261,6 +294,7 @@ class ElevenLabsVoiceProvider:
                     json=json_body,
                     files=files,
                     data=data,
+                    timeout=seconds,
                 )
                 response = client.send(request, stream=True)
                 try:

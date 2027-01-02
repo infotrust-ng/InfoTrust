@@ -8,7 +8,7 @@ from __future__ import annotations
 import calendar
 import re
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -101,7 +101,11 @@ def requests(text: str) -> tuple[FactRequest, ...]:
         return (FactRequest("officeholder", "person", office[1]),)
     if has(r"law|legal|statute", q):
         return (FactRequest("legal.filing", "document") ,) if has(r"file|filing", q) else ()
-    if has(r"present|bring|without", q) and has(r"voters?|vote|voting", q):
+    to_vote = has(r"voters?|vote|voting", q)
+    at_the_polls = has(r"i|we|you|voters?|people", q) and has(r"polling units?", q) and not has(
+        r"agents?|observers?|officials?|staff|journalists?|candidates?", q)
+    if (has(r"present|bring|without", q) and (to_vote or at_the_polls)) or (
+            to_vote and re.search(r"\b(?:instead of|in place of)\s+(?:a |my |the )?(?:pvc|(?:permanent )?voter'?s? card)\b", q)):
         # A requirement to show one credential cannot establish whether a
         # voter needs a different credential, so keep the one the question names.
         return (FactRequest("voter.credential", "document", supplied=_named_credential(q)),)
@@ -110,12 +114,17 @@ def requests(text: str) -> tuple[FactRequest, ...]:
     if has(r"polling|polls?|voting", q) and has(r"hours?|time|open|close", q):
         prop = "open" if has("open", q) else "close" if has("close", q) else "hours"
         return (FactRequest("polls." + prop, "time"),)
+    if has("vote", q) and has(r"(?:what|which) time|how late", q):
+        # "Until what time can we vote?" is not answered by the day registration ended.
+        return (FactRequest("polls." + ("close" if has(r"until|till|latest|late|stop", q) else "hours"), "time"),)
     if has(r"how many|number of", q):
         for unit in ("polling units", "registered voters", "ballots"):
             if unit in q:
                 return (FactRequest("total", "count", unit),)
         return ()
-    if has(r"elections?|poll", q) and (has(r"when|date|schedule|held|take place|hold", q) or dates):
+    if has(r"elections?|poll", q) and (has(
+            r"when|date|schedule|held|take place|hold|(?:what|which) (?:day|week|month)"
+            r"|time of (?:the |a )?(?:[\w-]+ ){0,3}elections?", q) or dates):
         # Keep dates of other activities out of the election-day frame.
         if has(r"candidates?|publish|list|registration|accreditation|collection|campaign|first|why|release|results?|announc\w*|cancel\w*", q):
             return ()
@@ -185,6 +194,10 @@ def _credential_identity(named: str, body: str) -> str:
     if " " not in name and name in aliases:
         return aliases[name]
     return name
+
+
+_VOTER_CARD = re.compile(r"voter(?:['’]?s)? cards?")
+_PVC = re.compile(r"pvcs?|permanent voter(?:['’]?s)? cards?(?: \(pvc\))?")
 
 
 def _sentences(body: str):
@@ -377,6 +390,8 @@ def _schedule_rows(sentence: str, req: FactRequest, a: QueryAnalysis, e: QAEvide
             continue
         if not _scope(a, e, row, req) or not date_value(m[1]):
             continue
+        if not req.supplied and _long_ago(date_value(m[1]), a, row):
+            continue
         pairs.append(("", date_value(m[1])))
     return pairs
 
@@ -437,9 +452,36 @@ def _other(sentence: str, req: FactRequest):
         pattern = r"\b(?:can|may) only vote at (the polling unit where [\w ]+)"
     elif req.predicate == "total":
         pattern = rf"\b{re.escape(req.subject)}\s+(?:stood at |totalled )?({N})\b"
+        if req.subject == "registered voters":  # "INEC registered 90,000,000 voters"
+            pattern = rf"(?:{pattern}|\bregistered\s+({N})\s+(?:voters|people|nigerians)\b)"
     else:
         return []
-    return [("", m[1].strip().casefold()) for m in re.finditer(pattern, sentence, re.I)]
+    return [("", next(filter(None, m.groups())).strip().casefold()) for m in re.finditer(pattern, sentence, re.I)]
+
+
+# "When did it take place?" does; "What date did INEC pick?" does not.
+_ASKS_ABOUT_THE_PAST = re.compile(
+    r"\b(?:was|were|took place|last|previous|past|ago)\b|\bdid\b.*\b(?:hold|take place|happen|occur|vote)\b", re.I)
+
+
+def _long_ago(value: str, a: QueryAnalysis, sentence: str) -> bool:
+    """Whether this is an earlier election than the one that "when is the election?" asks about.
+
+    For a year after an election, "it was held on ..." is still the answer. A date from an
+    earlier round never is, unless the question names a year or speaks of the past. Nor is one
+    state's election that is over, when no state was named.
+    """
+    from app.services.query_analysis import NIGERIAN_STATES
+    if a.requires_history or a.clock.mode != "current" or a.target_years or a.upper_bound_year or _ASKS_ABOUT_THE_PAST.search(a.analysis_text):
+        return False
+    try:
+        day, today = date.fromisoformat(value), a.clock.valid_at.date()
+    except ValueError:
+        return False
+    # INEC writes "Nationwide (36 States & FCT)" beside the presidential election.
+    named = re.sub(r"\bnationwide\b(?: \([^)]*\))?", " ", sentence, flags=re.I)
+    one_state = not a.states and any(has(re.escape(state), named) for state in NIGERIAN_STATES)
+    return day < today - timedelta(days=0 if one_state else 366)
 
 
 def assess_facts(a: QueryAnalysis, e: QAEvidence) -> tuple[list[Binding], list[str]]:
@@ -459,7 +501,11 @@ def assess_facts(a: QueryAnalysis, e: QAEvidence) -> tuple[list[Binding], list[s
                 continue
             if req.predicate == "election.date":
                 history = a.requires_history or a.clock.mode == "previous"
-                pairs = _schedule(sentence, req, history) or _schedule_rows(sentence, req, a, e, history)
+                pairs = _schedule(sentence, req, history)
+                if pairs and not req.supplied:
+                    pairs = [pair for pair in pairs if not _long_ago(pair[1], a, sentence)]
+                elif not pairs:  # the other rows of a calendar say nothing about this one
+                    pairs = _schedule_rows(sentence, req, a, e, history)
             elif req.predicate == "registration.close":
                 pairs = _registration(sentence, req, a, body)
             elif req.predicate in ("candidate", "votes", "winner", "officeholder"):
@@ -479,6 +525,9 @@ def assess_facts(a: QueryAnalysis, e: QAEvidence) -> tuple[list[Binding], list[s
         supplied = req.supplied.casefold()
         if req.predicate == "voter.credential" and supplied:
             supplied = _credential_identity(req.supplied, body)
+            # "Voter card" is what everybody calls the PVC. A temporary card is another one.
+            if _VOTER_CARD.fullmatch(supplied):
+                supplied = next((value for value in sorted(values) if _PVC.fullmatch(value)), supplied)
         if req.supplied and values and (not supplied or supplied not in values):
             reasons.append("wrong_fact_value")
         if len(values) > 1 and not a.requires_history:

@@ -1,0 +1,72 @@
+{
+"en": [
+ ["Could you tell me the day we choose our next president?", "president", ["what day is the presidential election in Nigeria"], null, null],
+ ["On what date are Nigerians voting for governors?", "governor", ["date of governorship election Nigeria 2027"], "date", "On what date"],
+ ["When exactly will the presidential poll hold?", "president", ["when is the presidential election 2027"], "scope", "presidential poll"],
+ ["Is it possible to cast a ballot for my grandmother if she stays at home?", "proxy", ["can I vote on behalf of my grandmother", "voting by proxy Nigeria"], null, null],
+ ["Am I not allowed to vote in place of my husband?", "proxy", ["can I vote in place of my husband Nigeria"], null, null],
+ ["Nobody else can vote for me, right?", "proxy", ["can somebody else vote for me"], null, null],
+ ["Does INEC permit proxy voting?", "proxy", ["is proxy voting permitted by INEC"], null, null],
+ ["Can't somebody collect my ballot and vote on my behalf?", "proxy", ["can someone vote on my behalf"], null, null],
+ ["What time does voting finish on election day?", "hours", ["what time do polling units close"], "date", "election day"],
+ ["Is the governorship election next month?", "ask:date", ["is the governorship election next month"], "date", "next month"],
+ ["When is the election?", "ask:scope", ["when is the election in Nigeria"], "scope", "the election"],
+ ["What is the total number of people on the voter register?", "registered", ["how many registered voters in Nigeria"], null, null]
+],
+"pcm": [
+ ["Which day we go choose new president?", "president", ["what day is the presidential election"], "date", "Which day"],
+ ["Abeg tell me when governorship election dey come up", "governor", ["when is the governorship election"], "date", "governorship election"],
+ ["Presidential election, na which date INEC pick?", "president", ["what date did INEC pick for presidential election", "when is the presidential election"], "scope", "Presidential election"],
+ ["My mama no well, I fit go vote for am?", "proxy", ["can I vote on behalf of my sick mother"], null, null],
+ ["Na true say person no fit vote for him brother?", "proxy", ["can someone vote for their brother in Nigeria election", "voting on behalf of another person"], null, null],
+ ["E no dey allowed make another person use my name vote?", "proxy", ["is another person allowed to vote in my name"], null, null],
+ ["I no fit send somebody go vote for me?", "proxy", ["can I send somebody else to vote for me"], null, null],
+ ["Dem dey allow proxy voting for Naija?", "proxy", ["is proxy voting allowed in Nigeria"], null, null],
+ ["Wetin time dem dey lock polling unit?", "hours", ["what time do polling units close"], null, null],
+ ["Dem go do presidential election next week?", "ask:date", ["is the presidential election next week"], "date", "next week"],
+ ["When election go happen?", "ask:scope", ["when will the election happen"], "scope", "election"],
+ ["How many people don register to vote?", "registered", ["how many voters have registered in Nigeria"], null, null]
+],
+"ha": [
+ ["A wace rana 'yan Najeriya za su zaɓi sabon shugaban ƙasa?", "president", ["what day will Nigerians elect a new president", "when is the presidential election"], "date", "wace rana"],
+ ["Don Allah, zaɓen gwamnoni sai yaushe?", "governor", ["when is the governorship election"], "date", "zaɓen gwamnoni"],
+ ["Ina so in san ranar da za a gudanar da zaɓen shugaban ƙasa.", "president", ["date of the presidential election in Nigeria"], "date", "ranar"],
+ ["INEC ta sa ranar zaɓen gwamna?", "governor", ["when is the governorship election according to INEC"], "scope", "zaɓen gwamna"],
+ ["Mahaifiyata ba ta da lafiya, ba zan iya kaɗa mata ƙuri'a ba?", "proxy", ["can I vote on behalf of my sick mother"], null, null],
+ ["Ashe wani ba zai iya yin zaɓe da sunana ba?", "proxy", ["can someone else vote in my name"], null, null],
+ ["Bazai yiwu in tura ɗan'uwana ya yi mini zaɓe ba?", "proxy", ["can I send my brother to vote on my behalf"], null, null],
+ ["Ba a yarda mutum ya jefa ƙuri'a a madadin matarsa ba?", "proxy", ["is a person allowed to vote on behalf of his wife"], null, null],
+ ["Ban iya zuwa rumfa ba, wani zai iya zaɓa mini?", "proxy", ["I cannot go to the polling unit, can somebody else vote for me"], null, null],
+ ["Shin gobe ne zaɓen shugaban ƙasa?", "ask:date", ["is the presidential election tomorrow"], "date", "gobe"],
+ ["Yaushe za a yi zaɓe?", "ask:scope", ["when is the election"], "scope", "zaɓe"],
+ ["Ƙarfe nawa ake rufe rumfar zaɓe?", "hours", ["what time do polling units close"], null, null]
+],
+"yo": [
+ ["Ọjọ́ wo ni a máa yan ààrẹ tuntun?", "president", ["what day will we elect a new president"], "date", "Ọjọ́ wo"],
+ ["Ẹ jọ̀ọ́, nígbà wo ni ìdìbò àwọn gómìnà máa wáyé?", "governor", ["when will the governorship elections take place"], "date", "ìdìbò àwọn gómìnà"],
+ ["Mo fẹ́ mọ ọjọ́ ìdìbò ààrẹ Nàìjíríà.", "president", ["Nigeria presidential election date"], "date", "ọjọ́ ìdìbò ààrẹ"],
+ ["Déètì wo ni INEC mú fún ìdìbò gómìnà?", "governor", ["which date did INEC choose for the governorship election"], "scope", "ìdìbò gómìnà"],
+ ["Ara ìyá mi ò yá, ṣé mi ò lè bá a dìbò?", "proxy", ["can I vote on behalf of my sick mother"], null, null],
+ ["Ṣé ẹlòmíì ò lè fi orúkọ mi dìbò?", "proxy", ["can another person vote with my name"], null, null],
+ ["Mi ò lè rán ẹ̀gbọ́n mi kó lọ dìbò fún mi?", "proxy", ["can I send my sibling to vote on my behalf"], null, null],
+ ["Ṣé wọn kì í gbà kí ọkọ dìbò fún ìyàwó rẹ̀?", "proxy", ["is a husband allowed to vote on behalf of his wife"], null, null],
+ ["Ṣé kò sí àyè fún ìdìbò nípò ẹlòmíràn?", "proxy", ["is proxy voting allowed"], null, null],
+ ["Ṣé ọ̀la ni wọ́n máa dìbò ààrẹ?", "ask:date", ["is the presidential election tomorrow"], "date", "ọ̀la"],
+ ["Ìgbà wo ni ìdìbò máa wáyé?", "ask:scope", ["when will the election take place"], "scope", "ìdìbò"],
+ ["Aago mélòó ni wọ́n máa ń ti ibùdó ìdìbò?", "hours", ["what time do polling units close"], null, null]
+],
+"ig": [
+ ["Olee ụbọchị anyị ga-ahọpụta onyeisi ala ọhụrụ?", "president", ["what day will we elect a new president"], "date", "Olee ụbọchị"],
+ ["Biko, olee mgbe ntuli aka ndị gọvanọ ga-abịa?", "governor", ["when is the governorship election coming"], "date", "ntuli aka ndị gọvanọ"],
+ ["Achọrọ m ịma ụbọchị ntuli aka onye isi ala.", "president", ["presidential election date Nigeria"], "date", "ụbọchị ntuli aka"],
+ ["Kedu deeti INEC họpụtara maka ntuli aka gọvanọ?", "governor", ["what date did INEC choose for the governorship election"], "scope", "ntuli aka gọvanọ"],
+ ["Nne m anaghị agbasi ike, enweghị m ike ịtụrụ ya vootu?", "proxy", ["can I vote on behalf of my sick mother"], null, null],
+ ["Mmadụ ọzọ agaghị eji aha m tụọ vootu?", "proxy", ["can another person use my name to vote"], null, null],
+ ["Ọ bụ na e nweghị ike iziga nwanne m ka ọ tụọrọ m vootu?", "proxy", ["can I send my sibling to vote for me"], null, null],
+ ["A naghị ekwe ka di tụọ vootu n'aha nwunye ya?", "proxy", ["is a husband allowed to vote on behalf of his wife"], null, null],
+ ["INEC anaghị anabata ịtụ vootu n'ọnọdụ onye ọzọ?", "proxy", ["does INEC accept voting in place of another person"], null, null],
+ ["Ọ̀ bụ echi ka a ga-eme ntuli aka onyeisi ala?", "ask:date", ["is the presidential election tomorrow"], "date", "echi"],
+ ["Kedu mgbe ntuli aka ga-adị?", "ask:scope", ["when will the election be"], "scope", "ntuli aka"],
+ ["Elekere ole ka a na-emechi ebe ịtụ vootu?", "hours", ["what time do polling units close"], null, null]
+]
+}

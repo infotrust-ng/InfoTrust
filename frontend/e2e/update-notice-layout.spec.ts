@@ -1,11 +1,11 @@
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test'
-import { setHost } from './support/helpers'
+import { setHost, firstWorkerReady } from './support/helpers'
 
 /** The "new version" notice on phones and desktop: placement, size and tap targets. */
 
 async function showNotice(page: Page, request: APIRequestContext) {
   await page.goto('/')
-  await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration())?.active?.state === 'activated', null, { timeout: 30_000 })
+  await firstWorkerReady(page)
   await setHost(request, { build: 'B' })
   await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update())
   const notice = page.getByTestId('new-version-notice')

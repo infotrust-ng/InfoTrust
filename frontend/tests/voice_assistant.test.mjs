@@ -55,11 +55,9 @@ test('the voice interface is InfoTrust Voice: no speech-provider names or provid
   assert.match(mode, />InfoTrust Voice</);
 });
 
-test('the voice interface offers no language choice and no experimental languages', () => {
+test('the voice interface takes its languages from the one shared list', () => {
   for (const f of source('src/components/voice')) {
-    const text = readFileSync(f, 'utf8');
-    assert.doesNotMatch(text, /<select|<option|setLanguage/, `${f} must not render a language selector`);
-    assert.doesNotMatch(text, /Pidgin|Yoruba|Hausa|Igbo|experimental|not yet supported/i, f);
+    assert.doesNotMatch(readFileSync(f, 'utf8'), /Pidgin|Yoruba|Hausa|Igbo/i, f);
   }
   // The language list and the unmounted floating panel that rendered it are gone.
   const shared = readFileSync(join(root, 'src/services/voiceAssistant.ts'), 'utf8');

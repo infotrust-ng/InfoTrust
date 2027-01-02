@@ -5,16 +5,18 @@ InfoTrust is an electoral claim-verification **system**, not a single model. It 
 submissions, ranks them for human review, matches them to earlier published fact-checks, retrieves approved evidence,
 produces evidence-grounded **preliminary** assessments, and publishes only human-approved reports with verifiable
 integrity hashes.
-- **Components:** Google Gemini `gemini-3.5-flash-lite` (pinned; multimodal claim extraction, translation and question answering),
-  `gemini-3.5-transcribe` (speech-to-text) and `gemini-3.8-flash-tts` (text-to-speech) when the Gemini voice path is used.
-  Online voice speech-to-text and text-to-speech: ElevenLabs (`scribe_v3`, `eleven_multilingual_v2`) when
-  `ELEVENLABS_API_KEY` is set; the speech provider never writes the answer, it only transcribes and reads the validated
-  QA answer. (Provider names are disclosed here for responsible-AI transparency; the UI itself is branded InfoTrust Voice.)
+- **Components:** Google Gemini `gemini-3.5-flash-lite` (pinned; multimodal claim extraction, translation and question answering).
+  Voice: ElevenLabs is the only speech service. `scribe_v3` hears all five languages; `eleven_multilingual_v2` speaks English. In Pidgin, Hausa,
+  Yoruba and Igbo only native speakers' approved recordings of the prepared answers are meant to be played, and other answers are shown in writing; there are
+  no recordings yet, so these languages are silent. ElevenLabs voices for Pidgin (`eleven_multilingual_v2`, an English voice), Hausa and Yoruba (`eleven_v3`) are
+  experimental and **off** until a native speaker approves them. Igbo is never spoken by a computer. The speech service never writes the answer, it only transcribes
+  and reads the validated QA answer. (Provider names are disclosed here for responsible-AI transparency; the UI itself is branded InfoTrust Voice.)
   TypeSafe JEV `jev-1.14.0` (the only judge of claims; with it off, every claim goes to a person. Published evaluation
   results were measured with the earlier Gemini judge). Deterministic rules: triage `triage-v1`,
   matching `match-v2` (lexical, with an offline Hausa/Yoruba/Igbo/Pidgin election glossary), evidence gate, temporal eligibility, fact grounding, citation validation. Media metadata inspection.
   RFC 8785 / SHA-256 / Merkle integrity, with an Arbitrum One anchor contract.
-- **Version / date:** AI4Elections submission build, 2026-12-12 (triage `triage-v1`, matching `match-v2`).
+- **Version / date:** AI4Elections submission build, 2026-12-12 (triage `triage-v1`, matching `match-v2`); voice and
+  languages updated 2026-12-29.
 - **Authors:** InfoTrust team, with AI coding assistants (see the README disclosure).
 - **No model was trained or fine-tuned** by the team.
 
@@ -38,8 +40,8 @@ blind held-out v3 (160 matching pairs); blind held-out v1 (120 + 80) and v2 (150
 synthetic and agent-labelled; project fact-check benchmark (110 claims, 72 questions) whose **evidence** is a private,
 hash-checked snapshot of 17 real public INEC web pages (only a metadata manifest is redistributed; no full text is in this
 repository). **Synthetic share of labelled evaluation data: 100%** — every label is organiser-supplied or agent-written,
-not human-verified. The real INEC pages are evidence documents, not labels, and none has been approved for citation in the
-live application.
+not human-verified. The real INEC pages are evidence documents, not labels. Separately from this benchmark, 14 INEC documents
+had been approved for citation in the live application by 2026-12-19.
 Known gaps: no human-verified labels, little native-speaker validation for ha/yo/ig, and no real WhatsApp corpora (by
 design: personal data).
 
@@ -68,6 +70,34 @@ and v2 was used for acceptance. Leakage checks: checksums, rules frozen before t
 `spread_score` for triage (InfoTrust reaches 50% of urgent claims after 16 reads vs 73); offline vs ideal judge for
 verdicts. Full details: `EVALUATION_REPORT.md`.
 
+**Voice, real services, 2026-12-27** (computer-made questions, one or two sentences a language; far too few for a rate):
+
+| Language | Words heard, with no language hint | What the person got | Voice by default |
+|---|---|---|---|
+| English | all, 2 of 2 sentences | the right date | **on** |
+| Nigerian Pidgin | all, 2 of 2 sentences | the right date, but in English: the translation service failed | off, written |
+| Hausa | 33% and 76% | "not found", twice | off, written |
+| Yoruba | none (written down as Dutch and Hebrew) | "I can only help with election questions", twice | off, written |
+| Igbo | 84% and 100% | a question back; "not found" | off, written |
+
+When the speech service was told which language to expect, the average for the same four Hausa and Yoruba recordings rose from 19%
+to 69% of the words. No answer lacked an approved source and no number was changed. **No native speaker has checked any of
+the four languages, and no real person or phone has been tested.** Details: `EVALUATION_REPORT.md` §4h.
+
+**Five prepared questions in each language, 2026-12-29** (computer voices, ElevenLabs listening, told which language to expect):
+
+| Language | Words heard | Recognised | “Did you mean …?” | Usual search | Wrong question |
+|---|---|---|---|---|---|
+| Nigerian Pidgin | 90% | 3 of 5 | 0 | 2 | **0** |
+| Hausa | 70% | 1 of 5 | 3 | 1 | **0** |
+| Yoruba | 67% | 3 of 5 | 2 | 0 | **0** |
+| Igbo | 88% | 2 of 5 | 3 | 0 | **0** |
+
+**Typed questions in the four languages, 2026-12-29** (176 new questions, real INEC pages, *scripted* model and translator): on the first
+run 34 of 44 were right in Pidgin, 28 in Hausa, 28 in Yoruba and 27 in Igbo. The search was repaired afterwards. A test with the real model
+stopped after 12 of 100 new questions, all English (6 right, 5 not answered, 1 right answer that the fixed marking rule counted as wrong), so its understanding of the four languages has
+not been measured. Details: `EVALUATION_REPORT.md` §4i.
+
 ## Error analysis
 - **False positive** (a harmless or legitimate post placed high): reviewer time is spent. No content is removed or
   labelled, so the speaker is not harmed.
@@ -76,6 +106,9 @@ verdicts. Full details: `EVALUATION_REPORT.md`.
 - **False match** (6/100 in v2 acceptance, 3/100 after the review fixes; predicate changes): a reviewer could be pointed to the wrong earlier report.
   Mitigations: reviewer-only display, must-confirm, label and date shown, never automatic.
 - **Missed match** (recall 0.29): duplicated reviewer effort, but safe.
+- **Misheard speech:** a question that is not understood must not be answered. The app then asks again. A lost "not" is the most
+  dangerous case: one Yoruba test question lost it with every service tried, and the app asks for it to be repeated. As a backup, the five
+  prepared questions can be tapped on the voice screen, and “Did you mean …?” has a Yes and a No to tap.
 - **Wrong verdict:** no supported↔false flips and no definitive verdict without eligible evidence in the benchmark.
   The dominant error is **false abstention** (39% with an ideal judge). Users bear the lost usefulness; nobody is
   wrongly labelled.
@@ -90,7 +123,9 @@ verdicts. Full details: `EVALUATION_REPORT.md`.
   questions it covers, not on full sentences (v3 recall 0 for ha, yo and ig).
 - **Popularity:** reach never changes truth and adds at most 10 points. On the official set, sorting by `spread_score`
   was no better than arrival order.
-- Not tested: dialect variation within languages, regional naming variants, and gender or disability groups (no such
+- **Voice:** English speakers get spoken answers; the others get written ones until a native speaker approves their voice. This
+  is unequal, above all for people who cannot read, and is stated openly rather than offering speech nobody has checked.
+- Not tested: dialect variation within languages, accents, regional naming variants, and gender or disability groups (no such
   features are used).
 
 ## Uncertainty and abstention
@@ -111,8 +146,9 @@ non-public result.
 ## Ethical and legal considerations
 Nonpartisan by construction (above). There is no persuasion or targeting feature. Data protection follows **NDPA 2023**
 principles: authentication, data minimisation, private object storage, 30-day retention with automatic purge and
-redaction, no media content in logs, and credential redaction. Electoral law: the system does not declare results or
-eligibility, and no live electoral system is accessed. Public INEC pages were read once, for evidence only. Misuse risks
+redaction, no media content in logs, and credential redaction. Questions go to outside companies (Google; ElevenLabs for voice) under their
+terms; a public service needs a paid Google account (`SAFETY_AND_LIMITATIONS.md` §3). Electoral law: the system does not declare results or
+eligibility, and no live electoral system is accessed. Public pages of electoral commissions were read for evidence only. Misuse risks
 (using matching to attack opponents, presenting preliminary labels as verdicts, using the tool for profiling) are
 mitigated by reviewer-only matching, the private preliminary design, a published-only corpus and the absence of any
 person-level profiling.
@@ -120,5 +156,5 @@ person-level profiling.
 ## Maintenance
 Monitoring: structured logs, a Prometheus `/metrics` endpoint, and readiness checks. Re-evaluation: rerun the Track 1 and
 fact-check benchmarks on every change (commands in `EVALUATION_REPORT.md`). Pinned model versions are re-validated
-before any change. Retired Gemini models are refused. Rule vocabulary for ha/yo/ig needs native-speaker review. Contact:
+before any change. Retired Gemini models are refused. Rule vocabulary, answer wording and voices for pcm/ha/yo/ig need native-speaker review. Contact:
 support@infotrust.ng (project address) or a repository issue.

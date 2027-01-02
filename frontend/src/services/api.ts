@@ -3,6 +3,7 @@ import type {
   AuthConfig,
   AuthMe,
   ClaimDetailResponse,
+  CommonAnswer,
   DocumentApprovalRequest,
   DocumentApprovalResult,
   ApprovedPage,
@@ -18,6 +19,7 @@ import type {
   QARetrievalRunSummary,
   QASpeechBinding,
   QaStatus,
+  SavedSourcesCheck,
   VoiceAgentSession,
   VoiceStatus,
   VoiceTranscription,
@@ -542,6 +544,19 @@ export class ApiClient {
     });
   }
 
+  /** Only the numbers of the sources are sent, never a question. */
+  async checkSavedSources(evidenceIds: string[], options?: RequestOptions) {
+    return this.request<SavedSourcesCheck>('/api/v1/saved-answers/check', {
+      method: 'POST',
+      body: JSON.stringify({ evidence_ids: evidenceIds }),
+      ...options,
+    });
+  }
+
+  async getCommonAnswers(options?: RequestOptions) {
+    return this.request<{ answers: CommonAnswer[] }>('/api/v1/saved-answers/common', { method: 'GET', ...options });
+  }
+
   async getQaRuns(limit: number = 20, options?: RequestOptions) {
     return this.request<{ items: QARetrievalRunSummary[] }>(
       `/api/v1/qa/runs?limit=${Math.max(1, Math.min(100, limit))}`,
@@ -590,16 +605,19 @@ export class ApiClient {
     });
   }
 
-  /** Sends recorded audio for transcription. Returns the transcript only, never an answer. */
+  /**
+   * Sends recorded audio for transcription. Returns the transcript only, never an answer.
+   * `hint` is the language to expect; the transcript may still be in another one.
+   */
   async transcribeVoice(
     audio: Blob,
     mimeType: string,
     durationMs: number,
-    language?: QALanguage | null,
+    hint?: QALanguage | null,
     options?: RequestOptions
   ) {
     const params = new URLSearchParams({ duration_ms: String(Math.max(1, Math.round(durationMs))) });
-    if (language) params.set('language', language);
+    if (hint) params.set('hint', hint);
     return this.request<VoiceTranscription>(`/api/v1/voice/transcribe?${params}`, {
       method: 'POST',
       body: audio,
@@ -616,6 +634,7 @@ export class ApiClient {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'audio/wav, application/json', ...(options?.headers || {}) },
         body: JSON.stringify(binding),
+        signal: options?.signal,
       });
     } catch (err: any) {
       throw new ApiError(err?.message || 'Network request failed.', 'NETWORK_ERROR', 0);

@@ -47,6 +47,7 @@ def test_qa_and_voice_use_the_same_rules():
 def test_days_and_times_match_however_they_are_written():
     from app.modules.ai.grounding import statement_issues
 
+    # INEC's notice of December 2026. INEC later extended the last day to 7 January 2027.
     notice = ("PVC collection will take place from Monday, 7th to Sunday, 13th December, 2026, between 9.00am and "
               "3.00pm daily, then from Monday, 14th to Thursday, 31st December, 2026.")
     for text in ("Collection runs from Monday, 14th to Thursday, 31st December, 2026.",

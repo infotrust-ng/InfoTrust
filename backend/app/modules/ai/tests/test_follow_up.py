@@ -98,8 +98,10 @@ def test_the_pipeline_completes_a_follow_up():
     pipeline = QuestionAnsweringPipeline(model)
     assert pipeline.complete_follow_up("What about governorship?", asked()) == "When is the governorship election?"
     assert pipeline.complete_follow_up("How do I vote on election day?", asked()) is None
-    assert pipeline.complete_follow_up("What about governorship?", asked(), "ha") is None
     assert len(model.requests) == 1
+    # Someone speaking Hausa may still say a short follow-up in English.
+    assert pipeline.complete_follow_up("What about governorship?", asked(), "ha")
+    assert model.requests[1].language == "ha"
 
 
 @pytest.mark.parametrize("error", [ProviderError("RATE_LIMIT", True), RuntimeError("x")])
@@ -114,3 +116,45 @@ def test_follow_ups_use_the_backup_when_gemini_is_busy():
     provider = BackupQAProvider(Model(ProviderError("RATE_LIMIT", True)), backup)
     assert QuestionAnsweringPipeline(provider).complete_follow_up("What about governorship?", asked())
     assert len(backup.requests) == 1
+
+
+HAUSA, YORUBA = "Yaushe ne zaɓen shugaban ƙasa?", "Ìgbà wo ni ìdìbò ààrẹ?"
+IGBO, PIDGIN = "Kedu mgbe a ga-eme ntuli aka onyeisi ala?", "When dem go do presidential election?"
+
+
+@pytest.mark.parametrize("text,language,full", [
+    ("What about governorship?", "en", "When is the governorship election?"),
+    ("Governorship nko?", "pcm", "When governorship election go be?"),
+    ("Zaɓen gwamna fa?", "ha", "Yaushe ne zaɓen gwamna?"),
+    ("Ti gómìnà ńkọ́?", "yo", "Ìgbà wo ni ìdìbò gómìnà?"),
+    ("Kedu maka gọvanọ?", "ig", "Kedu mgbe a ga-eme ntuli aka gọvanọ?"),
+])
+@pytest.mark.parametrize("before", [WHEN, PIDGIN, HAUSA, YORUBA, IGBO])
+def test_a_follow_up_keeps_the_topic_in_and_across_every_language(text, language, full, before):
+    model = Model(full)
+    assert needs_earlier(text, asked(before), language)
+    assert QuestionAnsweringPipeline(model).complete_follow_up(text, asked(before), language) == full
+
+
+@pytest.mark.parametrize("text,language,before,full,accepted", [
+    # A place or a year nobody mentioned.
+    ("Governorship nko?", "pcm", WHEN, "When governorship election go be for Lagos?", False),
+    ("Zaɓen gwamna fa?", "ha", WHEN, "Yaushe ne zaɓen gwamna na 2027?", False),
+    # Something just said is missing.
+    ("Governorship for Kano nko?", "pcm", WHEN, "When governorship election go be?", False),
+    # A "not" must be kept, in every language and across them.
+    ("Lagos nko?", "pcm", "Who no fit vote for Kano?", "Who fit vote for Lagos?", False),
+    ("Lagos nko?", "pcm", "Who no fit vote for Kano?", "Who no fit vote for Lagos?", True),
+    ("Kano fa?", "ha", "Wa ba zai iya zaɓe ba a Legas?", "Wa zai iya zaɓe a Kano?", False),
+    ("Kano fa?", "ha", "Wa ba zai iya zaɓe ba a Legas?", "Wa ba zai iya zaɓe ba a Kano?", True),
+    ("Kano ńkọ́?", "yo", "Ta ni kò lè dìbò ní Èkó?", "Ta ni lè dìbò ní Kano?", False),
+    ("Kano ńkọ́?", "yo", "Ta ni kò lè dìbò ní Èkó?", "Ta ni kò lè dìbò ní Kano?", True),
+    ("Kedu maka Kano?", "ig", "Onye na-enweghị ike ịtụ vootu na Lagos?", "Onye nwere ike ịtụ vootu na Kano?", False),
+    ("Kano nko?", "pcm", "Who cannot vote in Lagos?", "Who fit vote for Kano?", False),
+    # Nor may one be added, or one kind become another.
+    ("Governorship nko?", "pcm", WHEN, "When governorship election no go be?", False),
+    ("And in Lagos?", "en", "Can I vote without a PVC?", "Can I not vote with a PVC in Lagos?", False),
+])
+def test_code_vouches_for_every_language(text, language, before, full, accepted):
+    model = ModelFollowUp(depends_on_earlier=True, full_question=full, uncertain=False)
+    assert completed_question(text, asked(before), model, language) == (full if accepted else None)

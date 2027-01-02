@@ -155,7 +155,7 @@ To ensure maximum real-world efficacy during Nigerian elections, the platform ha
 1. **Voters with Albinism & Low Vision**:
    * Complies with the **Albino Foundation (TAF Africa)** guidelines by mitigating screen glare and supporting instant high-contrast inversion for photophobia relief.
 2. **Voters with Visual Impairments (Braille & Non-Braille literate)**:
-   * The built-in online speech reads validated answers aloud in **English only**; multilingual typed interaction is supported, but multilingual voice has not been validated and is not advertised.
+   * The built-in online speech reads validated answers aloud in **English only** by default. Questions in Pidgin, Hausa, Yoruba and Igbo are answered in writing, translated by computer. Their voices are experimental, switched off, and not checked by native speakers. Someone who cannot read the screen therefore needs English, or a screen reader that can read the language.
 3. **Hearing Impaired & Deaf Voters**:
    * Aligns with **EC30PWD graphical voter guidelines** by ensuring all audio evidence has synchronized text transcripts and visual verification badges.
 4. **Usability Testing Partner Protocol**:
