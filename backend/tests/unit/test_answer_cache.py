@@ -22,6 +22,9 @@ from app.modules.ai.providers.base import ProviderError
 from app.modules.ai.providers.qa import ProviderReply
 from app.modules.ai.qa import QuestionAnsweringPipeline
 from app.modules.ai.qa_schemas import ModelAnswer, ModelFollowUp, ModelQuestionUnderstanding
+from app.modules.ai.providers.translation import TranslationProviderResponse
+from app.modules.ai.translation import TranslationPipeline
+from app.modules.ai.translation_schemas import ModelTranslation
 from app.services.answer_cache import AnswerCache, answer_key
 
 NOW = datetime.now(timezone.utc)
@@ -157,7 +160,8 @@ def test_answers_expire_and_the_oldest_make_room(site):
 
     def answer(**changes):
         found = {"mock": False, "answer_prompt_version": "v", "model_versions": ["gemini"], **changes}
-        return SimpleNamespace(outcome=found.pop("outcome", "answered"), diagnostics=SimpleNamespace(**found))
+        kept = [SimpleNamespace(key=key) for key in found.pop("caveats", ())]
+        return SimpleNamespace(outcome=found.pop("outcome", "answered"), caveats=kept, diagnostics=SimpleNamespace(**found))
 
     cache.put("a", answer())
     cache.put("backup", answer(model_versions=["groq/x"]))
@@ -169,7 +173,8 @@ def test_answers_expire_and_the_oldest_make_room(site):
         cache.put(key, answer())
     assert cache.get("a") is None and cache.get("c") is not None
     for skipped in (answer(mock=True), answer(answer_prompt_version=None), answer(outcome="insufficient_evidence"),
-                    answer(outcome="needs_clarification"), answer(outcome="conflicting_evidence")):
+                    answer(outcome="needs_clarification"), answer(outcome="conflicting_evidence"),
+                    answer(caveats=["translation_unavailable"])):
         cache.put("skipped", skipped)
         assert cache.get("skipped") is None
 
@@ -409,3 +414,148 @@ def test_tell_me_more_answers_the_last_question_and_reads_all_of_it(turns):
 def test_tell_me_more_with_nothing_before_is_an_ordinary_question(turns):
     data = turns.say("Tell me more")
     assert turns.asked == ["Tell me more"] and "turn" not in data
+
+
+# --- one question in other words ---------------------------------------------
+
+THE_DATE = "The 2027 presidential election will hold on Saturday, 16 January 2027."
+LANGUAGE_SAYS = {
+    "ha": "Zaɓen shugaban ƙasa na 2027 zai gudana ranar Saturday, 16 January 2027.",
+}
+
+
+class Dates(Model):
+    """Reads the question as given in ``reads``, and writes the date from the source."""
+
+    def __init__(self):
+        super().__init__()
+        self.reads: dict[str, str] = {}
+        self.written = 0
+
+    def understand(self, request):
+        reply = super().understand(request)
+        return ProviderReply(value=reply.value.model_copy(update={
+            "intent": "election_schedule", "topics": [],
+            "search_queries_en": [self.reads.get(request.question, request.question)]}),
+            model_version=self.version, attempts=1, usage=None)
+
+    def answer(self, request):
+        self.written += 1
+        said = next(item.excerpt for item in request.evidence)
+        return ProviderReply(value=ModelAnswer(
+            outcome="answered", statements=[{"text": said, "source_ids": ["S1"]}], conflicts=[],
+            instructions_in_evidence=False, uncertain=False), model_version=self.version, attempts=1, usage=None)
+
+
+class Translator:
+    provider, model, mock = "gemini", "test", False
+
+    def __init__(self):
+        self.fail, self.asked, self.wrong = False, [], False
+
+    def translate(self, request):
+        self.asked.append(request.target_language)
+        if self.fail:
+            raise ProviderError("PROVIDER_UNAVAILABLE", True)
+        text = "when is the presidential election" if request.target_language == "en" else LANGUAGE_SAYS["ha"]
+        text = text.replace("16", "17") if self.wrong else text
+        return TranslationProviderResponse(translation=ModelTranslation(
+            source_language=request.source_language, target_language=request.target_language, translated_text=text,
+            confidence=0.95, uncertain=False, abstained=False, ambiguity_flags=[],
+            preservation={name: "preserved" for name in ModelTranslation.model_fields["preservation"].annotation.model_fields}),
+            model_version="test")
+
+
+@pytest.fixture
+def dates(site, monkeypatch):
+    with site.make() as db:
+        for number, (title, text, kind) in enumerate((
+                ("Date of the presidential election", THE_DATE, "presidential"),
+                ("Date of the governorship election",
+                 "The 2027 governorship election will hold on Saturday, 6 February 2027.", "governorship"))):
+            db.add(Document(
+                source_id=site.ids.source, title=title, text_content=text, content_hash=str(number + 1) * 64,
+                canonical_url=f"https://inec.example.invalid/{kind}", normalisation_version="t",
+                retrieved_at=NOW - timedelta(hours=1), created_at=NOW - timedelta(hours=1),
+                reviewed_by=db.query(User).first().id, reviewed_at=NOW - timedelta(hours=1), is_public=True,
+                jurisdiction="nigeria", election_type=kind))
+        db.commit()
+    model, translator = Dates(), Translator()
+    monkeypatch.setattr(qa, "get_qa_pipeline", lambda _: QuestionAnsweringPipeline(
+        model, translation_pipeline=TranslationPipeline(translator)))
+    return SimpleNamespace(ask=site.ask, model=model, make=site.make, translator=translator)
+
+
+def _said(data):
+    return [item["text"]["text"] for item in data["statements"]]
+
+
+def test_the_same_date_asked_in_other_words_is_written_only_once(dates):
+    first = dates.ask("When is the presidential election?")
+    again = dates.ask("What date is fixed for the presidential election in Nigeria?")
+    assert _said(first) == _said(again) == [THE_DATE]
+    assert dates.model.calls == 2 and dates.model.written == 1  # both were read and searched for
+    assert again["original_question"].startswith("What date") and again["question_id"] != first["question_id"]
+
+
+@pytest.mark.parametrize("text", [
+    "When is the governorship election?", "When is the presidential election in Kano?",
+    "Is the presidential election on 13 February 2027?", "When was the 2023 presidential election?",
+    "When is the presidential election not holding?", "When was the presidential election postponed?",
+    "When was the presidential election scheduled?", "When did INEC set the presidential election?",
+    "When is the presidential election campaign?", "When is the presidential election, and who won it?",
+    "How many days until the presidential election?"])
+def test_a_question_that_asks_anything_else_never_shares_the_answer(dates, text):
+    dates.ask("When is the presidential election?")
+    with dates.make() as db:
+        dates.model.written = 0
+        seen = []
+        original = AnswerCache.get
+        AnswerCache.get = lambda self, key: seen.append(original(self, key)) or seen[-1]
+        try:
+            dates.ask(text)
+        finally:
+            AnswerCache.get = original
+        assert not any(seen) and db is not None
+
+
+def test_a_changed_page_ends_the_shared_answer(dates):
+    dates.ask("When is the presidential election?")
+    with dates.make() as db:
+        page = db.query(Document).filter_by(election_type="presidential").one()
+        page.text_content = "The 2027 presidential election will hold on Saturday, 23 January 2027."
+        page.reviewed_at = datetime.now(timezone.utc)
+        db.commit()
+    assert _said(dates.ask("What date is the presidential election?")) == [
+        "The 2027 presidential election will hold on Saturday, 23 January 2027."]
+
+
+def test_each_language_has_its_own_answer_and_a_failed_translation_is_not_kept(dates):
+    hausa = "Yaushe ne zaɓen shugaban ƙasa?"
+    dates.model.reads[hausa] = "when is the presidential election"
+    dates.ask("When is the presidential election?")
+    dates.translator.fail = True
+    assert dates.ask(hausa, "ha")["statements"][0]["translation"] is None  # English, as before
+    dates.translator.fail = False
+    # The next person gets the translation, and not the English answer for half an hour.
+    assert dates.ask(hausa, "ha")["statements"][0]["translation"]["text"] == LANGUAGE_SAYS["ha"]
+
+
+def test_a_checked_sentence_is_translated_once(dates):
+    asked = ["Yaushe ne zaɓen shugaban ƙasa?", "Shin yaushe ne zaɓen shugaban ƙasa a Kano?"]
+    dates.model.reads.update({asked[0]: "when is the presidential election",
+                              asked[1]: "when is the presidential election, on which weekday"})
+    first = dates.ask(asked[0], "ha")["statements"][0]["translation"]["text"]
+    again = dates.ask(asked[1], "ha")
+    assert dates.model.written == 2  # another question: the answer itself is written again
+    assert dates.translator.asked.count("ha") == 1 and first == LANGUAGE_SAYS["ha"]
+    assert all(item["translation"]["text"] == first for item in again["statements"])
+
+
+def test_a_translation_that_failed_a_check_is_never_kept(dates):
+    hausa = "Yaushe ne zaɓen shugaban ƙasa?"
+    dates.model.reads[hausa] = "when is the presidential election"
+    dates.translator.wrong = True  # another day than the source gives
+    assert dates.ask(hausa, "ha")["statements"][0]["translation"] is None
+    dates.translator.wrong = False
+    assert dates.ask(hausa, "ha")["statements"][0]["translation"]["text"] == LANGUAGE_SAYS["ha"]

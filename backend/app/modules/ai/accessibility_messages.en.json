@@ -395,7 +395,8 @@
         "translation_not_configured": "answer_not_translated",
         "translation_rejected": "answer_not_translated",
         "uncertain_language": "choose_language",
-        "unknown_language": "choose_language"
+        "unknown_language": "choose_language",
+        "unsourced_download_day": "answer_limited"
       }
     },
     "voice": {

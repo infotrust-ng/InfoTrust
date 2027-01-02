@@ -28,6 +28,7 @@ from app.modules.ai.language import LanguagePipeline
 from app.modules.ai.providers.groq import BackupLanguageProvider, BackupQAProvider, GroqConfig, GroqProvider
 from app.modules.ai.providers.language import GeminiLanguageProvider
 from app.modules.ai.providers.qa import MockQAProvider, create_gemini_qa_provider
+from app.modules.ai.providers.promptly import SLOW_TEXT, SecondChanceLanguage, SecondChanceTranslation
 from app.modules.ai.providers.translation import GeminiTranslationProvider
 from app.modules.ai.qa import QuestionAnsweringPipeline
 from app.modules.ai.follow_up import MAX_EARLIER, without_link
@@ -37,7 +38,7 @@ from app.modules.ai.qa_schemas import (
 from app.modules.ai.spoken_answer import UNDATED_GUIDANCE
 from app.modules.ai.translation import TranslationPipeline
 from app.schemas.common import DataEnvelope
-from app.services.answer_cache import answer_cache, answer_key
+from app.services.answer_cache import answer_cache, answer_key, same_question_key
 from app.services.document_lifecycle import record_conflict
 from app.services.embeddings import embed_query, embedding_configured
 from app.services.evidence_gate import select_evidence
@@ -83,8 +84,9 @@ def get_qa_pipeline(settings: Settings) -> QuestionAnsweringPipeline:
         )
         groq_key = settings.groq_api_key.strip()
         # With a backup, one quick retry is enough before switching provider.
-        provider = create_gemini_qa_provider(cfg, **({"max_attempts": 2} if groq_key else {}))
-        language_provider = GeminiLanguageProvider(cfg)
+        provider = create_gemini_qa_provider(
+            cfg, slow_after=SLOW_TEXT, **({"max_attempts": 2} if groq_key else {}))
+        language_provider = SecondChanceLanguage(GeminiLanguageProvider(cfg))
         if groq_key:
             backup = GroqProvider(GroqConfig(api_key=groq_key, model=settings.groq_model))
             provider = BackupQAProvider(provider, backup)
@@ -95,7 +97,7 @@ def get_qa_pipeline(settings: Settings) -> QuestionAnsweringPipeline:
         # it must never become evidence sufficiency or a silent English answer.
         language_pipeline = LanguagePipeline(language_provider)
         translation_pipeline = TranslationPipeline(
-            GeminiTranslationProvider(cfg),
+            SecondChanceTranslation(GeminiTranslationProvider(cfg)),
             language_pipeline,
         )
         return QuestionAnsweringPipeline(
@@ -606,7 +608,25 @@ def _answer_question(
                 },
             )
 
-    response: QAResponse = pipeline.answer(plan, evidence)
+    shared = None
+    cache = answer_cache(settings) if settings.gemini_api_key.strip() else None
+    if cache is not None and selection is not None and selection.sufficient:
+        try:
+            shared = same_question_key(db, settings, plan, selection.analysis, evidence, question.asked_at)
+        except Exception as error:  # noqa: BLE001 - reuse is optional and must never cost an answer
+            logger.warning("qa.reuse.unavailable", extra={"qa": {"error_type": type(error).__name__}})
+            db.rollback()
+    known = cache.get(shared) if shared else None
+    if known is not None:
+        logger.info("qa.reuse.same_question", extra={"qa": {"language": plan.language}})
+        response = known.model_copy(update={
+            "question_id": question.question_id, "original_question": plan.question.text,
+            "diagnostics": known.diagnostics.model_copy(update={"correlation_id": correlation_id}),
+        })
+    else:
+        response = pipeline.answer(plan, evidence, found=candidates)
+        if shared:
+            cache.put(shared, response)
     if response.outcome == "unavailable":
         categories = {"RATE_LIMIT": "rate_limit", "PROVIDER_TIMEOUT": "timeout",
                       "PROVIDER_UNAVAILABLE": "unavailable", "PROVIDER_REJECTED": "rejected",

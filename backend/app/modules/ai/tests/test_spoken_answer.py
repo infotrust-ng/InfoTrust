@@ -25,9 +25,9 @@ def answered(*texts, evidence=None, **extra):
 
 
 def test_the_source_is_named_once_and_its_date_is_left_on_the_screen():
-    response = answered("The presidential election is on 16 January 2027.", "Polling units open at 8:30 am.")
+    response = answered("The presidential election is on 18 January 2031.", "Polling units open at 8:30 am.")
     assert said(response) == (
-        "According to INEC, the presidential election is on 16 January 2027. Polling units open at 8:30 am.")
+        "According to INEC, the presidential election is on 18 January 2031. Polling units open at 8:30 am.")
     assert re.search(r"Source: INEC, (?:published|retrieved) ", response.display_text)
     assert not re.search(r"published|retrieved|Here is what|Source:", spoken_answer(response))
 

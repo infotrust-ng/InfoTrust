@@ -20,6 +20,8 @@ never question text, evidence text or credentials.
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
+from threading import BoundedSemaphore
 from time import monotonic
 from uuid import NAMESPACE_URL, UUID, uuid5
 
@@ -28,12 +30,18 @@ from pydantic import ValidationError
 from .awaited_result import WHEN_IS_IT, still_ahead
 from .chambers import AS_NATIONAL_ASSEMBLY, NOTE as CHAMBER_NOTE
 from .contact_details import garbled_number, number_list, phone_numbers, with_exception
-from .countdown import countdown_event, days_left
+from .countdown import countdown_event, dates_in, days_left
+from .expired import (
+    asks_collection, collection_details, collection_ended, election_passed, ended, extension, latest,
+    unsourced_download_day, with_extension,
+)
 from .follow_up import completed_question, needs_earlier
 from .handoff import HIGH_IMPACT_TOPICS
 from .language import LanguagePipeline
+from .kept_translations import keep, recall
 from .plain_english import is_plain_english
 from .providers.base import ProviderError
+from .providers.promptly import beside
 from .providers.qa import ProviderReply, QAProvider
 from .qa_prompts import ANSWER_VERSION, UNDERSTAND_VERSION
 from .qa_schemas import (
@@ -76,11 +84,13 @@ from .qa_validation import (
 from .schemas import TextInput
 from .source_steps import are_voting_steps, asks_how_to_vote, asks_remote_voting, use_source_steps
 from .translation import TranslationPipeline
+from .translation_prompts import VERSION as TRANSLATION_VERSION
 from .translation_schemas import TranslationRequest
 
 logger = logging.getLogger("app.modules.ai.qa")
 
 MAX_EVIDENCE = 12
+MAX_TRANSLATIONS_AT_ONCE = 4  # the service allows only so many requests a minute
 MAX_EVIDENCE_CHARS = 40_000  # bounds the model request; Gemini inline limit is 20 MB
 _TRANSLATABLE = ("pcm", "ha", "yo", "ig")
 _PRESERVED = ("names", "locations", "dates", "numbers", "negation")
@@ -103,6 +113,7 @@ QA_PIPELINE_CODES: tuple[str, ...] = (
     "translation_error",
     "translation_not_configured",
     "translation_rejected",
+    "unsourced_download_day",
 )
 QA_LANGUAGE_FAILURE_PREFIX = "language_"
 
@@ -198,6 +209,8 @@ class QuestionAnsweringPipeline:
             self._log("qa.prepare", question, status, result.codes, start)
             return result
 
+        # Both steps need only the question, so neither waits for the other.
+        translated_question = self._translate_question(question, language)
         try:
             reply = self.provider.understand(
                 UnderstandingRequest(
@@ -248,17 +261,9 @@ class QuestionAnsweringPipeline:
         # the question was not English and a translation pipeline is available,
         # add a translated English query as a best-effort second rendering.
         # Failure never blocks retrieval; it is recorded as a diagnostic.
-        if language not in ("en", "und") and self.translation_pipeline is not None:
+        if translated_question is not None:
             try:
-                translation = self.translation_pipeline.run(TranslationRequest(
-                    content_id=uuid5(
-                        NAMESPACE_URL, f"{question.question_id}/retrieval-translation"
-                    ),
-                    original_text=question.text,
-                    source_language=language,
-                    target_language="en",
-                    protected_spans=protected_spans(question.text),
-                ))
+                translation = translated_question()
                 if translation.status == "review_required" and translation.translated_text:
                     translated = translation.translated_text
                     if translated != question.text and all(
@@ -283,6 +288,18 @@ class QuestionAnsweringPipeline:
             as_of=question.asked_at,
         )
         return plan("ready", understanding, high_impact=high_impact, retrieval=retrieval)
+
+    def _translate_question(self, question: QuestionInput, language: str):
+        """Starts the English translation of the question; None if it needs none."""
+        if language in ("en", "und") or self.translation_pipeline is None:
+            return None
+        return beside(lambda: self.translation_pipeline.run(TranslationRequest(
+            content_id=uuid5(NAMESPACE_URL, f"{question.question_id}/retrieval-translation"),
+            original_text=question.text,
+            source_language=language,
+            target_language="en",
+            protected_spans=protected_spans(question.text),
+        )))
 
     def _plan_without_ai(self, question: QuestionInput, codes: list[str], start: float) -> QuestionPlan:
         """Every model failed, but the question is one the approved steps answer."""
@@ -328,7 +345,8 @@ class QuestionAnsweringPipeline:
 
     # --- step 2: answer from backend evidence ----------------------------
 
-    def answer(self, plan: QuestionPlan, evidence: list[QAEvidence]) -> QAResponse:
+    def answer(self, plan: QuestionPlan, evidence: list[QAEvidence], found: Sequence[QAEvidence] = ()) -> QAResponse:
+        """``found``: everything that the search found. The model never sees it; code looks there for a later last day."""
         start = monotonic()
         plan = QuestionPlan.model_validate(plan.model_dump(), strict=True)
         audit: dict = {"codes": list(plan.codes)}
@@ -422,6 +440,12 @@ class QuestionAnsweringPipeline:
             return failed()
 
         outcome = model.outcome
+        sourced = [s for s in model.statements if not unsourced_download_day(
+            s.text, [by_local[sid].excerpt for sid in s.source_ids])]
+        if len(sourced) < len(model.statements):
+            codes.append("unsourced_download_day")
+            model = model.model_copy(update={"statements": sourced})
+            outcome = "partially_answered" if sourced else "insufficient_evidence"
         if outcome == "out_of_scope":
             # The question step already judged this an election question. Calling it
             # off-topic here would tell a voter a fair question is not allowed, when
@@ -439,6 +463,29 @@ class QuestionAnsweringPipeline:
             outcome = "answered"
         if outcome == "insufficient_evidence" and where is not None:
             return failed()
+        asked = [plan.question.text, *(query.text for query in plan.retrieval.queries)]
+        # Approved text in force, whether or not it was sent to the model.
+        in_force = list({e.evidence_id: e for e in [*selected, *found]
+                         if e.citable and not e.superseded and e.temporal_status == "record"}.values())
+        said: list[tuple[str, QAEvidence]] = []
+        if outcome in ("insufficient_evidence", "conflicting_evidence"):
+            current = [_page(e) for e in selected if not e.superseded]
+            over = collection_ended(asked, current, plan.question.asked_at, map(_page, in_force))
+            if over:
+                said = [(over, _from_page(latest("PVC collection", current, map(_page, in_force)).page, in_force))]
+            elif outcome == "conflicting_evidence" and asks_collection(asked):
+                # An extension does not contradict the notice that it extends.
+                said = [(text, _from_page(page, in_force)) for text, page in collection_details(
+                    current, plan.question.asked_at, map(_page, in_force))]
+        if said:
+            ids = {e.evidence_id: sid for sid, e in by_local.items()}
+            for _, e in said:
+                if e.evidence_id not in ids:
+                    ids[e.evidence_id] = f"S{len(by_local) + 1}"
+                    by_local[ids[e.evidence_id]] = e
+            model = model.model_copy(update={"conflicts": [], "statements": [
+                ModelStatement(text=text, source_ids=[ids[e.evidence_id]]) for text, e in said]})
+            outcome = "answered"
         if outcome in ("out_of_scope", "insufficient_evidence"):
             return self._response(plan, outcome, audit, start, under_review=under_review)
 
@@ -471,11 +518,12 @@ class QuestionAnsweringPipeline:
             statements.append(statements[-1].model_copy(update={"text": PlainText(text=ahead, lang="en")}))
         if plan.as_national_assembly and statements:
             statements.append(statements[-1].model_copy(update={"text": PlainText(text=CHAMBER_NOTE, lang="en")}))
-        asked = [plan.question.text, *(query.text for query in plan.retrieval.queries)]
         if any(countdown_event(text) for text in asked):
             sentence = days_left(" ".join(s.text.text for s in statements), plan.question.asked_at)
             if sentence:
                 statements.append(statements[-1].model_copy(update={"text": PlainText(text=sentence, lang="en")}))
+        statements = _with_last_days(statements, in_force, sources, plan.question.asked_at)
+        sources = {item: sources[item] for s in statements for item in s.source_ids}
         for conflict in model.conflicts:
             for sid in conflict.source_ids:
                 sources[by_local[sid].evidence_id] = by_local[sid]
@@ -495,14 +543,36 @@ class QuestionAnsweringPipeline:
             codes.append("translation_not_configured")
             return statements, "unavailable"
         translated = []
-        for index, statement in enumerate(statements):
-            text = statement.text.text
+        translator = getattr(self.translation_pipeline, "provider", None)
+        # Kept under the name of the model that wrote it. A model without a name keeps nothing.
+        writer = getattr(translator, "provider", None), getattr(translator, "model", None)
+        keeps = all(writer) and not translator.mock
+        few = BoundedSemaphore(MAX_TRANSLATIONS_AT_ONCE)
+
+        def key(text: str) -> tuple[str, ...]:
+            return *writer, TRANSLATION_VERSION, target, text
+
+        def translation(index: int, text: str):
+            def run():
+                with few:
+                    return self.translation_pipeline.run(TranslationRequest(
+                        content_id=uuid5(NAMESPACE_URL, f"{plan.question.question_id}/{index}"),
+                        original_text=text, source_language="en", target_language=target,
+                        protected_spans=protected_spans(text),
+                    ))
+            return beside(run)
+
+        # The same sentence was translated and checked before, or all are asked for at once:
+        # an answer of three sentences takes no longer than one of one.
+        before = [recall(*key(s.text.text)) if keeps else None for s in statements]
+        results = [None if known else translation(index, statement.text.text)
+                   for index, (statement, known) in enumerate(zip(statements, before, strict=True))]
+        for statement, known, result_of in zip(statements, before, results, strict=True):
+            if known:
+                translated.append(statement.model_copy(update={"translation": PlainText(text=known, lang=target)}))
+                continue
             try:
-                result = self.translation_pipeline.run(TranslationRequest(
-                    content_id=uuid5(NAMESPACE_URL, f"{plan.question.question_id}/{index}"),
-                    original_text=text, source_language="en", target_language=target,
-                    protected_spans=protected_spans(text),
-                ))
+                result = result_of()
             except Exception as error:  # noqa: BLE001 - fall back to English, never fail
                 # A fixed code keeps diagnostics in a closed set; the type goes to logs.
                 codes.append("translation_error")
@@ -518,6 +588,8 @@ class QuestionAnsweringPipeline:
             ):
                 codes.append("translation_rejected")
                 return statements, "unavailable"  # all or nothing: never mix languages
+            if keeps:
+                keep(result.translated_text, *key(statement.text.text))
             translated.append(statement.model_copy(
                 update={"translation": PlainText(text=result.translated_text, lang=target)}))
         return translated, "translated"
@@ -690,6 +762,55 @@ def _with_exact_contacts(statements, by_local) -> list[tuple[str, list[str]]]:
         complete = [item for item in result if item[0].startswith("You can call ")]
         result = [item for item in result if item in complete or not phone_numbers(item[0])]
     return result
+
+
+def _page(e: QAEvidence) -> tuple[str, str]:
+    return e.publisher, e.excerpt
+
+
+def _from_page(page: tuple[str, str], evidence: list[QAEvidence]) -> QAEvidence:
+    return next(e for e in evidence if _page(e) == page)
+
+
+def _with_last_days(statements, in_force, sources, asked_at) -> list[AnswerStatement]:
+    """Nobody is sent somewhere after the last day, or told an old last day after an extension.
+
+    ``sources`` gains the page that gives the latest day.
+    """
+    current: list[AnswerStatement] = []
+    extended = None
+
+    def add(statement, text=None, e=None):
+        if e is not None:
+            sources.setdefault(e.evidence_id, e)
+        if text is None or text not in [s.text.text for s in current]:
+            current.append(statement if text is None else statement.model_copy(
+                update={"text": PlainText(text=text, lang="en")}))
+
+    for statement in statements:
+        text = statement.text.text
+        cited = [_page(sources[item]) for item in statement.source_ids]
+        newest = latest(text, cited, map(_page, in_force))
+        by = _from_page(newest.page, [*in_force, *sources.values()]) if newest else None
+        if over := ended(text, cited, asked_at, map(_page, in_force)):
+            add(statement.model_copy(update={"source_ids": [by.evidence_id]}), over, by)
+            continue
+        if sentence := extension(newest, asked_at):
+            extended = (statement.model_copy(update={"source_ids": [by.evidence_id], "outdated": False}), sentence, by,
+                        newest.day)
+            if (corrected := with_extension(text, newest, asked_at)) == sentence:
+                add(*extended[:3])
+                continue
+            if corrected:
+                add(statement.model_copy(update={
+                    "source_ids": list(dict.fromkeys([*statement.source_ids, by.evidence_id]))}), corrected, by)
+                continue
+        add(statement)
+        if passed := election_passed(text, asked_at):
+            add(statement, passed)
+    if extended and extended[3] not in {day for s in current for day in dates_in(s.text.text)}:
+        add(*extended[:3])
+    return current
 
 
 def _report_conflict(evidence: list[QAEvidence]) -> bool:
