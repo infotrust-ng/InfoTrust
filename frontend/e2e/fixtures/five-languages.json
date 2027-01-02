@@ -1,0 +1,101 @@
+{
+  "en": {
+    "question": "What time does voting start and end?",
+    "said": [
+      "According to INEC, voting starts at 8:30 in the morning and ends at 2:30 in the afternoon. If you are already in the queue by 2:30, you can still vote. You must bring your Permanent Voter Card, the PVC. INEC says that nobody can vote without it.",
+      "According to INEC, if the BVAS machine cannot read your fingerprint, it checks your face instead."
+    ]
+  },
+  "pcm": {
+    "question": "Wetin time voting dey start and end?",
+    "said": [
+      "INEC talk say voting dey start 8:30 for morning and e dey end 2:30 for afternoon. If you don dey for queue by 2:30, you still fit vote. You must carry your Permanent Voter Card, the PVC. INEC talk say nobody fit vote without am.",
+      "INEC talk say if the BVAS machine no fit read your fingerprint, e go check your face instead."
+    ],
+    "headline": "See wetin our sources talk.",
+    "caveats": [
+      "Abeg check the official source before you do anything with this.",
+      "Na computer translate this answer, so e fit no correct finish. The English one dey here too."
+    ],
+    "labels": {
+      "your_answer": "Your answer",
+      "official_documents": "E come from official documents",
+      "never_guess": "We no dey guess",
+      "answer_for": "Answer for",
+      "words_meaning": "Wetin these words mean",
+      "where_from": "Where this one come from",
+      "official_source": "Official source",
+      "notice": "Take note",
+      "listen": "Listen"
+    }
+  },
+  "ha": {
+    "question": "Da ƙarfe nawa ake fara zaɓe kuma a ƙare?",
+    "said": [
+      "A cewar INEC, ana fara kaɗa ƙuri'a da ƙarfe 8:30 na safe, a ƙare da ƙarfe 2:30 na rana. Idan kun riga kun shiga layi zuwa ƙarfe 2:30, za ku iya kaɗa ƙuri'a. Dole ne ku zo da katin zaɓe na dindindin, wato PVC. INEC ta ce babu wanda zai iya kaɗa ƙuri'a ba tare da shi ba.",
+      "A cewar INEC, idan na'urar BVAS ba ta iya karanta zanen yatsanku ba, za ta duba fuskarku maimakon haka."
+    ],
+    "headline": "Ga abin da majiyoyinmu suka ce.",
+    "caveats": [
+      "Don Allah a duba majiyar hukuma kafin a ɗauki wani mataki.",
+      "Na'ura ce ta fassara wannan amsa, don haka mai yiwuwa akwai kuskure. Ga ta Turanci ma."
+    ],
+    "labels": {
+      "your_answer": "Amsarku",
+      "official_documents": "Daga takardun hukuma",
+      "never_guess": "Ba ma yin hasashe",
+      "answer_for": "Amsa ga",
+      "words_meaning": "Ma'anar waɗannan kalmomi",
+      "where_from": "Inda bayanin ya fito",
+      "official_source": "Majiyar hukuma",
+      "notice": "A lura",
+      "listen": "Saurara"
+    }
+  },
+  "yo": {
+    "question": "Aago mélòó ni ìdìbò máa bẹ̀rẹ̀, aago mélòó ni yóò sì parí?",
+    "said": [
+      "Gẹ́gẹ́ bí INEC ṣe sọ, ìdìbò máa ń bẹ̀rẹ̀ ní aago 8:30 àárọ̀, ó sì máa ń parí ní aago 2:30 ọ̀sán. Tí ẹ bá ti wà lórí ìlà ní aago 2:30, ẹ ṣì lè dìbò. Ẹ gbọ́dọ̀ mú káàdì ìdìbò alálòpẹ́ yín, ìyẹn PVC, wá. INEC sọ pé kò sí ẹni tó lè dìbò láìsí i.",
+      "Gẹ́gẹ́ bí INEC ṣe sọ, tí ẹ̀rọ BVAS kò bá lè ka ìka ọwọ́ yín, yóò yẹ ojú yín wò dípò rẹ̀."
+    ],
+    "headline": "Ohun tí àwọn orísun wa sọ nìyí.",
+    "caveats": [
+      "Ẹ jọ̀wọ́, ẹ yẹ orísun ìjọba wò kí ẹ tó gbé ìgbésẹ̀ kankan.",
+      "Ẹ̀rọ ló túmọ̀ ìdáhùn yìí, nítorí náà àṣìṣe lè wà níbẹ̀. Ti Gẹ̀ẹ́sì náà wà níbí."
+    ],
+    "labels": {
+      "your_answer": "Ìdáhùn yín",
+      "official_documents": "Láti inú ìwé ìjọba",
+      "never_guess": "A kì í méfò",
+      "answer_for": "Ìdáhùn sí",
+      "words_meaning": "Ìtumọ̀ àwọn ọ̀rọ̀ wọ̀nyí",
+      "where_from": "Ibi tí èyí ti wá",
+      "official_source": "Orísun ìjọba",
+      "notice": "Àkíyèsí",
+      "listen": "Ẹ gbọ́ ọ"
+    }
+  },
+  "ig": {
+    "question": "Kedu elekere ịtụ vootu na-amalite na nke ọ na-akwụsị?",
+    "said": [
+      "Dịka INEC si kwuo, ịtụ vootu na-amalite n'elekere 8:30 nke ụtụtụ ma na-akwụsị n'elekere 2:30 nke ehihie. Ọ bụrụ na ị nọrịị n'ahịrị ka ọ na-erule elekere 2:30, ị ka nwere ike ịtụ vootu. Ị ga-ewetarịrị kaadị ntuli aka gị na-adịgide adịgide, ya bụ PVC. INEC kwuru na ọ dịghị onye nwere ike ịtụ vootu na-enweghị ya.",
+      "Dịka INEC si kwuo, ọ bụrụ na igwe BVAS enweghị ike ịgụ akara mkpịsị aka gị, ọ ga-elele ihu gị kama."
+    ],
+    "headline": "Lee ihe ebe anyị si enweta ozi kwuru.",
+    "caveats": [
+      "Biko lelee ozi gọọmentị tupu i mee ihe ọ bụla.",
+      "Ọ bụ igwe sụgharịrị azịza a, ya mere njehie nwere ike ịdị na ya. Nke Bekee dịkwa ebe a."
+    ],
+    "labels": {
+      "your_answer": "Azịza gị",
+      "official_documents": "Site n'akwụkwọ gọọmentị",
+      "never_guess": "Anyị anaghị akọ nkọ",
+      "answer_for": "Azịza maka",
+      "words_meaning": "Ihe okwu ndị a pụtara",
+      "where_from": "Ebe ozi a si",
+      "official_source": "Ozi gọọmentị",
+      "notice": "Mara ọkwa",
+      "listen": "Gee ntị"
+    }
+  }
+}

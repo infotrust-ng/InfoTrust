@@ -38,6 +38,10 @@ You do not need to know anything about computers. Allow about half an hour for o
 **First, please:** the five prepared answers in your language, in [VOICE_PREPARED_ANSWERS.md](VOICE_PREPARED_ANSWERS.md).
 They are short, and none is spoken before you approve it.
 
+**New on 2 January 2027:** numbers 34 to 42 in each table, the small words on the card around an
+answer. No native speaker has checked them yet either. They are short, so please also say if one
+sounds strange as a title or a button.
+
 **Not in these tables:** the other answers, which are translated by a computer each time and
 need to be heard in use, and commands such as “stop” and “wait”. The words InfoTrust knows for
 elections and days are in the last section. Please check those too.
@@ -81,6 +85,15 @@ elections and days are in the last section. Please check those too.
 | 31 | Abeg, I no hear you well. Ask me one more time. | Sorry, I did not hear you well. Please ask me again. | Spoken. When InfoTrust could not make out what the person said | | |
 | 32 | Abeg, I still no hear you well. You fit type your question instead. | Sorry, I still can't hear you well. You can type your question instead. | Spoken. When it could not make out the words twice in a row | | |
 | 33 | Na this one you dey ask: “…” | Did you mean: “…” | Spoken and on screen. Before one of the five prepared questions, when what was heard is nearly but not exactly that question. The person says yes or no | | |
+| 34 | Your answer | Your answer | On screen. The title of the card | | |
+| 35 | E come from official documents | From official documents | On screen. Beside the title | | |
+| 36 | We no dey guess | We never guess | On screen. Top of the card: we do not make up answers | | |
+| 37 | Answer for | Answer for | On screen. Before the question that the person asked | | |
+| 38 | Wetin these words mean | What these words mean | On screen. Above the explanations of election words, which are in English | | |
+| 39 | Where this one come from | Where this came from | On screen. Above the list of sources | | |
+| 40 | Official source | Official source | On screen. Beside a source such as INEC | | |
+| 41 | Take note | Notice | On screen. Before a warning | | |
+| 42 | Listen | Listen | On screen. The button that reads the answer aloud | | |
 
 ## Hausa
 
@@ -122,6 +135,15 @@ changed so that they suit everyone? How?
 | 31 | Yi haƙuri, ban ji sosai ba. Don Allah a sake tambaya. | Sorry, I did not hear you well. Please ask me again. | Spoken. When InfoTrust could not make out what the person said | | |
 | 32 | Yi haƙuri, har yanzu ban ji sosai ba. Kana iya rubuta tambayarka. | Sorry, I still can't hear you well. You can type your question instead. | Spoken. When it could not make out the words twice in a row | | |
 | 33 | Shin kana nufin: “…” | Did you mean: “…” | Spoken and on screen. Before one of the five prepared questions, when what was heard is nearly but not exactly that question. The person says yes or no | | |
+| 34 | Amsarku | Your answer | On screen. The title of the card | | |
+| 35 | Daga takardun hukuma | From official documents | On screen. Beside the title | | |
+| 36 | Ba ma yin hasashe | We never guess | On screen. Top of the card: we do not make up answers | | |
+| 37 | Amsa ga | Answer for | On screen. Before the question that the person asked | | |
+| 38 | Ma'anar waɗannan kalmomi | What these words mean | On screen. Above the explanations of election words, which are in English | | |
+| 39 | Inda bayanin ya fito | Where this came from | On screen. Above the list of sources | | |
+| 40 | Majiyar hukuma | Official source | On screen. Beside a source such as INEC | | |
+| 41 | A lura | Notice | On screen. Before a warning | | |
+| 42 | Saurara | Listen | On screen. The button that reads the answer aloud | | |
 
 ## Yoruba
 
@@ -160,6 +182,15 @@ changed so that they suit everyone? How?
 | 31 | Ẹ jọ̀ọ́, mi ò gbọ́ yín dáadáa. Ẹ béèrè lẹ́ẹ̀kan sí i. | Sorry, I did not hear you well. Please ask me again. | Spoken. When InfoTrust could not make out what the person said | | |
 | 32 | Ẹ jọ̀ọ́, mi ò tíì gbọ́ yín dáadáa. Ẹ lè tẹ ìbéèrè yín dípò rẹ̀. | Sorry, I still can't hear you well. You can type your question instead. | Spoken. When it could not make out the words twice in a row | | |
 | 33 | Ṣé ohun tí ẹ ń béèrè ni: “…” | Did you mean: “…” | Spoken and on screen. Before one of the five prepared questions, when what was heard is nearly but not exactly that question. The person says yes or no | | |
+| 34 | Ìdáhùn yín | Your answer | On screen. The title of the card | | |
+| 35 | Láti inú ìwé ìjọba | From official documents | On screen. Beside the title | | |
+| 36 | A kì í méfò | We never guess | On screen. Top of the card: we do not make up answers | | |
+| 37 | Ìdáhùn sí | Answer for | On screen. Before the question that the person asked | | |
+| 38 | Ìtumọ̀ àwọn ọ̀rọ̀ wọ̀nyí | What these words mean | On screen. Above the explanations of election words, which are in English | | |
+| 39 | Ibi tí èyí ti wá | Where this came from | On screen. Above the list of sources | | |
+| 40 | Orísun ìjọba | Official source | On screen. Beside a source such as INEC | | |
+| 41 | Àkíyèsí | Notice | On screen. Before a warning | | |
+| 42 | Ẹ gbọ́ ọ | Listen | On screen. The button that reads the answer aloud | | |
 
 ## Igbo
 
@@ -198,6 +229,15 @@ changed so that they suit everyone? How?
 | 31 | Ndo, anụghị m gị nke ọma. Biko jụọ m ọzọ. | Sorry, I did not hear you well. Please ask me again. | Spoken. When InfoTrust could not make out what the person said | | |
 | 32 | Ndo, anụbeghị m gị nke ọma. Ị nwere ike ide ajụjụ gị kama. | Sorry, I still can't hear you well. You can type your question instead. | Spoken. When it could not make out the words twice in a row | | |
 | 33 | Ọ bụ ihe a ka ị na-ajụ: “…” | Did you mean: “…” | Spoken and on screen. Before one of the five prepared questions, when what was heard is nearly but not exactly that question. The person says yes or no | | |
+| 34 | Azịza gị | Your answer | On screen. The title of the card | | |
+| 35 | Site n'akwụkwọ gọọmentị | From official documents | On screen. Beside the title | | |
+| 36 | Anyị anaghị akọ nkọ | We never guess | On screen. Top of the card: we do not make up answers | | |
+| 37 | Azịza maka | Answer for | On screen. Before the question that the person asked | | |
+| 38 | Ihe okwu ndị a pụtara | What these words mean | On screen. Above the explanations of election words, which are in English | | |
+| 39 | Ebe ozi a si | Where this came from | On screen. Above the list of sources | | |
+| 40 | Ozi gọọmentị | Official source | On screen. Beside a source such as INEC | | |
+| 41 | Mara ọkwa | Notice | On screen. Before a warning | | |
+| 42 | Gee ntị | Listen | On screen. The button that reads the answer aloud | | |
 
 ## Words that InfoTrust listens for
 

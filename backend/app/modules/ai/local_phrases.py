@@ -12,6 +12,7 @@ asks for something to be repeated, in other words than people use to say "repeat
 InfoTrust could otherwise hear its own voice give that command. "offer_typing" comes when that did
 not help. "check" asks "did you mean" one of the five prepared questions, which takes the place of ``{question}``.
 "yes" and "no" are the two buttons under it. They are never spoken.
+"label.*" are the small fixed words on the card of a translated answer. They are shown, never spoken.
 """
 
 from __future__ import annotations
@@ -54,6 +55,15 @@ PHRASES: dict[str, dict[str, str]] = {
         "check": "Na this one you dey ask: “{question}”",
         "yes": "Yes",
         "no": "No",
+        "label.your_answer": "Your answer",
+        "label.official_documents": "E come from official documents",
+        "label.never_guess": "We no dey guess",
+        "label.answer_for": "Answer for",
+        "label.words_meaning": "Wetin these words mean",
+        "label.where_from": "Where this one come from",
+        "label.official_source": "Official source",
+        "label.notice": "Take note",
+        "label.listen": "Listen",
     },
     "ha": {
         "greeting": "Sannu! Ni ne InfoTrust. Me kake so ka sani game da zaɓe?",
@@ -96,6 +106,15 @@ PHRASES: dict[str, dict[str, str]] = {
         "check": "Shin kana nufin: “{question}”",
         "yes": "Eh",
         "no": "A'a",
+        "label.your_answer": "Amsarku",
+        "label.official_documents": "Daga takardun hukuma",
+        "label.never_guess": "Ba ma yin hasashe",
+        "label.answer_for": "Amsa ga",
+        "label.words_meaning": "Ma'anar waɗannan kalmomi",
+        "label.where_from": "Inda bayanin ya fito",
+        "label.official_source": "Majiyar hukuma",
+        "label.notice": "A lura",
+        "label.listen": "Saurara",
     },
     "yo": {
         "greeting": "Ẹ káàbọ̀! Èmi ni InfoTrust. Kí ni ẹ fẹ́ mọ̀ nípa ìdìbò?",
@@ -137,6 +156,15 @@ PHRASES: dict[str, dict[str, str]] = {
         "check": "Ṣé ohun tí ẹ ń béèrè ni: “{question}”",
         "yes": "Bẹ́ẹ̀ ni",
         "no": "Rárá",
+        "label.your_answer": "Ìdáhùn yín",
+        "label.official_documents": "Láti inú ìwé ìjọba",
+        "label.never_guess": "A kì í méfò",
+        "label.answer_for": "Ìdáhùn sí",
+        "label.words_meaning": "Ìtumọ̀ àwọn ọ̀rọ̀ wọ̀nyí",
+        "label.where_from": "Ibi tí èyí ti wá",
+        "label.official_source": "Orísun ìjọba",
+        "label.notice": "Àkíyèsí",
+        "label.listen": "Ẹ gbọ́ ọ",
     },
     "ig": {
         "greeting": "Nnọọ! Abụ m InfoTrust. Gịnị ka ị chọrọ ịma gbasara ntuli aka?",
@@ -179,9 +207,24 @@ PHRASES: dict[str, dict[str, str]] = {
         "check": "Ọ bụ ihe a ka ị na-ajụ: “{question}”",
         "yes": "Ee",
         "no": "Mba",
+        "label.your_answer": "Azịza gị",
+        "label.official_documents": "Site n'akwụkwọ gọọmentị",
+        "label.never_guess": "Anyị anaghị akọ nkọ",
+        "label.answer_for": "Azịza maka",
+        "label.words_meaning": "Ihe okwu ndị a pụtara",
+        "label.where_from": "Ebe ozi a si",
+        "label.official_source": "Ozi gọọmentị",
+        "label.notice": "Mara ọkwa",
+        "label.listen": "Gee ntị",
     },
 }
 
 
 def phrase(language: str, key: str) -> str | None:
     return PHRASES.get(language, {}).get(key)
+
+
+def card_labels(language: str) -> dict[str, str] | None:
+    """The fixed words on an answer's card in this language; None for English."""
+    return {key.removeprefix("label."): text for key, text in PHRASES.get(language, {}).items()
+            if key.startswith("label.")} or None

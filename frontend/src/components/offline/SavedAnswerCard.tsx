@@ -3,9 +3,10 @@ import { AlertTriangle, ExternalLink, FileSearch, RotateCcw, Square, Volume2 } f
 import { useSay } from '../../context/AccessibilityContext';
 import { daysThatPassed, sayDate, sayDay } from '../../lib/answerDates';
 import { answerStore } from '../../services/offlineCache';
-import { englishTexts, type SavedAnswer } from '../../services/savedAnswers';
+import { englishTexts, isTranslated, type SavedAnswer } from '../../services/savedAnswers';
 import { playAudio } from '../../services/voiceRecorder';
 import type { Playback } from '../../services/voiceAssistant';
+import { TranslatedAnswerCard } from '../common/TranslatedAnswerCard';
 
 const INEC = 'https://www.inecnigeria.org/';
 
@@ -13,7 +14,7 @@ const INEC = 'https://www.inecnigeria.org/';
  * A native speaker's approved recording. It is saved on the device when it is first played,
  * and from then on it also plays offline. It is not downloaded unasked: many people pay for data.
  */
-const Recording: React.FC<{ url: string; isOnline: boolean }> = ({ url, isOnline }) => {
+const Recording: React.FC<{ url: string; isOnline: boolean; label?: string; lang?: string }> = ({ url, isOnline, label = 'Listen', lang }) => {
   const [saved, setSaved] = useState<Blob | null>(null);
   const [playing, setPlaying] = useState(false);
   const playback = useRef<Playback | null>(null);
@@ -60,7 +61,7 @@ const Recording: React.FC<{ url: string; isOnline: boolean }> = ({ url, isOnline
       className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 text-xs text-neutral-700 hover:bg-emerald-50 cursor-pointer"
     >
       {playing ? <Square className="h-3.5 w-3.5" aria-hidden="true" /> : <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />}
-      <span>{playing ? 'Stop' : 'Listen'}</span>
+      <span lang={playing ? undefined : lang}>{playing ? 'Stop' : label}</span>
     </button>
   );
 };
@@ -74,8 +75,8 @@ export const SavedAnswerCard: React.FC<{ answer: SavedAnswer; isOnline: boolean;
   const say = useSay();
   const passed = daysThatPassed(englishTexts(answer), answer.savedAt);
   const over = passed.lastDay ?? passed.day;
-  return (
-    <div data-testid="saved-answer" className="bg-white border-2 border-emerald-600/30 rounded-2xl p-5 sm:p-6 shadow-sm space-y-3.5 text-left">
+  const age = (
+    <>
       {over && (
         <div data-testid="saved-answer-passed" className="p-3 bg-amber-50 border border-amber-300 rounded-xl text-amber-950 text-sm flex items-start gap-2">
           <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
@@ -93,6 +94,36 @@ export const SavedAnswerCard: React.FC<{ answer: SavedAnswer; isOnline: boolean;
       <p className="text-sm font-semibold text-amber-950" data-testid="saved-answer-age">
         Saved on {sayDate(answer.savedAt)}. This may have changed.
       </p>
+    </>
+  );
+  const again = onAskAgain && isOnline && (
+    <button
+      type="button"
+      onClick={() => onAskAgain(answer.question)}
+      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-700 px-4 text-xs font-bold text-white hover:bg-emerald-800 cursor-pointer"
+    >
+      <RotateCcw className="h-4 w-4" aria-hidden="true" />
+      Ask again for the newest answer
+    </button>
+  );
+
+  if (isTranslated(answer)) {
+    const { recordingUrl } = answer;
+    return (
+      <TranslatedAnswerCard
+        data-testid="saved-answer"
+        answer={answer}
+        question={answer.question}
+        listen={(label, lang) => recordingUrl && <Recording url={recordingUrl} isOnline={isOnline} label={label} lang={lang} />}
+        before={age}
+        after={again}
+        readDates
+      />
+    );
+  }
+  return (
+    <div data-testid="saved-answer" className="bg-white border-2 border-emerald-600/30 rounded-2xl p-5 sm:p-6 shadow-sm space-y-3.5 text-left">
+      {age}
       <p className="text-xs text-neutral-600">
         {answer.common ? 'Common question: ' : 'You asked: '}
         <span lang={answer.language} className="font-medium text-neutral-800">{answer.question}</span>
@@ -111,11 +142,6 @@ export const SavedAnswerCard: React.FC<{ answer: SavedAnswer; isOnline: boolean;
                 </span>
               )}
               {refs.length > 0 && <span className="ml-1.5 font-mono text-[10px] text-emerald-700">{refs.map((at) => `[${at + 1}]`).join(' ')}</span>}
-              {statement.english !== statement.text && (
-                <p lang="en" className="text-xs text-neutral-600 mt-1">
-                  In English: {statement.english}
-                </p>
-              )}
             </div>
           );
         })}
@@ -154,16 +180,7 @@ export const SavedAnswerCard: React.FC<{ answer: SavedAnswer; isOnline: boolean;
         </div>
       )}
 
-      {onAskAgain && isOnline && (
-        <button
-          type="button"
-          onClick={() => onAskAgain(answer.question)}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-700 px-4 text-xs font-bold text-white hover:bg-emerald-800 cursor-pointer"
-        >
-          <RotateCcw className="h-4 w-4" aria-hidden="true" />
-          Ask again for the newest answer
-        </button>
-      )}
+      {again}
     </div>
   );
 };

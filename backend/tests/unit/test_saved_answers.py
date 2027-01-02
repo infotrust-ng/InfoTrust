@@ -106,6 +106,7 @@ def test_common_answers_are_english_only_until_a_native_speaker_approves(db):
     found = saved_answers.common_answers(db, NOW)
     assert [answer["id"] for answer in found] == [f"{name}.en" for name in texts.PREPARED]
     assert all(answer["sources"] and answer["recording_url"] is None for answer in found)
+    assert all(answer["labels"] is None for answer in found)
     assert "16 January 2027" in found[0]["text"]
 
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { changeSince, savedAnswers, toSaved, MAX_ANSWERS } from '../src/services/savedAnswers.ts';
+import { answerContent, changeSince, isTranslated, savedAnswers, toSaved, MAX_ANSWERS } from '../src/services/savedAnswers.ts';
 import { bringUpToDate, MAX_ASKED } from '../src/services/savedAnswersUpkeep.ts';
 
 // Node has no IndexedDB, so this is also how a browser with blocked storage behaves:
@@ -23,9 +23,28 @@ test('an answer is kept with its question, language, English text, sources, cave
     key: 'yaushe ne zaɓen shugaban ƙasa', question: 'Yaushe ne zaɓen shugaban ƙasa?', wordings: [], language: 'ha', headline: 'From official documents', partial: false,
     statements: [{ text: 'Za a gudanar da zaɓen ranar 16 ga Janairu, 2027.', english: DATE, sourceIds: ['s1'], outdated: false }],
     sources: [{ evidence_id: 's1', kind: 'official_source', publisher: 'INEC', url: 'https://www.inecnigeria.org/x', published_at: null, retrieved_at: '2026-12-18T13:00:00Z', superseded: false, version_number: 1 }],
-    caveats: ['Check with INEC.'], savedAt: '2027-01-02T09:00:00.000Z', checkedAt: '2027-01-02T09:00:00.000Z',
+    caveats: ['Check with INEC.'], local: { headline: '', caveats: ['Check with INEC.'], labels: null }, savedAt: '2027-01-02T09:00:00.000Z', checkedAt: '2027-01-02T09:00:00.000Z',
   });
   assert.doesNotMatch(JSON.stringify(answer), /secret|not kept/);
+});
+
+test('a translated answer keeps its own labels and notices, and an English one has none', () => {
+  const labels = { your_answer: 'Amsarku', notice: 'A lura' };
+  const ha = (more = {}) => reply(DATE, {
+    original_language: 'ha', statements: [{ text: { text: DATE }, translation: { text: 'Ranar 16 ga Janairu, 2027.' }, source_ids: ['s1'], outdated: false }],
+    caveats: [{ key: 'high_impact', text: 'Check with INEC.' }, { key: 'machine_translation', text: 'A computer translated this.' }],
+    local: { language: 'ha', headline: 'Ga abin da majiyoyinmu suka ce.', clarifications: [], caveats: ['A duba INEC.'], labels }, ...more,
+  });
+  const content = answerContent(ha());
+  assert.ok(isTranslated(content));
+  // A notice without wording in Hausa is shown in English, never left out.
+  assert.deepStrictEqual(content.local, { headline: 'Ga abin da majiyoyinmu suka ce.', caveats: ['A duba INEC.', 'A computer translated this.'], labels });
+  assert.strictEqual(content.statements[0].english, DATE);
+
+  // No accepted translation: this is an English answer, whatever the language of the question.
+  const english = answerContent(ha({ statements: [{ text: { text: DATE }, translation: null, source_ids: ['s1'], outdated: false }] }));
+  assert.ok(!isTranslated(english) && !('local' in english));
+  assert.ok(!isTranslated(answerContent(reply(DATE))));
 });
 
 test('questions back, "not found" and other replies without an answer are not kept', async () => {

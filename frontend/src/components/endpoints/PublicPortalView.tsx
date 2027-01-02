@@ -10,12 +10,13 @@ import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { PolicyModal, PolicyTopic } from '../common/PolicyModal';
 import { labelMeaning } from '../../lib/plainLanguage';
 import { WordsExplained } from '../common/WordsExplained';
+import { TranslatedAnswerCard } from '../common/TranslatedAnswerCard';
 import { AuditProofModal } from '../common/AuditProofModal';
 import { ClaimSubmissionModal } from '../common/ClaimSubmissionModal';
 import { SUBMISSIONS_OPEN } from '../../lib/features';
 import { ListenToAnswerButton } from '../common/ListenToAnswerButton';
 import { ChangeNote, OfflineAnswer, SaveNote, WaitingNotice, lookUpOffline, savedOnScreen, type NewerAnswer, type OfflineReply } from '../offline/OfflineAnswer';
-import { changeSince, savedAnswers, saysSomethingNew } from '../../services/savedAnswers';
+import { answerContent, changeSince, isTranslated, savedAnswers, saysSomethingNew } from '../../services/savedAnswers';
 import { didNotArrive } from '../../services/offlineCache';
 import { VOICE_NEEDS_INTERNET } from '../../services/voiceAssistant';
 import { VoiceWave } from '../common/VoiceWave';
@@ -615,6 +616,9 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
       setQaLoading(false);
     }
   };
+
+  const answered = qaResponse && ['answered', 'partially_answered'].includes(qaResponse.outcome) ? answerContent(qaResponse) : null;
+  const translated = answered && isTranslated(answered) ? answered : null;
 
   const tryAgain = qaRetry && (
     <button
@@ -1643,7 +1647,20 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
 
           {newerAnswer && <ChangeNote newer={newerAnswer} />}
 
-          {qaResponse && (qaResponse.outcome === 'answered' || qaResponse.outcome === 'partially_answered') && (
+          {translated && (
+            <TranslatedAnswerCard
+              role="status"
+              aria-live="polite"
+              data-testid="translated-answer"
+              answer={translated}
+              question={qaQuestion}
+              listen={(label, lang) =>
+                qaResponse?.speech?.language === translated.language && <ListenToAnswerButton speech={qaResponse.speech} label={label} lang={lang} />
+              }
+            />
+          )}
+
+          {qaResponse && !translated && (qaResponse.outcome === 'answered' || qaResponse.outcome === 'partially_answered') && (
             <div role="status" aria-live="polite" className="bg-white border-2 border-emerald-600/30 rounded-2xl p-5 sm:p-6 shadow-sm space-y-3.5 animate-in fade-in duration-200">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-neutral-100">
                 <div className="flex items-center gap-2">
@@ -1685,9 +1702,7 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                     <div key={idx} className="text-xs sm:text-sm text-neutral-800 leading-relaxed bg-neutral-50 p-3 rounded-xl border border-neutral-200/80 flex items-start gap-2">
                       <span className="text-emerald-700 font-bold font-mono text-xs mt-0.5">[{idx + 1}]</span>
                       <div>
-                        <span lang={stmt.translation ? qaResponse.original_language : undefined}>
-                          {extractPlainText(stmt.translation ?? stmt.text)}
-                        </span>
+                        <span>{extractPlainText(stmt.text)}</span>
                         {stmt.outdated && (
                           <span className="ml-2 inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-800">
                             Outdated
@@ -1697,11 +1712,6 @@ export const PublicPortalView: React.FC<PublicPortalViewProps> = ({
                           <span className="ml-1.5 font-mono text-[10px] text-emerald-700">
                             {refs.map((sourceIndex) => `[${sourceIndex + 1}]`).join(' ')}
                           </span>
-                        )}
-                        {stmt.translation && (
-                          <p className="text-xs text-neutral-500 mt-1 italic">
-                            English: {extractPlainText(stmt.text)}
-                          </p>
                         )}
                       </div>
                     </div>

@@ -11,7 +11,7 @@
  * When the browser does not let the site save (blocked or full), the list still works until
  * the page is closed, and the page says so.
  */
-import type { CommonAnswer, QAAnswerSource, QAResponse, StringOrPlainText } from '../types/api';
+import type { AnswerLabels, CommonAnswer, QAAnswerSource, QAResponse, StringOrPlainText } from '../types/api';
 import { answerStore, type AnswerStore } from './offlineCache.ts';
 import { safeStorage } from '../lib/safeStorage.ts';
 import { daysIn, givesOldCollectionDay, hasDay } from '../lib/answerDates.ts';
@@ -46,6 +46,8 @@ export interface SavedAnswer {
   statements: SavedStatement[];
   sources: SavedSource[];
   caveats: string[];
+  /** For a translated answer: the fixed wording around it, in its language. */
+  local?: { headline: string; caveats: string[]; labels: AnswerLabels | null };
   savedAt: string;
   /** When the sources were last found unchanged. */
   checkedAt: string;
@@ -53,6 +55,13 @@ export interface SavedAnswer {
   common?: boolean;
   recordingUrl?: string | null;
 }
+
+/** What an answer's card shows, whether the answer has just arrived or was saved. */
+export type AnswerContent = Pick<SavedAnswer, 'language' | 'headline' | 'partial' | 'statements' | 'sources' | 'caveats' | 'local'>;
+
+/** The main text is in Pidgin, Hausa, Yoruba or Igbo. The server translates a whole answer, or nothing of it. */
+export const isTranslated = ({ language, statements }: Pick<AnswerContent, 'language' | 'statements'>) =>
+  language !== 'en' && statements.some((statement) => statement.text !== statement.english);
 
 export interface WaitingQuestion {
   key: string;
@@ -136,6 +145,27 @@ export function changeSince(saved: SavedAnswer, response: QAResponse): 'facts' |
   return facts(before, near) === facts(after, near) ? 'words' : 'facts';
 }
 
+export function answerContent(response: QAResponse): AnswerContent {
+  const content: AnswerContent = {
+    language: response.original_language,
+    headline: textOf(response.headline),
+    partial: response.outcome === 'partially_answered',
+    statements: (response.statements ?? []).map((statement) => ({
+      text: textOf(statement.translation) || textOf(statement.text),
+      english: textOf(statement.text),
+      sourceIds: statement.source_ids ?? [],
+      outdated: Boolean(statement.outdated),
+    })),
+    sources: (response.sources ?? []).map(({ evidence_id, kind, publisher, url, published_at, retrieved_at, superseded, version_number }) => ({
+      evidence_id, kind, publisher, url, published_at, retrieved_at, superseded, version_number,
+    })),
+    caveats: (response.caveats ?? []).map((caveat) => textOf(caveat.text)),
+  };
+  if (!isTranslated(content)) return content;
+  const { headline, caveats, labels } = response.local ?? {};
+  return { ...content, local: { headline: headline ?? '', caveats: content.caveats.map((caveat, i) => caveats?.[i] ?? caveat), labels: labels ?? null } };
+}
+
 /**
  * Turns an answer into what may be kept of it, or says why it may not. `typed`: what the person
  * has asked before in this conversation; a number in it is theirs, also when a page has it too.
@@ -146,19 +176,7 @@ export function toSaved(question: string, response: QAResponse, now: Date, typed
     key: questionKey(question),
     question: question.trim(),
     wordings: response.understood_as ? [response.understood_as] : [],
-    language: response.original_language,
-    headline: textOf(response.headline),
-    partial: response.outcome === 'partially_answered',
-    statements: response.statements!.map((statement) => ({
-      text: textOf(statement.translation) || textOf(statement.text),
-      english: textOf(statement.text),
-      sourceIds: statement.source_ids ?? [],
-      outdated: Boolean(statement.outdated),
-    })),
-    sources: (response.sources ?? []).map(({ evidence_id, kind, publisher, url, published_at, retrieved_at, superseded, version_number }) => ({
-      evidence_id, kind, publisher, url, published_at, retrieved_at, superseded, version_number,
-    })),
-    caveats: (response.caveats ?? []).map((caveat) => textOf(caveat.text)),
+    ...answerContent(response),
     savedAt: now.toISOString(),
     checkedAt: now.toISOString(),
   };
@@ -231,6 +249,7 @@ async function keepCommon(answers: CommonAnswer[]): Promise<void> {
       headline: '', partial: false, caveats: [], sources: item.sources, savedAt: now, checkedAt: now, common: true,
       statements: [{ text: item.text, english: item.english, sourceIds: item.sources.map((s) => s.evidence_id), outdated: false }],
       recordingUrl: item.recording_url,
+      ...(item.labels ? { local: { headline: '', caveats: [], labels: item.labels } } : {}),
     });
   }
   changed();

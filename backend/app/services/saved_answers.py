@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session, aliased
 
 from app.db.models import AuditEvent, Document, DocumentSupersession, Report, ReportVersion, Source
 from app.modules.ai import prepared_texts as texts
+from app.modules.ai.local_phrases import card_labels
 from app.services.temporal_eligibility import current_document
 from app.services.temporal_query import LAGOS
 
@@ -103,6 +104,7 @@ def common_answers(db: Session, now: datetime) -> list[dict]:
             answers.append({
                 "id": f"{name}.{language}", "language": language, "questions": list(common.ask[language]),
                 "text": common.say[language], "english": common.say["en"], "sources": sources,
+                "labels": card_labels(language),
                 # The address of a native speaker's approved recording. There are none yet.
                 "recording_url": None,
             })

@@ -524,11 +524,31 @@ export interface QAResponse {
    * Wording in the question's language: fixed sentences in the same order as clarifications and caveats,
    * and the whole answer, unless part of it exists in English only. Null for English.
    */
-  local?: { language: QALanguage; headline: string; clarifications: string[]; caveats: string[]; answer?: string | null } | null;
+  local?: {
+    language: QALanguage;
+    headline: string;
+    clarifications: string[];
+    caveats: string[];
+    answer?: string | null;
+    labels?: AnswerLabels | null;
+  } | null;
   /** Voice only, with nothing answered: ask this question once the person has said that they meant it. */
   did_you_mean?: { question: string; language: QALanguage } | null;
   /** Exact validated answer text the backend will speak, bound by an HMAC token. Null when not speakable. */
   speech?: QASpeechBinding | null;
+}
+
+/** The fixed words on the card of a translated answer, in its language (backend: local_phrases.py). */
+export interface AnswerLabels {
+  your_answer: string;
+  official_documents: string;
+  never_guess: string;
+  answer_for: string;
+  words_meaning: string;
+  where_from: string;
+  official_source: string;
+  notice: string;
+  listen: string;
 }
 
 /** One of InfoTrust's common answers, for use without the internet (GET /api/v1/saved-answers/common). */
@@ -539,6 +559,8 @@ export interface CommonAnswer {
   text: string;
   english: string;
   sources: QAAnswerSource[];
+  /** Null for English. */
+  labels?: AnswerLabels | null;
   /** A native speaker's approved recording. There are none yet. */
   recording_url: string | null;
 }

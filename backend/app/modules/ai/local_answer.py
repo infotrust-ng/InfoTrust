@@ -7,7 +7,7 @@ warning is never dropped to keep an answer in one language.
 
 from __future__ import annotations
 
-from .local_phrases import PHRASES, phrase
+from .local_phrases import PHRASES, card_labels, phrase
 from .qa_schemas import QAResponse
 from .spoken_answer import UNDATED_GUIDANCE
 
@@ -60,7 +60,7 @@ def local_spoken_answer(response: QAResponse) -> str | None:
 
 
 def local_wording(response: QAResponse) -> dict | None:
-    """Headline, questions back, notices and the whole answer for the screen; None for English.
+    """Headline, questions back, notices, the whole answer and the card's labels for the screen; None for English.
 
     ``answer`` is what would be said aloud, for a language whose voice is switched off. It is
     None when part of the answer exists in English only.
@@ -74,4 +74,5 @@ def local_wording(response: QAResponse) -> dict | None:
         "clarifications": [_question_back(lang, item.kind) or item.prompt.text for item in response.clarifications],
         "caveats": [phrase(lang, f"caveat.{item.key}") or item.text.text for item in response.caveats],
         "answer": local_spoken_answer(response),
+        "labels": card_labels(lang),
     }
