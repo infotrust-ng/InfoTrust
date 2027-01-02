@@ -62,6 +62,7 @@ logger = logging.getLogger(__name__)
 LIMITS: dict[str, tuple[str, int]] = {
     "qa": ("rate_limit_qa_per_minute", 60),
     "voice": ("rate_limit_voice_per_minute", 60),
+    "saved": ("rate_limit_verify_per_minute", 60),  # cheap look-ups, as for /verify; counted apart
     "submissions": ("rate_limit_submissions_per_hour", 3600),
     "verify": ("rate_limit_verify_per_minute", 60),
     "auth": ("rate_limit_auth_per_minute", 60),

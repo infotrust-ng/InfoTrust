@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Mic, RotateCcw, X } from 'lucide-react';
+import { History, Mic, RotateCcw, X } from 'lucide-react';
 import { useApi } from '../../context/ApiContext';
+import { useSay } from '../../context/AccessibilityContext';
 import { defaultApiClient } from '../../services/api';
 import { loadVoiceStatus } from '../../services/voiceStatus';
 import { createMicRecorder, playAudio } from '../../services/voiceRecorder';
 import { makeCuePlayer } from '../../services/voiceCue';
 import { VoiceSession, VoicePhase } from '../../services/voiceSession';
-import type { VoiceAnswer } from '../../services/voiceAssistant';
+import { VOICE_NEEDS_INTERNET, type VoiceAnswer } from '../../services/voiceAssistant';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { VoiceOrb } from './VoiceOrb';
 import { HandsFreeSwitch } from './HandsFreeSwitch';
@@ -29,6 +30,7 @@ interface VoiceModeProps {
   /** Opened by saying "InfoTrust": greet, then listen; the microphone is already allowed. */
   autoStart?: boolean;
   handsFree?: HandsFree;
+  onOpenPastQuestions?: () => void;
 }
 
 /**
@@ -36,7 +38,8 @@ interface VoiceModeProps {
  * grounded answer. The normal text UI is hidden while this is open; closing it
  * (Escape, the End button, or "Type instead") restores it.
  */
-export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart = false, handsFree }) => {
+export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart = false, handsFree, onOpenPastQuestions }) => {
+  const say = useSay();
   const { askQaAction, isOnline, qaAvailable, qaMessage } = useApi();
   const live = useRef({ askQaAction, isOnline });
   useEffect(() => {
@@ -120,8 +123,9 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
 
   if (!open) return null;
 
-  const caption =
-    snap.message ||
+  const caption = !isOnline
+    ? say(VOICE_NEEDS_INTERNET)
+    : snap.message ||
     (blocked
       ? qaMessage ||
         'Grounded question answering is not configured on this deployment, so voice answers are unavailable. Search and published reports still work.'
@@ -155,6 +159,7 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
           phase={snap.phase}
           level={snap.level}
           onClick={() => {
+            if (!isOnline) return;
             if (snap.phase === 'listening' || snap.phase === 'requesting') engine.stop();
             else if (snap.phase === 'thinking' || snap.phase === 'speaking') return;
             else void engine.start();
@@ -202,6 +207,7 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
               <span>Send now</span>
             </button>
           )}
+          {isOnline && (
           <button
             type="button"
             className="voice-control"
@@ -218,18 +224,28 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
                 : 'Start listening'}
             </span>
           </button>
+          )}
 
-          {(blocked || unavailable) && (
+          {isOnline && (blocked || unavailable) && (
             <button type="button" className="voice-control" onClick={() => window.location.reload()}>
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
               <span>Reload page</span>
             </button>
           )}
 
+          {isOnline && (
           <button type="button" className="voice-control" onClick={() => void engine.retry()}>
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
             <span>{busy ? 'Restart' : 'Try again'}</span>
           </button>
+          )}
+
+          {onOpenPastQuestions && (!isOnline || unavailable) && (
+            <button type="button" className="voice-control" onClick={onOpenPastQuestions}>
+              <History className="h-4 w-4" aria-hidden="true" />
+              <span>My past questions</span>
+            </button>
+          )}
 
           <button type="button" className="voice-control" data-variant="danger" onClick={onClose}>
             <span>Type instead</span>
@@ -246,7 +262,11 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({ open, onClose, autoStart =
           <p>
             Your recording is sent to InfoTrust’s online speech service to be transcribed. InfoTrust does not
             store it; the speech service may keep it under its own terms. Your last three questions are
-            remembered only until you close this screen.
+            used to understand the next one until you close this screen.
+          </p>
+          <p>
+            Your questions and their answers, as text, are saved on this device only. You can delete them, or
+            switch saving off, in “My past questions”.
           </p>
           <p>
             With Hands-free on, the microphone stays open while InfoTrust is on screen. The sound is checked on

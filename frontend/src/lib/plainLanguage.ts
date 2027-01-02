@@ -85,6 +85,58 @@ export const PLAIN: Record<string, string> = {
   'This can take up to 30 seconds. There is no need to ask again.':
     'Please wait. This can take up to 30 seconds. You do not need to ask again.',
 
+  // Saved questions and answers, read without the internet
+  'You are offline.': 'You have no internet now.',
+  'We could not reach InfoTrust.': 'We could not connect to InfoTrust.',
+  'The answer is taking longer than usual. Still checking for a newer answer.': 'This is taking long. Still checking for a newer answer.',
+  'InfoTrust has no newer answer right now.': 'We have no newer answer right now.',
+  'The answer has changed. Please use this new one.': 'The answer has changed. Use this new one.',
+  'The answer has changed: the approved sources no longer give the saved one. Please do not use it.':
+    'The answer has changed. Our sources no longer say what you saved. Do not use the old answer.',
+  'The answer has changed in its wording. Its dates and numbers are the same.':
+    'The words of the answer have changed. The dates and numbers are the same.',
+  'This is the newest answer. It has not changed.': 'This is the newest answer. It has not changed.',
+  'This is an answer that you got before.': 'You got this answer before.',
+  'This is a saved common answer.': 'This is an answer that we saved for you.',
+  'There is no saved answer to this question on this device. No answer was guessed.':
+    'We have no saved answer to this question. We will not guess one.',
+  'Your question is kept on this device. Once you are online again, one tap sends it.':
+    'We kept your question. When your internet is back, tap once to send it.',
+  'Your question is not saved, because it seems to contain a phone number, NIN or voter card number. Keep this page open to send it later.':
+    'We did not save your question. It looks like it has a phone number, NIN or voter card number. Keep this page open to send it later.',
+  'Your question cannot be saved on this device. Keep this page open to send it later.':
+    'We could not save your question here. Keep this page open to send it later.',
+  'You have a question without an answer:': 'You still need an answer to this question:',
+  'A saved answer was removed, because it may be wrong now. You can ask again:':
+    'We removed an old answer. It may be wrong now. Ask again:',
+  'The old answer was removed, because it may be wrong now.': 'We removed the old answer. It may be wrong now.',
+  'The last day in this answer has passed:': 'The last day in this answer is over:',
+  'The date in this answer has passed:': 'The date in this answer is over:',
+  'Please check INEC for new information.': 'Please check with INEC for any new date.',
+  'Saved on this device, so you can also read it offline.': 'We saved this here. You can read it without internet.',
+  'Your browser did not allow saving. You can read this answer until you close the page.':
+    'We could not save this here. You can read it until you close this page.',
+  'This was not saved, because it seems to contain a phone number, NIN or voter card number.':
+    'We did not save this. It looks like it has a phone number, NIN or voter card number.',
+  'This answer was not saved, because its date may be out of date. Please check INEC.':
+    'We did not save this answer. Its date may be old. Please check with INEC.',
+  'Your browser does not allow saving, or its storage is full. This list is lost when you close the page.':
+    'We cannot save on this device. You will lose this list when you close the page.',
+  'You have no saved questions yet. When you get an answer, it is saved here, and you can read it offline.':
+    'You have no saved questions yet. We save your answers here, so you can read them without internet.',
+  'Saving is off, so new questions are not listed here.': 'Saving is off. We do not save your questions.',
+  'This list is stored on this device only. Anyone who uses this device can read it.':
+    'This list is only on this device. Anyone who uses this device can read it.',
+  'New questions are not saved. The ones in this list stay until you delete them.':
+    'We will not save new questions. The old ones stay here until you delete them.',
+  'Your choice could not be stored. It counts until you close the page.':
+    'We could not save your choice. It works until you close this page.',
+  'Your saved questions and answers were deleted.': 'We deleted your saved questions and answers.',
+  'Deleting did not work. Please delete the site data in your browser settings.':
+    'We could not delete them. Please delete the data of this site in your browser settings.',
+  'Hearing a new question needs the internet. Offline, you can type your question or open “My past questions”.':
+    'We need the internet to hear a new question. You can type it, or open “My past questions”.',
+
   // Why infoTrust
   'Cryptographic Integrity in an Age of Disinformation': 'Why you can trust what you read here',
   'infoTrust combines automated claim extraction and evidence search, approval by an authorised human reviewer, and integrity hashes for published reports anchored on Arbitrum.':
